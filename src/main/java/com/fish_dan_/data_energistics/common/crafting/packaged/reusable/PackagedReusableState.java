@@ -16,6 +16,7 @@ import com.fish_dan_.data_energistics.api.crafting.reusable.dispatch.ReusableCra
 import com.fish_dan_.data_energistics.api.crafting.reusable.dispatch.ReusableCraftingSessionView.Settlement;
 import com.fish_dan_.data_energistics.api.registry.connector.ConnectorLink;
 import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedOperationState;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedBatchPattern;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedOutputMatching;
 import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternRecipeReference;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
@@ -398,11 +399,16 @@ public final class PackagedReusableState {
                             TrinityPatternPublicationSignature.capture(pattern), level.registryAccess())))
                         return false;
                     if (!PackagedMachineClaims.get(level).available(entry.position)) return false;
-                    var prototype = new KeyCounter[binding.inputSlots()];
-                    for (int i = 0; i < prototype.length; i++) prototype[i] = new KeyCounter();
-                    for (var material : binding.consumed()) prototype[material.slot()].add(material.stack().what(), material.stack().amount());
-                    for (var tool : binding.tools()) prototype[tool.slot()].add(tool.rule().initialKey(), tool.heldAmount());
-                    return machine.prepare(level, entry.position, entry.face, recipeId, pattern, prototype) != null;
+                    return machine.prepare(level, entry.position, entry.face, recipeId, pattern, prototype(binding)) != null;
+                }
+
+                @Override
+                public long maximumBatch(Binding binding) {
+                    var machine = machine(entry);
+                    var pattern = PatternDetailsHelper.decodePattern(binding.identity().pattern(), level);
+                    if (machine == null || pattern == null || binding.recipeId().isEmpty()) return 0;
+                    var recipeId = ResourceLocation.parse(binding.recipeId().orElseThrow());
+                    return machine.reusableBatchCapacity(level, entry.position, entry.face, recipeId, pattern, prototype(binding));
                 }
 
                 @Override
@@ -434,13 +440,14 @@ public final class PackagedReusableState {
                         var claims = PackagedMachineClaims.get(level);
                         if (!claims.available(entry.position) || !machine.supportsReusableRecipe(level, entry.position, recipeId))
                             return NativeResult.inFlight();
-                        var preparation = machine.prepare(level, entry.position, entry.face, recipeId, pattern, inputs);
+                        IPatternDetails batch = operation.count() == 1 ? pattern : new PackagedBatchPattern(pattern, operation.count());
+                        var preparation = machine.prepare(level, entry.position, entry.face, recipeId, batch, inputs);
                         if (preparation == null) return NativeResult.inFlight();
                         var occupied = machine.occupiedPositions(level, entry.position, preparation);
                         for (long occupiedPosition : occupied) {
                             if (!level.isLoaded(BlockPos.of(occupiedPosition))) return NativeResult.inFlight();
                         }
-                        PackagedOutputMatching.save(pattern, preparation, level.registryAccess());
+                        PackagedOutputMatching.save(batch, preparation, level.registryAccess());
                         var work = new PackagedOperationState(entry.adapter, recipeId, entry.position, entry.face, preparation, inputs, occupied);
                         if (!claims.acquireAll(occupied, work.id(), work.progress().getLongArray("changing_positions"))) return NativeResult.inFlight();
                         active = new NativeWork(binding.identity().sessionId(), operation.id(), operation.appendSequence(), work, false);
@@ -515,6 +522,14 @@ public final class PackagedReusableState {
 
     private static @Nullable PackagedMachineAdapter machine(Entry entry) {
         return DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().adapter(entry.adapter);
+    }
+
+    private static KeyCounter[] prototype(Binding binding) {
+        var inputs = new KeyCounter[binding.inputSlots()];
+        for (int i = 0; i < inputs.length; i++) inputs[i] = new KeyCounter();
+        for (var material : binding.consumed()) inputs[material.slot()].add(material.stack().what(), material.stack().amount());
+        for (var tool : binding.tools()) inputs[tool.slot()].add(tool.rule().initialKey(), tool.heldAmount());
+        return inputs;
     }
 
     private static NativeResult completedResult(NativeWork work, Binding binding, Operation operation, HolderLookup.Provider registries) {

@@ -84,6 +84,16 @@ public interface PackagedMachineAdapter {
     }
 
     /**
+     * Maximum consecutive uses with one retained tool set for a loaded and available machine. Called read-only on
+     * the server thread with single-use inputs. Returning more than one requires prepare to handle scaled materials
+     * and outputs with unscaled tools, and advance to settle the real batch.
+     */
+    default long reusableBatchCapacity(ServerLevel level, BlockPos position, Direction face, ResourceLocation recipeId,
+                                       IPatternDetails pattern, KeyCounter[] prototype) {
+        return 1L;
+    }
+
+    /**
      * Checks recipe-specific conditions for reuse during discovery and admission on the server thread.
      * The structure must be loaded and compatible. A busy machine can remain eligible.
      */

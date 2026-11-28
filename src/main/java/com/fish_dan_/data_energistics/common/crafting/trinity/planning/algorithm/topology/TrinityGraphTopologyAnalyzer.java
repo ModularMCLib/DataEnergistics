@@ -59,6 +59,22 @@ public final class TrinityGraphTopologyAnalyzer {
                                                                    ObjectList<TrinityPatternVariant> variants,
                                                                    int maxSccKeys,
                                                                    TrinityPlanningControl control) {
+        return analyze(snapshot.keys(), variants, maxSccKeys, control);
+    }
+
+    /** Analyzes a request-local subset of bound variants using only their own keys. */
+    public TrinityAlgorithmResult<TrinityCraftingTopology> analyzeVariants(
+                                                                           ObjectList<TrinityPatternVariant> variants,
+                                                                           int maxSccKeys,
+                                                                           TrinityPlanningControl control) {
+        return analyze(ObjectList.of(), variants, maxSccKeys, control);
+    }
+
+    private TrinityAlgorithmResult<TrinityCraftingTopology> analyze(
+                                                                    ObjectList<AEKey> keys,
+                                                                    ObjectList<TrinityPatternVariant> variants,
+                                                                    int maxSccKeys,
+                                                                    TrinityPlanningControl control) {
         if (maxSccKeys <= 0) {
             throw new IllegalArgumentException(
                     "A Trinity topology analysis requires complete inputs and a positive SCC key limit");
@@ -69,7 +85,7 @@ public final class TrinityGraphTopologyAnalyzer {
             return stopped(initialState);
         }
 
-        Graph graph = Graph.create(snapshot, variants);
+        Graph graph = Graph.create(keys, variants);
         if (graph.keys().isEmpty()) {
             throw new IllegalArgumentException("A Trinity topology requires at least one graph key");
         }
@@ -281,9 +297,9 @@ public final class TrinityGraphTopologyAnalyzer {
                          Object2IntMap<AEKey> indexByKey,
                          ObjectList<IntList> adjacency) {
 
-        private static Graph create(TrinityCraftingGraphSnapshot snapshot,
+        private static Graph create(ObjectList<AEKey> keysFromSnapshot,
                                     ObjectList<TrinityPatternVariant> variants) {
-            ObjectLinkedOpenHashSet<AEKey> orderedKeys = new ObjectLinkedOpenHashSet<>(snapshot.keys());
+            ObjectLinkedOpenHashSet<AEKey> orderedKeys = new ObjectLinkedOpenHashSet<>(keysFromSnapshot);
             for (TrinityPatternVariant variant : variants) {
                 if (variant == null) {
                     throw new IllegalArgumentException("A Trinity topology cannot contain a null variant");

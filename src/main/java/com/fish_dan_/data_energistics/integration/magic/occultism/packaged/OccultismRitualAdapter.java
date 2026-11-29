@@ -3,17 +3,27 @@ package com.fish_dan_.data_energistics.integration.magic.occultism.packaged;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineAdapter;
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineOperation;
+import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationAdapter;
+import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationCompatibility;
+import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationContext;
+import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationInspection;
+import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationInspectionContext;
+import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationPreparation;
+import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationVariant;
+import com.fish_dan_.data_energistics.common.blockentity.patternprovider.DigitalPackagedPatternProviderBlockEntity;
 import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedEntityCapture;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedIngredientAssignment;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedOutputMatching;
+import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternRecipeReference;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedMachineClaims;
+import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderHost;
+import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderResolver;
+import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.packaged.PackagedAdaptiveRoute;
 
 import appeng.api.crafting.IPatternDetails;
-import appeng.api.ids.AEComponents;
 import appeng.api.stacks.AEItemKey;
-import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
-import appeng.crafting.pattern.EncodedProcessingPattern;
+import appeng.helpers.patternprovider.PatternContainer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,6 +31,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -33,6 +44,7 @@ import net.minecraft.world.phys.AABB;
 import com.klikli_dev.occultism.common.block.SpiritFireBlock;
 import com.klikli_dev.occultism.common.blockentity.GoldenSacrificialBowlBlockEntity;
 import com.klikli_dev.occultism.common.blockentity.SacrificialBowlBlockEntity;
+import com.klikli_dev.occultism.common.ritual.Ritual;
 import com.klikli_dev.occultism.crafting.recipe.RitualRecipe;
 import com.klikli_dev.occultism.crafting.recipe.conditionextension.RitualRecipeConditionContext;
 import com.klikli_dev.occultism.registry.OccultismBlocks;
@@ -51,7 +63,7 @@ import java.util.List;
 /**
  * Native item-producing rituals, including their real sacrifice and item-use requirements.
  */
-public final class OccultismRitualAdapter implements PackagedMachineAdapter {
+public final class OccultismRitualAdapter implements PackagedMachineAdapter, PatternUploadWorkstationAdapter {
 
     private static final ResourceLocation TYPE = Data_Energistics.id("occultism:ritual");
 
@@ -66,6 +78,48 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
     }
 
     @Override
+    public PatternUploadWorkstationInspection inspect(PatternUploadWorkstationInspectionContext context) {
+        if (!TYPE.equals(context.recipeTypeId()) || !isPackagedProvider(context.provider())) {
+            return PatternUploadWorkstationInspection.pass();
+        }
+        var block = context.workstation().getBlockState().getBlock();
+        var variant = new PatternUploadWorkstationVariant(
+                BuiltInRegistries.BLOCK.getKey(block), block.getName());
+        var recipeId = context.recipeId();
+        var pattern = context.patternDetails();
+        if (recipeId == null || pattern == null) {
+            return PatternUploadWorkstationInspection.variant(variant, PatternUploadWorkstationCompatibility.UNKNOWN);
+        }
+        boolean compatible = pattern.getOutputs().size() == 1 &&
+                supportsRecipe(context.level(), context.workstationPosition(), TYPE, recipeId);
+        return PatternUploadWorkstationInspection.variant(variant, compatible ?
+                PatternUploadWorkstationCompatibility.COMPATIBLE : PatternUploadWorkstationCompatibility.INCOMPATIBLE);
+    }
+
+    @Override
+    public PatternUploadWorkstationPreparation prepare(PatternUploadWorkstationContext context) {
+        if (!TYPE.equals(context.recipeTypeId()) || !isPackagedProvider(context.provider())) {
+            return PatternUploadWorkstationPreparation.pass();
+        }
+        var recipeId = context.recipeId();
+        var definition = context.patternDetails().getDefinition().getReadOnlyStack();
+        if (recipeId != null && TYPE.equals(EncodedPatternRecipeReference.getProcessingRecipeType(definition)) &&
+                recipeId.equals(EncodedPatternRecipeReference.getProcessingRecipeId(definition)) &&
+                context.patternDetails().getOutputs().size() == 1 &&
+                supportsRecipe(context.level(), context.workstationPosition(), TYPE, recipeId)) {
+            return PatternUploadWorkstationPreparation.accepted();
+        }
+        return PatternUploadWorkstationPreparation.rejected(Component.translatable("message.data_energistics.pattern_provider.target_unavailable"));
+    }
+
+    private static boolean isPackagedProvider(PatternContainer provider) {
+        if (provider instanceof DigitalPackagedPatternProviderBlockEntity) return true;
+        if (!(provider instanceof AdaptivePatternProviderHost host)) return false;
+        var registration = AdaptivePatternProviderResolver.resolveProviderRegistration(host.getProviderStack());
+        return registration != null && registration.dispatch() instanceof PackagedAdaptiveRoute;
+    }
+
+    @Override
     public boolean recognizes(ServerLevel level, BlockPos position) {
         return level.isLoaded(position) && level.getBlockEntity(position) instanceof GoldenSacrificialBowlBlockEntity;
     }
@@ -76,34 +130,13 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
         if (!TYPE.equals(recipeTypeId)) return false;
         var holder = recipe(level, recipeId);
         if (holder == null) return false;
-        var layout = layout(level, position, holder.value());
-        return layout != null && layout.centerEmpty();
+        return matchingCenter(level, position, holder.value()) != null;
     }
 
     @Override
     public @Nullable ItemStack completeEncoding(ServerLevel level, ResourceLocation recipeId, ItemStack encodedPattern) {
         var holder = recipe(level, recipeId);
-        if (holder == null) return null;
-        if (!holder.value().requiresItemUse()) return encodedPattern;
-        var processing = encodedPattern.get(AEComponents.ENCODED_PROCESSING_PATTERN);
-        if (processing == null) return null;
-        var ingredients = new ObjectArrayList<Ingredient>();
-        ingredients.add(holder.value().getActivationItem());
-        ingredients.addAll(holder.value().getIngredients());
-        var supplied = new KeyCounter();
-        for (var input : processing.sparseInputs()) if (input != null) supplied.add(input.what(), input.amount());
-        var complete = new ObjectArrayList<>(ingredients);
-        complete.add(holder.value().getItemToUse());
-        if (PackagedIngredientAssignment.match(complete, new KeyCounter[] { supplied }) != null) return encodedPattern;
-        if (PackagedIngredientAssignment.match(ingredients, new KeyCounter[] { supplied }) == null) return null;
-        ItemStack[] candidates = holder.value().getItemToUse().getItems();
-        if (candidates.length == 0) return null;
-        var inputs = new ObjectArrayList<GenericStack>();
-        for (var input : processing.sparseInputs()) if (input != null) inputs.add(input);
-        inputs.add(new GenericStack(AEItemKey.of(candidates[0]), 1));
-        ItemStack result = encodedPattern.copy();
-        result.set(AEComponents.ENCODED_PROCESSING_PATTERN, new EncodedProcessingPattern(inputs, processing.sparseOutputs()));
-        return result;
+        return holder == null ? null : RitualPatternEncoding.complete(level, holder.value(), encodedPattern);
     }
 
     @Override
@@ -138,13 +171,12 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
         }
         var assigned = PackagedIngredientAssignment.match(ingredients, new KeyCounter[] { perCycle });
         if (assigned == null) return null;
+        var activation = assigned.getFirst();
+        if (!holder.value().getActivationItem().test(activation)) return null;
         var additional = assigned.subList(1, bowlIngredients);
-        if (!holder.value().getRitual().matchesAdditionalIngredients(holder.value().getIngredients(), additional)) return null;
         var selected = selectInputs(level, layout, additional);
-        if (selected == null) return null;
-        if (!nativeInputSelection(layout, selected, holder.value().getIngredients())) return null;
-        if (!choosesRecipe(level, position, recipeId, assigned.getFirst(), selected)) return null;
-        ItemStack result = RitualItemResult.preview(level, holder.value(), assigned.getFirst(), additional);
+        if (selected == null || !nativeInputSelection(holder.value(), layout, selected)) return null;
+        ItemStack result = RitualItemResult.preview(level, holder.value(), activation, additional);
         if (result.isEmpty() || cycles > Long.MAX_VALUE / result.getCount() || pattern.getOutputs().size() != 1) return null;
         if (!PackagedOutputMatching.matches(pattern, result, cycles * result.getCount())) return null;
         var slots = new ListTag();
@@ -166,7 +198,7 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
         progress.putString("dimension", level.dimension().location().toString());
         progress.putString("layout_fingerprint", fingerprint(level, position, holder.value(), selected));
         progress.put("bowls", slots);
-        progress.put("activation", assigned.getFirst().save(level.registryAccess()));
+        progress.put("activation", activation.save(level.registryAccess()));
         progress.put("result", result.save(level.registryAccess()));
         progress.putLong("cycles", cycles);
         if (holder.value().requiresItemUse()) progress.put("use_item", assigned.getLast().save(level.registryAccess()));
@@ -316,28 +348,14 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
         if (!PackagedOutputMatching.matches(operation, expected, RitualItemResult.preview(operation.level(), holder.value(), activation, inputs))) {
             throw new IllegalStateException("Occultism ritual result changed after preparation");
         }
-        var nativeItems = nativeItems(layout.bowls(), bindings);
         if (activation.getCount() != 1 || !holder.value().getActivationItem().test(activation) ||
-                !holder.value().getRitual().matchesAdditionalIngredients(holder.value().getIngredients(), nativeItems)) {
+                !nativeInputSelection(holder.value(), layout, bindings)) {
             throw new IllegalStateException("Occultism ritual inputs changed after preparation");
         }
-        if (!nativeInputSelection(layout, bindings, holder.value().getIngredients())) {
-            throw new IllegalStateException("Occultism ritual would consume an unowned sacrificial bowl");
-        }
-        if (!choosesRecipe(operation.level(), operation.position(), operation.recipeId(), activation, bindings)) return false;
         for (int index = 0; index < targets.size(); index++) {
             insert(operation, targets.get(index), inputs.get(index));
         }
-        var chosen = operation.level().getRecipeManager().getAllRecipesFor(OccultismRecipes.RITUAL_TYPE.get()).stream()
-                .filter(candidate -> candidate.value().matches(operation.level(), operation.position(), activation)).findFirst();
-        if (chosen.isEmpty() || !chosen.get().id().equals(operation.recipeId())) {
-            throw new IllegalStateException("Occultism golden bowl would select a different ritual");
-        }
-        PackagedEntityCapture.run(operation.level(), operation.id(), () -> insert(operation, layout.center(), activation));
-        var active = layout.center().getCurrentRitualRecipe();
-        if (active == null || !active.id().equals(operation.recipeId())) {
-            throw new IllegalStateException("Occultism ritual declined to start");
-        }
+        RitualNativeActions.start(operation, layout.center(), holder, activation);
         progress.putBoolean("delivered", true);
         operation.changed();
         return true;
@@ -378,21 +396,6 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
             return null;
         if (!RitualItemResult.supports(recipe)) return null;
         return new RecipeHolder<>(holder.get().id(), recipe);
-    }
-
-    private static boolean choosesRecipe(ServerLevel level, BlockPos position, ResourceLocation expected,
-                                         ItemStack activation, List<InputBinding> selected) {
-        for (var candidate : level.getRecipeManager().getAllRecipesFor(OccultismRecipes.RITUAL_TYPE.get())) {
-            RitualRecipe recipe = candidate.value();
-            if (!recipe.getActivationItem().test(activation)) continue;
-            var pentacle = recipe.getPentacle();
-            if (pentacle == null) continue;
-            var bowls = recipe.getRitual().getSacrificialBowls(level, position);
-            var items = nativeItems(bowls, selected);
-            if (!recipe.getRitual().matchesAdditionalIngredients(recipe.getIngredients(), items)) continue;
-            if (pentacle.validate(level, position) != null) return candidate.id().equals(expected);
-        }
-        return false;
     }
 
     private static boolean collectOutput(PackagedMachineOperation operation, ItemStack expected,
@@ -450,19 +453,8 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
 
     private static @Nullable Layout layout(ServerLevel level, BlockPos position, RitualRecipe recipe,
                                            boolean checkCondition) {
-        if (!level.isLoaded(position) || !(level.getBlockEntity(position) instanceof GoldenSacrificialBowlBlockEntity center)) return null;
-        var pentacle = recipe.getPentacle();
-        if (pentacle == null) return null;
-        var size = pentacle.getSize();
-        int radius = Math.max(8, Math.max(size.getX(), size.getZ()));
-        if (radius > 32 || size.getY() > 32) return null;
-        for (int x = (position.getX() - radius) >> 4; x <= (position.getX() + radius) >> 4; x++) {
-            for (int z = (position.getZ() - radius) >> 4; z <= (position.getZ() + radius) >> 4; z++) {
-                if (!level.hasChunk(x, z)) return null;
-            }
-        }
-        if (pentacle.validate(level, position) == null) return null;
-        if (checkCondition && recipe.getCondition() != null &&
+        var center = matchingCenter(level, position, recipe);
+        if (center == null || checkCondition && recipe.getCondition() != null &&
                 !recipe.getCondition().test(RitualRecipeConditionContext.of(center)))
             return null;
         var outputCandidates = new ObjectArrayList<SacrificialBowlBlockEntity>();
@@ -475,6 +467,27 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
         }
         return new Layout(center, new ObjectArrayList<>(recipe.getRitual().getSacrificialBowls(level, position)),
                 outputCandidates);
+    }
+
+    private static @Nullable GoldenSacrificialBowlBlockEntity matchingCenter(ServerLevel level, BlockPos position,
+                                                                             RitualRecipe recipe) {
+        if (!level.isLoaded(position) || !(level.getBlockEntity(position) instanceof GoldenSacrificialBowlBlockEntity center)) return null;
+        var pentacle = recipe.getPentacle();
+        if (pentacle == null) return null;
+        var size = pentacle.getSize();
+        if (size.getX() > 32 || size.getY() > 32 || size.getZ() > 32) return null;
+        var offset = pentacle.getOffset();
+        int extentX = Math.max(offset.getX(), size.getX() - 1 - offset.getX());
+        int extentZ = Math.max(offset.getZ(), size.getZ() - 1 - offset.getZ());
+        // Modonomicon rotates around the golden bowl. Occultism separately scans for nearby input bowls.
+        int radius = Math.max(Ritual.SACRIFICIAL_BOWL_RANGE, Math.max(extentX, extentZ));
+        if (radius > 32) return null;
+        for (int x = (position.getX() - radius) >> 4; x <= (position.getX() + radius) >> 4; x++) {
+            for (int z = (position.getZ() - radius) >> 4; z <= (position.getZ() + radius) >> 4; z++) {
+                if (!level.hasChunk(x, z)) return null;
+            }
+        }
+        return pentacle.validate(level, position) == null ? null : center;
     }
 
     private static @Nullable Layout persistedLayout(PackagedMachineOperation operation, RitualRecipe recipe,
@@ -535,8 +548,9 @@ public final class OccultismRitualAdapter implements PackagedMachineAdapter {
      * Replays native first-match consumption and ensures every consumed bowl belongs to this operation.
      * Extra bowls remain visible to recipe matching, but a matching extra item may not be consumed silently.
      */
-    private static boolean nativeInputSelection(Layout layout, List<InputBinding> selected,
-                                                List<Ingredient> ingredients) {
+    private static boolean nativeInputSelection(RitualRecipe recipe, Layout layout, List<InputBinding> selected) {
+        var ingredients = recipe.getIngredients();
+        if (!recipe.getRitual().matchesAdditionalIngredients(ingredients, nativeItems(layout.bowls(), selected))) return false;
         if (selected.size() != ingredients.size()) return false;
         boolean[] consumed = new boolean[layout.bowls().size()];
         for (int ingredientIndex = 0; ingredientIndex < ingredients.size(); ingredientIndex++) {

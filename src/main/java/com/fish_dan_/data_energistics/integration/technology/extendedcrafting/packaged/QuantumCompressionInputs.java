@@ -103,9 +103,13 @@ record QuantumCompressionInputs(AEItemKey material, AEItemKey catalyst, int requ
     }
 
     static @Nullable QuantumCompressionInputs match(ServerLevel level, ICompressorRecipe recipe, KeyCounter[] inputs) {
+        return match(level, recipe, inputs, 1);
+    }
+
+    static @Nullable QuantumCompressionInputs match(ServerLevel level, ICompressorRecipe recipe, KeyCounter[] inputs, long crafts) {
         int required = recipe.getCount(0);
-        if (required <= 0) return null;
-        long expected = (long) required + 1;
+        if (required <= 0 || crafts <= 0 || crafts > Integer.MAX_VALUE / required) return null;
+        long expected = required * crafts + 1;
         long total = 0;
         var counts = new Object2LongLinkedOpenHashMap<AEItemKey>(2);
         for (var counter : inputs) {

@@ -545,7 +545,7 @@
 	"gui.data_energistics.me_digital_anvil.insufficient": "AE 网络中的能量或资源不足",
 	"gui.data_energistics.me_digital_anvil.invalid": "等待有效的铁砧操作",
 	"gui.data_energistics.me_digital_anvil.levels_locked": "需要研究：附魔等级限制移除",
-	"gui.data_energistics.me_digital_anvil.offline": "AE 网络未连接或没有可用频道（仅底面可连接）",
+	"gui.data_energistics.me_digital_anvil.offline": "仅底部连接",
 	"gui.data_energistics.me_digital_anvil.ready": "从输出槽取出产物时扣除网络资源",
 	"gui.data_energistics.me_digital_anvil.refund_pending": "正在退回未完成操作的网络资源",
 	"gui.data_energistics.me_digital_anvil.research_locked": "未解锁：%s",

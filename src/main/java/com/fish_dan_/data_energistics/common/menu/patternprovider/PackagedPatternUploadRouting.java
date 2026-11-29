@@ -45,6 +45,7 @@ final class PackagedPatternUploadRouting {
             if (!(host.getBlockEntity().getLevel() instanceof ServerLevel server)) return ObjectList.of();
             level = server;
             var remote = logic.adaptiveConnectorBindings();
+            if (!remote.isEmpty() && remote.stream().noneMatch(link -> link.mode().supportsInput())) return ObjectList.of();
             links.addAll(remote);
             var sides = new ObjectArrayList<Direction>();
             if (remote.isEmpty()) {

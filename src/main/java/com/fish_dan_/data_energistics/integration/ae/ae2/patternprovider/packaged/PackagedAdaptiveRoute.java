@@ -36,11 +36,16 @@ public final class PackagedAdaptiveRoute implements AdaptivePatternProviderDispa
         if (!(target.level() instanceof ServerLevel level)) {
             return PatternProviderMatchingMetadata.empty();
         }
+        var remote = target.connectorBindingsFast();
+        if (!remote.isEmpty() && remote.stream().noneMatch(link -> link.mode().supportsInput())) {
+            return PatternProviderMatchingMetadata.empty();
+        }
         return PackagedProviderMatchingMetadataResolver.resolve(
                 level,
                 DataEnergisticsEntrypointLoader.snapshot().packagedCrafting(),
                 target.providerPos(),
                 target.targetSidesFast(),
+                remote,
                 recipeCategoryId);
     }
 

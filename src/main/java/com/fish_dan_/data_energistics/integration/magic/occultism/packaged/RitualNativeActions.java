@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.integration.magic.occultism.packaged;
 
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineOperation;
+import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedEntityCapture;
 
 import appeng.api.stacks.AEItemKey;
 
@@ -9,6 +10,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -16,6 +18,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import com.klikli_dev.occultism.common.blockentity.GoldenSacrificialBowlBlockEntity;
 import com.klikli_dev.occultism.common.ritual.Ritual;
+import com.klikli_dev.occultism.crafting.recipe.RitualRecipe;
 import com.mojang.authlib.GameProfile;
 
 import java.math.BigInteger;
@@ -29,6 +32,24 @@ final class RitualNativeActions {
     private static final GameProfile PROFILE = new GameProfile(UUID.fromString("b3dd8b88-1eef-4db9-b3a8-7e027d87ca69"), "[DE Ritual]");
 
     private RitualNativeActions() {}
+
+    static void start(PackagedMachineOperation operation, GoldenSacrificialBowlBlockEntity bowl,
+                      RecipeHolder<RitualRecipe> holder, ItemStack activation) {
+        var recipe = holder.value();
+        var level = operation.level();
+        if (!recipe.getRitual().isValid(level, operation.position(), bowl, null, activation, recipe.getIngredients())) {
+            throw new IllegalStateException("Occultism ritual is no longer valid after inserting its ingredients");
+        }
+        // The golden bowl's insertion handler starts the first matching recipe. The pattern already names one.
+        PackagedEntityCapture.run(level, operation.id(), () -> {
+            var stack = activation.copy();
+            bowl.itemStackHandler.setStackInSlot(0, stack);
+            operation.delivered(AEItemKey.of(activation), activation.getCount());
+            if (!bowl.startRitual(null, stack, holder) || !bowl.ritualActive || bowl.getCurrentRitualRecipe() != holder) {
+                throw new IllegalStateException("Occultism ritual declined to start");
+            }
+        });
+    }
 
     static boolean advance(PackagedMachineOperation operation, GoldenSacrificialBowlBlockEntity bowl) {
         var active = bowl.getCurrentRitualRecipe();

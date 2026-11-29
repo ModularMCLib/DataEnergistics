@@ -545,7 +545,7 @@
 	"gui.data_energistics.me_digital_anvil.insufficient": "Insufficient energy or resources in the AE network",
 	"gui.data_energistics.me_digital_anvil.invalid": "Waiting for a valid anvil operation",
 	"gui.data_energistics.me_digital_anvil.levels_locked": "Requires Enchantment Level Limit Removal research",
-	"gui.data_energistics.me_digital_anvil.offline": "AE network offline or missing a channel (connect from below)",
+	"gui.data_energistics.me_digital_anvil.offline": "Bottom connection only",
 	"gui.data_energistics.me_digital_anvil.ready": "Take the result to pay with network resources",
 	"gui.data_energistics.me_digital_anvil.refund_pending": "Returning resources from an incomplete operation",
 	"gui.data_energistics.me_digital_anvil.research_locked": "Locked: %s",

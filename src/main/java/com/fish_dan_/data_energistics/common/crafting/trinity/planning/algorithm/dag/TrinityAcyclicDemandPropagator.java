@@ -163,7 +163,7 @@ public final class TrinityAcyclicDemandPropagator {
         if (requiresGlobalRouteOptimization(topology, reachableComponents, producers)) {
             if (mode == TrinityPlanningMode.FIRST_FEASIBLE) {
                 TrinityAlgorithmResult<TrinityAcyclicPlan> constructed = propagateSelectedRoutes(
-                        topology, producers, target, requestedAmount, quantityMode, inventory, control);
+                        topology, producers, target, requestedAmount, quantityMode, inventory, ObjectSet.of(), control);
                 if (constructed.successful() && executableCandidate(
                         constructed.value(), target, requestedAmount, quantityMode, inventory)) {
                     return TrinityAlgorithmResult.success(
@@ -221,7 +221,31 @@ public final class TrinityAcyclicDemandPropagator {
                     control);
         }
 
-        return propagateSelectedRoutes(topology, producers, target, requestedAmount, quantityMode, inventory, control);
+        return propagateSelectedRoutes(topology, producers, target, requestedAmount, quantityMode, inventory, ObjectSet.of(), control);
+    }
+
+    /** Tries the inventory-backed graph and verifies every firing before accepting the reduced route. */
+    public TrinityAlgorithmResult<TrinityAcyclicPlan> tryStockedRoute(
+                                                                      TrinityCraftingTopology topology,
+                                                                      ObjectList<TrinityPatternVariant> variants,
+                                                                      AEKey target,
+                                                                      BigInteger requestedAmount,
+                                                                      TrinityPlanningInventory inventory,
+                                                                      ObjectSet<AEKey> stockedInputs,
+                                                                      TrinityPlanningControl control) {
+        var executable = this.routePruner.retainExecutableTargetRoutes(variants, target, inventory);
+        var producers = indexProducers(executable.isEmpty() ? variants : executable, FastUtilCollections.mapOf());
+        stockedInputs.forEach(producers::remove);
+        var result = propagateSelectedRoutes(topology, producers, target, requestedAmount, CraftingQuantityMode.NET_NEW,
+                inventory, stockedInputs, control);
+        if (!result.successful() ||
+                executableCandidate(result.value(), target, requestedAmount, CraftingQuantityMode.NET_NEW, inventory)) {
+            return result;
+        }
+        return TrinityAlgorithmResult.failure(new TrinityPlanningDiagnostic(
+                TrinityPlanningDiagnosticCode.NO_EXECUTABLE_ORDER,
+                Component.translatable(TrinityPlanningDiagnosticCode.NO_EXECUTABLE_ORDER.translationKey),
+                FastUtilCollections.mapOf()));
     }
 
     /** Builds one aggregate candidate in graph order; competing routes still require exact execution replay. */
@@ -232,6 +256,7 @@ public final class TrinityAcyclicDemandPropagator {
                                                                                       BigInteger requestedAmount,
                                                                                       CraftingQuantityMode quantityMode,
                                                                                       TrinityPlanningInventory inventory,
+                                                                                      ObjectSet<AEKey> stockedInputs,
                                                                                       TrinityPlanningControl control) {
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> finiteInventory = new Object2ObjectLinkedOpenHashMap<>(
                 inventory.finiteAmounts());
@@ -305,8 +330,15 @@ public final class TrinityAcyclicDemandPropagator {
                         AmountMath.ceilDivideNonNegative(missing, outputPerFiring) :
                         BigInteger.ONE;
                 firings.merge(selected, count, BigInteger::add);
-                selected.inputs().forEach((input, amount) -> merge(need, input, amount.multiply(count)));
-                selected.outputs().forEach((output, amount) -> merge(need, output, amount.multiply(count).negate()));
+                selected.inputs().forEach((input, amount) -> {
+                    BigInteger consumed = stockedInputs.contains(input) ?
+                            amount.subtract(selected.outputs().getOrDefault(input, BigInteger.ZERO)).max(BigInteger.ZERO) : amount;
+                    merge(need, input, consumed.multiply(count));
+                });
+                // A stock boundary supplies earlier stages. Its later coproducts remain in the physical plan.
+                selected.outputs().forEach((output, amount) -> {
+                    if (!stockedInputs.contains(output)) merge(need, output, amount.multiply(count).negate());
+                });
                 // Reverse the balance across this stage and require enough material to start it.
                 // Taking the maximum allows consecutive stages to share the same retained stock.
                 selected.inputs().forEach((input, amount) -> {
@@ -322,7 +354,7 @@ public final class TrinityAcyclicDemandPropagator {
         Int2IntMap topologicalPositions = topologicalPositions(topology);
         firings.object2ObjectEntrySet().stream()
                 .sorted(Comparator
-                        .comparingInt((Object2ObjectMap.Entry<TrinityPatternVariant, BigInteger> entry) -> producerPosition(topology, topologicalPositions, entry.getKey()))
+                        .comparingInt((Object2ObjectMap.Entry<TrinityPatternVariant, BigInteger> entry) -> producerPosition(topology, topologicalPositions, entry.getKey(), stockedInputs))
                         .thenComparing(Object2ObjectMap.Entry::getKey))
                 .forEach(entry -> executionOrder.add(new TrinityVariantFiring(entry.getKey(), entry.getValue())));
         Object2ObjectLinkedOpenHashMap<TrinityPatternVariant, BigInteger> orderedFirings = new Object2ObjectLinkedOpenHashMap<>();
@@ -521,9 +553,11 @@ public final class TrinityAcyclicDemandPropagator {
 
     private static int producerPosition(TrinityCraftingTopology topology,
                                         Int2IntMap topologicalPositions,
-                                        TrinityPatternVariant variant) {
+                                        TrinityPatternVariant variant,
+                                        ObjectSet<AEKey> stockedInputs) {
         int earliestOutput = Integer.MAX_VALUE;
         for (AEKey output : variant.dependencyOutputs().keySet()) {
+            if (stockedInputs.contains(output)) continue;
             int component = topology.componentByKey().getOrDefault(output, -1);
             if (component >= 0) {
                 earliestOutput = Math.min(earliestOutput, topologicalPositions.get(component));

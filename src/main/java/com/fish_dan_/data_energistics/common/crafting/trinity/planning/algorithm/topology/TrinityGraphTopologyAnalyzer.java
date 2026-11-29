@@ -31,6 +31,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -59,20 +60,22 @@ public final class TrinityGraphTopologyAnalyzer {
                                                                    ObjectList<TrinityPatternVariant> variants,
                                                                    int maxSccKeys,
                                                                    TrinityPlanningControl control) {
-        return analyze(snapshot.keys(), variants, maxSccKeys, control);
+        return analyze(snapshot.keys(), variants, ObjectSet.of(), maxSccKeys, control);
     }
 
-    /** Analyzes a request-local subset of bound variants using only their own keys. */
+    /** Treats the supplied stock keys as sources in a request-local subset of bound variants. */
     public TrinityAlgorithmResult<TrinityCraftingTopology> analyzeVariants(
                                                                            ObjectList<TrinityPatternVariant> variants,
+                                                                           ObjectSet<AEKey> stockedInputs,
                                                                            int maxSccKeys,
                                                                            TrinityPlanningControl control) {
-        return analyze(ObjectList.of(), variants, maxSccKeys, control);
+        return analyze(ObjectList.of(), variants, stockedInputs, maxSccKeys, control);
     }
 
     private TrinityAlgorithmResult<TrinityCraftingTopology> analyze(
                                                                     ObjectList<AEKey> keys,
                                                                     ObjectList<TrinityPatternVariant> variants,
+                                                                    ObjectSet<AEKey> stockedInputs,
                                                                     int maxSccKeys,
                                                                     TrinityPlanningControl control) {
         if (maxSccKeys <= 0) {
@@ -85,7 +88,7 @@ public final class TrinityGraphTopologyAnalyzer {
             return stopped(initialState);
         }
 
-        Graph graph = Graph.create(keys, variants);
+        Graph graph = Graph.create(keys, variants, stockedInputs);
         if (graph.keys().isEmpty()) {
             throw new IllegalArgumentException("A Trinity topology requires at least one graph key");
         }
@@ -113,13 +116,14 @@ public final class TrinityGraphTopologyAnalyzer {
                                 TrinityDiagnosticField.REQUIRED, component.size())));
             }
         }
-        return TrinityAlgorithmResult.success(buildTopology(graph, variants, rawComponents));
+        return TrinityAlgorithmResult.success(buildTopology(graph, variants, rawComponents, stockedInputs));
     }
 
     private static TrinityCraftingTopology buildTopology(
                                                          Graph graph,
                                                          ObjectList<TrinityPatternVariant> variants,
-                                                         ObjectList<IntList> rawComponents) {
+                                                         ObjectList<IntList> rawComponents,
+                                                         ObjectSet<AEKey> stockedInputs) {
         int[] componentByNode = new int[graph.keys().size()];
         Arrays.fill(componentByNode, -1);
         for (int componentIndex = 0; componentIndex < rawComponents.size(); componentIndex++) {
@@ -167,6 +171,7 @@ public final class TrinityGraphTopologyAnalyzer {
                 inputComponents.add(component);
             });
             graphOutputs(variant).keySet().forEach(key -> {
+                if (stockedInputs.contains(key)) return;
                 int component = componentByNode[graph.indexByKey().getInt(key)];
                 outputComponents.add(component);
             });
@@ -204,9 +209,11 @@ public final class TrinityGraphTopologyAnalyzer {
         Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityPatternVariant>> variantsByOutputKey = new Object2ObjectLinkedOpenHashMap<>();
         Object2ObjectLinkedOpenHashMap<AEKey, ObjectArrayList<TrinityPatternVariant>> producerLists = new Object2ObjectLinkedOpenHashMap<>();
         for (TrinityPatternVariant variant : variants) {
-            graphOutputs(variant).keySet().forEach(key -> producerLists
-                    .computeIfAbsent(key, ignored -> new ObjectArrayList<>())
-                    .add(variant));
+            for (AEKey key : graphOutputs(variant).keySet()) {
+                if (!stockedInputs.contains(key)) {
+                    producerLists.computeIfAbsent(key, ignored -> new ObjectArrayList<>()).add(variant);
+                }
+            }
         }
         for (AEKey key : graph.keys()) {
             ObjectArrayList<TrinityPatternVariant> producers = producerLists.get(key);
@@ -298,7 +305,8 @@ public final class TrinityGraphTopologyAnalyzer {
                          ObjectList<IntList> adjacency) {
 
         private static Graph create(ObjectList<AEKey> keysFromSnapshot,
-                                    ObjectList<TrinityPatternVariant> variants) {
+                                    ObjectList<TrinityPatternVariant> variants,
+                                    ObjectSet<AEKey> stockedInputs) {
             ObjectLinkedOpenHashSet<AEKey> orderedKeys = new ObjectLinkedOpenHashSet<>(keysFromSnapshot);
             for (TrinityPatternVariant variant : variants) {
                 if (variant == null) {
@@ -321,7 +329,7 @@ public final class TrinityGraphTopologyAnalyzer {
                 for (AEKey input : graphInputs(variant).keySet()) {
                     int inputIndex = indexByKey.getInt(input);
                     for (AEKey output : outputs) {
-                        edges.get(inputIndex).add(indexByKey.getInt(output));
+                        if (!stockedInputs.contains(output)) edges.get(inputIndex).add(indexByKey.getInt(output));
                     }
                 }
             }

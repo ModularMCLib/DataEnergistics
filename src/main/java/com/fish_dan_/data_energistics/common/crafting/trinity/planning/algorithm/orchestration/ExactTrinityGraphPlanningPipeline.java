@@ -61,6 +61,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     private static final String CANCELLED_KEY = "gui.data_energistics.trinity_planning.diagnostic.cancelled";
     private static final String TIMEOUT_KEY = "gui.data_energistics.trinity_planning.diagnostic.timeout";
     private static final int STOCK_ROUTE_SEARCH_STATES = 256;
+    private static final int STOCK_ROUTE_ATTEMPTS = 2;
 
     private final TrinityPatternVariantExpander variantExpander;
     private final TrinityTransitionEffectCompactor effectCompactor;
@@ -382,41 +383,59 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                                                TrinityPlanningControl control) {
         AEKey target = compiled.target();
         var producers = compiled.topology().variantsByOutputKey();
-        var selected = new ObjectLinkedOpenHashSet<TrinityPatternVariant>();
-        var visited = new ObjectOpenHashSet<AEKey>();
-        var pending = new ArrayDeque<AEKey>();
-        pending.add(target);
-        visited.add(target);
-        while (!pending.isEmpty()) {
-            if (stopState(control) != StopState.RUNNING) return Optional.empty();
-            AEKey key = pending.removeFirst();
-            for (TrinityPatternVariant variant : producers.getOrDefault(key, ObjectList.of())) {
-                if (!selected.add(variant)) continue;
-                if (selected.size() > STOCK_ROUTE_SEARCH_STATES) return Optional.empty();
-                for (AEKey input : variant.inputs().keySet()) {
-                    // Resolve stocked keys from inventory on this attempt. The DAG planner still checks
-                    // the exact aggregate amount, including one-time catalyst reservations.
-                    if (!inventory.covers(input, variant.inputs().get(input)) && visited.add(input)) {
-                        pending.addLast(input);
+        var requireProducers = new ObjectOpenHashSet<AEKey>();
+        int routeLimit = Math.min(limits.maxScheduleStates(), STOCK_ROUTE_SEARCH_STATES);
+        for (int attempt = 0; attempt < STOCK_ROUTE_ATTEMPTS; attempt++) {
+            var selected = new ObjectLinkedOpenHashSet<TrinityPatternVariant>();
+            var expanded = new ObjectOpenHashSet<AEKey>();
+            var stockedInputs = new ObjectOpenHashSet<AEKey>();
+            var pending = new ArrayDeque<AEKey>();
+            pending.add(target);
+            expanded.add(target);
+            while (!pending.isEmpty()) {
+                if (stopState(control) != StopState.RUNNING) return Optional.empty();
+                AEKey key = pending.removeFirst();
+                for (TrinityPatternVariant variant : producers.getOrDefault(key, ObjectList.of())) {
+                    if (!selected.add(variant)) continue;
+                    if (selected.size() > routeLimit) return Optional.empty();
+                    for (var input : variant.inputs().object2ObjectEntrySet()) {
+                        AEKey inputKey = input.getKey();
+                        if (expanded.contains(inputKey) || !producers.containsKey(inputKey)) continue;
+                        if (!requireProducers.contains(inputKey) && inventory.covers(inputKey, input.getValue())) {
+                            stockedInputs.add(inputKey);
+                        } else {
+                            stockedInputs.remove(inputKey);
+                            expanded.add(inputKey);
+                            pending.addLast(inputKey);
+                        }
                     }
                 }
             }
+            if (selected.isEmpty() || stockedInputs.isEmpty() && selected.size() == compiled.variants().size()) {
+                return Optional.empty();
+            }
+            var variants = new ObjectArrayList<>(selected);
+            var analyzed = this.topologyAnalyzer.analyzeVariants(variants, stockedInputs, limits.maxSccKeys(), control);
+            if (!analyzed.successful()) return Optional.empty();
+            var topology = analyzed.value();
+            if (hasReachableCycle(topology, topology.componentByKey().getInt(target))) return Optional.empty();
+            var solved = this.acyclicDemandPropagator.tryStockedRoute(
+                    topology, variants, target, requestedAmount, inventory, stockedInputs, control);
+            if (solved.successful()) {
+                var plan = solved.value();
+                control.recordRouteStates(plan.statesVisited());
+                return Optional.of(this.planAssembler.assembleAcyclic(plan.withQuality(TrinityPlanQuality.VERIFIED_FEASIBLE)));
+            }
+            var partial = solved.diagnostic().partialPlan();
+            if (solved.diagnostic().code() != TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT || partial.isEmpty()) {
+                return Optional.empty();
+            }
+            stockedInputs.retainAll(partial.orElseThrow().inputRequirements().keySet());
+            if (stockedInputs.isEmpty()) return Optional.empty();
+            // The first pass can identify a shared or scaled demand that one firing's stock check cannot see.
+            requireProducers.addAll(stockedInputs);
         }
-        if (selected.isEmpty() || selected.size() == compiled.variants().size()) return Optional.empty();
-        var variants = new ObjectArrayList<>(selected);
-        var analyzed = this.topologyAnalyzer.analyzeVariants(variants, limits.maxSccKeys(), control);
-        if (!analyzed.successful()) return Optional.empty();
-        var topology = analyzed.value();
-        int targetComponent = topology.componentByKey().getInt(target);
-        if (hasReachableCycle(topology, targetComponent)) return Optional.empty();
-        var solved = this.acyclicDemandPropagator.propagate(
-                topology, variants, target, requestedAmount, CraftingQuantityMode.NET_NEW, inventory,
-                Math.min(limits.maxScheduleStates(), STOCK_ROUTE_SEARCH_STATES),
-                TrinityPlanningMode.FIRST_FEASIBLE, control);
-        if (!solved.successful()) return Optional.empty();
-        var plan = solved.value();
-        control.recordRouteStates(plan.statesVisited());
-        return Optional.of(this.planAssembler.assembleAcyclic(plan.withQuality(TrinityPlanQuality.VERIFIED_FEASIBLE)));
+        return Optional.empty();
     }
 
     private TrinityAlgorithmResult<TrinityGraphPlanAssembly> solveWithCycles(

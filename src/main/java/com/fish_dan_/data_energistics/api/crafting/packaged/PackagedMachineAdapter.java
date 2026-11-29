@@ -75,14 +75,30 @@ public interface PackagedMachineAdapter {
     }
 
     /**
-     * Opts into durable CPU-supplied reusable inputs. A separately registered reusable rule must identify
-     * each retained slot with an UNCHANGED rule. Each native cycle must physically return those exact assets through
-     * the operation;
-     * the dispatcher holds them between cycles and settles them to their CPU owner only once.
+     * Opts into durable CPU-supplied reusable inputs. A registered rule identifies each retained slot.
+     * The adapter reports native returns and the dispatcher settles them to the CPU owner.
      * Called read-only on the server thread; ordinary adapters retain their counted-input behavior.
      */
     default boolean supportsReusableInputs() {
         return false;
+    }
+
+    /**
+     * Maximum consecutive uses with one retained tool set for a loaded and available machine. Called read-only on
+     * the server thread with single-use inputs. Returning more than one requires prepare to handle scaled materials
+     * and outputs with unscaled tools, and advance to settle the real batch.
+     */
+    default long reusableBatchCapacity(ServerLevel level, BlockPos position, Direction face, ResourceLocation recipeId,
+                                       IPatternDetails pattern, KeyCounter[] prototype) {
+        return 1L;
+    }
+
+    /**
+     * Checks recipe-specific conditions for reuse during discovery and admission on the server thread.
+     * The structure must be loaded and compatible. A busy machine can remain eligible.
+     */
+    default boolean supportsReusableRecipe(ServerLevel level, BlockPos position, ResourceLocation recipeId) {
+        return supportsReusableInputs() && recognizes(level, position);
     }
 
     /**

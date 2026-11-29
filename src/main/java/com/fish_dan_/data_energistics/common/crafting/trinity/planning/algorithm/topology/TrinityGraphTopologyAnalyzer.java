@@ -31,6 +31,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -59,6 +60,24 @@ public final class TrinityGraphTopologyAnalyzer {
                                                                    ObjectList<TrinityPatternVariant> variants,
                                                                    int maxSccKeys,
                                                                    TrinityPlanningControl control) {
+        return analyze(snapshot.keys(), variants, ObjectSet.of(), maxSccKeys, control);
+    }
+
+    /** Treats the supplied stock keys as sources in a request-local subset of bound variants. */
+    public TrinityAlgorithmResult<TrinityCraftingTopology> analyzeVariants(
+                                                                           ObjectList<TrinityPatternVariant> variants,
+                                                                           ObjectSet<AEKey> stockedInputs,
+                                                                           int maxSccKeys,
+                                                                           TrinityPlanningControl control) {
+        return analyze(ObjectList.of(), variants, stockedInputs, maxSccKeys, control);
+    }
+
+    private TrinityAlgorithmResult<TrinityCraftingTopology> analyze(
+                                                                    ObjectList<AEKey> keys,
+                                                                    ObjectList<TrinityPatternVariant> variants,
+                                                                    ObjectSet<AEKey> stockedInputs,
+                                                                    int maxSccKeys,
+                                                                    TrinityPlanningControl control) {
         if (maxSccKeys <= 0) {
             throw new IllegalArgumentException(
                     "A Trinity topology analysis requires complete inputs and a positive SCC key limit");
@@ -69,7 +88,7 @@ public final class TrinityGraphTopologyAnalyzer {
             return stopped(initialState);
         }
 
-        Graph graph = Graph.create(snapshot, variants);
+        Graph graph = Graph.create(keys, variants, stockedInputs);
         if (graph.keys().isEmpty()) {
             throw new IllegalArgumentException("A Trinity topology requires at least one graph key");
         }
@@ -97,13 +116,14 @@ public final class TrinityGraphTopologyAnalyzer {
                                 TrinityDiagnosticField.REQUIRED, component.size())));
             }
         }
-        return TrinityAlgorithmResult.success(buildTopology(graph, variants, rawComponents));
+        return TrinityAlgorithmResult.success(buildTopology(graph, variants, rawComponents, stockedInputs));
     }
 
     private static TrinityCraftingTopology buildTopology(
                                                          Graph graph,
                                                          ObjectList<TrinityPatternVariant> variants,
-                                                         ObjectList<IntList> rawComponents) {
+                                                         ObjectList<IntList> rawComponents,
+                                                         ObjectSet<AEKey> stockedInputs) {
         int[] componentByNode = new int[graph.keys().size()];
         Arrays.fill(componentByNode, -1);
         for (int componentIndex = 0; componentIndex < rawComponents.size(); componentIndex++) {
@@ -151,6 +171,7 @@ public final class TrinityGraphTopologyAnalyzer {
                 inputComponents.add(component);
             });
             graphOutputs(variant).keySet().forEach(key -> {
+                if (stockedInputs.contains(key)) return;
                 int component = componentByNode[graph.indexByKey().getInt(key)];
                 outputComponents.add(component);
             });
@@ -188,9 +209,11 @@ public final class TrinityGraphTopologyAnalyzer {
         Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityPatternVariant>> variantsByOutputKey = new Object2ObjectLinkedOpenHashMap<>();
         Object2ObjectLinkedOpenHashMap<AEKey, ObjectArrayList<TrinityPatternVariant>> producerLists = new Object2ObjectLinkedOpenHashMap<>();
         for (TrinityPatternVariant variant : variants) {
-            graphOutputs(variant).keySet().forEach(key -> producerLists
-                    .computeIfAbsent(key, ignored -> new ObjectArrayList<>())
-                    .add(variant));
+            for (AEKey key : graphOutputs(variant).keySet()) {
+                if (!stockedInputs.contains(key)) {
+                    producerLists.computeIfAbsent(key, ignored -> new ObjectArrayList<>()).add(variant);
+                }
+            }
         }
         for (AEKey key : graph.keys()) {
             ObjectArrayList<TrinityPatternVariant> producers = producerLists.get(key);
@@ -281,9 +304,10 @@ public final class TrinityGraphTopologyAnalyzer {
                          Object2IntMap<AEKey> indexByKey,
                          ObjectList<IntList> adjacency) {
 
-        private static Graph create(TrinityCraftingGraphSnapshot snapshot,
-                                    ObjectList<TrinityPatternVariant> variants) {
-            ObjectLinkedOpenHashSet<AEKey> orderedKeys = new ObjectLinkedOpenHashSet<>(snapshot.keys());
+        private static Graph create(ObjectList<AEKey> keysFromSnapshot,
+                                    ObjectList<TrinityPatternVariant> variants,
+                                    ObjectSet<AEKey> stockedInputs) {
+            ObjectLinkedOpenHashSet<AEKey> orderedKeys = new ObjectLinkedOpenHashSet<>(keysFromSnapshot);
             for (TrinityPatternVariant variant : variants) {
                 if (variant == null) {
                     throw new IllegalArgumentException("A Trinity topology cannot contain a null variant");
@@ -301,10 +325,11 @@ public final class TrinityGraphTopologyAnalyzer {
                 edges.add(new IntLinkedOpenHashSet());
             }
             for (TrinityPatternVariant variant : variants) {
+                var outputs = graphOutputs(variant).keySet();
                 for (AEKey input : graphInputs(variant).keySet()) {
                     int inputIndex = indexByKey.getInt(input);
-                    for (AEKey output : graphOutputs(variant).keySet()) {
-                        edges.get(inputIndex).add(indexByKey.getInt(output));
+                    for (AEKey output : outputs) {
+                        if (!stockedInputs.contains(output)) edges.get(inputIndex).add(indexByKey.getInt(output));
                     }
                 }
             }
@@ -325,37 +350,7 @@ public final class TrinityGraphTopologyAnalyzer {
     }
 
     private static Object2ObjectMap<AEKey, BigInteger> graphOutputs(TrinityPatternVariant variant) {
-        return subtractRetained(variant.outputs(), retainedAmounts(variant));
-    }
-
-    private static Object2ObjectMap<AEKey, BigInteger> subtractRetained(
-                                                                        Object2ObjectMap<AEKey, BigInteger> amounts,
-                                                                        Object2ObjectMap<AEKey, BigInteger> retained) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> result = new Object2ObjectLinkedOpenHashMap<>(amounts);
-        retained.forEach((key, amount) -> {
-            BigInteger remaining = result.get(key);
-            if (remaining == null) {
-                return;
-            }
-            remaining = remaining.subtract(amount);
-            if (remaining.signum() > 0) {
-                result.put(key, remaining);
-            } else {
-                result.remove(key);
-            }
-        });
-        return result;
-    }
-
-    private static Object2ObjectMap<AEKey, BigInteger> retainedAmounts(TrinityPatternVariant variant) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> retained = new Object2ObjectLinkedOpenHashMap<>();
-        for (var binding : variant.bindings()) {
-            if (!binding.lifetimeBudget() && binding.reusableRule() != null && binding.remainingKey() != null &&
-                    binding.remainingKey().equals(binding.template().what())) {
-                retained.merge(binding.remainingKey(), binding.remainingAmount(), BigInteger::add);
-            }
-        }
-        return retained;
+        return variant.dependencyOutputs();
     }
 
     private static final class TarjanState {

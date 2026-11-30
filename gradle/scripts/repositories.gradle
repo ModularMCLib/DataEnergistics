@@ -26,14 +26,6 @@ repositories {
         forRepository { maven { url = "https://maven.bawnorton.com/releases" } }
         filter { includeGroup("com.github.bawnorton.mixinsquared") }
     }
-    exclusiveContent { // Mystical Agriculture and Cucumber
-        forRepository { maven { url = "https://maven.blakesmods.com" } }
-        filter {
-            includeGroup("com.blakebr0.cucumber")
-            includeGroup("com.blakebr0.mysticalagriculture")
-            includeGroup("com.blakebr0.extendedcrafting")
-        }
-    }
     maven { // JEI mirror, AE2
         name = "ModMaven"
         url = "https://modmaven.dev"

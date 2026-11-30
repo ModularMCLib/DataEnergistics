@@ -53,8 +53,6 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -185,17 +183,11 @@ public final class TrinityPlanSnapshotGameTest {
     }
 
     private static Snapshot readSnapshot(HolderLookup.Provider registries) {
-        String override = System.getenv("DE_TRINITY_PLAN_SNAPSHOT");
-        Path path = override == null ? null : Path.of(override);
-        if (path != null && !path.isAbsolute()) {
-            throw new IllegalArgumentException("DE_TRINITY_PLAN_SNAPSHOT requires an absolute path");
-        }
-        String source = path == null ? SNAPSHOT_RESOURCE : path.toString();
-        try (var reader = new InputStreamReader(path == null ? openResource(SNAPSHOT_RESOURCE) : Files.newInputStream(path), StandardCharsets.UTF_8)) {
-            Data_Energistics.LOGGER.info("Reading Trinity TDS snapshot from {}", source);
+        try (var reader = new InputStreamReader(openResource(SNAPSHOT_RESOURCE), StandardCharsets.UTF_8)) {
+            Data_Energistics.LOGGER.info("Reading Trinity TDS snapshot from {}", SNAPSHOT_RESOURCE);
             JsonObject document = JsonParser.parseReader(reader).getAsJsonObject();
             if (GsonHelper.getAsBigDecimal(document, "formatVersion").intValueExact() != 1) {
-                throw new IllegalArgumentException("Expected a version 1 plan snapshot at " + source);
+                throw new IllegalArgumentException("Expected a version 1 plan snapshot at " + SNAPSHOT_RESOURCE);
             }
 
             Object2ObjectMap<LegacyItem, AEItemKey> keys = new Object2ObjectOpenHashMap<>();
@@ -232,7 +224,7 @@ public final class TrinityPlanSnapshotGameTest {
             }
             return new Snapshot(request, new TrinityCraftingGraphSnapshot(1L, patterns), stock, readSeedOverrides(keys));
         } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read the Trinity plan snapshot at " + source, exception);
+            throw new UncheckedIOException("Could not read the Trinity plan snapshot at " + SNAPSHOT_RESOURCE, exception);
         }
     }
 

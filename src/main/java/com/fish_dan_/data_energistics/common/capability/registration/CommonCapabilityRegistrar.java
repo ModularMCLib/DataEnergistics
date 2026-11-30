@@ -16,6 +16,7 @@ import com.fish_dan_.data_energistics.common.item.powered.PoweredItemEnergyStora
 import com.fish_dan_.data_energistics.common.part.patternprovider.AdaptivePatternProviderPart;
 import com.fish_dan_.data_energistics.common.part.sanctum.DataSanctumInterfacePart;
 import com.fish_dan_.data_energistics.integration.magic.astral.AstralSorceryRegistration;
+import com.fish_dan_.data_energistics.integration.magic.thaumaturge.supply.ThaumaturgeSupplyCapabilities;
 
 import appeng.api.AECapabilities;
 import appeng.api.implementations.items.IAEItemPowerStorage;
@@ -374,6 +375,9 @@ public final class CommonCapabilityRegistrar {
                 DEBlocks.DATA_DISTRIBUTION_TOWER.get());
         if (MOD.ASTRAL_SORCERY.isLoaded()) {
             AstralSorceryRegistration.registerCapabilities(event);
+        }
+        if (MOD.THAUMATURGE.isLoaded()) {
+            ThaumaturgeSupplyCapabilities.register(event);
         }
     }
 

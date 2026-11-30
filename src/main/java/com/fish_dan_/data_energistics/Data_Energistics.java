@@ -168,7 +168,9 @@ public class Data_Energistics {
         ASTRAL_SORCERY("astralsorcery"),
         GOETY("goety"),
         FORBIDDEN_ARCANUS("forbidden_arcanus"),
-        NATURES_AURA("naturesaura");
+        NATURES_AURA("naturesaura"),
+        THAUMATURGE("thaumaturge"),
+        THAUMIC_ENERGISTICS_CE("thaumicenergistics_ce");
 
         /** True only when all IDs required by this integration were discovered; stable for this launch. */
         @Getter

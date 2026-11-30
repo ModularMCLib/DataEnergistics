@@ -409,6 +409,7 @@ public final class PatternProviderSyncHelper {
             }
             PatternContainer container = preparedUpload.container();
             PatternProviderUploadCommit.Result providerTransfer = PatternProviderUploadCommit.attempt(
+                    uploadContext.player(),
                     container,
                     remainder,
                     workstationPreparation.changes());

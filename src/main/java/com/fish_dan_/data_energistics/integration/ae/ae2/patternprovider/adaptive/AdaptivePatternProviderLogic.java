@@ -50,6 +50,7 @@ import com.fish_dan_.data_energistics.integration.ae.ae2.accessor.patternprovide
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.PatternProviderBatching;
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.RedstoneTuningMode;
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.reusable.AdaptiveReusableCraftingState;
+import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.packaged.PackagedAdaptiveRoute;
 
 import appeng.api.AECapabilities;
 import appeng.api.behaviors.GenericInternalInventory;
@@ -102,6 +103,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -1232,6 +1234,20 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
     private AdaptivePatternProviderRuntimeTarget runtimeTarget(AdaptivePatternProviderRegistration registration) {
         return this.dispatchTargets.computeIfAbsent(registration.registrationId(),
                 ignored -> new AdaptivePatternProviderRuntimeTarget(this, registration));
+    }
+
+    public void authorizePackagedRecipes(ServerPlayer player) {
+        var target = activeDispatchTarget();
+        if (target != null && target.dispatch() instanceof PackagedAdaptiveRoute && PackagedAdaptiveRoute.state(target).authorizePatterns(player, getPatternInv())) {
+            target.saveChanges();
+        }
+    }
+
+    public void authorizePackagedRecipe(ServerPlayer player, ItemStack pattern) {
+        var target = activeDispatchTarget();
+        if (target != null && target.dispatch() instanceof PackagedAdaptiveRoute && PackagedAdaptiveRoute.state(target).authorizePattern(player, pattern)) {
+            target.saveChanges();
+        }
     }
 
     /**

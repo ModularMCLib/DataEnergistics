@@ -43,6 +43,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -191,6 +192,14 @@ public final class DigitalPackagedPatternProviderLogic extends PatternProviderLo
 
     public PackagedDispatchState dispatchState() {
         return this.dispatch;
+    }
+
+    public void authorizeRecipes(ServerPlayer player) {
+        if (this.dispatch.authorizePatterns(player, getPatternInv())) this.owner.saveChanges();
+    }
+
+    public void authorizeRecipe(ServerPlayer player, ItemStack pattern) {
+        if (this.dispatch.authorizePattern(player, pattern)) this.owner.saveChanges();
     }
 
     @Override

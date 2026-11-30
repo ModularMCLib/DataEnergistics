@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.integration.magic.thaumaturge.supply;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.registry.connector.ConnectorMode;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceAdapter;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceTarget;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyResourceDefinition;
@@ -20,6 +21,7 @@ import com.leclowndu93150.thaumaturge.api.transaction.Transaction;
 import com.leclowndu93150.thaumaturge.content.aura.node.BlockEntityNode;
 import com.leclowndu93150.thaumaturge.content.device.BlockEntityVisGenerator;
 import com.leclowndu93150.thaumaturge.registry.TTBlocks;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
@@ -54,28 +56,27 @@ public final class ThaumaturgeDigitalSupplyAdapter implements DigitalSupplyInter
     @Override
     public void tick(DigitalSupplyInterfaceTarget target, DigitalSupplyTransferContext transfer) {
         var links = target.links();
+        var level = target.level();
         LongOpenHashSet nodes = new LongOpenHashSet();
-        LongOpenHashSet auraChunks = new LongOpenHashSet();
+        var auraChunks = new Long2ObjectOpenHashMap<ConnectorMode>();
+        auraChunks.put(ChunkPos.asLong(target.position()), target.connectorEndpoint().mode());
         for (var link : links.bindings()) {
             if (!links.isOnline(link)) continue;
             EssentiaLinkTransfer.tick(target, link, transfer);
 
-            var level = target.level();
             BlockPos pos = link.position();
             var entity = level.getBlockEntity(pos);
             if (entity instanceof BlockEntityNode node && link.mode().supportsPull() && node.isEnergized() && nodes.add(pos.asLong())) {
                 pullNode(node, transfer);
             }
-            if ((entity instanceof BlockEntityVisGenerator || level.getBlockState(pos).is(TTBlocks.ARCANE_WORKBENCH.get()))
-                    && auraChunks.add(ChunkPos.asLong(pos))) {
-                transferAura(level, pos, link.mode().supportsInput(), link.mode().supportsPull(), transfer);
+            if (entity instanceof BlockEntityVisGenerator || level.getBlockState(pos).is(TTBlocks.ARCANE_WORKBENCH.get())) {
+                auraChunks.merge(ChunkPos.asLong(pos), link.mode(), (first, second) -> first == second ? first : ConnectorMode.BOTH);
             }
         }
-        if (auraChunks.add(ChunkPos.asLong(target.position()))) {
-            var mode = target.connectorEndpoint().mode();
-            if (mode.supportsPull()) {
-                transferAura(target.level(), target.position(), mode.supportsInput(), true, transfer);
-            }
+        for (var entry : auraChunks.long2ObjectEntrySet()) {
+            var pos = new ChunkPos(entry.getLongKey()).getMiddleBlockPosition(target.position().getY());
+            var mode = entry.getValue();
+            transferAura(level, pos, mode.supportsInput(), mode.supportsPull(), transfer);
         }
     }
 

@@ -45,5 +45,8 @@ public final class AeKeyRenderers {
         if (MOD.ASTRAL_SORCERY.isLoaded()) {
             AstralSorceryKeyRenderers.register();
         }
+        if (MOD.THAUMATURGE.isLoaded()) {
+            ThaumaturgeKeyRenderers.register();
+        }
     }
 }

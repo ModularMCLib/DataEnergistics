@@ -36,13 +36,13 @@ final class EssentiaLinkTransfer {
                 send(transfer, conduit, side, requested);
             } else {
                 // An unfiltered connection can accept any aspect that its native port reports room for.
-                for (var candidate : level.registryAccess().registryOrThrow(IAspect.REGISTRY_KEY).holders().toList()) {
+                var aspects = level.registryAccess().registryOrThrow(IAspect.REGISTRY_KEY).holders().iterator();
+                while (aspects.hasNext()) {
+                    var candidate = aspects.next();
                     if (send(transfer, conduit, side, candidate)) break;
                 }
             }
-        } else if (link.mode().supportsPull() && conduit.releasesOn(side)
-                && TRANSFER_SUCTION >= conduit.pullThreshold() && TRANSFER_SUCTION > pull.strength()
-                && (link.mode() == ConnectorMode.PULL || !conduit.receivesOn(side) || conduit.pullThreshold() == 0)) {
+        } else if (link.mode().supportsPull() && conduit.releasesOn(side) && TRANSFER_SUCTION >= conduit.pullThreshold() && TRANSFER_SUCTION > pull.strength() && (link.mode() == ConnectorMode.PULL || !conduit.receivesOn(side) || conduit.pullThreshold() == 0)) {
             var held = conduit.heldAspect(side);
             if (held == null || conduit.heldAmount(side) <= 0) return;
             var key = ThaumaturgeEssentiaKeys.of(held);
@@ -57,10 +57,11 @@ final class EssentiaLinkTransfer {
                     }
                 }
             } else {
-                var result = transfer.targetToNetwork(key, 1, DigitalSupplyTransferContext.NativeTransfer.reversible(
-                        (amount, simulate) -> conduit.extract(held, (int) amount, side, simulate),
-                        amount -> conduit.insert(held, (int) amount, side, false)));
-                requireRecovered(link, result);
+                // An output-only conduit can refuse insertion, so undo a failed extraction on the ME side.
+                if (conduit.extract(held, 1, side, true) != 1 || transfer.commitNetworkInsert(key, 1) != 1) return;
+                if (conduit.extract(held, 1, side, false) == 0 && transfer.commitNetworkExtract(key, 1) != 1) {
+                    throw new IllegalStateException("Could not reverse essentia insertion from " + link.position() + " on " + side);
+                }
             }
         }
     }
@@ -72,9 +73,5 @@ final class EssentiaLinkTransfer {
         var result = transfer.networkToTarget(key, 1, (amount, simulate) -> conduit.insert(aspect, (int) amount, side, simulate));
         if (!result.completed()) throw new IllegalStateException("Could not return unaccepted essentia " + key.getId() + " to the ME network");
         return result.transferred() > 0;
-    }
-
-    private static void requireRecovered(ConnectorLink link, DigitalSupplyTransferContext.TransferResult result) {
-        if (!result.completed()) throw new IllegalStateException("Could not restore essentia at " + link.position() + " on " + link.side());
     }
 }

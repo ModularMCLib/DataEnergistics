@@ -17,9 +17,6 @@ brandonscore = "1.21.1-3.2.1.309"
 codechickenlib = "1.21.1-4.6.1.529"
 draconic-evolution = "1.21.1-3.1.4.633"
 modern-industrialization = "2.5.13"
-mystical-agriculture = "1.21.1-8.0.29"
-cucumber = "1.21.1-8.0.16"
-extendedcrafting = "1.21.1-7.0.9"
 botania = "457-SNAPSHOT"
 astral-sorcery = "2.0.3.63"
 ars-nouveau = "5.13.5.1448"
@@ -79,6 +76,9 @@ bhc = "1.21.1-1.4.2"
 moonlight-lib = "1.21.1-3.8.3"
 
 ## cursemaven ##
+cucumber = "8035802" # 1.21.1-8.0.16
+mystical-agriculture = "9291239" # 1.21.1-8.0.29
+extendedcrafting = "8796905" # 1.21.1-7.0.9
 projecte = "6611984"
 projectexpansion = "7641689"
 appliede = "6500056"
@@ -145,8 +145,6 @@ pneumaticcraft      = { module = "me.desht.pneumaticcraft:pneumaticcraft-repress
 brandonscore        = { module = "com.brandon3055.brandonscore:BrandonsCore", version.ref = "brandonscore" }
 draconic-evolution  = { module = "com.brandon3055.draconicevolution:Draconic-Evolution", version.ref = "draconic-evolution" }
 modern-industrialization = { module = "aztech:Modern-Industrialization", version.ref = "modern-industrialization" }
-mystical-agriculture = { module = "com.blakebr0.mysticalagriculture:MysticalAgriculture", version.ref = "mystical-agriculture" }
-cucumber            = { module = "com.blakebr0.cucumber:Cucumber", version.ref = "cucumber" }
 grandpower          = { module = "dev.technici4n:GrandPower", version.ref = "grandpower" }
 create              = { module = "com.simibubi.create:create-1.21.1", version.ref = "create" }
 if                  = { module = "com.buuz135:industrialforegoing", version.ref = "if" }
@@ -154,11 +152,10 @@ targetdummy         = { module = "net.mehvahdjukaar:dummmmmmy-neoforge", version
 oritech             = { module = "rearth.oritech:oritech-neoforge-1.21.1", version.ref = "oritech" }
 athena              = { module = "earth.terrarium.athena:athena-neoforge-1.21.1", version.ref = "athena" }
 
-# Magic and extended crafting: official Maven publications.
+# Magic integrations: official Maven publications.
 botania             = { module = "vazkii.botania:botania-neoforge-1.21.1", version.ref = "botania" }
 astral-sorcery      = { module = "hellfirepvp.astralsorcery:AstralSorcery", version.ref = "astral-sorcery" }
 ars-nouveau         = { module = "com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1", version.ref = "ars-nouveau" }
-extendedcrafting    = { module = "com.blakebr0.extendedcrafting:ExtendedCrafting", version.ref = "extendedcrafting" }
 occultism           = { module = "com.klikli_dev:occultism-1.21.1-neoforge", version.ref = "occultism" }
 modonomicon         = { module = "com.klikli_dev:modonomicon-1.21.1-neoforge", version.ref = "modonomicon" }
 lodestone           = { module = "team.lodestar.lodestone:lodestone", version.ref = "lodestone" }
@@ -189,6 +186,9 @@ modernfix           = { module = "maven.modrinth:modernfix", version.ref = "mode
 bhc                 = { module = "maven.modrinth:baubley-heart-canisters", version.ref = "bhc" }
 moonlight-lib       = { module = "maven.modrinth:moonlight", version.ref = "moonlight-lib" }
 
+cucumber            = { module = "curse.maven:cucumber-272335", version.ref = "cucumber" }
+mystical-agriculture = { module = "curse.maven:mystical-agriculture-246640", version.ref = "mystical-agriculture" }
+extendedcrafting    = { module = "curse.maven:extended-crafting-268387", version.ref = "extendedcrafting" }
 appliede            = { module = "curse.maven:appliede-1009940", version.ref = "appliede"}
 ae2ji               = { module = "curse.maven:ae2-jei-integration-1074338", version.ref = "ae2ji" }
 ae2ct               = { module = "curse.maven:ae2-crafting-tree-1086241", version.ref = "ae2ct" }

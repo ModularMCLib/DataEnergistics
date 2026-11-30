@@ -10,6 +10,8 @@ import com.fish_dan_.data_energistics.integration.magic.thaumaturge.key.Essentia
 import com.fish_dan_.data_energistics.integration.magic.thaumaturge.key.ThaumaturgeVisKey;
 import com.fish_dan_.data_energistics.integration.magic.thaumaturge.packaged.ArcaneWorkbenchAdapter;
 import com.fish_dan_.data_energistics.integration.magic.thaumaturge.packaged.CrucibleAdapter;
+import com.fish_dan_.data_energistics.integration.magic.thaumaturge.packaged.InfusionMatrixAdapter;
+import com.fish_dan_.data_energistics.integration.magic.thaumaturge.packaged.ThaumatoriumAdapter;
 import com.fish_dan_.data_energistics.integration.magic.thaumaturge.supply.ThaumaturgeDigitalSupplyAdapter;
 
 @DataEnergisticsEntrypoint(requiredMods = "thaumaturge")
@@ -25,5 +27,7 @@ public final class ThaumaturgePlugin implements DataEnergisticsPlugin {
         registry.digitalSupplyInterfaces().register(new DigitalSupplyInterfaceRegistration(supply.id(), supply.resources(), supply));
         registry.packagedCrafting().register(new ArcaneWorkbenchAdapter());
         registry.packagedCrafting().register(new CrucibleAdapter());
+        registry.packagedCrafting().register(new ThaumatoriumAdapter());
+        registry.packagedCrafting().register(new InfusionMatrixAdapter());
     }
 }

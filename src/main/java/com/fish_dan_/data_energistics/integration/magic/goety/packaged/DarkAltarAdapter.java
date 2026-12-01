@@ -3,6 +3,8 @@ package com.fish_dan_.data_energistics.integration.magic.goety.packaged;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineAdapter;
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineOperation;
+import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedRecipeAuthorization;
+import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedDispatchState;
 import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedEntityCapture;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedIngredientAssignment;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedOutputMatching;
@@ -35,11 +37,14 @@ import com.Polarice3.Goety.common.blocks.entities.CursedCageBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.PedestalBlockEntity;
 import com.Polarice3.Goety.common.crafting.RitualRecipe;
+import com.Polarice3.Goety.common.research.Research;
+import com.Polarice3.Goety.common.research.ResearchList;
 import com.Polarice3.Goety.common.ritual.CraftItemRitual;
 import com.Polarice3.Goety.common.ritual.EnchantItemRitual;
 import com.Polarice3.Goety.common.ritual.LocateRitual;
 import com.Polarice3.Goety.common.ritual.RitualRequirements;
 import com.Polarice3.Goety.config.MainConfig;
+import com.Polarice3.Goety.utils.SEHelper;
 import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -54,7 +59,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** Starts a native Goety Dark Altar ritual and lets Goety charge its soul cage and timing. */
-public final class DarkAltarAdapter implements PackagedMachineAdapter {
+public final class DarkAltarAdapter implements PackagedMachineAdapter, PackagedRecipeAuthorization {
 
     public static final String COMPLETED_OPERATION = "data_energistics_goety_completed_operation";
     private static final ResourceLocation TYPE = Data_Energistics.id("goety:ritual");
@@ -72,6 +77,38 @@ public final class DarkAltarAdapter implements PackagedMachineAdapter {
     @Override
     public boolean recognizes(ServerLevel level, BlockPos position) {
         return level.isLoaded(position) && level.getBlockEntity(position) instanceof DarkAltarBlockEntity;
+    }
+
+    @Override
+    public @Nullable CompoundTag authorize(ServerPlayer player, ResourceLocation recipeId) {
+        var holder = player.serverLevel().getRecipeManager().byKey(recipeId).orElse(null);
+        if (holder == null || !(holder.value() instanceof RitualRecipe ritual)) return null;
+        var research = requiredResearch(ritual);
+        if (research == null || !SEHelper.hasResearch(player, research)) return null;
+        var proof = new CompoundTag();
+        proof.putUUID("player", player.getUUID());
+        proof.putString("goety_research", research.getId());
+        return proof;
+    }
+
+    @Override
+    public boolean authorized(ServerLevel level, ResourceLocation recipeId, @Nullable CompoundTag proof) {
+        var holder = level.getRecipeManager().byKey(recipeId).orElse(null);
+        return holder != null && holder.value() instanceof RitualRecipe ritual && authorized(ritual, proof);
+    }
+
+    private static boolean authorized(RitualRecipe recipe, @Nullable CompoundTag proof) {
+        var research = requiredResearch(recipe);
+        return research == null || proof != null && proof.hasUUID("player") && research.getId().equals(proof.getString("goety_research"));
+    }
+
+    private static @Nullable Research requiredResearch(RitualRecipe recipe) {
+        String id = recipe.getResearch();
+        if (id == null) return null;
+        if (id.contains(ResearchList.FORBIDDEN.getId())) {
+            return MainConfig.LichScrollRequirement.get() ? ResearchList.FORBIDDEN : null;
+        }
+        return ResearchList.getResearch(id);
     }
 
     @Override
@@ -143,6 +180,7 @@ public final class DarkAltarAdapter implements PackagedMachineAdapter {
         CompoundTag progress = operation.progress();
         if (!progress.getBoolean("started")) {
             RitualRecipe recipe = recipe(operation);
+            if (!authorized(recipe, progress.getCompound(PackagedDispatchState.RECIPE_AUTHORIZATION))) return false;
             if (altar.getCurrentRitualRecipe() != null || !altar.itemStackHandler.getStackInSlot(0).isEmpty()) return false;
             ItemStack activation = read(operation, "activation");
             ServerPlayer player = ritualPlayer(operation);

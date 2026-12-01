@@ -137,8 +137,6 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
 
     private static final ResourceLocation APPFLUX_INDUCTION_CARD = Data_Energistics.id("appflux:induction_card");
     private static final int EXPANDED_RETURN_SLOTS = 18;
-    private static final int CONNECTOR_PULL_KEYS_PER_TICK = 32;
-    private static final long CONNECTOR_PULL_AMOUNT_PER_KEY = Long.MAX_VALUE;
     private static final String NBT_PATTERN_SLOT_OVERFLOW = "adaptive_pattern_slot_overflow";
     private static final String NBT_RECONCILED_PATTERN_SLOT_COUNT = "adaptive_reconciled_pattern_slot_count";
     private static final String NBT_CONNECTOR_MODE = "connector_mode";
@@ -1286,7 +1284,7 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
         return false;
     }
 
-    /** Pulls a bounded batch from linked generic inventories into the provider return inventory. */
+    /** Visits each pull link once and returns as much of each output as the return inventory accepts. */
     private boolean tickConnectorPull() {
         if (!hasPullConnectorTargets()) {
             return false;
@@ -1294,89 +1292,55 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
         if (!(this.host.getBlockEntity().getLevel() instanceof ServerLevel currentLevel)) {
             return false;
         }
-        int scanned = 0;
-        boolean changed = false;
+        boolean roundRobin = this.connectorPolicy == ConnectorPolicy.ROUND_ROBIN;
         int targetCount = this.connectorTargets.size();
-        int start = this.connectorPolicy == ConnectorPolicy.ROUND_ROBIN ? Math.floorMod(this.connectorPullCursor, targetCount) : 0;
-        for (int offset = 0; offset < targetCount; offset++) {
-            ConnectorTarget binding = this.connectorTargets.get((start + offset) % targetCount);
-            if (!binding.mode().supportsPull()) {
-                continue;
-            }
-            BlockPos position = binding.position();
-            if (!currentLevel.isLoaded(position)) {
-                continue;
-            }
-            MEStorage storage = currentLevel.getCapability(
-                    AECapabilities.ME_STORAGE,
-                    position,
-                    currentLevel.getBlockState(position),
-                    currentLevel.getBlockEntity(position),
-                    binding.side());
-            if (storage != null) {
-                PullResult result = pullStorage(storage, scanned);
-                scanned = result.keysScanned();
-                if (result.changed()) {
+        int start = roundRobin ? Math.floorMod(this.connectorPullCursor, targetCount) : 0;
+        boolean changed = false;
+        this.returnInv.beginBatch();
+        try {
+            for (int offset = 0; offset < targetCount; offset++) {
+                int index = (start + offset) % targetCount;
+                ConnectorTarget binding = this.connectorTargets.get(index);
+                if (!binding.mode().supportsPull() || !currentLevel.isLoaded(binding.position())) {
+                    continue;
+                }
+                if (pullConnectorTarget(currentLevel, binding)) {
+                    if (!changed && roundRobin) {
+                        this.connectorPullCursor = (index + 1) % targetCount;
+                    }
                     changed = true;
-                    advanceConnectorPullCursor(offset + 1);
-                    break;
-                }
-                if (scanned >= CONNECTOR_PULL_KEYS_PER_TICK) {
-                    break;
                 }
             }
-            GenericInternalInventory source = currentLevel.getCapability(
-                    AECapabilities.GENERIC_INTERNAL_INV,
-                    position,
-                    currentLevel.getBlockState(position),
-                    currentLevel.getBlockEntity(position),
-                    binding.side());
-            if (source != null && source.canExtract()) {
-                changed = pullGenericInventory(source);
-                if (changed) {
-                    advanceConnectorPullCursor(offset + 1);
-                    break;
-                }
-                continue;
-            }
-            IItemHandler itemHandler = currentLevel.getCapability(
-                    Capabilities.ItemHandler.BLOCK,
-                    position, currentLevel.getBlockState(position), currentLevel.getBlockEntity(position), binding.side());
-            if (itemHandler != null) {
-                changed = pullItemHandler(itemHandler);
-                if (changed) {
-                    advanceConnectorPullCursor(offset + 1);
-                    break;
-                }
-                continue;
-            }
-            IFluidHandler fluidHandler = currentLevel.getCapability(
-                    Capabilities.FluidHandler.BLOCK,
-                    position, currentLevel.getBlockState(position), currentLevel.getBlockEntity(position), binding.side());
-            if (fluidHandler != null) {
-                changed = pullFluidHandler(fluidHandler);
-                if (changed) {
-                    advanceConnectorPullCursor(offset + 1);
-                    break;
-                }
-            }
-        }
-        if (changed) {
-            this.host.saveChanges();
+        } finally {
+            this.returnInv.endBatch();
         }
         return changed;
     }
 
-    private void advanceConnectorPullCursor(int amount) {
-        if (this.connectorPolicy == ConnectorPolicy.ROUND_ROBIN && !this.connectorTargets.isEmpty()) {
-            this.connectorPullCursor = Math.floorMod(this.connectorPullCursor + Math.max(1, amount), this.connectorTargets.size());
+    private boolean pullConnectorTarget(ServerLevel level, ConnectorTarget binding) {
+        BlockPos position = binding.position();
+        var state = level.getBlockState(position);
+        var blockEntity = level.getBlockEntity(position);
+        var side = binding.side();
+        MEStorage storage = level.getCapability(AECapabilities.ME_STORAGE, position, state, blockEntity, side);
+        if (storage != null && pullStorage(storage)) {
+            return true;
         }
+        GenericInternalInventory generic = level.getCapability(AECapabilities.GENERIC_INTERNAL_INV, position, state, blockEntity, side);
+        if (generic != null && generic.canExtract()) {
+            return pullGenericInventory(generic);
+        }
+        IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, position, state, blockEntity, side);
+        IFluidHandler fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, position, state, blockEntity, side);
+        boolean changed = items != null && pullItemHandler(items);
+        return (fluids != null && pullFluidHandler(fluids)) || changed;
     }
 
     private boolean pullGenericInventory(GenericInternalInventory source) {
         int size = source.size();
         if (size == 0) return false;
         int start = Math.floorMod(this.connectorPullSlotCursor, size);
+        boolean changed = false;
         for (int offset = 0; offset < size; offset++) {
             int slot = (start + offset) % size;
             AEKey key = source.getKey(slot);
@@ -1390,23 +1354,23 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
             if (inserted < extracted) source.insert(slot, key, extracted - inserted, Actionable.MODULATE);
             if (inserted > 0L) {
                 this.connectorPullSlotCursor = (slot + 1) % size;
-                return true;
+                changed = true;
             }
         }
-        return false;
+        return changed;
     }
 
     private boolean pullItemHandler(IItemHandler source) {
         int size = source.getSlots();
         if (size == 0) return false;
         int start = Math.floorMod(this.connectorPullSlotCursor, size);
+        boolean changed = false;
         for (int offset = 0; offset < size; offset++) {
             int slot = (start + offset) % size;
             ItemStack available = source.getStackInSlot(slot);
             AEItemKey key = AEItemKey.of(available);
             if (key == null || available.isEmpty()) continue;
-            long requested = Math.min(available.getCount(), CONNECTOR_PULL_AMOUNT_PER_KEY);
-            long accepted = this.returnInv.insert(key, requested, Actionable.SIMULATE, this.actionSource);
+            long accepted = this.returnInv.insert(key, available.getCount(), Actionable.SIMULATE, this.actionSource);
             if (accepted <= 0L) continue;
             ItemStack extracted = source.extractItem(slot, (int) accepted, false);
             if (extracted.isEmpty()) continue;
@@ -1414,23 +1378,23 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
             if (inserted < extracted.getCount()) source.insertItem(slot, extracted.copyWithCount((int) (extracted.getCount() - inserted)), false);
             if (inserted > 0L) {
                 this.connectorPullSlotCursor = (slot + 1) % size;
-                return true;
+                changed = true;
             }
         }
-        return false;
+        return changed;
     }
 
     private boolean pullFluidHandler(IFluidHandler source) {
         int size = source.getTanks();
         if (size == 0) return false;
         int start = Math.floorMod(this.connectorPullSlotCursor, size);
+        boolean changed = false;
         for (int offset = 0; offset < size; offset++) {
             int tank = (start + offset) % size;
             FluidStack available = source.getFluidInTank(tank);
             AEFluidKey key = AEFluidKey.of(available);
             if (key == null || available.isEmpty()) continue;
-            int requested = (int) Math.min(available.getAmount(), CONNECTOR_PULL_AMOUNT_PER_KEY);
-            long accepted = this.returnInv.insert(key, requested, Actionable.SIMULATE, this.actionSource);
+            long accepted = this.returnInv.insert(key, available.getAmount(), Actionable.SIMULATE, this.actionSource);
             if (accepted <= 0L) continue;
             FluidStack extracted = source.drain(available.copyWithAmount((int) accepted), IFluidHandler.FluidAction.EXECUTE);
             if (extracted.isEmpty()) continue;
@@ -1438,35 +1402,29 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
             if (inserted < extracted.getAmount()) source.fill(extracted.copyWithAmount((int) (extracted.getAmount() - inserted)), IFluidHandler.FluidAction.EXECUTE);
             if (inserted > 0L) {
                 this.connectorPullSlotCursor = (tank + 1) % size;
-                return true;
+                changed = true;
             }
         }
-        return false;
+        return changed;
     }
 
-    private PullResult pullStorage(MEStorage storage, int keysScanned) {
+    private boolean pullStorage(MEStorage storage) {
         var availableStacks = storage.getAvailableStacks();
         int availableKeyCount = availableStacks.size();
         if (availableKeyCount == 0) {
-            return new PullResult(false, keysScanned);
-        }
-        int remainingBudget = CONNECTOR_PULL_KEYS_PER_TICK - keysScanned;
-        if (remainingBudget <= 0) {
-            return new PullResult(false, keysScanned);
+            return false;
         }
         int start = Math.floorMod(this.connectorPullSlotCursor, availableKeyCount);
         var iterator = availableStacks.iterator();
         for (int skipped = 0; skipped < start; skipped++) {
             iterator.next();
         }
-        int inspected = 0;
-        while (inspected < Math.min(remainingBudget, availableKeyCount)) {
+        boolean changed = false;
+        for (int offset = 0; offset < availableKeyCount; offset++) {
             if (!iterator.hasNext()) {
                 iterator = availableStacks.iterator();
             }
             var stack = iterator.next();
-            inspected++;
-            this.connectorPullSlotCursor = (start + inspected) % availableKeyCount;
             AEKey key = stack.getKey();
             long requested = stack.getLongValue();
             if (requested <= 0) {
@@ -1484,12 +1442,13 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
             if (inserted < extracted) {
                 storage.insert(key, extracted - inserted, Actionable.MODULATE, this.actionSource);
             }
-            return new PullResult(inserted > 0, keysScanned + inspected);
+            if (inserted > 0) {
+                this.connectorPullSlotCursor = (start + offset + 1) % availableKeyCount;
+                changed = true;
+            }
         }
-        return new PullResult(false, keysScanned + inspected);
+        return changed;
     }
-
-    private record PullResult(boolean changed, int keysScanned) {}
 
     private boolean activeDispatchSupportsReusable() {
         AdaptivePatternProviderRegistration registration = resolvedRegistration();

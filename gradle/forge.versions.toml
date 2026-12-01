@@ -74,6 +74,7 @@ jade = "15.10.6+neoforge"
 modernfix = "ZDZENbHH" # 5.27.27+mc1.21.1
 bhc = "1.21.1-1.4.2"
 moonlight-lib = "1.21.1-3.8.3"
+revelationary = "1.5.2+1.21.1"
 
 ## cursemaven ##
 cucumber = "8035802" # 1.21.1-8.0.16
@@ -106,6 +107,8 @@ goety = "9668015"
 thaumaturge = "9815157" # 1.1.1 for Minecraft 1.21.1 NeoForge
 thaumic-energistics-ce = "9881810" # 2.7.6.3 for Minecraft 1.21.1 NeoForge
 lithostitched = "9170709" # 1.8.1 for Minecraft 1.21.1 NeoForge
+spectrum = "9914283"
+theurgy = "9647611"
 valhelsia-core = "9616554"
 jech = "9163765"
 
@@ -185,6 +188,7 @@ jade                = { module = "maven.modrinth:jade", version.ref = "jade" }
 modernfix           = { module = "maven.modrinth:modernfix", version.ref = "modernfix" }
 bhc                 = { module = "maven.modrinth:baubley-heart-canisters", version.ref = "bhc" }
 moonlight-lib       = { module = "maven.modrinth:moonlight", version.ref = "moonlight-lib" }
+revelationary       = { module = "maven.modrinth:revelationary", version.ref = "revelationary" }
 
 cucumber            = { module = "curse.maven:cucumber-272335", version.ref = "cucumber" }
 mystical-agriculture = { module = "curse.maven:mystical-agriculture-246640", version.ref = "mystical-agriculture" }
@@ -215,6 +219,8 @@ goety               = { module = "curse.maven:goety-586095", version.ref = "goet
 thaumaturge         = { module = "curse.maven:thaumaturge-1628024", version.ref = "thaumaturge" }
 thaumic-energistics-ce = { module = "curse.maven:thaumic-energistics-ce-1731454", version.ref = "thaumic-energistics-ce" }
 lithostitched       = { module = "curse.maven:lithostitched-936015", version.ref = "lithostitched" }
+spectrum            = { module = "curse.maven:spectrum-556967", version.ref = "spectrum" }
+theurgy             = { module = "curse.maven:theurgy-430636", version.ref = "theurgy" }
 valhelsia-core      = { module = "curse.maven:valhelsia-core-416935", version.ref = "valhelsia-core" }
 
 ctm                 = { module = "team.chisel.ctm:CTM", version.ref = "ctm" }

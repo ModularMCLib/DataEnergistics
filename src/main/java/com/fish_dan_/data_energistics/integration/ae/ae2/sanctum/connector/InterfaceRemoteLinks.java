@@ -121,8 +121,10 @@ public final class InterfaceRemoteLinks implements ConnectorEndpoint {
     }
 
     void advanceRoute(int slot, int next) {
-        routeCursors[slot] = next;
-        host.saveChanges();
+        if (routeCursors[slot] != next) {
+            routeCursors[slot] = next;
+            host.saveChanges();
+        }
     }
 
     boolean isActive() {
@@ -134,13 +136,17 @@ public final class InterfaceRemoteLinks implements ConnectorEndpoint {
     }
 
     void advanceLink(int nextLink) {
-        linkCursor = nextLink;
-        host.saveChanges();
+        if (linkCursor != nextLink) {
+            linkCursor = nextLink;
+            host.saveChanges();
+        }
     }
 
     void advanceSource(int linkIndex, int nextSource) {
-        sourceCursors[linkIndex] = nextSource;
-        host.saveChanges();
+        if (sourceCursors[linkIndex] != nextSource) {
+            sourceCursors[linkIndex] = nextSource;
+            host.saveChanges();
+        }
     }
 
     boolean flushReturn() {

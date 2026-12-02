@@ -2,10 +2,10 @@ package com.fish_dan_.data_energistics.common.blockentity.patternprovider;
 
 import com.fish_dan_.data_energistics.api.registry.provider.runtime.PatternProviderMatchingMetadata;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedProviderMatchingMetadataResolver;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 import com.fish_dan_.data_energistics.common.data.DEBlockEntities;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
 import com.fish_dan_.data_energistics.common.data.DEMenus;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.packaged.DigitalPackagedPatternProviderLogic;
 
 import appeng.api.stacks.AEItemKey;
@@ -58,7 +58,7 @@ public final class DigitalPackagedPatternProviderBlockEntity extends PatternProv
         }
         return PackagedProviderMatchingMetadataResolver.resolve(
                 level,
-                DataEnergisticsEntrypointLoader.snapshot().packagedCrafting(),
+                PackagedRecipeCatalog.registered(),
                 getBlockPos(),
                 sides,
                 recipeCategoryId);

@@ -5,7 +5,7 @@ package com.fish_dan_.data_energistics.api.entrypoint.jei;
  *
  * <p>
  * Implementations must be public, expose a public no-argument constructor, and be annotated with
- * {@link DataEnergisticsJeiEntrypoint}. Their registrations are isolated until the complete callback succeeds.
+ * {@link DataEnergisticsJeiEntrypoint}. JEI owns the lifetime of the resulting handlers.
  * </p>
  */
 @FunctionalInterface
@@ -15,11 +15,11 @@ public interface DataEnergisticsJeiPlugin {
      * Declares JEI integrations owned by this plugin.
      *
      * <p>
-     * JEI may repeat this phase after recipes reload or the client reconnects. A fresh plugin instance and
-     * registry are supplied for each cycle; the registry is valid only for this callback.
+     * JEI may repeat this phase after recipes reload or the client reconnects. Use the supplied registry
+     * within the current callback.
      * </p>
      *
-     * @param registry plugin-scoped JEI registration surface
+     * @param registry current JEI transfer registration surface
      */
     void register(DataEnergisticsJeiRegistry registry);
 }

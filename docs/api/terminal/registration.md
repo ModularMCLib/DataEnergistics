@@ -24,7 +24,7 @@ public void register(DataEnergisticsRegistry registry) {
 
 参数含义：
 
-- `name`：稳定且非空白的持久化名称；同一运行时快照中必须唯一；
+- `name` 为稳定、非空白的持久化名称。每种终端使用独立名称。
 - `matcher`：判断候选 `ItemStack` 是否由该声明识别；
 - `iconSupplier`：每次创建非空 menu icon；
 - `menuTypeSupplier`：返回已注册的 `MenuType<?>`。

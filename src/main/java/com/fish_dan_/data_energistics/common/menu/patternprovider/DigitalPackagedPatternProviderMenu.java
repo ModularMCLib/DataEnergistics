@@ -9,7 +9,9 @@ import appeng.menu.guisync.GuiSync;
 import appeng.menu.implementations.PatternProviderMenu;
 import appeng.menu.slot.AppEngSlot;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
 /** The standalone provider exposes AE2's pattern, return, blocking and lock settings only. */
 public final class DigitalPackagedPatternProviderMenu extends PatternProviderMenu {
@@ -25,6 +27,17 @@ public final class DigitalPackagedPatternProviderMenu extends PatternProviderMen
         int visibleReturnSlots = getSlots(SlotSemantics.STORAGE).size();
         for (int slot = visibleReturnSlots; slot < returnInventory.size(); slot++) {
             addSlot(new AppEngSlot(returnInventory, slot), SlotSemantics.STORAGE);
+        }
+        if (inventory.player instanceof ServerPlayer player) {
+            this.packagedLogic.authorizeRecipes(player);
+        }
+    }
+
+    @Override
+    public void onSlotChange(Slot slot) {
+        super.onSlotChange(slot);
+        if (getSlotSemantic(slot) == SlotSemantics.ENCODED_PATTERN && getPlayerInventory().player instanceof ServerPlayer player) {
+            this.packagedLogic.authorizeRecipe(player, slot.getItem());
         }
     }
 

@@ -95,7 +95,9 @@ public final class RunicWorkbenchAdapter implements PackagedMachineAdapter {
         required.add(AEItemKey.of(secondary), secondary.getCount());
         for (var entry : required) if (operation.available(entry.getKey()).compareTo(BigInteger.valueOf(entry.getLongValue())) < 0)
             throw new IllegalStateException("Missing owned Malum runeworking input");
-        boolean accepted = workbench.tryCraft(operation.level(), primary.copy(), secondary.copy(), true);
+        // Malum retains these stacks for its particle payload and delayed recipe lookup.
+        // The packaged operation accounts for the actual consumption below.
+        boolean accepted = workbench.tryCraft(operation.level(), primary.copy(), secondary.copy(), false);
         if (!accepted) return false;
         operation.delivered(AEItemKey.of(primary), primary.getCount());
         operation.delivered(AEItemKey.of(secondary), secondary.getCount());

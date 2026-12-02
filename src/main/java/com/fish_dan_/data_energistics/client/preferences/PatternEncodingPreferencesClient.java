@@ -92,6 +92,21 @@ public final class PatternEncodingPreferencesClient {
         session.deferSnapshotUntil(EncodingMode.PROCESSING);
     }
 
+    public static void toggleRecipeInfo(PatternEncodingTermMenu menu, ResourceLocation recipeType, ResourceLocation recipeId) {
+        var interfaces = Interfaces.require(menu);
+        if (interfaces.previewMenu().data_energistics$getEncodingMode() != EncodingMode.PROCESSING) return;
+        var session = interfaces.preferenceMenu().data_energistics$getPreferenceSession();
+        session.rememberEncodedPattern(interfaces.previewMenu());
+        var context = PatternEncodingRankingContext.of(recipeType);
+        if (context.equals(session.rankingContext()) && recipeId.equals(session.recipeId())) {
+            session.setRecipeContext(null, null);
+        } else {
+            session.setRecipeContext(context, recipeId);
+        }
+        interfaces.sourceAware().data_energistics$setPendingPatternSource(null);
+        sendSnapshot(menu);
+    }
+
     /**
      * Publishes one transfer snapshot after the target menu mode has been synchronized for at least one client tick.
      */

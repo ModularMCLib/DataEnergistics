@@ -17,9 +17,9 @@ import java.util.function.Supplier;
 public interface UniversalTerminalRegistry {
 
     /**
-     * Registers one complete terminal declaration in the current plugin staging transaction.
+     * Registers one complete terminal declaration during the common plugin callback.
      *
-     * @param registration registration to stage
+     * @param registration declaration containing the persistent name and runtime behavior
      */
     void register(UniversalTerminalRegistration registration);
 

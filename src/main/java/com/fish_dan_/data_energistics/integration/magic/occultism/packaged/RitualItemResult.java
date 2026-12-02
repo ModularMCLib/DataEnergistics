@@ -60,7 +60,9 @@ final class RitualItemResult {
                 ItemNBTUtil.setBoundSpiritName(result, ItemNBTUtil.getBoundSpiritName(activation));
         }
         if (ritual instanceof CraftWithSpiritNameRitual || ritual instanceof CraftMinerSpiritRitual) {
-            ItemNBTUtil.setBoundSpiritName(result, ItemNBTUtil.getBoundSpiritName(activation));
+            var spiritName = activation.get(OccultismDataComponents.SPIRIT_NAME);
+            if (spiritName == null) return ItemStack.EMPTY;
+            ItemNBTUtil.setBoundSpiritName(result, spiritName);
         }
         return result;
     }

@@ -21,7 +21,7 @@ import java.util.function.Function;
  * Adapts existing provider classes without adding Data Energistics interfaces or mixins to them.
  *
  * <p>
- * Declared during common setup and frozen with the plugin transaction. Provider operation callbacks run on the server
+ * Declared during common registration. Provider operation callbacks run on the server
  * thread. Upgrade inventory callbacks and dispatch factories run on the calling host's logical thread. Callbacks must
  * not retain a live provider after its lifecycle ends. Each capability selects the first matching
  * registration in descending priority and then declaration order; subclasses match their registered parent type.

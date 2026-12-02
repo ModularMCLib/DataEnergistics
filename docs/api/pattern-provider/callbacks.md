@@ -1,6 +1,6 @@
 # Pattern Provider 菜单和提交回调
 
-`PatternProviderRegistration` 可独立声明 menu-open adapter 和 post-commit hook。custom workstation source 使用独立的 `PatternProviderWorkstationSourceRegistration`；这些声明仍在同一个插件 staging transaction 中原子提交。
+`PatternProviderRegistration` 可声明菜单打开适配器和提交完成回调。通过 `PatternProviderWorkstationSourceRegistration` 单独注册工作站来源。
 
 ## Menu-open adapter
 

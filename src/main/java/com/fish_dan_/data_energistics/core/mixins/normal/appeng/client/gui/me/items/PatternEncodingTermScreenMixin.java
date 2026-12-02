@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.NetworkBlankPatternSlot;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternEncodingScreenControls;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternEncodingUploadClient;
+import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternInfoMenu;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.ProcessingPatternAmountContext;
 import com.fish_dan_.data_energistics.client.widget.PatternRecipeTypeToggleButton;
 import com.fish_dan_.data_energistics.common.data.DEAE2Keys;
@@ -34,6 +35,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -55,6 +57,8 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
     private @Nullable Component dataEnergistics$originalEncodeMessage;
     @Unique
     private @Nullable PatternRecipeTypeToggleButton dataEnergistics$sourceButton;
+    @Unique
+    private @Nullable PatternInfoMenu dataEnergistics$infoMenu;
 
     @Unique
     private int dataEnergistics$processingInputAmountTarget = -1;
@@ -70,6 +74,7 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
 
     @Override
     public void data_energistics$initializeEncodingControls() {
+        dataEnergistics$closeInfoMenu();
         this.dataEnergistics$encodeWidget = widgets.widgets.get("encodePattern");
         if (this.dataEnergistics$originalEncodeMessage == null && this.dataEnergistics$encodeWidget != null)
             this.dataEnergistics$originalEncodeMessage = this.dataEnergistics$encodeWidget.getMessage();
@@ -98,6 +103,27 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
                                                                CallbackInfoReturnable<Boolean> cir) {
         this.dataEnergistics$processingInputAmountTarget = -1;
         this.dataEnergistics$processingOutputAmountTarget = -1;
+        if (dataEnergistics$infoMenu != null) {
+            if (dataEnergistics$infoMenu.contains(xCoord, yCoord)) {
+                dataEnergistics$infoMenu.click(xCoord, yCoord, btn);
+                if (!dataEnergistics$infoMenu.open()) dataEnergistics$closeInfoMenu();
+                cir.setReturnValue(true);
+                return;
+            }
+            dataEnergistics$closeInfoMenu();
+        }
+        var source = this.dataEnergistics$sourceButton;
+        if (btn == GLFW.GLFW_MOUSE_BUTTON_RIGHT && source != null && source.isMouseOver(xCoord, yCoord)) {
+            var session = ((PatternEncodingPreferenceMenu) menu).data_energistics$getPreferenceSession();
+            var context = session.rankingContext();
+            dataEnergistics$infoMenu = PatternInfoMenu.open(this, menu.getPlayer(), source.getX(), source.getY() + source.getHeight(),
+                    context == null ? null : context.recipeTypeId(), session.recipeId(),
+                    info -> PatternEncodingPreferencesClient.toggleRecipeInfo(menu, info.recipeType(), info.recipeId()));
+            if (dataEnergistics$infoMenu != null) {
+                cir.setReturnValue(true);
+                return;
+            }
+        }
         if (dataEnergistics$encodeBounds().contains((int) xCoord, (int) yCoord) &&
                 PatternEncodingUploadClient.encodeClicked(menu, btn)) {
             cir.setReturnValue(true);
@@ -134,7 +160,7 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
 
     @Override
     protected boolean isHovering(Slot slot, double x, double y) {
-        return !PatternEncodingUploadClient.contains(this, x, y) && super.isHovering(slot, x, y);
+        return !dataEnergistics$infoMenuContains(x, y) && !PatternEncodingUploadClient.contains(this, x, y) && super.isHovering(slot, x, y);
     }
 
     @Override
@@ -144,19 +170,20 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
 
     @Override
     public @Nullable StackWithBounds getStackUnderMouse(double x, double y) {
-        return PatternEncodingUploadClient.contains(this, x, y) ? null : super.getStackUnderMouse(x, y);
+        return dataEnergistics$infoMenuContains(x, y) || PatternEncodingUploadClient.contains(this, x, y) ? null : super.getStackUnderMouse(x, y);
     }
 
     @Override
     public ObjectList<Rect2i> getExclusionZones() {
         ObjectList<Rect2i> zones = new ObjectArrayList<>(super.getExclusionZones());
         zones.addAll(PatternEncodingUploadClient.exclusions(this));
+        if (dataEnergistics$infoMenu != null) zones.add(dataEnergistics$infoMenu.bounds());
         return zones;
     }
 
     @Override
     public @Nullable StackWithBounds dataEnergistics$getGenericStackUnderMouse(double x, double y) {
-        if (PatternEncodingUploadClient.contains(this, x, y) || menu.getMode() != EncodingMode.PROCESSING || hoveredSlot == null) return null;
+        if (dataEnergistics$infoMenuContains(x, y) || PatternEncodingUploadClient.contains(this, x, y) || menu.getMode() != EncodingMode.PROCESSING || hoveredSlot == null) return null;
         for (var slot : menu.getProcessingInputSlots()) {
             if (slot != hoveredSlot || !slot.isActive()) continue;
             GenericStack stack = GenericStack.fromItemStack(slot.getItem());
@@ -185,7 +212,8 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         }
         if (this.dataEnergistics$sourceButton == null) return;
         this.dataEnergistics$sourceButton.setState(((PatternEncodingSourceAware) menu).data_energistics$isPatternSourceEnabled());
-        var context = ((PatternEncodingPreferenceMenu) menu).data_energistics$getPreferenceSession().rankingContext();
+        var session = ((PatternEncodingPreferenceMenu) menu).data_energistics$getPreferenceSession();
+        var context = session.rankingContext();
         this.dataEnergistics$sourceButton.setDetailLine(context == null ? Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle.detail.none") :
                 Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle.detail", PatternProviderRecipeTypeNames.resolveDisplayName(context.recipeTypeId())));
         boolean visible = menu.getMode() == EncodingMode.PROCESSING;
@@ -194,6 +222,47 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         Point clear = getStyle().getWidget("processingClearPattern").resolve(new Rect2i(leftPos, topPos, imageWidth, imageHeight));
         this.dataEnergistics$sourceButton.setX(clear.getX());
         this.dataEnergistics$sourceButton.setY(clear.getY() + 10);
+        if (!visible) dataEnergistics$closeInfoMenu();
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (dataEnergistics$infoMenu != null) dataEnergistics$infoMenu.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && dataEnergistics$infoMenu != null) {
+            dataEnergistics$closeInfoMenu();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (!dataEnergistics$infoMenuContains(x, y)) return super.mouseScrolled(x, y, horizontal, vertical);
+        dataEnergistics$infoMenu.scroll(x, y, horizontal, vertical);
+        return true;
+    }
+
+    @Override
+    public void removed() {
+        dataEnergistics$closeInfoMenu();
+        super.removed();
+    }
+
+    @Unique
+    private boolean dataEnergistics$infoMenuContains(double x, double y) {
+        return dataEnergistics$infoMenu != null && dataEnergistics$infoMenu.contains(x, y);
+    }
+
+    @Unique
+    private void dataEnergistics$closeInfoMenu() {
+        if (dataEnergistics$infoMenu == null) return;
+        dataEnergistics$infoMenu.close();
+        dataEnergistics$infoMenu = null;
     }
 
     @Override

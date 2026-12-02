@@ -7,13 +7,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks one public Data Energistics plugin entrypoint for common or client setup.
+ * Marks one public Data Energistics plugin entrypoint for common registration or client setup.
  *
  * <p>
- * The annotation carries class-loading prerequisites and the registration phase. A single plugin can register any
- * number of typed
- * extensions through {@link DataEnergisticsPlugin#register(DataEnergisticsRegistry)} after every required mod is
- * known to be loaded.
+ * The scanner reads class-loading prerequisites and the registration phase before resolving an entrypoint.
  * </p>
  */
 @Documented
@@ -23,7 +20,8 @@ public @interface DataEnergisticsEntrypoint {
 
     /**
      * Selects the client registration phase. The scanner skips these classes before class loading during
-     * common setup. Client entries implement DataEnergisticsClientPlugin and run during queued client setup.
+     * common registration. Client entries implement {@code DataEnergisticsClientPlugin} and run during queued client
+     * setup.
      */
     boolean clientOnly() default false;
 

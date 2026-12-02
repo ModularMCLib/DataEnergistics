@@ -59,8 +59,9 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.T
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.CapturedPlanningFuture;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableInputGraphCaptureAccess;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableInputGraphCaptureService;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FrozenReusableInputRules;
 import com.fish_dan_.data_energistics.common.recipe.RecipeReloadEpoch;
+import com.fish_dan_.data_energistics.common.trinity.TrinityPatternRecipeIdResolvers;
 import com.fish_dan_.data_energistics.common.trinity.pattern.RoutedCraftingPatternDetails;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
@@ -302,7 +303,7 @@ public abstract class CraftingServiceMixin
 
         TrinityPlanningLimits planningLimits = TrinityPlanningLimits.capture(settings);
         Supplier<Future<ICraftingPlan>> nativeCalculation = () -> original.call(level, simRequester, what, amount, strategy);
-        if (DataEnergisticsEntrypointLoader.snapshot().hasReusableInputRules()) {
+        if (!FrozenReusableInputRules.registered().isEmpty()) {
             progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
                     TrinityPlanningProgressPhase.CAPTURING_INPUT,
                     TrinityPlanningProgressMeasure.NONE));
@@ -379,7 +380,7 @@ public abstract class CraftingServiceMixin
                 FastUtilCollections.mapOf(TrinityDiagnosticField.TARGET, what, TrinityDiagnosticField.REQUESTED_AMOUNT, amount));
         Supplier<Future<ICraftingPlan>> noNativeCalculation = () -> CompletableFuture.completedFuture(
                 TrinityDiagnosedCraftingPlan.forDiagnostic(requestedOutput, amount, noNativeFallback));
-        if (DataEnergisticsEntrypointLoader.snapshot().hasReusableInputRules()) {
+        if (!FrozenReusableInputRules.registered().isEmpty()) {
             if (!(level instanceof ServerLevel serverLevel)) {
                 return CompletableFuture.failedFuture(new IllegalStateException(
                         "Exact Trinity crafting with reusable input rules requires a server level"));
@@ -533,12 +534,12 @@ public abstract class CraftingServiceMixin
 
                 @Override
                 public ReusableInputRules rules() {
-                    return DataEnergisticsEntrypointLoader.snapshot().reusableInputs();
+                    return FrozenReusableInputRules.registered();
                 }
 
                 @Override
                 public boolean hasRules() {
-                    return DataEnergisticsEntrypointLoader.snapshot().hasReusableInputRules();
+                    return !FrozenReusableInputRules.registered().isEmpty();
                 }
 
                 @Override
@@ -550,7 +551,7 @@ public abstract class CraftingServiceMixin
                 public Optional<ResourceLocation> recipeId(IPatternDetails pattern) {
                     IPatternDetails delegate = pattern instanceof RoutedCraftingPatternDetails routed ? routed.delegate() : pattern;
                     return delegate instanceof IMolecularAssemblerSupportedPattern nativePattern ?
-                            DataEnergisticsEntrypointLoader.snapshot().trinityPatternRecipes().resolve(nativePattern)
+                            TrinityPatternRecipeIdResolvers.registered().resolve(nativePattern)
                                     .map(TrinityPatternRecipeIdResolution::recipeId) :
                             Optional.ofNullable(EncodedPatternRecipeReference.getProcessingRecipeId(delegate.getDefinition().toStack()));
                 }

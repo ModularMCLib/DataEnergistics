@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.terminal.player.workstation;
 
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedPatternEncoding;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternRecipeReference;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.common.terminal.player.persistence.TerminalPlayerState;
@@ -34,17 +35,21 @@ public final class TerminalPatternEncoding {
         TerminalWorkspaceState work = state.work();
         ItemStack encoded = switch (state.workspace()) {
             case PROCESSING -> {
-                var inputs = new ObjectArrayList<GenericStack>();
-                var outputs = new ObjectArrayList<GenericStack>();
+                var inputs = new ObjectArrayList<@Nullable GenericStack>(work.patternInputs.size());
                 boolean hasInput = false;
                 for (int index = 0; index < work.patternInputs.size(); index++) {
                     var input = work.patternInputs.get(index);
                     inputs.add(input);
                     hasInput |= input != null;
                 }
+                if (!hasInput) yield ItemStack.EMPTY;
+                var context = work.context();
+                if (PackagedPatternEncoding.derivesOutputs(context.recipeType(), context.recipeId()))
+                    yield PackagedPatternEncoding.draft(inputs);
+                var outputs = new ObjectArrayList<@Nullable GenericStack>(work.patternOutputs.size());
                 for (int index = 0; index < work.patternOutputs.size(); index++)
                     outputs.add(work.patternOutputs.get(index));
-                yield !hasInput || outputs.getFirst() == null ? ItemStack.EMPTY : PatternDetailsHelper.encodeProcessingPattern(inputs, outputs);
+                yield outputs.getFirst() == null ? ItemStack.EMPTY : PatternDetailsHelper.encodeProcessingPattern(inputs, outputs);
             }
             case CRAFTING -> {
                 var recipes = TerminalCraftingRecipes.resolve(player, work, true);
@@ -76,8 +81,9 @@ public final class TerminalPatternEncoding {
             ItemStack completed = PackagedPatternEncoding.complete(player.serverLevel(), context.recipeType(), context.recipeId(), encoded);
             if (completed == null) return ItemStack.EMPTY;
             encoded = completed;
+            var type = context.recipeType();
             EncodedPatternRecipeReference.applyProcessingRecipeMetadata(encoded,
-                    work.recordRecipeType() ? context.recipeType() : null, context.recipeId());
+                    type != null && (work.recordRecipeType() || PackagedRecipeCatalog.supportsType(type)) ? type : null, context.recipeId());
         }
         return encoded;
     }

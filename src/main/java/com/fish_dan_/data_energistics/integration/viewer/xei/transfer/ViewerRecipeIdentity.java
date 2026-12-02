@@ -1,7 +1,5 @@
 package com.fish_dan_.data_energistics.integration.viewer.xei.transfer;
 
-import com.fish_dan_.data_energistics.Data_Energistics.MOD;
-import com.fish_dan_.data_energistics.integration.magic.forbiddenarcanus.viewer.HephaestusRitualIdentity;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.DataChargePressRecipeView;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.DataRipperReassemblerRecipeView;
 
@@ -34,9 +32,6 @@ public final class ViewerRecipeIdentity {
             }
             default -> {}
         }
-        if (registries != null && MOD.FORBIDDEN_ARCANUS.isLoaded()) {
-            return HephaestusRitualIdentity.resolve(recipe, registries);
-        }
-        return null;
+        return PatternRecipeTransfer.recipeId(recipe, registries);
     }
 }

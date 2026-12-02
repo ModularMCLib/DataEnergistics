@@ -104,7 +104,7 @@ public final class AstralMachineAdapter implements PackagedMachineAdapter, Packa
     @Override
     public long batchCapacity(ServerLevel level, BlockPos position, Direction face, ResourceLocation recipeId,
                               IPatternDetails pattern, KeyCounter[] prototype, long requestedCount) {
-        return requestedCount == 1 ? 1 : 0;
+        return requestedCount > 0 ? 1 : 0;
     }
 
     @Override

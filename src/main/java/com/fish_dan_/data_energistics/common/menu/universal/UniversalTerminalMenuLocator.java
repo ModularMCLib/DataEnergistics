@@ -18,16 +18,11 @@ import org.jspecify.annotations.Nullable;
 public record UniversalTerminalMenuLocator(BlockPos pos, @Nullable Direction side, String terminalName)
         implements MenuHostLocator {
 
-    private static boolean initialized;
-
-    public static void init() {
-        if (!initialized) {
-            initialized = true;
-            MenuLocators.register(
-                    UniversalTerminalMenuLocator.class,
-                    UniversalTerminalMenuLocator::writeToPacket,
-                    UniversalTerminalMenuLocator::readFromPacket);
-        }
+    public static void register() {
+        MenuLocators.register(
+                UniversalTerminalMenuLocator.class,
+                UniversalTerminalMenuLocator::writeToPacket,
+                UniversalTerminalMenuLocator::readFromPacket);
     }
 
     public static UniversalTerminalMenuLocator forPart(UniversalTerminalPart part, String terminalName) {

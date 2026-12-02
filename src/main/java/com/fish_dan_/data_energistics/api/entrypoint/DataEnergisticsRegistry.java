@@ -17,31 +17,31 @@ import com.fish_dan_.data_energistics.api.registry.tower.energy.TowerEnergyInteg
 import com.fish_dan_.data_energistics.api.registry.virtual.VirtualCraftingRegistry;
 
 /**
- * Root registration-stage surface passed to a Data Energistics plugin.
+ * Registration surface passed to a common Data Energistics plugin.
  *
  * <p>
- * All facets refer to the same staging transaction. A plugin can therefore register terminals, provider
- * integrations and crafting-output adapters from one entrypoint without coordinating multiple annotations.
+ * Each facet writes to the registry owned by its feature. Call these facets during the plugin's
+ * registration callback. Registration errors are reported during mod loading.
  * </p>
  */
 public interface DataEnergisticsRegistry {
 
-    /** Returns the transaction-local AE2 key-type registration facet. */
+    /** Returns the AE2 key-type registration facet. */
     AeKeyTypeRegistry aeKeyTypes();
 
-    /** Returns the transaction-local resource-key facet for extractor and mimetic production rules. */
+    /** Returns the resource-key facet for extractor and mimetic production rules. */
     DataProductionResourceRegistry dataProductionResources();
 
-    /** Returns the transaction-local Digital Supply Interface adapter facet. */
+    /** Returns the Digital Supply Interface adapter facet. */
     DigitalSupplyInterfaceRegistry digitalSupplyInterfaces();
 
-    /** Returns transaction-local global recipe matching rules during common setup. */
+    /** Returns the registration facet for global recipe matching rules. */
     RecipeMatchingRegistry recipeMatching();
 
     /** Registers physical packaged machine automation independently of global matching rules. */
     PackagedCraftingRegistry packagedCrafting();
 
-    /** Returns the transaction-local energy adapter registry. */
+    /** Returns the energy adapter registry. */
     TowerEnergyIntegrationRegistry towerEnergyIntegrations();
 
     /**
@@ -55,12 +55,7 @@ public interface DataEnergisticsRegistry {
     PatternProviderRegistry patternProviders();
 
     /**
-     * Returns the complete external crafting-machine declaration facet.
-     *
-     * <p>
-     * Capacity and pattern-upload declarations share the current plugin staging transaction. Register them during
-     * the plugin callback; do not retain this facet after registration completes.
-     * </p>
+     * Returns the capacity and pattern-upload registration facet.
      */
     CraftingMachineRegistry craftingMachines();
 
@@ -89,6 +84,6 @@ public interface DataEnergisticsRegistry {
      */
     DynamicCraftingOutputRegistry dynamicCraftingOutputs();
 
-    /** Returns the transaction-local reusable-input registry. */
+    /** Returns the reusable-input registry. */
     ReusableInputRegistry reusableInputs();
 }

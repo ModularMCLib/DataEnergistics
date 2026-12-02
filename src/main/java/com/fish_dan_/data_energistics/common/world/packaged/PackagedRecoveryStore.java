@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.world.packaged;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedDispatchState;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -35,7 +35,7 @@ public final class PackagedRecoveryStore extends SavedData {
             try {
                 var state = this.recovering.computeIfAbsent(id, key -> PackagedDispatchState.load(payload.getCompound("state"), level.registryAccess()));
                 try {
-                    state.recoverDetached(level, DataEnergisticsEntrypointLoader.snapshot().packagedCrafting());
+                    state.recoverDetached(level, PackagedRecipeCatalog.registered());
                 } finally {
                     // Preserve earlier recoveries even when a later operation in the same voucher fails.
                     var saved = new CompoundTag();

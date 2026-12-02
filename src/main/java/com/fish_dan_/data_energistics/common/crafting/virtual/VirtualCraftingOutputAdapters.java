@@ -24,18 +24,12 @@ import java.util.Optional;
  */
 public final class VirtualCraftingOutputAdapters {
 
-    private static volatile ObjectList<VirtualCraftingOutputAdapter> ADAPTERS = ObjectList.of();
+    private static final ObjectList<VirtualCraftingOutputAdapter> ADAPTERS = new ObjectArrayList<>();
 
     private VirtualCraftingOutputAdapters() {}
 
-    /**
-     * Installs the immutable adapter snapshot assembled by the unified plugin registry.
-     *
-     * @param adapters adapters in deterministic plugin and registration order
-     */
-    public static void install(
-                               ObjectList<VirtualCraftingOutputAdapter> adapters) {
-        ADAPTERS = adapters;
+    public static void register(VirtualCraftingOutputAdapter adapter) {
+        ADAPTERS.add(adapter);
     }
 
     /**

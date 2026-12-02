@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalRequestPayload;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalSnapshotPayload;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
+import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalPatternContext;
 import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalPatternUpload;
 import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalProcessingAmounts;
 import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalRecipeTransfer;
@@ -174,6 +175,14 @@ public final class TerminalSession {
             case "record_type" -> {
                 if (state.workspace() == TerminalWorkspace.PROCESSING)
                     state.work().recordRecipeType(!state.work().recordRecipeType());
+            }
+            case "pattern_info" -> {
+                if (state.workspace() != TerminalWorkspace.PROCESSING)
+                    throw new IllegalArgumentException("Recipe information is only configurable for processing patterns");
+                var selected = TerminalPatternContext.load(data);
+                if (selected.recipeType() == null || selected.recipeId() == null)
+                    throw new IllegalArgumentException("Selecting recipe information requires a recipe type and ID");
+                state.work().context(selected.equals(state.work().context()) ? TerminalPatternContext.EMPTY : selected);
             }
             case "recipe_transfer" -> message = TerminalRecipeTransfer.apply(player, state, data, runtime.connection(), data.getBoolean("to_network"));
             case "clear" -> message = TerminalRecipeTransfer.clear(player, state, runtime.connection(), data.getBoolean("to_network"));

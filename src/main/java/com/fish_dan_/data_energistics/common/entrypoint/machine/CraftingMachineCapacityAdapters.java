@@ -18,31 +18,30 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 /** Installed runtime index and isolated invocation boundary for machine-capacity plugin callbacks. */
 public final class CraftingMachineCapacityAdapters {
 
-    private static Object2ObjectMap<ResourceLocation, CraftingMachineCapacityRegistration> registrations = Object2ObjectMaps.emptyMap();
+    private static final Object2ObjectMap<ResourceLocation, CraftingMachineCapacityRegistration> registrations = new Object2ObjectLinkedOpenHashMap<>();
 
     private CraftingMachineCapacityAdapters() {}
 
-    /** Installs the immutable common-setup registration snapshot exactly once. */
-    public static void install(List<CraftingMachineCapacityRegistration> declarations) {
-        Object2ObjectMap<ResourceLocation, CraftingMachineCapacityRegistration> indexed = new Object2ObjectLinkedOpenHashMap<>(declarations.size());
-        for (CraftingMachineCapacityRegistration declaration : declarations) {
-            if (!BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(declaration.blockEntityTypeId())) {
+    public static void register(CraftingMachineCapacityRegistration declaration) {
+        registrations.put(declaration.blockEntityTypeId(), declaration);
+    }
+
+    /** Resolves the declared block-entity type IDs once their NeoForge registry has been populated. */
+    public static void validateTypes() {
+        for (ResourceLocation type : registrations.keySet()) {
+            if (!BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(type)) {
                 throw new IllegalStateException(
-                        "Unknown crafting machine capacity block-entity type: " + declaration.blockEntityTypeId());
+                        "Unknown crafting machine capacity block-entity type: " + type);
             }
-            indexed.put(declaration.blockEntityTypeId(), declaration);
         }
-        registrations = Object2ObjectMaps.unmodifiable(indexed);
     }
 
     /**

@@ -86,13 +86,13 @@ public final class ExampleProviderToolbar implements DataEnergisticsClientPlugin
 
 ## 生命周期与约束
 
-- 客户端入口只在 queued client setup 执行一次。每个插件单独暂存，回调失败或动作 ID 冲突时丢弃该插件的全部工厂；失败会记录插件类和 owning mod。
-- 注册结束即冻结，之后继续写 registrar 会抛出异常。`order` 越小越靠前，同序按动作 ID 排序。
+- 客户端入口在 queued client setup 执行，工厂按动作 ID 登记到工具栏。入口失败由模组加载报告。
+- `order` 越小越靠前，同序按动作 ID 排序。
 - 工厂每次打开菜单都创建新按钮和更新回调。不得跨 screen 共享可变 widget。
 - `AdaptivePatternProviderToolbarContext.menu()` 返回公开的 `AdaptivePatternProviderToolbarMenu` 设置接口，不暴露内部 menu 类。布尔状态和回调使用 `boolean`，没有可空分发结果或数字状态替代。
 - 状态更新回调在客户端渲染布局之前执行，只更新可见性、启用状态、图标等显示，不发送网络包。
 - provider 槽同步或换入其他 provider 后，菜单重新解析动作声明，已创建的按钮随之显示或隐藏；不需要关闭再打开界面。
 - Common 动作 ID 如果没有对应客户端工厂，会报告具体缺失 ID。输入过滤和抽取动作的服务端处理仍校验当前 provider 的声明及 capability，避免使用换入前的按钮状态操作不支持该功能的 provider。
-- `@NullMarked` 表达非空 API 契约；ID 冲突、关闭注册后写入等生命周期错误在注册边界显式检查。
+- `@NullMarked` 表达非空 API 契约。动作 ID 使用注册方自己的模组命名空间。
 
 对 Native AE2 或附属原生 Provider 界面的既有兼容 Mixin 不在这条 Adaptive 工具栏注册链路中。

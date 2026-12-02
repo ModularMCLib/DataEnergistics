@@ -4,13 +4,11 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.registry.connector.ConnectorEndpoint;
 import com.fish_dan_.data_energistics.api.registry.connector.ConnectorLink;
 import com.fish_dan_.data_energistics.api.registry.connector.ConnectorMode;
-import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceAdapter;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceRegistration;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceTarget;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyLinkContext;
 import com.fish_dan_.data_energistics.common.data.DEBlockEntities;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 import com.fish_dan_.data_energistics.integration.ae.ae2.digitalsupply.DigitalSupplyExternalFluidHandler;
 import com.fish_dan_.data_energistics.integration.ae.ae2.digitalsupply.DigitalSupplyExternalInput;
 import com.fish_dan_.data_energistics.integration.ae.ae2.digitalsupply.DigitalSupplyExternalItemHandler;
@@ -77,7 +75,7 @@ public final class DigitalSupplyInterfaceBlockEntity extends AENetworkedBlockEnt
     @Getter
     private final PresenceMarkerStorage presenceStorage = new PresenceMarkerStorage(this::onPresenceStorageChanged);
     private final IStorageProvider storageProvider = new MarkerStorageProvider();
-    private final ObjectList<DigitalSupplyInterfaceAdapter> adapters;
+    private static final ObjectList<DigitalSupplyInterfaceRegistration> ADAPTERS = new ObjectArrayList<>();
     private final ObjectSet<ResourceLocation> failedAdapters = new ObjectLinkedOpenHashSet<>();
     @Getter
     private final IItemHandler externalItemHandler;
@@ -88,16 +86,15 @@ public final class DigitalSupplyInterfaceBlockEntity extends AENetworkedBlockEnt
     private ConnectorMode mode = ConnectorMode.INPUT;
     private boolean adaptersDetached;
 
+    public static void register(DigitalSupplyInterfaceRegistration registration) {
+        ADAPTERS.add(registration);
+        ADAPTERS.sort(Comparator.comparingInt((DigitalSupplyInterfaceRegistration entry) -> entry.adapter().priority())
+                .thenComparing(entry -> entry.id().toString()));
+    }
+
     public DigitalSupplyInterfaceBlockEntity(BlockPos pos, BlockState state) {
         super(DEBlockEntities.DIGITAL_SUPPLY_INTERFACE.get(), pos, state);
-        ObjectArrayList<DigitalSupplyInterfaceAdapter> discovered = new ObjectArrayList<>();
-        for (DigitalSupplyInterfaceRegistration registration : DataEnergisticsEntrypointLoader.snapshot().digitalSupplyInterfaces()) {
-            discovered.add(registration.adapter());
-        }
-        discovered.sort(Comparator.comparingInt(DigitalSupplyInterfaceAdapter::priority)
-                .thenComparing(adapter -> adapter.id().toString()));
-        this.adapters = ObjectLists.unmodifiable(discovered);
-        DigitalSupplyExternalInput externalInput = new DigitalSupplyExternalInput(this, this.adapters, this.failedAdapters);
+        DigitalSupplyExternalInput externalInput = new DigitalSupplyExternalInput(this, ADAPTERS, this.failedAdapters);
         this.externalItemHandler = new DigitalSupplyExternalItemHandler(externalInput);
         this.externalFluidHandler = new DigitalSupplyExternalFluidHandler(externalInput);
         this.getMainNode()
@@ -191,7 +188,8 @@ public final class DigitalSupplyInterfaceBlockEntity extends AENetworkedBlockEnt
         refreshAdjacentLinks();
         removeOfflineLinks();
         DigitalSupplyInterfaceTransferContext transfer = transferContext();
-        for (DigitalSupplyInterfaceAdapter adapter : this.adapters) {
+        for (var registration : ADAPTERS) {
+            var adapter = registration.adapter();
             if (this.failedAdapters.contains(adapter.id())) {
                 continue;
             }
@@ -219,7 +217,8 @@ public final class DigitalSupplyInterfaceBlockEntity extends AENetworkedBlockEnt
             return;
         }
         this.adaptersDetached = true;
-        for (DigitalSupplyInterfaceAdapter adapter : this.adapters) {
+        for (var registration : ADAPTERS) {
+            var adapter = registration.adapter();
             try {
                 adapter.detach(this);
             } catch (RuntimeException exception) {
@@ -388,7 +387,8 @@ public final class DigitalSupplyInterfaceBlockEntity extends AENetworkedBlockEnt
         readLinks(data);
         this.failedAdapters.clear();
         CompoundTag states = data.getCompound(ADAPTER_STATES_TAG);
-        for (DigitalSupplyInterfaceAdapter adapter : this.adapters) {
+        for (var registration : ADAPTERS) {
+            var adapter = registration.adapter();
             String key = adapter.id().toString();
             if (!states.contains(key, Tag.TAG_COMPOUND)) {
                 continue;
@@ -424,7 +424,8 @@ public final class DigitalSupplyInterfaceBlockEntity extends AENetworkedBlockEnt
         data.put(PRESENCE_QUANTITIES_TAG, quantities);
         writeLinks(data);
         CompoundTag states = new CompoundTag();
-        for (DigitalSupplyInterfaceAdapter adapter : this.adapters) {
+        for (var registration : ADAPTERS) {
+            var adapter = registration.adapter();
             CompoundTag state = new CompoundTag();
             adapter.saveState(state);
             states.put(adapter.id().toString(), state);

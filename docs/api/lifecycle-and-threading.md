@@ -4,25 +4,13 @@ Data Energistics 把“声明扩展”和“运行扩展”分成两个阶段。
 
 ## 注册阶段
 
-`DataEnergisticsPlugin.register(DataEnergisticsRegistry)` 在 common setup 的插件装配阶段调用。每个插件得到一个独立的 staging transaction：
+`DataEnergisticsPlugin.register(DataEnergisticsRegistry)` 在模组构造期间调用。扫描结果按所属模组 ID 和入口类名排序。注册调用直接转发到各功能的注册表，失败会中止模组加载。
 
-1. 扫描并按 owning mod ID、入口类名进行确定性排序；
-2. 创建插件专属的 `DataEnergisticsRegistry`；
-3. 调用一次 `register`；
-4. 校验该插件的全部声明；
-5. 原子提交，或在异常时丢弃该插件的全部声明；
-6. 所有插件结束后冻结成不可变运行时快照。
-
-因此：
-
-- 不要在字段中保留 `DataEnergisticsRegistry` 或任何 facet；回调返回后句柄已关闭。
-- 不要在 `register` 中访问世界、服务器或运行中的 AE grid。
-- 一项声明冲突可能导致当前插件的所有 staged registrations 一起被丢弃；不要假设已调用的前几项会部分生效。
-- 一个插件失败会记录日志并与其他插件隔离；不能依赖失败插件留下的半成品状态。
+插件应在回调期间完成声明。世界、服务器和 AE grid 由运行时回调提供。客户端入口在 queued client setup 运行，查看器入口跟随各自的注册周期。
 
 ## 运行阶段
 
-冻结后，运行时代码只读取不可变声明快照。各扩展点有不同约束：
+各功能在运行时读取自己的注册表。
 
 | 扩展点 | 明确的调用边界 |
 | --- | --- |
@@ -35,7 +23,7 @@ Data Energistics 把“声明扩展”和“运行扩展”分成两个阶段。
 | `PatternUploadWorkstationAdapter` | server thread；inspect 只读描述 live variant；prepare 验证或构造可逆 change；runtime 在 provider 写入前 apply，并按真实 delta complete/rollback；mutation 后 delta 不可证明时走 completeIndeterminate |
 | `VirtualCraftingOutputAdapter` | 必须无状态；不得检查 CPU、provider、grid、world 或 crafting job |
 | `AdaptivePatternProviderDefinition` | 接收候选 `ItemStack`；不得保留或修改它；文档未承诺固定线程或调用次数 |
-| `TrinityPatternRecipeIdResolver` | 冻结 resolver 快照中的运行时查询；应无副作用且结果确定 |
+| `TrinityPatternRecipeIdResolver` | 运行时查询，结果应确定且无副作用 |
 | `UniversalTerminalBehavior` | 匹配、安装校验、图标和菜单解析可能被多次调用；行为应确定且避免依赖调用顺序 |
 
 对于未明确承诺线程的回调，不要自行假设 client thread、server thread 或只调用一次。若需要世界操作，应把能力放在明确提供服务端上下文的回调中。

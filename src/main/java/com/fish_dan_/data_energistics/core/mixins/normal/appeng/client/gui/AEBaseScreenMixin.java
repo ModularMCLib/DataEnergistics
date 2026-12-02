@@ -1,10 +1,10 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.appeng.client.gui;
 
 import com.fish_dan_.data_energistics.api.registry.provider.client.PatternProviderScreenRegistration;
-import com.fish_dan_.data_energistics.client.registry.ClientPluginRegistrations;
 import com.fish_dan_.data_energistics.client.screen.Ae2NativeSlotHighlight;
 import com.fish_dan_.data_energistics.client.screen.Ldlib2AeProtocolScreen;
 import com.fish_dan_.data_energistics.client.screen.patternprovider.PatternProviderScreenAccess;
+import com.fish_dan_.data_energistics.client.screen.patternprovider.PatternProviderScreens;
 import com.fish_dan_.data_energistics.integration.ae.ae2.gui.bridge.AeItemSlot;
 
 import com.lowdragmc.lowdraglib2.gui.holder.IModularUIHolderMenu;
@@ -56,7 +56,7 @@ public abstract class AEBaseScreenMixin implements PatternProviderScreenAccess {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void dataEnergistics$resolveProviderScreen(CallbackInfo ci) {
-        dataEnergistics$pendingProviderScreen = ClientPluginRegistrations.providerScreen(
+        dataEnergistics$pendingProviderScreen = PatternProviderScreens.find(
                 ((AEBaseScreen<?>) (Object) this).getMenu().getClass());
     }
 

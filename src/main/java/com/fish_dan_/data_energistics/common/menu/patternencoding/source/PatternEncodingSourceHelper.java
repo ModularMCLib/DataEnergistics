@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.common.menu.patternencoding.source;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.recipe.reassembler.DataRipperReassemblerRecipe;
 import com.fish_dan_.data_energistics.api.recipe.reassembler.DataRipperReassemblerRecipeInput;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedPatternEncoding;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 import com.fish_dan_.data_energistics.common.data.DEAE2Keys;
 import com.fish_dan_.data_energistics.common.data.DERecipes;
@@ -81,10 +82,13 @@ public final class PatternEncodingSourceHelper {
     private PatternEncodingSourceHelper() {}
 
     @Nullable
-    public static ItemStack encodeProcessingPattern(ConfigInventory inputs, ConfigInventory outputs) {
+    public static ItemStack encodeProcessingPattern(ConfigInventory inputs, ConfigInventory outputs, boolean deriveOutputs) {
         ObjectList<@Nullable GenericStack> normalizedInputs = normalizeProcessingPatternInventory(inputs, "input");
         if (normalizedInputs == null || normalizedInputs.stream().noneMatch(Objects::nonNull)) {
             return null;
+        }
+        if (deriveOutputs) {
+            return PackagedPatternEncoding.draft(normalizedInputs);
         }
 
         ObjectList<@Nullable GenericStack> normalizedOutputs = normalizeProcessingPatternInventory(outputs, "output");

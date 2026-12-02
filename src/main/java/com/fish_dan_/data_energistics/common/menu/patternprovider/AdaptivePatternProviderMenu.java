@@ -40,6 +40,7 @@ import appeng.util.inv.AppEngInternalInventory;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
@@ -143,6 +144,7 @@ public class AdaptivePatternProviderMenu extends AEBaseMenu implements PatternPr
         refreshPatternPagination();
         loadSettingsFromHost();
         updatePatternSlotVisibility();
+        authorizePackagedRecipes();
     }
 
     @Override
@@ -162,6 +164,17 @@ public class AdaptivePatternProviderMenu extends AEBaseMenu implements PatternPr
             returnOverflowPatternsToPlayer();
             refreshPatternPagination();
             updatePatternSlotVisibility();
+        }
+        if (semantic == PROVIDER_INPUT) {
+            authorizePackagedRecipes();
+        } else if ((semantic == PAGE_PATTERN || semantic == SlotSemantics.ENCODED_PATTERN) && this.logic instanceof AdaptivePatternProviderLogic adaptive && getPlayerInventory().player instanceof ServerPlayer player) {
+            adaptive.authorizePackagedRecipe(player, slot.getItem());
+        }
+    }
+
+    private void authorizePackagedRecipes() {
+        if (this.logic instanceof AdaptivePatternProviderLogic adaptive && getPlayerInventory().player instanceof ServerPlayer player) {
+            adaptive.authorizePackagedRecipes(player);
         }
     }
 

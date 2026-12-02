@@ -522,6 +522,7 @@ public final class TerminalOverlayClient {
         TerminalOverlayClient overlay = target.overlay;
         overlay.mouseX = event.getMouseX();
         overlay.mouseY = event.getMouseY();
+        target.composition.closePatternInfoOutside(event.getMouseX(), event.getMouseY());
         if (TerminalStowInput.matches(InputConstants.Type.MOUSE.getOrCreate(event.getButton())) &&
                 TerminalStowInput.stow(overlay.screen, target.composition, target.modularUi, event.getMouseX(), event.getMouseY(), overlay::send)) {
             event.setCanceled(true);

@@ -1,12 +1,20 @@
 package com.fish_dan_.data_energistics.integration.magic.goety.digitalsupply;
 
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyTransferContext;
+import com.fish_dan_.data_energistics.integration.ae.ae2.digitalsupply.DigitalSupplyWater;
+import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyCauldronJob;
+import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyCauldronPattern;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.fluids.FluidType;
 
+import com.Polarice3.Goety.common.blocks.BrewCauldronBlock;
+import com.Polarice3.Goety.common.blocks.entities.BrewCauldronBlockEntity;
+import com.Polarice3.Goety.common.blocks.entities.BrewCauldronBlockEntity.Mode;
 import com.Polarice3.Goety.common.blocks.entities.CursedCageBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.NecroBrazierBlockEntity;
 import com.Polarice3.Goety.common.crafting.ModRecipeSerializer;
@@ -23,6 +31,30 @@ final class GoetyMachineSupply {
     private static final long TRANSFER_LIMIT = 256;
 
     private GoetyMachineSupply() {}
+
+    static void fillWater(ServerLevel level, BrewCauldronBlockEntity cauldron, DigitalSupplyTransferContext transfer) {
+        if (!GoetyCauldronJob.waitingForWater(cauldron)) return;
+        var pos = cauldron.getBlockPos();
+        DigitalSupplyWater.supply(transfer, pos, FluidType.BUCKET_VOLUME, (amount, simulate) -> {
+            if (amount != FluidType.BUCKET_VOLUME || !GoetyCauldronJob.waitingForWater(cauldron)) return 0;
+            if (simulate) return amount;
+            return level.setBlock(pos, cauldron.getBlockState().setValue(BrewCauldronBlock.LEVEL, GoetyCauldronPattern.BOTTLES_PER_BREW),
+                    Block.UPDATE_ALL) ? amount : 0;
+        });
+    }
+
+    static int cauldronDemand(ServerLevel level, BrewCauldronBlockEntity cauldron) {
+        if (cauldron.mode == Mode.CRAFTING) {
+            var recipe = cauldron.getRecipe();
+            if (recipe != null && (cauldron.isCrafting || recipe.matches(cauldron.getCraftContainer(), level))) {
+                return Math.max(0, recipe.getSoulCost() - cauldron.soulTime);
+            }
+        }
+        if (cauldron.mode == Mode.BREWING) {
+            return Math.max(0, cauldron.getBrewCost() - cauldron.soulTime);
+        }
+        return 0;
+    }
 
     static int brazierDemand(ServerLevel level, NecroBrazierBlockEntity brazier) {
         if (brazier.isEmpty() || !level.getBiome(brazier.getBlockPos()).is(Biomes.DEEP_DARK)) return 0;

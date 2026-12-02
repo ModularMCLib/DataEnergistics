@@ -19,6 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import com.Polarice3.Goety.api.items.magic.ITotem;
+import com.Polarice3.Goety.common.blocks.entities.BrewCauldronBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.CursedCageBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.NecroBrazierBlockEntity;
@@ -83,7 +84,7 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
             if (entity instanceof CursedCageBlockEntity cage && soulEndpoint(cage)) {
                 souls = true;
             }
-            if (entity instanceof NecroBrazierBlockEntity) {
+            if (entity instanceof NecroBrazierBlockEntity || entity instanceof BrewCauldronBlockEntity) {
                 souls = true;
             }
             if (entity instanceof DarkAltarBlockEntity altar && experienceEndpoint(target.level(), altar)) {
@@ -106,6 +107,9 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
                 transferSouls(level, cage, transfer);
             } else if (entity instanceof DarkAltarBlockEntity altar) {
                 supplyExperience(level, altar);
+            } else if (entity instanceof BrewCauldronBlockEntity cauldron && !GoetyPackagedJob.retired(cauldron)) {
+                GoetyMachineSupply.fillWater(level, cauldron, transfer);
+                GoetyMachineSupply.fillSouls(level, cauldron, GoetyMachineSupply.cauldronDemand(level, cauldron), transfer);
             } else if (entity instanceof NecroBrazierBlockEntity brazier && !GoetyPackagedJob.retired(brazier)) {
                 GoetyMachineSupply.fillSouls(level, brazier, GoetyMachineSupply.brazierDemand(level, brazier), transfer);
             }
@@ -130,7 +134,7 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
         BlockPos center = target.position();
         GoetyMachineRange.visit(level, center, GoetyMachineRange.SUPPLY_RADIUS, entity -> {
             var pos = entity.getBlockPos();
-            if (entity instanceof NecroBrazierBlockEntity || entity instanceof DarkAltarBlockEntity) {
+            if (entity instanceof NecroBrazierBlockEntity || entity instanceof BrewCauldronBlockEntity || entity instanceof DarkAltarBlockEntity) {
                 found.add(pos.asLong());
             } else if (entity instanceof CursedCageBlockEntity && pos.getY() < center.getY() + GoetyMachineRange.SUPPLY_RADIUS &&
                     GoetyMachineRange.loadedEntity(level, pos.above()) instanceof DarkAltarBlockEntity) {

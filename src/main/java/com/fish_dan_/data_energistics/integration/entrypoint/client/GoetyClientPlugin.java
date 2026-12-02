@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.api.entrypoint.DataEnergisticsEntrypoint;
 import com.fish_dan_.data_energistics.api.entrypoint.client.DataEnergisticsClientPlugin;
 import com.fish_dan_.data_energistics.api.entrypoint.client.DataEnergisticsClientRegistry;
 import com.fish_dan_.data_energistics.api.entrypoint.client.PatternRecipeTransferAdapter;
+import com.fish_dan_.data_energistics.client.key.GoetyKeyRenderers;
 import com.fish_dan_.data_energistics.integration.magic.goety.transfer.GoetyPatternTransfer;
 
 import appeng.api.stacks.GenericStack;
@@ -18,6 +19,7 @@ public final class GoetyClientPlugin implements DataEnergisticsClientPlugin, Pat
 
     @Override
     public void register(DataEnergisticsClientRegistry registry) {
+        GoetyKeyRenderers.register();
         registry.registerPatternRecipeTransfer(this);
     }
 

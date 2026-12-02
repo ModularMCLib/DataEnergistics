@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 /** Uses an ordinary item model to represent a resource with its own ME identity. */
-record ItemModelKeyRenderer<T extends AEKey>(AEItemKey icon) implements AEKeyRenderHandler<T> {
+public record ItemModelKeyRenderer<T extends AEKey>(AEItemKey icon) implements AEKeyRenderHandler<T> {
 
     @Override
     public void drawInGui(Minecraft minecraft, GuiGraphics graphics, int x, int y, T key) {

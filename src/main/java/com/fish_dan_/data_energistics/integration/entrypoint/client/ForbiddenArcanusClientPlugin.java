@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.api.entrypoint.DataEnergisticsEntrypoint;
 import com.fish_dan_.data_energistics.api.entrypoint.client.DataEnergisticsClientPlugin;
 import com.fish_dan_.data_energistics.api.entrypoint.client.DataEnergisticsClientRegistry;
 import com.fish_dan_.data_energistics.api.entrypoint.client.PatternRecipeTransferAdapter;
+import com.fish_dan_.data_energistics.client.key.ForbiddenArcanusKeyRenderers;
 
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
@@ -18,6 +19,7 @@ public final class ForbiddenArcanusClientPlugin implements DataEnergisticsClient
 
     @Override
     public void register(DataEnergisticsClientRegistry registry) {
+        ForbiddenArcanusKeyRenderers.register();
         registry.registerPatternRecipeTransfer(this);
     }
 

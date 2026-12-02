@@ -6,12 +6,16 @@ import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyTr
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedMachineClaims;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedRecoveryJournal;
 import com.fish_dan_.data_energistics.core.mixins.normal.com.leclowndu93150.thaumaturge.crucible.CrucibleEssentiaAccess;
+import com.fish_dan_.data_energistics.integration.ae.ae2.digitalsupply.DigitalSupplyWater;
 import com.fish_dan_.data_energistics.integration.magic.thaumaturge.key.ThaumaturgeEssentiaKeys;
 
 import appeng.api.stacks.KeyCounter;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 
 import com.leclowndu93150.thaumaturge.api.aspect.AspectList;
 import com.leclowndu93150.thaumaturge.content.crucible.BlockEntityCrucible;
@@ -41,7 +45,14 @@ public final class CrucibleEssentiaSupply {
     static void tick(ServerLevel level, BlockEntityCrucible crucible, ConnectorMode mode, DigitalSupplyTransferContext transfer) {
         var claims = PackagedMachineClaims.get(level);
         var owner = claims.owner(crucible.getBlockPos());
-        if (owner == null || claims.structureRemoved(owner)) {
+        if (owner != null && claims.structureRemoved(owner)) return;
+        if (mode.supportsInput()) {
+            var tank = crucible.getTank();
+            DigitalSupplyWater.supply(transfer, crucible.getBlockPos(), tank.getCapacity() - tank.getFluidAmount(),
+                    (amount, simulate) -> amount == 0 ? 0 : tank.fill(new FluidStack(Fluids.WATER, (int) amount),
+                            simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE));
+        }
+        if (owner == null) {
             if (mode.supportsPull() && !crucible.getAspects().isEmpty()) {
                 EssentiaLinkTransfer.pullStored(transfer, crucible::getAspects, aspects -> setEssentia(crucible, aspects));
             }

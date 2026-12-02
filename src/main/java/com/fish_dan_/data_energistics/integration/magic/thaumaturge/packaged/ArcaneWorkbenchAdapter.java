@@ -24,7 +24,6 @@ import com.leclowndu93150.thaumaturge.api.transaction.Transaction;
 import com.leclowndu93150.thaumaturge.content.recipe.workbench.ArcaneCraftingInput;
 import com.leclowndu93150.thaumaturge.content.recipe.workbench.ArcaneCraftingRecipe;
 import com.leclowndu93150.thaumaturge.content.recipe.workbench.ArcaneShapedCraftingRecipe;
-import com.leclowndu93150.thaumaturge.content.taint.item.EssentiaCrystalFactory;
 import com.leclowndu93150.thaumaturge.content.workbench.BlockEntityArcaneWorkbench;
 import com.leclowndu93150.thaumaturge.content.workbench.InventoryArcaneWorkbench;
 import com.leclowndu93150.thaumaturge.content.workbench.WorkbenchCraftingStore;
@@ -66,27 +65,14 @@ public final class ArcaneWorkbenchAdapter extends ThaumaturgeRecipeAuthorization
         var holder = level.getRecipeManager().byKey(recipeId).orElse(null);
         var processing = pattern.get(AEComponents.ENCODED_PROCESSING_PATTERN);
         if (holder == null || !(holder.value() instanceof ArcaneCraftingRecipe recipe) || processing == null) return null;
+        processing = ThaumaturgePackagedStacks.withoutSupplyResources(processing);
+        if (processing == null) return null;
         var supplied = PackagedPatternEncoding.suppliedInputs(processing)[0];
-        var additions = new KeyCounter();
-        if (grid(recipe, supplied) == null) {
-            // Some viewers transfer the crafting grid while omitting the separate crystal slots.
-            long gridSize = recipe.getIngredients().stream().filter(ingredient -> !ingredient.isEmpty()).count();
-            long suppliedCount = 0;
-            for (var entry : supplied) suppliedCount += entry.getLongValue();
-            for (var crystal : recipe.crystalCost().entries()) {
-                var key = AEItemKey.of(EssentiaCrystalFactory.of(crystal.aspect()));
-                long missing = suppliedCount == gridSize ? crystal.amount() : Math.max(0, crystal.amount() - supplied.get(key));
-                if (missing > 0) additions.add(key, missing);
-            }
-            supplied.addAll(additions);
-        }
         var items = grid(recipe, supplied);
         if (items == null) return null;
-        var amended = ThaumaturgePackagedStacks.withInputs(pattern, processing, additions);
-        if (amended == null) return null;
         var input = ArcaneCraftingInput.of(GRID_SIZE, GRID_SIZE, items);
         var output = recipe.assemble(input, level.registryAccess());
-        return PackagedPatternEncoding.withReturns(amended, amended.get(AEComponents.ENCODED_PROCESSING_PATTERN), output.getCount(),
+        return PackagedPatternEncoding.withReturns(ThaumaturgePackagedStacks.withProcessing(pattern, processing), processing, output.getCount(),
                 PackagedPatternEncoding.returnedItems(recipe.getRemainingItems(input), 1));
     }
 
@@ -96,15 +82,15 @@ public final class ArcaneWorkbenchAdapter extends ThaumaturgeRecipeAuthorization
         if (!(level.getBlockEntity(pos) instanceof BlockEntityArcaneWorkbench workbench) || !workbench.getInventory().isEmpty()) return null;
         var holder = level.getRecipeManager().byKey(recipeId).orElse(null);
         if (holder == null || !(holder.value() instanceof ArcaneCraftingRecipe recipe)) return null;
-        var supplied = new KeyCounter();
-        for (var input : inputs) supplied.addAll(input);
+        var supplied = ThaumaturgePackagedStacks.itemInputs(inputs);
+        if (supplied == null) return null;
         var items = grid(recipe, supplied);
         if (items == null) return null;
         var input = ArcaneCraftingInput.of(GRID_SIZE, GRID_SIZE, items);
         if (!recipe.matches(input, level)) return null;
         var output = recipe.assemble(input, level.registryAccess());
         var returns = PackagedPatternEncoding.returnedItems(recipe.getRemainingItems(input), 1);
-        return PackagedOutputMatching.matchesWithAdditionalReturns(pattern, output, output.getCount(), returns) ? ThaumaturgePackagedStacks.save(level, items, new KeyCounter(), output) : null;
+        return PackagedOutputMatching.matchesWithAdditionalReturns(pattern, output, output.getCount(), returns) ? ThaumaturgePackagedStacks.save(level, items, output) : null;
     }
 
     @Override
@@ -144,21 +130,9 @@ public final class ArcaneWorkbenchAdapter extends ThaumaturgeRecipeAuthorization
     }
 
     private static @Nullable ObjectList<ItemStack> grid(ArcaneCraftingRecipe recipe, KeyCounter supplied) {
-        var remaining = new KeyCounter();
-        remaining.addAll(supplied);
-        var crystals = new ObjectArrayList<ItemStack>(InventoryArcaneWorkbench.CRYSTAL_SLOTS);
-        for (var cost : recipe.crystalCost().entries()) {
-            var crystal = EssentiaCrystalFactory.of(cost.aspect(), cost.amount());
-            var key = AEItemKey.of(crystal);
-            if (crystal.isEmpty() || crystals.size() == InventoryArcaneWorkbench.CRYSTAL_SLOTS || remaining.get(key) < cost.amount()) return null;
-            remaining.remove(key, cost.amount());
-            crystals.add(crystal);
-        }
-        remaining.removeZeros();
         int width = recipe instanceof ArcaneShapedCraftingRecipe shaped ? shaped.getWidth() : GRID_SIZE;
-        var grid = PackagedCraftingGrid.assign(new ObjectArrayList<>(recipe.getIngredients()), width, GRID_SIZE, new KeyCounter[] { remaining });
+        var grid = PackagedCraftingGrid.assign(new ObjectArrayList<>(recipe.getIngredients()), width, GRID_SIZE, new KeyCounter[] { supplied });
         if (grid == null) return null;
-        grid.addAll(crystals);
         while (grid.size() < InventoryArcaneWorkbench.SIZE) grid.add(ItemStack.EMPTY);
         return grid;
     }

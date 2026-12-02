@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineOpera
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedOutputMatching;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedMachineClaims;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedRecoveryJournal;
-import com.fish_dan_.data_energistics.integration.magic.thaumaturge.key.ThaumaturgeEssentiaKeys;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEItemKey;
@@ -27,11 +26,9 @@ import it.unimi.dsi.fastutil.objects.ObjectSet;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Queues one crucible recipe and feeds its native Thaumatorium input ports. */
+/** Queues one crucible recipe and collects the native Thaumatorium's product. */
 @NullMarked
 public final class ThaumatoriumAdapter extends CrucibleRecipeAdapter {
-
-    private static final String DEPOSITS = "essentia_deposits";
 
     @Override
     public ResourceLocation id() {
@@ -66,9 +63,7 @@ public final class ThaumatoriumAdapter extends CrucibleRecipeAdapter {
         var pos = operation.position();
         if (!(level.getBlockEntity(pos) instanceof BlockEntityThaumatorium tower)) return false;
         var holder = level.getRecipeManager().byKey(operation.recipeId()).orElse(null);
-        var journal = PackagedRecoveryJournal.get(level);
-        var evidence = journal.read(operation.id());
-        var access = (ThaumatoriumAccess) (Object) tower;
+        var evidence = PackagedRecoveryJournal.get(level).read(operation.id());
         if (NativePackagedJob.finished(evidence)) {
             var product = NativePackagedJob.product(operation, evidence);
             if (!PackagedOutputMatching.matches(operation, ThaumaturgePackagedStacks.expected(operation), product)) {
@@ -76,9 +71,8 @@ public final class ThaumatoriumAdapter extends CrucibleRecipeAdapter {
                 return true;
             }
             ThaumaturgePackagedStacks.returned(operation, product);
-            access.dataEnergistics$removeRecipe(operation.recipeId());
+            ((ThaumatoriumAccess) (Object) tower).dataEnergistics$removeRecipe(operation.recipeId());
             NativePackagedJob.release(tower);
-            ThaumaturgePackagedStacks.returnUnusedEssentia(operation);
             operation.complete();
             return true;
         }
@@ -109,25 +103,7 @@ public final class ThaumatoriumAdapter extends CrucibleRecipeAdapter {
             PackagedMachineClaims.get(level).retireOperation(operation.id());
             return true;
         }
-        var face = operation.face();
-        if (!tower.receivesOn(face)) face = Direction.UP;
-        boolean changed = false;
-        var deposits = operation.progress().getCompound(DEPOSITS);
-        for (var cost : recipe.aspects().entries()) {
-            var aspect = cost.aspect().unwrapKey().orElseThrow();
-            var key = ThaumaturgeEssentiaKeys.of(aspect);
-            int amount = (int) Math.min(operation.available(key).longValueExact(), tower.roomFor(cost.aspect(), face));
-            if (amount == 0) continue;
-            int accepted = tower.insert(cost.aspect(), amount, face, false);
-            if (accepted > 0) {
-                operation.delivered(key, accepted);
-                String id = aspect.location().toString();
-                deposits.putInt(id, deposits.getInt(id) + accepted);
-                changed = true;
-            }
-        }
-        if (changed) operation.progress().put(DEPOSITS, deposits);
-        return changed;
+        return false;
     }
 
     @Override
@@ -137,16 +113,11 @@ public final class ThaumatoriumAdapter extends CrucibleRecipeAdapter {
         BlockEntityThaumatorium tower = level.getBlockEntity(operation.position()) instanceof BlockEntityThaumatorium current && NativePackagedJob.owns(current, operation.id()) ? current : null;
         if (NativePackagedJob.finished(evidence)) {
             ThaumaturgePackagedStacks.returned(operation, NativePackagedJob.product(operation, evidence));
-        } else if (operation.progress().getBoolean("started")) {
-            var deposits = operation.progress().getCompound(DEPOSITS);
-            if (tower != null) {
-                var catalyst = ThaumaturgePackagedStacks.items(operation).getFirst();
-                if (ItemStack.matches(catalyst, tower.catalystStack())) {
-                    ThaumaturgePackagedStacks.returned(operation, tower.catalyst().extractItem(0, catalyst.getCount(), false));
-                }
-                ((ThaumatoriumAccess) (Object) tower).dataEnergistics$recoverDeposits(deposits);
+        } else if (tower != null && operation.progress().getBoolean("started")) {
+            var catalyst = ThaumaturgePackagedStacks.items(operation).getFirst();
+            if (ItemStack.matches(catalyst, tower.catalystStack())) {
+                ThaumaturgePackagedStacks.returned(operation, tower.catalyst().extractItem(0, catalyst.getCount(), false));
             }
-            ThaumaturgePackagedStacks.returnEssentia(operation, deposits);
         }
         if (tower != null) {
             ((ThaumatoriumAccess) (Object) tower).dataEnergistics$removeRecipe(operation.recipeId());

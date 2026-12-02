@@ -169,6 +169,8 @@ public class Data_Energistics {
         GOETY("goety"),
         FORBIDDEN_ARCANUS("forbidden_arcanus"),
         NATURES_AURA("naturesaura"),
+        SPECTRUM("spectrum"),
+        THEURGY("theurgy"),
         THAUMATURGE("thaumaturge"),
         THAUMIC_ENERGISTICS_CE("thaumicenergistics_ce");
 

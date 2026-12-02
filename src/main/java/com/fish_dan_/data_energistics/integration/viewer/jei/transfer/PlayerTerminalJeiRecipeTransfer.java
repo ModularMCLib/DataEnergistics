@@ -1,9 +1,11 @@
 package com.fish_dan_.data_energistics.integration.viewer.jei.transfer;
 
+import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import com.fish_dan_.data_energistics.client.gui.OrderPackageGhostIngredient;
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRecipeTransfer;
 import com.fish_dan_.data_energistics.core.mixins.normal.mezz.jei.library.transfer.BasicRecipeTransferHandlerAccessor;
+import com.fish_dan_.data_energistics.integration.magic.thaumaturge.transfer.ThaumaturgePatternTransfer;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.DataResourceJeiIngredient;
 
 import appeng.api.stacks.GenericStack;
@@ -41,8 +43,9 @@ public final class PlayerTerminalJeiRecipeTransfer {
         Recipe<?> recipe = layout.getRecipe() instanceof RecipeHolder<?> holder ? holder.value() :
                 layout.getRecipe() instanceof Recipe<?> value ? value : null;
         var context = JeiPatternTransferContextBridge.resolve(layout);
+        var nativeInputs = MOD.THAUMATURGE.isLoaded() ? ThaumaturgePatternTransfer.selectInputs(menu, recipe) : null;
         var data = TerminalViewerRecipeTransfer.prepare(menu, recipe,
-                stacks(menu, layout, RecipeIngredientRole.INPUT), stacks(menu, layout, RecipeIngredientRole.OUTPUT),
+                nativeInputs == null ? stacks(menu, layout, RecipeIngredientRole.INPUT) : nativeInputs, stacks(menu, layout, RecipeIngredientRole.OUTPUT),
                 context.recipeTypeId(), JeiPatternTransferContextBridge.resolveRecipeId(layout));
         if (data == null) return Optional.of(RecipeTransferErrorInternal.INSTANCE);
         if (submit) TerminalOverlayClient.transferRecipe(menu, data);

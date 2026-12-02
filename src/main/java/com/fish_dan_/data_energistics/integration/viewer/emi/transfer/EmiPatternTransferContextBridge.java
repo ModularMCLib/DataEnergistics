@@ -13,6 +13,7 @@ import appeng.menu.me.items.PatternEncodingTermMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import dev.emi.emi.api.recipe.EmiRecipe;
@@ -55,6 +56,12 @@ public final class EmiPatternTransferContextBridge {
         ResourceLocation resolved = holder != null ? holder.id() :
                 MOD.JEI.isLoaded() ? JemiPatternRecipeIdentity.resolve(recipe) : recipe.getId();
         return canonicalRecipeId(resolved);
+    }
+
+    /** Reads the native recipe when EMI or JEMI exposes it for the displayed entry. */
+    public static @Nullable Recipe<?> backingRecipe(@Nullable RecipeHolder<?> holder, EmiRecipe recipe) {
+        if (holder != null) return holder.value();
+        return MOD.JEI.isLoaded() ? JemiPatternRecipeIdentity.backingRecipe(recipe) : null;
     }
 
     /** Converts EMI's slash-prefixed synthetic id back to the longest matching native recipe id. */

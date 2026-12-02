@@ -1,7 +1,9 @@
 package com.fish_dan_.data_energistics.integration.viewer.emi.transfer;
 
+import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRecipeTransfer;
+import com.fish_dan_.data_energistics.integration.magic.thaumaturge.transfer.ThaumaturgePatternTransfer;
 
 import appeng.api.stacks.GenericStack;
 import appeng.integration.modules.emi.EmiStackHelper;
@@ -95,9 +97,13 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
 
     private @Nullable CompoundTag prepare(EmiRecipe recipe, EmiCraftContext<T> context) {
         var holder = recipe.getBackingRecipe();
+        var menu = context.getScreenHandler();
+        var nativeInputs = MOD.THAUMATURGE.isLoaded() ?
+                ThaumaturgePatternTransfer.selectInputs(menu, EmiPatternTransferContextBridge.backingRecipe(holder, recipe)) : null;
         ObjectList<@Nullable GenericStack> outputs = new ObjectArrayList<>();
         for (var stack : recipe.getOutputs()) outputs.add(EmiStackHelper.toGenericStack(stack));
-        return TerminalViewerRecipeTransfer.prepare(context.getScreenHandler(), holder == null ? null : holder.value(), inputs(recipe, context.getScreenHandler()), outputs,
+        return TerminalViewerRecipeTransfer.prepare(menu, holder == null ? null : holder.value(),
+                nativeInputs == null ? inputs(recipe, menu) : nativeInputs, outputs,
                 EmiPatternTransferContextBridge.resolve(recipe).recipeTypeId(), EmiPatternTransferContextBridge.resolveRecipeId(holder, recipe));
     }
 }

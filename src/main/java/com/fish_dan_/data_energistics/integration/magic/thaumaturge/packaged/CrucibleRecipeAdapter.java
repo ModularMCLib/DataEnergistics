@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineAdapt
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedOutputMatching;
 
 import appeng.api.crafting.IPatternDetails;
+import appeng.api.ids.AEComponents;
 import appeng.api.stacks.KeyCounter;
 
 import net.minecraft.nbt.CompoundTag;
@@ -32,17 +33,20 @@ abstract class CrucibleRecipeAdapter extends ThaumaturgeRecipeAuthorization impl
     @Override
     public final @Nullable ItemStack completeEncoding(ServerLevel level, ResourceLocation recipeId, ItemStack pattern) {
         var holder = level.getRecipeManager().byKey(recipeId).orElse(null);
-        return holder != null && holder.value() instanceof CrucibleRecipe recipe ? ThaumaturgePackagedStacks.withEssentia(pattern, recipe.aspects()) : null;
+        var processing = pattern.get(AEComponents.ENCODED_PROCESSING_PATTERN);
+        if (holder == null || !(holder.value() instanceof CrucibleRecipe) || processing == null) return null;
+        var filtered = ThaumaturgePackagedStacks.withoutSupplyResources(processing);
+        return filtered == null ? null : ThaumaturgePackagedStacks.withProcessing(pattern, filtered);
     }
 
     static @Nullable CompoundTag prepareRecipe(ServerLevel level, ResourceLocation recipeId, IPatternDetails pattern, KeyCounter[] inputs) {
         var holder = level.getRecipeManager().byKey(recipeId).orElse(null);
         if (holder == null || !(holder.value() instanceof CrucibleRecipe recipe)) return null;
-        var ingredients = ThaumaturgePackagedStacks.split(level, inputs, recipe.aspects());
-        if (ingredients == null) return null;
-        var catalyst = ThaumaturgePackagedStacks.singleCatalyst(ingredients.items(), recipe.catalyst());
+        var items = ThaumaturgePackagedStacks.itemInputs(inputs);
+        if (items == null) return null;
+        var catalyst = ThaumaturgePackagedStacks.singleCatalyst(items, recipe.catalyst());
         var result = recipe.getResultItem(level.registryAccess());
         if (catalyst == null || !PackagedOutputMatching.matches(pattern, result, result.getCount())) return null;
-        return ThaumaturgePackagedStacks.save(level, ObjectList.of(catalyst), ingredients.essentia(), result);
+        return ThaumaturgePackagedStacks.save(level, ObjectList.of(catalyst), result);
     }
 }

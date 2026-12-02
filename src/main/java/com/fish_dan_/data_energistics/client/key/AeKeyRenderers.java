@@ -7,9 +7,15 @@ import com.fish_dan_.data_energistics.integration.ae.ae2.key.DigitalBiologicalRe
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DigitalizationKey;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DigitalizationKeyType;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.ManifestBinaryKeyType;
+import com.fish_dan_.data_energistics.integration.magic.spectrum.key.SpectrumInkKey;
+import com.fish_dan_.data_energistics.integration.magic.theurgy.key.MercuryFluxKey;
 
 import appeng.api.client.AEKeyRendering;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+
+import com.klikli_dev.theurgy.registry.ItemRegistry;
+import de.dafuqs.spectrum.registries.SpectrumItems;
 
 public final class AeKeyRenderers {
 
@@ -47,6 +53,14 @@ public final class AeKeyRenderers {
         }
         if (MOD.THAUMATURGE.isLoaded()) {
             ThaumaturgeKeyRenderers.register();
+        }
+        if (MOD.SPECTRUM.isLoaded()) {
+            AEKeyRendering.register(SpectrumInkKey.TYPE, SpectrumInkKey.class,
+                    new ItemModelKeyRenderer<>(AEItemKey.of(SpectrumItems.INK_FLASK.get())));
+        }
+        if (MOD.THEURGY.isLoaded()) {
+            AEKeyRendering.register(MercuryFluxKey.TYPE, MercuryFluxKey.class,
+                    new ItemModelKeyRenderer<>(AEItemKey.of(ItemRegistry.MERCURY_SHARD.get())));
         }
     }
 }

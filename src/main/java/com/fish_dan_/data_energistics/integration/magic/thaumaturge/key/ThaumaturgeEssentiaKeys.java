@@ -27,9 +27,8 @@ public final class ThaumaturgeEssentiaKeys {
         return MOD.THAUMIC_ENERGISTICS_CE.isLoaded() ? CeKeys.of(aspect.location()) : EssentiaKey.of(aspect.location());
     }
 
-    public static @Nullable ResourceKey<IAspect> aspectOf(AEKey key) {
-        boolean essentia = MOD.THAUMIC_ENERGISTICS_CE.isLoaded() ? CeKeys.matches(key) : key instanceof EssentiaKey;
-        return essentia ? ResourceKey.create(IAspect.REGISTRY_KEY, key.getId()) : null;
+    public static boolean isEssentia(AEKey key) {
+        return key instanceof EssentiaKey || MOD.THAUMIC_ENERGISTICS_CE.isLoaded() && CeKeys.matches(key);
     }
 
     private static final class CeKeys {

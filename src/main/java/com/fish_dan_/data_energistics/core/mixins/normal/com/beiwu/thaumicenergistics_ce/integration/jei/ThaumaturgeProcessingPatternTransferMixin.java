@@ -4,6 +4,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
+import com.leclowndu93150.thaumaturge.api.aspect.AspectInstance;
+import com.leclowndu93150.thaumaturge.api.aspect.AspectList;
 import com.leclowndu93150.thaumaturge.content.infusion.InfusionRecipe;
 import com.leclowndu93150.thaumaturge.content.spell.item.SpellPartIngredient;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -15,7 +17,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Lets CE's JEI transfer use Thaumaturge's display stacks for component-sensitive infusion recipes. */
+import java.util.List;
+
+/** Transfers Thaumaturge's consumable items through CE's JEI encoder. */
 @Restriction(require = { @Condition("thaumicenergistics_ce"), @Condition("jei") })
 @Mixin(targets = "com.beiwu.thaumicenergistics_ce.integration.jei.ThaumaturgeProcessingPatternTransfer", remap = false)
 @NullMarked
@@ -23,6 +27,12 @@ abstract class ThaumaturgeProcessingPatternTransferMixin {
 
     @Unique
     private static final String TRANSFER_RECIPE = "transferRecipe(Lappeng/menu/me/items/PatternEncodingTermMenu;Lnet/minecraft/world/item/crafting/RecipeHolder;Lmezz/jei/api/gui/ingredient/IRecipeSlotsView;Lnet/minecraft/world/entity/player/Player;ZZ)Lmezz/jei/api/recipe/transfer/IRecipeTransferError;";
+
+    @WrapOperation(method = TRANSFER_RECIPE,
+                   at = @At(value = "INVOKE", target = "Lcom/leclowndu93150/thaumaturge/api/aspect/AspectList;entries()Ljava/util/List;"))
+    private List<AspectInstance> dataEnergistics$omitSuppliedAspects(AspectList aspects, Operation<List<AspectInstance>> original) {
+        return List.of();
+    }
 
     @WrapOperation(method = TRANSFER_RECIPE,
                    at = @At(

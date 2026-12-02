@@ -15,6 +15,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
@@ -114,9 +116,11 @@ public final class PatternInfoMenu {
     public static final class Choices extends ScrollerView {
 
         private static final int ROW_HEIGHT = 14;
+        private static final int ROW_FONT_SIZE = 7;
         private static final int MAX_VISIBLE_ROWS = 8;
-        private static final int WIDTH = 80;
         private static final int PADDING = 1;
+        private static final int ROW_INSET = 4;
+        private static final int CHILD_INSET = 12;
 
         private final Object2ObjectMap<String, ObjectList<PatternInfoEntry>> groups = new Object2ObjectLinkedOpenHashMap<>();
         private final float anchorY;
@@ -140,7 +144,7 @@ public final class PatternInfoMenu {
 
             addClass("terminal-panel");
             style(style -> style.zIndex(20));
-            int width = Math.min(WIDTH, screenWidth);
+            int width = Math.min(preferredWidth(), screenWidth);
             layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(Math.clamp(x, 0, screenWidth - width))
                     .width(width).paddingAll(PADDING));
             scrollerStyle(style -> style.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.NEVER)
@@ -152,6 +156,28 @@ public final class PatternInfoMenu {
             rebuild();
         }
 
+        private int preferredWidth() {
+            Font font = Minecraft.getInstance().font;
+            int width = 0;
+            for (var group : groups.object2ObjectEntrySet()) {
+                var entries = group.getValue();
+                String modId = group.getKey();
+                if (entries.size() == 1) {
+                    width = Math.max(width, rowWidth(font, singleName(modId, entries.getFirst()), ROW_INSET));
+                    continue;
+                }
+                String display = modName(modId);
+                width = Math.max(width, rowWidth(font, groupName(display, false), ROW_INSET));
+                width = Math.max(width, rowWidth(font, groupName(display, true), ROW_INSET));
+                for (var entry : entries) width = Math.max(width, rowWidth(font, entry.name(), CHILD_INSET));
+            }
+            return width + 2 * PADDING;
+        }
+
+        private static int rowWidth(Font font, Component name, int indent) {
+            return indent + ROW_INSET + (int) Math.ceil(font.width(name) * (float) ROW_FONT_SIZE / font.lineHeight);
+        }
+
         private void rebuild() {
             viewContainer.clearAllChildren();
             for (var group : groups.object2ObjectEntrySet()) {
@@ -159,25 +185,35 @@ public final class PatternInfoMenu {
                 var entries = group.getValue();
                 if (entries.size() == 1) {
                     var entry = entries.getFirst();
-                    var name = Component.translatable("gui.data_energistics.player_terminal.transfer_info.recipe_type", modId, entry.name());
-                    addRecipe(entry, name, 4);
+                    addRecipe(entry, singleName(modId, entry), ROW_INSET);
                     continue;
                 }
                 boolean open = modId.equals(expanded);
-                String display = ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getDisplayName()).orElse(modId);
-                var name = Component.literal((open ? "− " : "+ ") + display);
+                var name = groupName(modName(modId), open);
                 var hint = Component.translatable("gui.data_energistics.player_terminal.transfer_info." + (open ? "collapse" : "expand"));
-                var header = row(name, 4, !open && entries.stream().anyMatch(this::selected), ObjectList.of(Component.literal(modId), hint));
+                var header = row(name, ROW_INSET, !open && entries.stream().anyMatch(this::selected), ObjectList.of(Component.literal(modId), hint));
                 header.setOnClick(event -> {
                     if (event.button != 1) return;
                     expanded = open ? null : modId;
                     rebuild();
                 });
                 viewContainer.addChild(header);
-                if (open) for (var entry : entries) addRecipe(entry, entry.name(), 12);
+                if (open) for (var entry : entries) addRecipe(entry, entry.name(), CHILD_INSET);
             }
             int height = Math.min(screenHeight, Math.min(MAX_VISIBLE_ROWS, viewContainer.getChildren().size()) * ROW_HEIGHT + 2 * PADDING);
             layout(layout -> layout.top(Math.clamp(anchorY, 0, screenHeight - height)).height(height));
+        }
+
+        private static Component singleName(String modId, PatternInfoEntry entry) {
+            return Component.translatable("gui.data_energistics.player_terminal.transfer_info.recipe_type", modId, entry.name());
+        }
+
+        private static String modName(String modId) {
+            return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getDisplayName()).orElse(modId);
+        }
+
+        private static Component groupName(String modName, boolean open) {
+            return Component.literal((open ? "− " : "+ ") + modName);
         }
 
         private void addRecipe(PatternInfoEntry entry, Component name, int indent) {
@@ -205,9 +241,9 @@ public final class PatternInfoMenu {
             var label = new Label().setText(name);
             label.addClass("terminal-label");
             label.addClass("terminal-upload-name");
-            label.textStyle(style -> style.textWrap(TextWrap.HOVER_ROLL));
+            label.textStyle(style -> style.fontSize(ROW_FONT_SIZE).textWrap(TextWrap.HOVER_ROLL));
             label.setAllowHitTest(false);
-            label.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(indent).right(4).top(0).height(ROW_HEIGHT));
+            label.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(indent).right(ROW_INSET).top(0).height(ROW_HEIGHT));
             button.addChild(label);
             button.style(style -> style.tooltips(TerminalTooltipLines.split(tooltip).toArray(Component[]::new)));
             return button;

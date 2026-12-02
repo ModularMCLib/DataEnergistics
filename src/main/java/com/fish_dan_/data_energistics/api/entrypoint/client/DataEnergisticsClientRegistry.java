@@ -17,4 +17,7 @@ public interface DataEnergisticsClientRegistry {
 
     /** Returns the native provider screen registry. */
     PatternProviderScreenRegistry patternProviderScreens();
+
+    /** Registers a recipe transfer adapter during client plugin registration. */
+    void registerPatternRecipeTransfer(PatternRecipeTransferAdapter adapter);
 }

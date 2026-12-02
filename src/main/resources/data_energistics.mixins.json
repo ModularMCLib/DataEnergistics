@@ -185,8 +185,6 @@
 		"normal.appeng.core.localization.TooltipsMixin",
 		"normal.appeng.integration.modules.emi.AbstractRecipeHandlerMixin",
 		"normal.appeng.integration.modules.emi.EmiEncodePatternHandlerMixin",
-		"normal.appeng.integration.modules.emi.ThaumaturgeEmiEncodePatternHandlerMixin",
-		"normal.appeng.integration.modules.emi.GoetyEmiEncodePatternHandlerMixin",
 		"normal.cn.dancingsnow.neoecoae.client.NeoECOAEClientMixin",
 		"normal.com.beiwu.thaumicenergistics_ce.integration.jei.ThaumaturgeProcessingPatternTransferMixin",
 		"normal.com.extendedae_plus.client.ProviderListCacheMixin",

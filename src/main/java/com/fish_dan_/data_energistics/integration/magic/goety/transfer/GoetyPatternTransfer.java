@@ -1,23 +1,17 @@
 package com.fish_dan_.data_energistics.integration.magic.goety.transfer;
 
+import com.fish_dan_.data_energistics.api.entrypoint.client.PatternRecipeTransferAdapter.OrderedRecipe;
 import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyCauldronPattern;
 
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
-import appeng.core.network.serverbound.InventoryActionPacket;
-import appeng.helpers.InventoryAction;
-import appeng.integration.modules.itemlists.EncodingHelper;
-import appeng.menu.me.items.PatternEncodingTermMenu;
-import appeng.menu.slot.FakeSlot;
-import appeng.parts.encoding.EncodingMode;
 
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.Polarice3.Goety.common.crafting.CauldronRecipe;
 import com.Polarice3.Goety.common.effects.brew.BrewEffectInstance;
@@ -29,8 +23,6 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-
 /** Converts Goety's viewer examples to the processing terminal's playable inputs and output sample. */
 @NullMarked
 public final class GoetyPatternTransfer {
@@ -41,35 +33,21 @@ public final class GoetyPatternTransfer {
         return view instanceof WitchBrewJeiRecipe ? GoetyCauldronPattern.ITEM_BREW : null;
     }
 
-    public static boolean encode(PatternEncodingTermMenu menu, Object viewerRecipe, List<List<GenericStack>> inputs) {
-        if (viewerRecipe instanceof RecipeHolder<?> holder) viewerRecipe = holder.value();
-        if (viewerRecipe instanceof WitchBrewJeiRecipe example) {
-            menu.setMode(EncodingMode.PROCESSING);
-            // Keep the catalyst in its own slot even when it matches another input key.
-            setSlots(menu.getProcessingInputSlots(),
-                    ObjectList.of(new GenericStack(AEItemKey.of(Items.NETHER_WART), 1),
-                            new GenericStack(AEItemKey.of(example.getCatalyst()), 1),
-                            new GenericStack(AEItemKey.of(ModItems.CAULDRON_LADLE.get()), 1),
-                            new GenericStack(AEItemKey.of(Items.GLASS_BOTTLE), GoetyCauldronPattern.BOTTLES_PER_BREW)));
-            setSlots(menu.getProcessingOutputSlots(),
-                    ObjectList.of(new GenericStack(AEItemKey.of(nativeSample(example)), GoetyCauldronPattern.BOTTLES_PER_BREW)));
-            return true;
-        }
-        if (viewerRecipe instanceof CauldronRecipe recipe) {
-            var result = recipe.getResultItem(menu.getPlayer().registryAccess());
-            if (result.isEmpty()) return false;
-            // The server applies the stew effects of the selected flower during encoding.
-            EncodingHelper.encodeProcessingRecipe(menu, inputs, ObjectList.of(new GenericStack(AEItemKey.of(result), result.getCount())));
-            return true;
-        }
-        return false;
+    public static @Nullable OrderedRecipe orderedRecipe(Object viewerRecipe) {
+        if (!(viewerRecipe instanceof WitchBrewJeiRecipe example)) return null;
+        // The catalyst keeps its own slot even when it matches another input key.
+        return new OrderedRecipe(
+                ObjectList.of(new GenericStack(AEItemKey.of(Items.NETHER_WART), 1),
+                        new GenericStack(AEItemKey.of(example.getCatalyst()), 1),
+                        new GenericStack(AEItemKey.of(ModItems.CAULDRON_LADLE.get()), 1),
+                        new GenericStack(AEItemKey.of(Items.GLASS_BOTTLE), GoetyCauldronPattern.BOTTLES_PER_BREW)),
+                ObjectList.of(new GenericStack(AEItemKey.of(nativeSample(example)), GoetyCauldronPattern.BOTTLES_PER_BREW)));
     }
 
-    private static void setSlots(FakeSlot[] slots, ObjectList<GenericStack> stacks) {
-        for (int slot = 0; slot < slots.length; slot++) {
-            var stack = slot < stacks.size() ? GenericStack.wrapInItemStack(stacks.get(slot)) : ItemStack.EMPTY;
-            PacketDistributor.sendToServer(new InventoryActionPacket(InventoryAction.SET_FILTER, slots[slot].index, stack));
-        }
+    public static @Nullable GenericStack output(Object viewerRecipe, RegistryAccess registries) {
+        if (!(viewerRecipe instanceof CauldronRecipe recipe)) return null;
+        // The server applies the stew effects of the selected flower during encoding.
+        return GenericStack.fromItemStack(recipe.getResultItem(registries));
     }
 
     private static ItemStack nativeSample(WitchBrewJeiRecipe example) {

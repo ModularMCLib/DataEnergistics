@@ -4,7 +4,6 @@ import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.ViewerReci
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import dev.emi.emi.api.recipe.EmiRecipe;
@@ -26,9 +25,8 @@ final class JemiPatternRecipeIdentity {
         return nativeId == null ? jemi.originalId : nativeId;
     }
 
-    static @Nullable Recipe<?> backingRecipe(EmiRecipe recipe) {
-        if (!(recipe instanceof JemiRecipe<?> jemi)) return null;
-        return jemi.recipe instanceof RecipeHolder<?> holder ? holder.value() :
-                jemi.recipe instanceof Recipe<?> value ? value : null;
+    static Object displayedRecipe(EmiRecipe recipe) {
+        if (!(recipe instanceof JemiRecipe<?> jemi)) return recipe;
+        return jemi.recipe instanceof RecipeHolder<?> holder ? holder.value() : jemi.recipe;
     }
 }

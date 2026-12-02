@@ -10,16 +10,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
 /** Client renderer registration kept behind Goety's optional class boundary. */
-final class GoetyKeyRenderers {
+public final class GoetyKeyRenderers {
 
     private static final ResourceLocation SOULS_SPRITE = Data_Energistics.id("key/goety_souls");
 
     private GoetyKeyRenderers() {}
 
-    static void register() {
-        if (AEKeyRendering.get(GoetySoulKeyType.INSTANCE) == null) {
-            AEKeyRendering.register(GoetySoulKeyType.INSTANCE, GoetySoulKey.class,
-                    new SpriteKeyRenderer<>(key -> Minecraft.getInstance().getGuiSprites().getSprite(SOULS_SPRITE)));
-        }
+    public static void register() {
+        AEKeyRendering.register(GoetySoulKeyType.INSTANCE, GoetySoulKey.class,
+                new SpriteKeyRenderer<>(key -> Minecraft.getInstance().getGuiSprites().getSprite(SOULS_SPRITE)));
     }
 }

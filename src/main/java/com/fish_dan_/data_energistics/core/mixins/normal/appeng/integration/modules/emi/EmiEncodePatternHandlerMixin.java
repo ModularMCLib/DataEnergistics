@@ -6,7 +6,9 @@ import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodin
 import com.fish_dan_.data_energistics.common.menu.patternencoding.source.PatternEncodingSourceHelper;
 import com.fish_dan_.data_energistics.integration.viewer.emi.transfer.EmiPatternTransferContextBridge;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternEncodingViewerContext;
+import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternRecipeTransfer;
 
+import appeng.api.stacks.GenericStack;
 import appeng.integration.modules.emi.AbstractRecipeHandler;
 import appeng.integration.modules.emi.EmiEncodePatternHandler;
 import appeng.menu.me.items.PatternEncodingTermMenu;
@@ -17,6 +19,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import me.fallenbreath.conditionalmixin.api.annotation.Condition;
@@ -28,10 +31,33 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
+
 @Restriction(require = @Condition("emi"))
 @Mixin(value = EmiEncodePatternHandler.class, remap = false)
 @NullMarked
 public abstract class EmiEncodePatternHandlerMixin {
+
+    @WrapOperation(
+                   method = "transferRecipe(Lappeng/menu/me/items/PatternEncodingTermMenu;Lnet/minecraft/world/item/crafting/RecipeHolder;Ldev/emi/emi/api/recipe/EmiRecipe;Z)Lappeng/integration/modules/emi/AbstractRecipeHandler$Result;",
+                   at = @At(value = "INVOKE", target = "Lappeng/integration/modules/emi/EmiStackHelper;ofInputs(Ldev/emi/emi/api/recipe/EmiRecipe;)Ljava/util/List;"))
+    private List<List<GenericStack>> dataEnergistics$transferNativeInputs(EmiRecipe recipe,
+                                                                          Operation<List<List<GenericStack>>> original,
+                                                                          PatternEncodingTermMenu menu, @Nullable RecipeHolder<?> holder) {
+        var inputs = PatternRecipeTransfer.itemInputs(EmiPatternTransferContextBridge.displayedRecipe(holder, recipe));
+        return inputs == null ? original.call(recipe) : inputs;
+    }
+
+    @WrapOperation(
+                   method = "transferRecipe(Lappeng/menu/me/items/PatternEncodingTermMenu;Lnet/minecraft/world/item/crafting/RecipeHolder;Ldev/emi/emi/api/recipe/EmiRecipe;Z)Lappeng/integration/modules/emi/AbstractRecipeHandler$Result;",
+                   at = @At(value = "INVOKE", target = "Lappeng/integration/modules/itemlists/EncodingHelper;encodeProcessingRecipe(Lappeng/menu/me/items/PatternEncodingTermMenu;Ljava/util/List;Ljava/util/List;)V"))
+    private void dataEnergistics$encodeRegisteredRecipe(PatternEncodingTermMenu target, List<List<GenericStack>> inputs,
+                                                        List<GenericStack> outputs, Operation<Void> original,
+                                                        PatternEncodingTermMenu menu, @Nullable RecipeHolder<?> holder, EmiRecipe recipe) {
+        if (!PatternRecipeTransfer.encode(target, EmiPatternTransferContextBridge.displayedRecipe(holder, recipe), inputs)) {
+            original.call(target, inputs, outputs);
+        }
+    }
 
     @WrapMethod(method = "transferRecipe(Lappeng/menu/me/items/PatternEncodingTermMenu;Lnet/minecraft/world/item/crafting/RecipeHolder;Ldev/emi/emi/api/recipe/EmiRecipe;Z)Lappeng/integration/modules/emi/AbstractRecipeHandler$Result;")
     private AbstractRecipeHandler.Result dataEnergistics$captureTransferContext(

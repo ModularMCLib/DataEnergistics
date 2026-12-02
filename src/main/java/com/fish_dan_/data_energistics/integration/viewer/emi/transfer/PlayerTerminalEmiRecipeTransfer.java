@@ -2,10 +2,12 @@ package com.fish_dan_.data_energistics.integration.viewer.emi.transfer;
 
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRecipeTransfer;
+import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternRecipeTransfer;
 
 import appeng.api.stacks.GenericStack;
 import appeng.integration.modules.emi.EmiStackHelper;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
@@ -95,9 +97,24 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
 
     private @Nullable CompoundTag prepare(EmiRecipe recipe, EmiCraftContext<T> context) {
         var holder = recipe.getBackingRecipe();
+        var menu = context.getScreenHandler();
+        var view = EmiPatternTransferContextBridge.displayedRecipe(holder, recipe);
+        var type = EmiPatternTransferContextBridge.resolve(recipe).recipeTypeId();
+        var id = EmiPatternTransferContextBridge.resolveRecipeId(holder, recipe);
+        var ordered = PatternRecipeTransfer.orderedRecipe(view);
+        if (ordered != null)
+            return TerminalViewerRecipeTransfer.prepare(menu, null, ordered.inputs(), ordered.outputs(), true, type, id);
+
+        var nativeInputs = PatternRecipeTransfer.selectInputs(menu, view);
+        var output = PatternRecipeTransfer.output(view, Minecraft.getInstance().player.registryAccess());
+        return TerminalViewerRecipeTransfer.prepare(menu, holder == null ? null : holder.value(),
+                nativeInputs == null ? inputs(recipe, menu) : nativeInputs,
+                output == null ? outputs(recipe) : ObjectList.of(output), false, type, id);
+    }
+
+    private static ObjectList<@Nullable GenericStack> outputs(EmiRecipe recipe) {
         ObjectList<@Nullable GenericStack> outputs = new ObjectArrayList<>();
         for (var stack : recipe.getOutputs()) outputs.add(EmiStackHelper.toGenericStack(stack));
-        return TerminalViewerRecipeTransfer.prepare(context.getScreenHandler(), holder == null ? null : holder.value(), inputs(recipe, context.getScreenHandler()), outputs,
-                EmiPatternTransferContextBridge.resolve(recipe).recipeTypeId(), EmiPatternTransferContextBridge.resolveRecipeId(holder, recipe));
+        return outputs;
     }
 }

@@ -4,34 +4,40 @@ import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputContext
 import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputRule;
 import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputRuleAdapter;
 import com.fish_dan_.data_energistics.api.registry.reusable.ReusableInputRules;
-import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.crafting.IPatternDetails;
 
 import net.minecraft.resources.ResourceLocation;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 import java.util.Optional;
 
-/** Frozen callback lookup owned by the server lifecycle; plugin registration freezes elsewhere. */
+/** Lookup for reusable input rules declared during mod setup. */
 public final class FrozenReusableInputRules implements ReusableInputRules {
+
+    private static final FrozenReusableInputRules REGISTERED = new FrozenReusableInputRules(ObjectList.of());
 
     private final ObjectList<ReusableInputRuleAdapter> adapters;
 
     /**
-     * Builds one frozen lookup from an already frozen plugin snapshot, rejecting duplicate identities.
-     * The list is copied; callbacks are not invoked until a server-thread query is made.
+     * Builds an independent lookup from the declared rules for server-thread queries.
      */
     public FrozenReusableInputRules(ObjectList<ReusableInputRuleAdapter> adapters) {
-        this.adapters = FastUtilCollections.immutableList(adapters);
-        ObjectOpenHashSet<ResourceLocation> ids = new ObjectOpenHashSet<>();
-        for (ReusableInputRuleAdapter adapter : this.adapters) {
-            if (!ids.add(adapter.id())) {
-                throw new IllegalStateException("Duplicate reusable input adapter: " + adapter.id());
-            }
-        }
+        this.adapters = new ObjectArrayList<>(adapters);
+    }
+
+    public static void register(ReusableInputRuleAdapter adapter) {
+        REGISTERED.adapters.add(adapter);
+    }
+
+    public static FrozenReusableInputRules registered() {
+        return REGISTERED;
+    }
+
+    public boolean isEmpty() {
+        return adapters.isEmpty();
     }
 
     @Override

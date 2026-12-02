@@ -5,9 +5,11 @@ import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRecipeTransfer;
 import com.fish_dan_.data_energistics.core.mixins.normal.mezz.jei.library.transfer.BasicRecipeTransferHandlerAccessor;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.DataResourceJeiIngredient;
+import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternRecipeTransfer;
 
 import appeng.api.stacks.GenericStack;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -38,15 +40,27 @@ public final class PlayerTerminalJeiRecipeTransfer {
     }
 
     public static Optional<IRecipeTransferError> transfer(AbstractContainerMenu menu, IRecipeLayoutDrawable<?> layout, boolean submit) {
-        Recipe<?> recipe = layout.getRecipe() instanceof RecipeHolder<?> holder ? holder.value() :
-                layout.getRecipe() instanceof Recipe<?> value ? value : null;
-        var context = JeiPatternTransferContextBridge.resolve(layout);
-        var data = TerminalViewerRecipeTransfer.prepare(menu, recipe,
-                stacks(menu, layout, RecipeIngredientRole.INPUT), stacks(menu, layout, RecipeIngredientRole.OUTPUT),
-                context.recipeTypeId(), JeiPatternTransferContextBridge.resolveRecipeId(layout));
+        var data = prepare(menu, layout);
         if (data == null) return Optional.of(RecipeTransferErrorInternal.INSTANCE);
         if (submit) TerminalOverlayClient.transferRecipe(menu, data);
         return Optional.empty();
+    }
+
+    private static @Nullable CompoundTag prepare(AbstractContainerMenu menu, IRecipeLayoutDrawable<?> layout) {
+        var view = layout.getRecipe();
+        var type = JeiPatternTransferContextBridge.resolve(layout).recipeTypeId();
+        var id = JeiPatternTransferContextBridge.resolveRecipeId(layout);
+        var ordered = PatternRecipeTransfer.orderedRecipe(view);
+        if (ordered != null)
+            return TerminalViewerRecipeTransfer.prepare(menu, null, ordered.inputs(), ordered.outputs(), true, type, id);
+
+        Recipe<?> recipe = view instanceof RecipeHolder<?> holder ? holder.value() : view instanceof Recipe<?> value ? value : null;
+        var nativeInputs = PatternRecipeTransfer.selectInputs(menu, view);
+        var output = PatternRecipeTransfer.output(view, Minecraft.getInstance().player.registryAccess());
+        return TerminalViewerRecipeTransfer.prepare(menu, recipe,
+                nativeInputs == null ? stacks(menu, layout, RecipeIngredientRole.INPUT) : nativeInputs,
+                output == null ? stacks(menu, layout, RecipeIngredientRole.OUTPUT) : ObjectList.of(output),
+                false, type, id);
     }
 
     /** The cast restores the same C/R parameters that JEI used to register the basic handler. */

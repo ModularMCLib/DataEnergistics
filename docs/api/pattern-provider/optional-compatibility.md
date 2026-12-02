@@ -146,4 +146,4 @@ registry.patternProviders().registerRuntime(PatternProviderRuntimeRegistration
         .build());
 ```
 
-注册发生在 DE 插件事务中。可选插件类通过 `@DataEnergisticsEntrypoint(requiredMods = "example_mod")` 声明原生类型加载条件；客户端注册放入 `clientOnly = true` 的入口。菜单工厂与屏幕工厂的注册方式见 [运行时类型注册](runtime-registration.md)。
+可选插件类通过 `@DataEnergisticsEntrypoint(requiredMods = "example_mod")` 声明加载条件。客户端注册使用 `clientOnly = true` 的入口。 [运行时类型注册](runtime-registration.md)

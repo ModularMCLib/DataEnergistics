@@ -1,9 +1,9 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.pattern.aggregate;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.registry.search.TrinityPatternSearchTermRegistration;
 import com.fish_dan_.data_energistics.client.screen.trinity.TrinityPatternSearchMatcher;
 import com.fish_dan_.data_energistics.client.screen.trinity.TrinityPatternSearchMode;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.crafting.PatternDetailsHelper;
@@ -15,6 +15,7 @@ import net.minecraft.world.level.Level;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.List;
 import java.util.Map;
@@ -22,15 +23,20 @@ import java.util.Map;
 /**
  * Client-local localized search-name cache, independent from AE2's access-terminal screen implementation.
  */
-final class TrinityAggregatePatternSearchIndex {
+public final class TrinityAggregatePatternSearchIndex {
 
     private static final TrinityPatternSearchMatcher MATCHER = new TrinityPatternSearchMatcher();
+    private static final ObjectList<TrinityPatternSearchTermRegistration> SEARCH_TERMS = new ObjectArrayList<>();
 
     private final Level level;
     private final Map<AEItemKey, PatternSearchNames> namesByDefinition = new Object2ObjectOpenHashMap<>();
 
     TrinityAggregatePatternSearchIndex(Level level) {
         this.level = level;
+    }
+
+    public static void register(TrinityPatternSearchTermRegistration registration) {
+        SEARCH_TERMS.add(registration);
     }
 
     boolean matches(ItemStack encodedPattern, String query, TrinityPatternSearchMode mode) {
@@ -72,7 +78,7 @@ final class TrinityAggregatePatternSearchIndex {
             }
 
             List<String> extraTerms = new ObjectArrayList<>();
-            DataEnergisticsEntrypointLoader.snapshot().trinityPatternSearchTermRegistrations().forEach(
+            SEARCH_TERMS.forEach(
                     registration -> extraTerms.addAll(registration.contributor().searchTermsFast(encodedPattern)));
             return new PatternSearchNames(inputs, outputs, extraTerms);
         } catch (RuntimeException exception) {

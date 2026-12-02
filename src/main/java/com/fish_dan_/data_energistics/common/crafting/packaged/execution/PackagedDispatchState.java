@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.crafting.packaged.execution;
 
 import com.fish_dan_.data_energistics.api.crafting.dispatch.CountedCraftingAdmission;
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineAdapter;
+import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedRecipeAuthorization;
 import com.fish_dan_.data_energistics.api.registry.connector.ConnectorLink;
 import com.fish_dan_.data_energistics.api.registry.connector.ConnectorPolicy;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedBatchPattern;
@@ -15,6 +16,7 @@ import com.fish_dan_.data_energistics.common.world.packaged.PackagedMachineClaim
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedRecoveryStore;
 
 import appeng.api.crafting.IPatternDetails;
+import appeng.api.inventories.InternalInventory;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
@@ -28,7 +30,9 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -44,10 +48,12 @@ import java.util.function.BooleanSupplier;
 /** Per-provider operations and independent machine-family policies. World objects are resolved afresh each tick. */
 public final class PackagedDispatchState {
 
+    public static final String RECIPE_AUTHORIZATION = "recipe_authorization";
     private static final int TICK_OPERATIONS = 32;
     private final ObjectList<PackagedOperationState> operations = new ObjectArrayList<>();
     private final Object2IntOpenHashMap<ResourceLocation> cursors = new Object2IntOpenHashMap<>();
     private final Object2ObjectLinkedOpenHashMap<ResourceLocation, ConnectorPolicy> policies = new Object2ObjectLinkedOpenHashMap<>();
+    private CompoundTag recipeAuthorizations = new CompoundTag();
     private int tickCursor;
     private @Nullable UUID recoveryReceipt;
     @Getter
@@ -99,6 +105,7 @@ public final class PackagedDispatchState {
         this.policies.putAll(restored.policies);
         this.cursors.clear();
         this.cursors.putAll(restored.cursors);
+        this.recipeAuthorizations = restored.recipeAuthorizations.copy();
         this.tickCursor = 0;
         this.recoveryReceipt = null;
         this.reusable = restored.reusable;
@@ -117,6 +124,47 @@ public final class PackagedDispatchState {
 
     public void policy(ResourceLocation group, ConnectorPolicy policy) {
         this.policies.put(group, policy);
+    }
+
+    public boolean authorizePatterns(ServerPlayer player, InternalInventory patterns) {
+        boolean changed = false;
+        for (var pattern : patterns) changed |= authorizePattern(player, pattern);
+        return changed;
+    }
+
+    public boolean authorizePattern(ServerPlayer player, ItemStack pattern) {
+        if (player instanceof FakePlayer) return false;
+        var reference = EncodedPatternRecipeReference.get(pattern);
+        if (reference == null) return false;
+        var recipe = EncodedPatternRecipeReference.getProcessingRecipeId(pattern);
+        if (recipe == null) return false;
+
+        var catalog = PackagedRecipeCatalog.registered();
+        for (var adapter : catalog.forType(reference.recipeTypeId())) {
+            if (!(adapter instanceof PackagedRecipeAuthorization research)) continue;
+            String id = recipe.toString();
+            if (authorized(player.serverLevel(), adapter, recipe)) continue;
+            var proof = research.authorize(player, recipe);
+            if (proof == null) continue;
+            this.recipeAuthorizations.put(id, proof);
+            for (var operation : this.operations) {
+                if (recipe.equals(operation.recipeId()) && catalog.adapter(operation.adapterId()) instanceof PackagedRecipeAuthorization && !operation.machineReleased()) {
+                    operation.progress().put(RECIPE_AUTHORIZATION, proof.copy());
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private boolean authorized(ServerLevel level, PackagedMachineAdapter adapter, ResourceLocation recipe) {
+        return !(adapter instanceof PackagedRecipeAuthorization research) || research.authorized(level, recipe, this.recipeAuthorizations.get(recipe.toString()) instanceof CompoundTag proof ? proof : null);
+    }
+
+    private void saveAuthorization(PackagedMachineAdapter adapter, ResourceLocation recipe, CompoundTag progress) {
+        if (adapter instanceof PackagedRecipeAuthorization && this.recipeAuthorizations.get(recipe.toString()) instanceof CompoundTag proof) {
+            progress.put(RECIPE_AUTHORIZATION, proof.copy());
+        }
     }
 
     /**
@@ -141,6 +189,7 @@ public final class PackagedDispatchState {
         var claims = PackagedMachineClaims.get(level);
         for (var links : ObjectList.of(remote, adjacent)) {
             for (var adapter : catalog.forType(reference.recipeTypeId())) {
+                if (!authorized(level, adapter, recipe)) continue;
                 var routing = routePolicy == null ? policy(adapter.id()) : routePolicy;
                 var admission = prepareSplitBatch(level, adapter, reference.recipeTypeId(), recipe, pattern, prototype, bounded, links,
                         routing, claims, available, success);
@@ -275,7 +324,7 @@ public final class PackagedDispatchState {
             if (this.attempted || supplied != this.prototype)
                 throw new IllegalStateException("Packaged admission must commit its original prototype once");
             this.attempted = true;
-            if (PackagedDispatchState.this.recoveryReceipt != null || !this.available.getAsBoolean()) return false;
+            if (PackagedDispatchState.this.recoveryReceipt != null || !this.available.getAsBoolean() || !authorized(this.level, this.adapter, this.recipe)) return false;
             var committed = new ObjectArrayList<PackagedOperationState>();
             try {
                 for (var target : this.prepared) {
@@ -316,6 +365,7 @@ public final class PackagedDispatchState {
                         return false;
                     }
                     PackagedOutputMatching.save(target.pattern(), current, this.level.registryAccess());
+                    saveAuthorization(this.adapter, this.recipe, current);
                     var operation = new PackagedOperationState(this.adapter.id(), this.recipe, link.position(), link.side(),
                             current, actualInputs, positions);
                     if (!this.claims.acquireAll(positions, operation.id(), operation.progress().getLongArray("changing_positions"))) {
@@ -390,6 +440,7 @@ public final class PackagedDispatchState {
                                   PackagedMachineClaims claims,
                                   ResourceLocation recipe, IPatternDetails pattern, KeyCounter[] inputs,
                                   ObjectList<ConnectorLink> links) {
+        if (!authorized(level, adapter, recipe)) return false;
         // Keep unloaded links in the ordering so loading a chunk cannot move the round-robin cursor.
         var candidates = candidates(links);
         if (candidates.isEmpty()) return false;
@@ -413,6 +464,7 @@ public final class PackagedDispatchState {
             }
             if (unloaded) continue;
             PackagedOutputMatching.save(pattern, preparation, level.registryAccess());
+            saveAuthorization(adapter, recipe, preparation);
             var operation = new PackagedOperationState(adapter.id(), recipe, link.position(), link.side(), preparation, inputs, occupied);
             if (!claims.acquireAll(operation.occupiedPositions(), operation.id(), operation.progress().getLongArray("changing_positions"))) continue;
             this.operations.add(operation);
@@ -467,6 +519,7 @@ public final class PackagedDispatchState {
 
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put("reusable", this.reusable.save(registries));
+        if (!this.recipeAuthorizations.isEmpty()) tag.put("recipe_authorizations", this.recipeAuthorizations.copy());
         if (this.recoveryReceipt != null) tag.putUUID("recovery_receipt", this.recoveryReceipt);
         var tasks = new ListTag();
         for (var operation : this.operations) tasks.add(operation.save(registries));
@@ -489,6 +542,7 @@ public final class PackagedDispatchState {
         if (tag.isEmpty()) return state;
         if (!tag.contains("reusable", Tag.TAG_COMPOUND)) throw new IllegalArgumentException("Missing packaged reusable state");
         state.reusable = PackagedReusableState.load(tag.getCompound("reusable"), registries);
+        state.recipeAuthorizations = tag.getCompound("recipe_authorizations").copy();
         if (tag.contains("recovery_receipt")) {
             if (!tag.hasUUID("recovery_receipt")) throw new IllegalArgumentException("Invalid packaged recovery receipt");
             state.recoveryReceipt = tag.getUUID("recovery_receipt");

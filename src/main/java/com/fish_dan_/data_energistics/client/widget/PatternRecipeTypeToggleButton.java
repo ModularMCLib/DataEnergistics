@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.widget;
 
 import com.fish_dan_.data_energistics.client.gui.DataEnergisticsIcon;
+import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternInfoMenu;
 
 import appeng.client.gui.widgets.ITooltip;
 
@@ -8,6 +9,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.List;
 
@@ -49,9 +52,10 @@ public class PatternRecipeTypeToggleButton extends Button implements ITooltip {
 
     @Override
     public List<Component> getTooltipMessage() {
-        return List.of(
-                Component.translatable(this.enabledState ? "button.data_energistics.pattern_encoding_recipe_type_toggle.enabled" : "button.data_energistics.pattern_encoding_recipe_type_toggle.disabled"),
-                this.detailLine);
+        var state = Component.translatable(this.enabledState ? "button.data_energistics.pattern_encoding_recipe_type_toggle.enabled" : "button.data_energistics.pattern_encoding_recipe_type_toggle.disabled");
+        if (!PatternInfoMenu.hasEntries()) return ObjectList.of(state, this.detailLine);
+        return ObjectList.of(Component.translatable("gui.data_energistics.player_terminal.transfer_info"), state, this.detailLine,
+                Component.translatable("gui.data_energistics.player_terminal.transfer_info.menu_hint"));
     }
 
     @Override

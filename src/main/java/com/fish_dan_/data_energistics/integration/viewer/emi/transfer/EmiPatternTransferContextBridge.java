@@ -57,6 +57,12 @@ public final class EmiPatternTransferContextBridge {
         return canonicalRecipeId(resolved);
     }
 
+    /** Reads a native recipe or the original JEI view before falling back to the EMI entry. */
+    public static Object displayedRecipe(@Nullable RecipeHolder<?> holder, EmiRecipe recipe) {
+        if (holder != null) return holder.value();
+        return MOD.JEI.isLoaded() ? JemiPatternRecipeIdentity.displayedRecipe(recipe) : recipe;
+    }
+
     /** Converts EMI's slash-prefixed synthetic id back to the longest matching native recipe id. */
     private static @Nullable ResourceLocation canonicalRecipeId(@Nullable ResourceLocation id) {
         if (id == null || !id.getPath().startsWith("/")) return id;

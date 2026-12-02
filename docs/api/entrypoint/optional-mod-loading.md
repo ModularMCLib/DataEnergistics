@@ -42,10 +42,10 @@ Registry-ID 方式适合只需要识别物品或方块的声明：使用 `Resour
 
 ## 重要限制
 
-- `requiredMods` 必须是非空白 mod ID；重复值会被去重并排序。
+- `requiredMods` 的每项都应是非空白 mod ID。
 - 缺少任一 required mod 时，入口会被跳过，而不是部分注册。
 - 注解只保护被标记的入口类。若其他提前加载的类、静态字段或公共注册类直接引用可选类型，仍可能触发 `LinkageError`。
 - 入口所在的 scanned mod file 必须能解析出唯一 owning mod。一个文件声明多个无法区分的 owners 时，该文件中的入口会被忽略并记录错误。
 - 不要通过反射探测第三方内部类来代替 `requiredMods` 或 registry-ID 匹配。
 
-入口的原子提交和 facet 说明见[插件注册](plugin-registration.md)。
+各扩展接口及注册时机见[插件注册](plugin-registration.md)。

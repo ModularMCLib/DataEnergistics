@@ -4,8 +4,6 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import com.fish_dan_.data_energistics.common.blockentity.tower.network.domain.TowerGridServices;
 import com.fish_dan_.data_energistics.common.capability.registration.CommonCapabilityRegistrar;
-import com.fish_dan_.data_energistics.common.crafting.dynamic.DynamicCraftingOutputAdapters;
-import com.fish_dan_.data_energistics.common.crafting.virtual.VirtualCraftingOutputAdapters;
 import com.fish_dan_.data_energistics.common.data.DEAE2Keys;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.data.DEBlockEntities;
@@ -25,15 +23,10 @@ import com.fish_dan_.data_energistics.common.data.DESounds;
 import com.fish_dan_.data_energistics.common.data.DEStructures;
 import com.fish_dan_.data_energistics.common.data.DEUpgrades;
 import com.fish_dan_.data_energistics.common.data.DEVerticalMultiBlocks;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsRegistrySnapshot;
 import com.fish_dan_.data_energistics.common.entrypoint.machine.CraftingMachineCapacityAdapters;
-import com.fish_dan_.data_energistics.common.entrypoint.machine.PatternUploadWorkstationAdapters;
-import com.fish_dan_.data_energistics.common.entrypoint.provider.LivePatternProviderBindingRegistry;
-import com.fish_dan_.data_energistics.common.entrypoint.terminal.UniversalTerminalAdapters;
 import com.fish_dan_.data_energistics.common.input.KeyActions;
 import com.fish_dan_.data_energistics.common.item.depot.DigitalStorageDepotKeyContainerItemStrategy;
-import com.fish_dan_.data_energistics.common.menu.patternprovider.registration.PatternProviderMenus;
+import com.fish_dan_.data_energistics.common.menu.universal.UniversalTerminalMenuLocator;
 import com.fish_dan_.data_energistics.common.orbital.control.ui.OrbitalControlPlayerMenu;
 import com.fish_dan_.data_energistics.common.orbital.endpoint.OrbitalEndpointChunkTickets;
 import com.fish_dan_.data_energistics.common.orbital.map.OrbitalClaimHints;
@@ -43,13 +36,13 @@ import com.fish_dan_.data_energistics.common.trinity.host.TrinityDataCoreSyncAcc
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformMenu;
 import com.fish_dan_.data_energistics.integration.ae.advancedae.upgrades.AdvancedAeUpgradeRegistration;
 import com.fish_dan_.data_energistics.integration.ae.ae2.dataflow.GenericKeyItemExportStrategy;
-import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderResolver;
 import com.fish_dan_.data_energistics.integration.ae.appflux.upgrades.AppliedFluxUpgradeRegistration;
 import com.fish_dan_.data_energistics.integration.ae.appliedcreate.upgrades.AppliedCreateUpgradeRegistration;
 import com.fish_dan_.data_energistics.integration.ae.extendedae.upgrades.ExtendedAeUpgradeRegistration;
 import com.fish_dan_.data_energistics.integration.ae.extendedaeplus.upgrades.ExtendedAePlusUpgradeRegistration;
 import com.fish_dan_.data_energistics.integration.ae.megacells.upgrades.MegaCellsUpgradeRegistration;
 import com.fish_dan_.data_energistics.integration.ae.neoecoae.upgrades.NeoEcoAeUpgradeRegistration;
+import com.fish_dan_.data_energistics.integration.entrypoint.common.CommonPluginRegistry;
 import com.fish_dan_.data_energistics.integration.library.curios.equipment.CuriosDataDistributionConnectorAccess;
 import com.fish_dan_.data_energistics.integration.library.curios.equipment.CuriosEquipmentProtection;
 import com.fish_dan_.data_energistics.integration.library.curios.equipment.CuriosInventoryRetention;
@@ -79,14 +72,7 @@ public class CommonProxy {
 
         TrinityDataCoreSyncAccessors.init();
 
-        // Key registration and third-party provider constructors can consume these declarations before queued setup.
-        DataEnergisticsRegistrySnapshot snapshot = DataEnergisticsEntrypointLoader.initialize();
-        VirtualCraftingOutputAdapters.install(snapshot.virtualCraftingOutputAdapters());
-        DynamicCraftingOutputAdapters.install(snapshot.dynamicCraftingOutputAdapters());
-        PatternUploadWorkstationAdapters.install(snapshot.patternUploadWorkstationRegistrations());
-        PatternProviderMenus.install(snapshot.patternProviderMenuRegistrations());
-        LivePatternProviderBindingRegistry.install(snapshot);
-        AdaptivePatternProviderResolver.install(snapshot.adaptivePatternProviderRegistrations());
+        CommonPluginRegistry.registerPlugins();
 
         TowerGridServices.init();
 
@@ -128,9 +114,8 @@ public class CommonProxy {
     @SubscribeEvent
     public static void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            DataEnergisticsRegistrySnapshot snapshot = DataEnergisticsEntrypointLoader.snapshot();
-            UniversalTerminalAdapters.install(snapshot.universalTerminalRegistrations());
-            CraftingMachineCapacityAdapters.install(snapshot.craftingMachineCapacityRegistrations());
+            UniversalTerminalMenuLocator.register();
+            CraftingMachineCapacityAdapters.validateTypes();
             DEUpgrades.init();
             DispenserBlock.registerProjectileBehavior(DEItems.DATA_TRIDENT.get());
             if (MOD.ADVANCED_AE.isLoaded()) {

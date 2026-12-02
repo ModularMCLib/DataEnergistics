@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.ViewerReci
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.jemi.JemiRecipe;
@@ -22,5 +23,10 @@ final class JemiPatternRecipeIdentity {
                 level == null ? ObjectList.of() : level.getRecipeManager().getRecipes(),
                 level == null ? null : level.registryAccess());
         return nativeId == null ? jemi.originalId : nativeId;
+    }
+
+    static Object displayedRecipe(EmiRecipe recipe) {
+        if (!(recipe instanceof JemiRecipe<?> jemi)) return recipe;
+        return jemi.recipe instanceof RecipeHolder<?> holder ? holder.value() : jemi.recipe;
     }
 }

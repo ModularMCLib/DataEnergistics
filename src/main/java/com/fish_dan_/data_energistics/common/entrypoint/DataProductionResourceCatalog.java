@@ -1,49 +1,35 @@
 package com.fish_dan_.data_energistics.common.entrypoint;
 
 import com.fish_dan_.data_energistics.api.registry.production.DataProductionResourceRegistration;
+import com.fish_dan_.data_energistics.integration.ae.ae2.key.BloodKey;
+import com.fish_dan_.data_energistics.integration.ae.ae2.key.ExperienceKey;
 
 import appeng.api.stacks.AEKey;
 
 import net.minecraft.resources.ResourceLocation;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectLists;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jspecify.annotations.Nullable;
 
-/** Immutable lookup table published with the common registry snapshot. */
+/** Maps the resource IDs accepted by extractor and mimetic production rules to AE keys. */
 public final class DataProductionResourceCatalog {
 
-    private final Object2ObjectMap<ResourceLocation, AEKey> keys;
-    private final ObjectList<DataProductionResourceRegistration> registrations;
+    private static final Object2ObjectMap<ResourceLocation, AEKey> KEYS = new Object2ObjectOpenHashMap<>();
 
-    DataProductionResourceCatalog(Iterable<DataProductionResourceRegistration> source) {
-        Object2ObjectLinkedOpenHashMap<ResourceLocation, AEKey> values = new Object2ObjectLinkedOpenHashMap<>();
-        ObjectArrayList<DataProductionResourceRegistration> ordered = new ObjectArrayList<>();
-        for (DataProductionResourceRegistration registration : source) {
-            if (values.putIfAbsent(registration.id(), registration.key()) != null) {
-                throw new IllegalStateException("Duplicate data-production resource " + registration.id());
-            }
-            ordered.add(registration);
-        }
-        this.keys = values;
-        this.registrations = ObjectLists.unmodifiable(ordered);
+    static {
+        KEYS.put(BloodKey.ID, BloodKey.INSTANCE);
+        KEYS.put(ExperienceKey.ID, ExperienceKey.INSTANCE);
+    }
+
+    private DataProductionResourceCatalog() {}
+
+    public static void register(DataProductionResourceRegistration registration) {
+        KEYS.put(registration.id(), registration.key());
     }
 
     /** Looks up a registered key, returning {@code null} for unavailable optional resources. */
-    public @Nullable AEKey find(ResourceLocation id) {
-        return this.keys.get(id);
-    }
-
-    /** Returns the immutable declaration order used for diagnostics and deterministic rule resolution. */
-    public ObjectList<DataProductionResourceRegistration> registrations() {
-        return this.registrations;
-    }
-
-    /** Returns whether a resource identifier is currently available. */
-    public boolean contains(ResourceLocation id) {
-        return this.keys.containsKey(id);
+    public static @Nullable AEKey find(ResourceLocation id) {
+        return KEYS.get(id);
     }
 }

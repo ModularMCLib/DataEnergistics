@@ -12,7 +12,6 @@ import com.fish_dan_.data_energistics.api.crafting.reusable.dispatch.ReusableCra
 import com.fish_dan_.data_energistics.api.registry.recipe.TrinityPatternRecipeIdResolution;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.TrinityReusableCraftingHost;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.TrinityReusableSlot;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 import com.fish_dan_.data_energistics.common.trinity.core.TrinityPatternCoreTier;
 import com.fish_dan_.data_energistics.common.trinity.pattern.PatternRoute;
 import com.fish_dan_.data_energistics.common.trinity.pattern.PersistentTrinityPatternCore;
@@ -94,7 +93,7 @@ public final class VanillaRetainedInputRulesGameTest {
         ItemStack encoded = AEItems.CRAFTING_PATTERN.stack();
         AECraftingPattern.encode(encoded, new RecipeHolder<>(recipeId, recipe), grid, recipe.assemble(input, level.registryAccess()), false, false);
         AECraftingPattern pattern = new AECraftingPattern(AEItemKey.of(encoded), level);
-        var rules = DataEnergisticsEntrypointLoader.snapshot().reusableInputs();
+        var rules = FrozenReusableInputRules.registered();
         helper.assertTrue(rules.mayMatch(pattern, Optional.of(recipeId)), "Production plugin discovers the native recipe");
         ObjectList<GenericStack> exact = new ObjectArrayList<>();
         for (var slot : pattern.getInputs()) {

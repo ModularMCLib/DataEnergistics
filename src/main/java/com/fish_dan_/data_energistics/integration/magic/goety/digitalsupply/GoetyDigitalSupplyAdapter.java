@@ -9,6 +9,7 @@ import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyTr
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyUnitConversion;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedMachineClaims;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.ExperienceKey;
+import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyPackagedJob;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -18,15 +19,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import com.Polarice3.Goety.api.items.magic.ITotem;
+import com.Polarice3.Goety.common.blocks.entities.BrewCauldronBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.CursedCageBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntity;
+import com.Polarice3.Goety.common.blocks.entities.NecroBrazierBlockEntity;
 import com.Polarice3.Goety.common.ritual.EnchantItemRitual;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.SEHelper;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
@@ -79,9 +80,11 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
         LongList nearby = nearbyPositions(target);
         this.discoveredTargets.put(target, nearby);
         for (int index = 0; index < nearby.size(); index++) {
-            BlockEntity entity = target.level().getBlockEntity(BlockPos.of(nearby.getLong(index)));
-            if (entity == null) continue;
+            BlockEntity entity = GoetyMachineRange.loadedEntity(target.level(), BlockPos.of(nearby.getLong(index)));
             if (entity instanceof CursedCageBlockEntity cage && soulEndpoint(cage)) {
+                souls = true;
+            }
+            if (entity instanceof NecroBrazierBlockEntity || entity instanceof BrewCauldronBlockEntity) {
                 souls = true;
             }
             if (entity instanceof DarkAltarBlockEntity altar && experienceEndpoint(target.level(), altar)) {
@@ -95,18 +98,20 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
 
     @Override
     public void tick(DigitalSupplyInterfaceTarget target, DigitalSupplyTransferContext transfer) {
+        if (!(target.level() instanceof ServerLevel level)) return;
         LongList positions = cachedPositions(target);
-        LongSet visited = new LongOpenHashSet();
         for (int index = 0; index < positions.size(); index++) {
-            long packedPosition = positions.getLong(index);
-            if (!visited.add(packedPosition)) continue;
-            BlockPos position = BlockPos.of(packedPosition);
-            if (!target.level().isLoaded(position)) continue;
-            BlockEntity entity = target.level().getBlockEntity(position);
+            BlockPos position = BlockPos.of(positions.getLong(index));
+            BlockEntity entity = GoetyMachineRange.loadedEntity(level, position);
             if (entity instanceof CursedCageBlockEntity cage) {
-                transferSouls(cage, transfer);
+                transferSouls(level, cage, transfer);
             } else if (entity instanceof DarkAltarBlockEntity altar) {
-                supplyExperience(target.level(), altar);
+                supplyExperience(level, altar);
+            } else if (entity instanceof BrewCauldronBlockEntity cauldron && !GoetyPackagedJob.retired(cauldron)) {
+                GoetyMachineSupply.fillWater(level, cauldron, transfer);
+                GoetyMachineSupply.fillSouls(level, cauldron, GoetyMachineSupply.cauldronDemand(level, cauldron), transfer);
+            } else if (entity instanceof NecroBrazierBlockEntity brazier && !GoetyPackagedJob.retired(brazier)) {
+                GoetyMachineSupply.fillSouls(level, brazier, GoetyMachineSupply.brazierDemand(level, brazier), transfer);
             }
         }
     }
@@ -124,27 +129,19 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
     }
 
     private static LongList nearbyPositions(DigitalSupplyInterfaceTarget target) {
-        LongSet found = new LongOpenHashSet();
+        if (!(target.level() instanceof ServerLevel level)) return LongList.of();
+        var found = new LongArrayList();
         BlockPos center = target.position();
-        BlockPos min = center.offset(-7, -7, -7);
-        BlockPos max = center.offset(7, 7, 7);
-        for (int x = min.getX(); x <= max.getX(); x++) {
-            for (int y = min.getY(); y <= max.getY(); y++) {
-                for (int z = min.getZ(); z <= max.getZ(); z++) {
-                    BlockPos position = new BlockPos(x, y, z);
-                    if (!target.level().isLoaded(position)) continue;
-                    BlockEntity entity = target.level().getBlockEntity(position);
-                    if (entity instanceof DarkAltarBlockEntity) {
-                        found.add(position.asLong());
-                        BlockPos cagePosition = position.below();
-                        if (cagePosition.getY() >= min.getY() && target.level().isLoaded(cagePosition) && target.level().getBlockEntity(cagePosition) instanceof CursedCageBlockEntity) {
-                            found.add(cagePosition.asLong());
-                        }
+        GoetyMachineRange.visit(level, center, GoetyMachineRange.SUPPLY_RADIUS, entity -> {
+            var pos = entity.getBlockPos();
+            if (entity instanceof NecroBrazierBlockEntity || entity instanceof BrewCauldronBlockEntity || entity instanceof DarkAltarBlockEntity) {
+                found.add(pos.asLong());
+            } else if (entity instanceof CursedCageBlockEntity && pos.getY() < center.getY() + GoetyMachineRange.SUPPLY_RADIUS &&
+                    GoetyMachineRange.loadedEntity(level, pos.above()) instanceof DarkAltarBlockEntity) {
+                        found.add(pos.asLong());
                     }
-                }
-            }
-        }
-        return new LongArrayList(found);
+        });
+        return found;
     }
 
     private LongList cachedPositions(DigitalSupplyInterfaceTarget target) {
@@ -164,11 +161,11 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
         return altar.getCurrentRitualRecipe() != null && altar.castingPlayer != null && altar.castingPlayer.level() == level;
     }
 
-    private static void transferSouls(CursedCageBlockEntity cage, DigitalSupplyTransferContext transfer) {
+    private static void transferSouls(ServerLevel level, CursedCageBlockEntity cage, DigitalSupplyTransferContext transfer) {
         if (!soulEndpoint(cage)) {
             return;
         }
-        if (!(cage.getLevel().getBlockEntity(cage.getBlockPos().above()) instanceof DarkAltarBlockEntity altar) || !experienceEndpoint(cage.getLevel(), altar)) {
+        if (!(GoetyMachineRange.loadedEntity(level, cage.getBlockPos().above()) instanceof DarkAltarBlockEntity altar) || !experienceEndpoint(level, altar)) {
             return;
         }
         long required = altar.getCurrentRitualRecipe().getSoulCost();
@@ -176,7 +173,7 @@ public final class GoetyDigitalSupplyAdapter implements DigitalSupplyInterfaceAd
                 (amount, simulate) -> changeSouls(cage, amount, required, simulate));
     }
 
-    private static long changeSouls(CursedCageBlockEntity cage, long amount, long required, boolean simulate) {
+    static long changeSouls(CursedCageBlockEntity cage, long amount, long required, boolean simulate) {
         if (amount <= 0L) {
             return 0L;
         }

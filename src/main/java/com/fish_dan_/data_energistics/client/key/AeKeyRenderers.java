@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.client.key;
 
-import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DataKey;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DigitalBiologicalResourceKey;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DigitalBiologicalResourceKeyType;
@@ -32,18 +31,5 @@ public final class AeKeyRenderers {
         AEKeyRendering.register(DigitalizationKeyType.TYPE, DigitalizationKey.class, DIGITALIZATION_RENDERER);
         AEKeyRendering.register(ManifestBinaryKeyType.TYPE, DataKey.class, DATA_RENDERER);
         AEKeyRendering.register(DigitalBiologicalResourceKeyType.TYPE, DigitalBiologicalResourceKey.class, DIGITAL_BIOLOGICAL_RESOURCE_RENDERER);
-
-        if (MOD.GOETY.isLoaded()) {
-            GoetyKeyRenderers.register();
-        }
-        if (MOD.FORBIDDEN_ARCANUS.isLoaded()) {
-            ForbiddenArcanusKeyRenderers.register();
-        }
-        if (MOD.NATURES_AURA.isLoaded()) {
-            NaturesAuraKeyRenderers.register();
-        }
-        if (MOD.ASTRAL_SORCERY.isLoaded()) {
-            AstralSorceryKeyRenderers.register();
-        }
     }
 }

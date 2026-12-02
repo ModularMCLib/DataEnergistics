@@ -13,7 +13,7 @@ import com.fish_dan_.data_energistics.common.data.DEMenus;
 import com.fish_dan_.data_energistics.common.data.DERecipes;
 import com.fish_dan_.data_energistics.common.menu.universal.UniversalPatternEncodingTermMenu;
 import com.fish_dan_.data_energistics.common.recipe.reassembler.RadixContainmentSphereCraftingRemainderHelper;
-import com.fish_dan_.data_energistics.integration.viewer.jei.entrypoint.DataEnergisticsJeiEntrypointLoader;
+import com.fish_dan_.data_energistics.integration.entrypoint.client.jei.JeiPluginRegistry;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.Ae2JeiIngredientRegistration;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.CraftingPlanJeiIngredientViewer;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.DataResourceJeiIngredient;
@@ -121,7 +121,7 @@ public final class DataEnergisticsJeiPlugin implements IModPlugin {
                 DataResourceJeiIngredientRenderer.INSTANCE,
                 DataResourceJeiIngredient.CODEC);
         if (MOD.AE2_JEI_INTEGRATION.isLoaded()) {
-            Ae2JeiIngredientRegistration.registerOnce();
+            Ae2JeiIngredientRegistration.register();
         }
     }
 
@@ -212,7 +212,7 @@ public final class DataEnergisticsJeiPlugin implements IModPlugin {
                         transferHelper),
                 TrinityMultiblockJeiCategory.RECIPE_TYPE);
 
-        DataEnergisticsJeiEntrypointLoader.initialize(registration);
+        JeiPluginRegistry.registerPlugins(registration);
 
         if (MOD.AE2_JEI_INTEGRATION.isLoaded()) {
             Ae2JeiTransferRegistration.register(registration);

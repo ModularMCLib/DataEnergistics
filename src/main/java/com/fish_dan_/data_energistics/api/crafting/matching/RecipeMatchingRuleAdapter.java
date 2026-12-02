@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 public interface RecipeMatchingRuleAdapter {
 
     /**
-     * Stable non-null registration identity; duplicate IDs are rejected before a plugin transaction commits.
+     * Stable non-null registration identity used for matching diagnostics.
      */
     ResourceLocation id();
 

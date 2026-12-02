@@ -12,7 +12,7 @@ import com.fish_dan_.data_energistics.common.data.DERecipes;
 import com.fish_dan_.data_energistics.common.menu.universal.UniversalCraftingTermMenu;
 import com.fish_dan_.data_energistics.common.menu.universal.UniversalPatternEncodingTermMenu;
 import com.fish_dan_.data_energistics.common.recipe.reassembler.RadixContainmentSphereCraftingRemainderHelper;
-import com.fish_dan_.data_energistics.integration.viewer.emi.entrypoint.DataEnergisticsEmiEntrypointLoader;
+import com.fish_dan_.data_energistics.integration.entrypoint.client.emi.EmiPluginRegistry;
 import com.fish_dan_.data_energistics.integration.viewer.emi.ingredient.CraftingPlanEmiIngredientViewer;
 import com.fish_dan_.data_energistics.integration.viewer.emi.ingredient.DataResourceEmiStack;
 import com.fish_dan_.data_energistics.integration.viewer.emi.ingredient.DataResourceEmiStackConverter;
@@ -69,7 +69,6 @@ import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 @EmiEntrypoint
@@ -81,28 +80,15 @@ public final class DataEnergisticsEmiPlugin implements EmiPlugin {
     private static final ResourceLocation EAE_CRYSTAL_ASSEMBLER_CATEGORY_ID = Data_Energistics.id("extendedae:assembler");
     private static final ResourceLocation AAE_REACTION_CHAMBER_CATEGORY_ID = Data_Energistics.id("advanced_ae:reaction");
     private static final ResourceLocation RECIPE_TYPE_NAME_SOURCE_ID = Data_Energistics.id("emi_recipe_type_names");
-    private static final ConverterRegistration CONVERTER_REGISTRATION = new ConverterRegistration();
 
     @Override
     public void initialize(EmiInitRegistry registry) {
         registry.addIngredientSerializer(DataResourceEmiStack.class, DataResourceEmiStackSerializer.INSTANCE);
-        try {
-            CONVERTER_REGISTRATION.registerOnce(
-                    () -> EmiStackConverters.register(DataResourceEmiStackConverter.INSTANCE));
-        } catch (IllegalStateException exception) {
-            LOGGER.error(exception.getMessage());
-            throw exception;
-        }
+        EmiStackConverters.register(DataResourceEmiStackConverter.INSTANCE);
     }
 
     @Override
     public void register(EmiRegistry registry) {
-        try {
-            CONVERTER_REGISTRATION.requireRegistered();
-        } catch (IllegalStateException exception) {
-            LOGGER.error(exception.getMessage());
-            throw exception;
-        }
         PatternProviderRecipeTypeNames.register(RECIPE_TYPE_NAME_SOURCE_ID,
                 DataEnergisticsEmiPlugin::resolveRecipeTypeName);
         EmiPatternTransferContextBridge.registerWorkstationSource(
@@ -132,7 +118,7 @@ public final class DataEnergisticsEmiPlugin implements EmiPlugin {
         registry.addRecipeHandler(
                 DEMenus.UNIVERSAL_CRAFTING_TERM.get(),
                 new EmiUseCraftingRecipeHandler<>(UniversalCraftingTermMenu.class));
-        DataEnergisticsEmiEntrypointLoader.initialize(registry);
+        EmiPluginRegistry.registerPlugins(registry);
         registry.addRecipeHandler(
                 DEMenus.UNIVERSAL_PATTERN_ENCODING_TERM.get(),
                 new EmiEncodePatternHandler<>(UniversalPatternEncodingTermMenu.class));
@@ -288,28 +274,5 @@ public final class DataEnergisticsEmiPlugin implements EmiPlugin {
                 .filter(category -> category.getId().equals(categoryId))
                 .findFirst()
                 .orElse(null);
-    }
-
-    static final class ConverterRegistration {
-
-        private boolean registered;
-
-        synchronized void registerOnce(BooleanSupplier registrar) {
-            if (registered) {
-                return;
-            }
-            if (!registrar.getAsBoolean()) {
-                throw new IllegalStateException(
-                        "An AE2 EMI stack converter is already registered for Data Energistics resources");
-            }
-            registered = true;
-        }
-
-        synchronized void requireRegistered() {
-            if (!registered) {
-                throw new IllegalStateException(
-                        "The Data resource EMI stack converter must be initialized before Data Energistics EMI registration");
-            }
-        }
     }
 }

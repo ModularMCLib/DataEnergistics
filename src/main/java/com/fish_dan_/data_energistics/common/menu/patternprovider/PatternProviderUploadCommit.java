@@ -6,11 +6,14 @@ import com.fish_dan_.data_energistics.api.registry.provider.callback.PatternProv
 import com.fish_dan_.data_energistics.common.entrypoint.provider.LivePatternProviderBindingRegistry;
 import com.fish_dan_.data_energistics.common.entrypoint.provider.ResolvedProviderBinding;
 import com.fish_dan_.data_energistics.common.menu.patternprovider.PatternProviderUploadWorkstations.PreparedWorkstationChange;
+import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderLogic;
+import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.packaged.DigitalPackagedPatternProviderLogic;
 
 import appeng.api.inventories.InternalInventory;
 import appeng.helpers.patternprovider.PatternContainer;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -26,7 +29,7 @@ final class PatternProviderUploadCommit {
 
     private PatternProviderUploadCommit() {}
 
-    static Result attempt(PatternContainer container,
+    static Result attempt(ServerPlayer player, PatternContainer container,
                           ItemStack encodedPattern,
                           ObjectList<PreparedWorkstationChange> changes) {
         InternalInventory patternInventory;
@@ -70,7 +73,7 @@ final class PatternProviderUploadCommit {
         }
 
         completeWorkstationChanges(changes, mutation.committedCount(), container);
-        notifyCommittedPatternUpload(container, encodedPattern, mutation.committedCount());
+        notifyCommittedPatternUpload(player, container, encodedPattern, mutation.committedCount());
         return Result.committed(mutation.remainder(), mutation.committedCount());
     }
 
@@ -238,16 +241,23 @@ final class PatternProviderUploadCommit {
         return remainder;
     }
 
-    private static void notifyCommittedPatternUpload(PatternContainer container,
+    private static void notifyCommittedPatternUpload(ServerPlayer player, PatternContainer container,
                                                      ItemStack encodedPattern,
                                                      int committedCount) {
         refreshPatternProviderAfterMutation(container, committedCount, false);
 
         Optional<ResolvedProviderBinding> resolved;
         try {
+            if (container instanceof PatternProviderLogicHost host) {
+                switch (host.getLogic()) {
+                    case DigitalPackagedPatternProviderLogic packaged -> packaged.authorizeRecipe(player, encodedPattern);
+                    case AdaptivePatternProviderLogic adaptive -> adaptive.authorizePackagedRecipe(player, encodedPattern);
+                    default -> {}
+                }
+            }
             resolved = LivePatternProviderBindingRegistry.get().resolve(container);
         } catch (RuntimeException exception) {
-            LOGGER.error("Failed to resolve a post-commit provider plugin after committing {} encoded patterns to {}",
+            LOGGER.error("Failed to apply recipe authorization or resolve the provider plugin after committing {} encoded patterns to {}",
                     committedCount, container, exception);
             return;
         }

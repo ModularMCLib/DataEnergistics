@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.api.registry.adaptive.AdaptivePatternProvi
 import com.fish_dan_.data_energistics.api.registry.adaptive.client.AdaptivePatternProviderToolbarButton;
 import com.fish_dan_.data_energistics.api.registry.adaptive.client.AdaptivePatternProviderToolbarContext;
 import com.fish_dan_.data_energistics.client.gui.DataEnergisticsIcon;
-import com.fish_dan_.data_energistics.client.registry.ClientPluginRegistrations;
 import com.fish_dan_.data_energistics.common.menu.patternprovider.AdaptivePatternProviderMenu;
 
 import appeng.api.client.AEKeyRendering;
@@ -45,11 +44,14 @@ import lombok.Getter;
 import lombok.Setter;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 
 public class AdaptivePatternProviderScreen extends AEBaseScreen<AdaptivePatternProviderMenu> {
 
     private static final int HIDDEN_SLOT_COORD = -9999;
+    private static final ObjectList<ToolbarButton> TOOLBAR_BUTTONS = new ObjectArrayList<>();
 
     private final Object2ObjectLinkedOpenHashMap<ResourceLocation, AdaptivePatternProviderToolbarButton> toolbarButtons = new Object2ObjectLinkedOpenHashMap<>();
     private ObjectList<AdaptivePatternProviderToolbarAction> toolbarActions = ObjectList.of();
@@ -76,13 +78,22 @@ public class AdaptivePatternProviderScreen extends AEBaseScreen<AdaptivePatternP
         }
 
         var context = new AdaptivePatternProviderToolbarContext(menu, this::isHandlingRightClick);
-        for (var entry : ClientPluginRegistrations.entries()) {
+        for (var entry : TOOLBAR_BUTTONS) {
             var binding = entry.factory().apply(context);
             this.toolbarButtons.put(entry.actionId(), binding);
             this.addToLeftToolbar(binding.button());
         }
         synchronizeToolbar();
     }
+
+    public static void registerToolbarButton(ResourceLocation actionId, int order,
+                                             Function<AdaptivePatternProviderToolbarContext, AdaptivePatternProviderToolbarButton> factory) {
+        TOOLBAR_BUTTONS.add(new ToolbarButton(actionId, order, factory));
+        TOOLBAR_BUTTONS.sort(Comparator.comparingInt(ToolbarButton::order).thenComparing(entry -> entry.actionId().toString()));
+    }
+
+    private record ToolbarButton(ResourceLocation actionId, int order,
+                                 Function<AdaptivePatternProviderToolbarContext, AdaptivePatternProviderToolbarButton> factory) {}
 
     @Override
     protected void init() {

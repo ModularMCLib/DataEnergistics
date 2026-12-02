@@ -29,11 +29,11 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.PersistentReusableCraftingEndpoint.Binding;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.PersistentReusableCraftingEndpoint.NativeResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
+import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FrozenReusableInputRules;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.Identity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.Operation;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.ToolOutcome;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 import com.fish_dan_.data_energistics.utils.NbtCodecs;
@@ -248,7 +248,7 @@ public final class TrinityReusableCpuDispatchGameTest {
                         .exactInputs(ObjectList.of(new GenericStack(tool(), 1L), new GenericStack(material(), 1L))).inputSlot(0)
                         .ownership(ReusableInputContext.Ownership.CPU_SUPPLIED).actionSource(host.accessActionSource())
                         .level(helper.getLevel()).recipeId(Optional.empty()).machineMode(Optional.of(MODE)).target(target.route()).build();
-                helper.assertTrue(DataEnergisticsEntrypointLoader.snapshot().reusableInputs().resolve(context).isPresent(),
+                helper.assertTrue(FrozenReusableInputRules.registered().resolve(context).isPresent(),
                         "Test-only reusable rule plugin must be discovered by normal common-setup scanning");
                 powerAtSubmit = power;
                 var submitted = runtime.submitJob(grid, plan(requested, publication, pattern), host.accessActionSource(), null);

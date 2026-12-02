@@ -46,4 +46,4 @@
 - `CraftingMachineCapacityRegistration` 的构造参数和 `scope()` 返回类型统一为 `CraftingMachineScope`；
 - 自行实现 `DataEnergisticsRegistry` 的注册器必须实现 `craftingMachines()`。
 
-容量与工作站上传共用同一个 staging transaction。
+容量与工作站上传通过同一个插件入口注册。两项能力均可独立声明。

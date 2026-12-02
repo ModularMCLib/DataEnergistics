@@ -26,11 +26,10 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
 import org.jspecify.annotations.Nullable;
 
-/** Bounded remote inventory transfers, independent of interface config markers and legacy adjacent pull settings. */
+/** Remote inventory transfers for the interface's linked slot routes. */
 final class InterfaceRemoteTransfer {
 
-    /** Maximum number of registered targets inspected by one interface tick. */
-    private static final int LINKS_PER_TICK = 32;
+    private static final int INPUT_LINKS_PER_TICK = 32;
 
     private InterfaceRemoteTransfer() {}
 
@@ -44,53 +43,95 @@ final class InterfaceRemoteTransfer {
         }
         IActionSource actionSource = state.actionSource();
         var bySlot = new Int2ObjectLinkedOpenHashMap<IntArrayList>();
+        int unlockedSlots = state.slotCount();
         for (int index = 0; index < links.size(); index++) {
-            bySlot.computeIfAbsent(links.get(index).slot(), ignored -> new IntArrayList()).add(index);
+            int slot = links.get(index).slot();
+            if (slot < unlockedSlots) {
+                bySlot.computeIfAbsent(slot, ignored -> new IntArrayList()).add(index);
+            }
+        }
+        if (bySlot.isEmpty()) {
+            return;
         }
         var groups = new ObjectArrayList<>(bySlot.int2ObjectEntrySet());
         int groupStart = Math.floorMod(state.linkCursor(), groups.size());
-        int budget = LINKS_PER_TICK;
+        int[] routeStarts = new int[groups.size()];
+        int[] inputRouteLengths = new int[groups.size()];
         var config = (DataSanctumInterfaceInventory) host.getInterfaceLogic().getConfig();
-        for (int groupOffset = 0; groupOffset < groups.size() && budget > 0; groupOffset++) {
+
+        // Finish pulling before sending inputs. Different faces and slots can address the same destination inventory.
+        for (int groupOffset = 0; groupOffset < groups.size(); groupOffset++) {
             int groupIndex = (groupStart + groupOffset) % groups.size();
             var group = groups.get(groupIndex);
             var indices = group.getValue();
-            boolean priority = config.getSlotPolicy(group.getIntKey()) == ConnectorPolicy.PRIORITY;
-            int start = priority ? 0 : Math.floorMod(state.routeCursor(group.getIntKey()), indices.size());
-            state.advanceLink((groupIndex + 1) % groups.size());
-            for (int offset = 0; offset < indices.size() && budget > 0; offset++) {
-                budget--;
+            int slot = group.getIntKey();
+            boolean roundRobin = config.getSlotPolicy(slot) == ConnectorPolicy.ROUND_ROBIN;
+            int start = roundRobin ? Math.floorMod(state.routeCursor(slot), indices.size()) : 0;
+            routeStarts[groupIndex] = start;
+            int inputRouteLength = indices.size();
+            for (int offset = 0; offset < indices.size(); offset++) {
                 int localIndex = (start + offset) % indices.size();
                 int linkIndex = indices.getInt(localIndex);
                 var link = links.get(linkIndex);
-                if (link.slot() >= state.slotCount() || link.position().equals(host.getInterfaceBlockPos()) ||
-                        !level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(link.position().getX()), SectionPos.blockToSectionCoord(link.position().getZ()))) {
+                if (!link.mode().supportsPull() || !isTargetLoaded(level, host, link)) {
                     continue;
                 }
-                var generic = level.getCapability(AECapabilities.GENERIC_INTERNAL_INV, link.position(), link.side());
-                var storage = generic == null ? externalStorage(level, host, link) : null;
-                boolean moved = false;
-                // Pull before pushing so BOTH never immediately removes the inputs placed by this tick.
-                if (link.mode().supportsPull()) {
-                    if (generic != null) {
-                        moved = pullGeneric(host, state, linkIndex, generic, actionSource);
-                    } else if (storage != null) {
-                        moved = pullStorage(host, state, linkIndex, storage, actionSource);
-                    }
-                    if (!state.flushReturn()) {
-                        return;
-                    }
+                boolean moved = pull(host, state, level, link, linkIndex, actionSource);
+                if (moved && inputRouteLength == indices.size()) {
+                    // This is where the slot's original input traversal would have stopped.
+                    inputRouteLength = offset + 1;
+                    state.advanceRoute(slot, (localIndex + 1) % indices.size());
                 }
-                if (link.mode().supportsInput()) {
-                    moved |= push(host, state, link, generic, storage, actionSource);
-                    if (!state.flushReturn()) {
-                        return;
-                    }
+                if (!state.flushReturn()) {
+                    state.advanceLink((groupIndex + 1) % groups.size());
+                    return;
                 }
-                state.advanceRoute(group.getIntKey(), (localIndex + 1) % indices.size());
-                if (moved) break;
+            }
+            inputRouteLengths[groupIndex] = inputRouteLength;
+        }
+
+        int budget = INPUT_LINKS_PER_TICK;
+        for (int groupOffset = 0; groupOffset < groups.size(); groupOffset++) {
+            int groupIndex = (groupStart + groupOffset) % groups.size();
+            var group = groups.get(groupIndex);
+            var indices = group.getValue();
+            int start = routeStarts[groupIndex];
+            for (int offset = 0; offset < inputRouteLengths[groupIndex]; offset++) {
+                int localIndex = (start + offset) % indices.size();
+                var link = links.get(indices.getInt(localIndex));
+                if (!link.mode().supportsInput()) {
+                    continue;
+                }
+                budget--;
+                boolean moved = isTargetLoaded(level, host, link) && push(host, state, level, link, actionSource);
+                if (moved || budget == 0) {
+                    state.advanceRoute(group.getIntKey(), (localIndex + 1) % indices.size());
+                }
+                if (!state.flushReturn() || budget == 0) {
+                    state.advanceLink((groupIndex + 1) % groups.size());
+                    return;
+                }
+                if (moved) {
+                    break;
+                }
             }
         }
+        state.advanceLink((groupStart + 1) % groups.size());
+    }
+
+    private static boolean isTargetLoaded(ServerLevel level, DataSanctumLargeInterfaceHost host, ConnectorLink link) {
+        return !link.position().equals(host.getInterfaceBlockPos()) &&
+                level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(link.position().getX()), SectionPos.blockToSectionCoord(link.position().getZ()));
+    }
+
+    private static boolean pull(DataSanctumLargeInterfaceHost host, InterfaceRemoteLinks state, ServerLevel level,
+                                ConnectorLink link, int linkIndex, IActionSource actionSource) {
+        var generic = level.getCapability(AECapabilities.GENERIC_INTERNAL_INV, link.position(), link.side());
+        if (generic != null) {
+            return pullGeneric(host, state, linkIndex, generic, actionSource);
+        }
+        var storage = externalStorage(level, host, link);
+        return storage != null && pullStorage(host, state, linkIndex, storage, actionSource);
     }
 
     private static @Nullable MEStorage externalStorage(ServerLevel level, DataSanctumLargeInterfaceHost host,
@@ -109,11 +150,16 @@ final class InterfaceRemoteTransfer {
         return wrappers.isEmpty() ? null : new CompositeStorage(wrappers);
     }
 
-    private static boolean push(DataSanctumLargeInterfaceHost host, InterfaceRemoteLinks state, ConnectorLink link,
-                                @Nullable GenericInternalInventory generic, @Nullable MEStorage storage, IActionSource actionSource) {
+    private static boolean push(DataSanctumLargeInterfaceHost host, InterfaceRemoteLinks state, ServerLevel level,
+                                ConnectorLink link, IActionSource actionSource) {
         var source = host.getInterfaceLogic().getStorage();
         var stack = source.getStack(link.slot());
-        if (stack == null || generic == null && storage == null) {
+        if (stack == null) {
+            return false;
+        }
+        var generic = level.getCapability(AECapabilities.GENERIC_INTERNAL_INV, link.position(), link.side());
+        var storage = generic == null ? externalStorage(level, host, link) : null;
+        if (generic == null && storage == null) {
             return false;
         }
         // Do not impose an artificial batch size. The destination's simulated insert decides how much

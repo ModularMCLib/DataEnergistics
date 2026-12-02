@@ -16,7 +16,7 @@ import java.util.function.Function;
  * The factory may append slots and client actions and returns a menu-local control, or null for an unsupported host.
  * It must not retain menus globally; exceptions propagate to the menu opening boundary.
  *
- * @param menuType native menu class, unique within the registration snapshot
+ * @param menuType native menu class served by this factory
  * @param factory  non-null factory called once for each menu built through AE2's MenuTypeBuilder
  */
 @NullMarked

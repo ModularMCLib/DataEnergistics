@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.integration.ae.ae2.digitalsupply;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceAdapter;
+import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceRegistration;
 import com.fish_dan_.data_energistics.api.registry.digitalsupply.DigitalSupplyInterfaceTarget;
 
 import net.minecraft.resources.ResourceLocation;
@@ -17,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 public final class DigitalSupplyExternalInput {
 
     private final DigitalSupplyInterfaceTarget target;
-    private final ObjectList<DigitalSupplyInterfaceAdapter> adapters;
+    private final ObjectList<DigitalSupplyInterfaceRegistration> adapters;
     private final ObjectSet<ResourceLocation> failedAdapters;
 
     public int acceptItem(ItemStack stack, boolean simulate) {
@@ -25,7 +26,8 @@ public final class DigitalSupplyExternalInput {
             return 0;
         }
         ItemStack remainder = stack.copy();
-        for (DigitalSupplyInterfaceAdapter adapter : this.adapters) {
+        for (var registration : this.adapters) {
+            var adapter = registration.adapter();
             if (this.failedAdapters.contains(adapter.id())) {
                 continue;
             }
@@ -49,7 +51,8 @@ public final class DigitalSupplyExternalInput {
             return 0;
         }
         FluidStack remainder = stack.copy();
-        for (DigitalSupplyInterfaceAdapter adapter : this.adapters) {
+        for (var registration : this.adapters) {
+            var adapter = registration.adapter();
             if (this.failedAdapters.contains(adapter.id())) {
                 continue;
             }

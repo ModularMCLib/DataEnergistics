@@ -11,7 +11,7 @@ import com.fish_dan_.data_energistics.api.registry.connector.ConnectorLink;
 import com.fish_dan_.data_energistics.api.registry.provider.runtime.PatternProviderMatchingMetadata;
 import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedDispatchState;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedProviderMatchingMetadataResolver;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.KeyCounter;
@@ -42,7 +42,7 @@ public final class PackagedAdaptiveRoute implements AdaptivePatternProviderDispa
         }
         return PackagedProviderMatchingMetadataResolver.resolve(
                 level,
-                DataEnergisticsEntrypointLoader.snapshot().packagedCrafting(),
+                PackagedRecipeCatalog.registered(),
                 target.providerPos(),
                 target.targetSidesFast(),
                 remote,
@@ -62,7 +62,7 @@ public final class PackagedAdaptiveRoute implements AdaptivePatternProviderDispa
                 for (var side : target.targetSidesFast()) {
                     adjacent.add(new ConnectorLink(target.providerPos().relative(side), side.getOpposite()));
                 }
-                var catalog = DataEnergisticsEntrypointLoader.snapshot().packagedCrafting();
+                var catalog = PackagedRecipeCatalog.registered();
                 var state = state(target);
                 return state.prepareBatch(level, catalog, pattern, prototype, requested, target.connectorBindingsFast(), adjacent,
                         target.getConnectorPolicy(),
@@ -121,7 +121,7 @@ public final class PackagedAdaptiveRoute implements AdaptivePatternProviderDispa
     @Override
     public boolean acceptsConnectorMachine(ServerLevel level, BlockPos position) {
         if (!level.isLoaded(position)) return false;
-        for (var adapter : DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().adapters()) {
+        for (var adapter : PackagedRecipeCatalog.registered().adapters()) {
             if (adapter.recognizes(level, position)) return true;
         }
         return false;
@@ -137,7 +137,7 @@ public final class PackagedAdaptiveRoute implements AdaptivePatternProviderDispa
         for (var side : target.targetSidesFast()) {
             adjacent.add(new ConnectorLink(target.providerPos().relative(side), side.getOpposite()));
         }
-        var catalog = DataEnergisticsEntrypointLoader.snapshot().packagedCrafting();
+        var catalog = PackagedRecipeCatalog.registered();
         var dispatch = state(target);
         for (var adapter : catalog.adapters()) dispatch.policy(adapter.id(), target.getConnectorPolicy());
         boolean accepted = dispatch.dispatch(level, catalog,
@@ -158,7 +158,7 @@ public final class PackagedAdaptiveRoute implements AdaptivePatternProviderDispa
     @Override
     public boolean tick(AdaptivePatternProviderDispatchTarget target, int ticksSinceLastCall) {
         if (!(target.level() instanceof ServerLevel level) || !target.isActive()) return false;
-        boolean worked = state(target).tick(level, DataEnergisticsEntrypointLoader.snapshot().packagedCrafting(),
+        boolean worked = state(target).tick(level, PackagedRecipeCatalog.registered(),
                 target.returnInventory(), target.actionSource());
         if (worked) target.saveChanges();
         return worked;

@@ -18,7 +18,7 @@ import java.util.Optional;
 public interface DynamicCraftingOutputAdapter {
 
     /**
-     * Returns the stable public identity used for duplicate checks, persistence, and diagnostics.
+     * Returns the stable public identity used for persistence and diagnostics.
      *
      * @return globally unique adapter ID within the dynamic-output registry
      */

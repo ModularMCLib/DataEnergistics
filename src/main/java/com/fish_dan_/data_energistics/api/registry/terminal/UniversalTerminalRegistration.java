@@ -26,7 +26,7 @@ public final class UniversalTerminalRegistration {
      */
     private final String name;
     /**
-     * Runtime behavior retained by the frozen snapshot.
+     * Runtime behavior retained by the terminal registry.
      */
     private final UniversalTerminalBehavior adapter;
 
@@ -68,21 +68,21 @@ public final class UniversalTerminalRegistration {
     }
 
     /**
-     * Delegates candidate matching to the frozen adapter.
+     * Delegates candidate matching to the registered adapter.
      */
     public boolean matches(ItemStack stack) {
         return this.adapter.matches(stack);
     }
 
     /**
-     * Delegates final installation validation to the frozen adapter.
+     * Delegates final installation validation to the registered adapter.
      */
     public boolean canInstall(ItemStack stack) {
         return this.adapter.canInstall(stack);
     }
 
     /**
-     * Delegates stored-stack capture to the frozen adapter.
+     * Delegates stored-stack capture to the registered adapter.
      */
     public ItemStack createStoredTerminal(ItemStack stack) {
         ItemStack storedTerminal = requireAdapterResult(

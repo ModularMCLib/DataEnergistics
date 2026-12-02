@@ -5,7 +5,7 @@ import appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern;
 import java.util.Optional;
 
 /**
- * Frozen runtime view used to resolve stable Trinity recipe identities.
+ * Read-only runtime lookup for stable Trinity recipe identities.
  */
 public interface TrinityPatternRecipeIdLookup {
 

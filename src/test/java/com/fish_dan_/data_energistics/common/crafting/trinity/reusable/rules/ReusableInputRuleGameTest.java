@@ -128,13 +128,11 @@ public final class ReusableInputRuleGameTest {
         mutable.add(new FixedAdapter(RULE_ID, unchanged));
         FrozenReusableInputRules lookup = new FrozenReusableInputRules(mutable);
         mutable.clear();
-        helper.assertValueEqual(lookup.resolve(context).orElseThrow(), unchanged, "Lookup copies frozen registration list");
+        helper.assertValueEqual(lookup.resolve(context).orElseThrow(), unchanged, "Lookup copies the supplied registration list");
         ResourceLocation other = Data_Energistics.id("other_tool");
         FrozenReusableInputRules conflict = new FrozenReusableInputRules(ObjectList.of(new FixedAdapter(RULE_ID, unchanged),
                 new FixedAdapter(other, ReusableInputRule.unchanged(other, 1L, key))));
         expectState(helper, () -> conflict.resolve(context), "Two explicit claimants must not silently choose a rule");
-        expectState(helper, () -> new FrozenReusableInputRules(ObjectList.of(new FixedAdapter(RULE_ID, unchanged),
-                new FixedAdapter(RULE_ID, unchanged))), "Duplicate adapter IDs must fail at snapshot creation");
         helper.succeed();
     }
 

@@ -9,13 +9,13 @@ import net.minecraft.resources.ResourceLocation;
  *
  * <p>
  * Resolvers extend Trinity support for patterns whose recipe identity is not one of AE2's built-in encoded
- * components. They are registered during common setup and invoked only through the frozen resolver snapshot.
+ * components. Register them during common registration and keep lookups free of side effects.
  * </p>
  */
 public interface TrinityPatternRecipeIdResolver {
 
     /**
-     * @return stable registration identity used to reject duplicate resolvers
+     * @return stable registration identity used in resolution diagnostics
      */
     ResourceLocation id();
 

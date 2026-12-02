@@ -9,7 +9,7 @@ import it.unimi.dsi.fastutil.objects.ObjectLists;
 /**
  * One atomic adaptive pattern-provider declaration.
  *
- * @param registrationId stable identity used for duplicate and ambiguity diagnostics
+ * @param registrationId stable identity used for ordering and ambiguity diagnostics
  * @param definition     provider-specific profile resolver
  * @param dispatch       provider-specific pattern dispatch callbacks
  * @param toolbarActions left-toolbar actions exposed by the provider

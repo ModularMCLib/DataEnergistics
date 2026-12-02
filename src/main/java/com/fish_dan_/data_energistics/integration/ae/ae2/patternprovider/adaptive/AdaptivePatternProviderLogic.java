@@ -39,9 +39,9 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.PersistentReusableCraftingEndpoint.NativeResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.Identity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.Operation;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 import com.fish_dan_.data_energistics.common.entrypoint.machine.CraftingMachineCapacityAdapters;
 import com.fish_dan_.data_energistics.common.recipe.RecipeReloadEpoch;
+import com.fish_dan_.data_energistics.common.trinity.TrinityPatternRecipeIdResolvers;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.integration.ae.ae2.accessor.patternprovider.PatternProviderBatchAccess;
 import com.fish_dan_.data_energistics.integration.ae.ae2.accessor.patternprovider.PatternProviderBatchBridge;
@@ -1761,7 +1761,7 @@ public class AdaptivePatternProviderLogic extends PatternProviderLogic
 
             this.patterns.add(details);
             if (level instanceof ServerLevel serverLevel && details instanceof IMolecularAssemblerSupportedPattern molecular) {
-                var resolution = DataEnergisticsEntrypointLoader.snapshot().trinityPatternRecipes().resolve(molecular);
+                var resolution = TrinityPatternRecipeIdResolvers.registered().resolve(molecular);
                 if (resolution.isPresent()) {
                     this.nativePatternSlots.put(slot, new NativePatternSlot(molecular, resolution.orElseThrow().recipeId(),
                             TrinityPatternIdentity.capture(TrinityPatternPublicationSignature.capture(molecular), serverLevel.registryAccess())));

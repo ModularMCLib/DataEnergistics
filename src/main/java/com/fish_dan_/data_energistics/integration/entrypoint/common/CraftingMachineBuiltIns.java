@@ -1,4 +1,4 @@
-package com.fish_dan_.data_energistics.common.entrypoint.machine;
+package com.fish_dan_.data_energistics.integration.entrypoint.common;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.entrypoint.DataEnergisticsEntrypoint;

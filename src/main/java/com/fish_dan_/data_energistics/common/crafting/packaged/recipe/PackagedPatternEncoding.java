@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.common.crafting.packaged.recipe;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 
 import appeng.api.ids.AEComponents;
 import appeng.api.stacks.AEItemKey;
@@ -26,7 +25,7 @@ public final class PackagedPatternEncoding {
     public static @Nullable ItemStack complete(ServerLevel level, @Nullable ResourceLocation type,
                                                @Nullable ResourceLocation recipeId, ItemStack encodedPattern) {
         if (type == null) return encodedPattern;
-        var adapters = DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().forType(type);
+        var adapters = PackagedRecipeCatalog.registered().forType(type);
         if (adapters.isEmpty()) return encodedPattern;
         if (recipeId == null) {
             Data_Energistics.LOGGER.warn("Rejected packaged pattern encoding: recipe identity is missing for category {}", type);

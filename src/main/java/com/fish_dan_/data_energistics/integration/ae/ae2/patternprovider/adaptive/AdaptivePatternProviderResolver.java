@@ -22,7 +22,6 @@ import net.minecraft.world.level.Level;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectLists;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
@@ -37,7 +36,7 @@ import java.util.Comparator;
  */
 public final class AdaptivePatternProviderResolver {
 
-    private static volatile ObjectList<AdaptivePatternProviderRegistration> registrations = ObjectList.of();
+    private static final ObjectList<AdaptivePatternProviderRegistration> registrations = new ObjectArrayList<>();
 
     private AdaptivePatternProviderResolver() {}
 
@@ -46,16 +45,9 @@ public final class AdaptivePatternProviderResolver {
         return registrations;
     }
 
-    /**
-     * Installs the complete common-setup snapshot exactly once.
-     *
-     * @param registrations frozen plugin and built-in registrations
-     */
-    public static void install(
-                               ObjectList<AdaptivePatternProviderRegistration> registrations) {
-        ObjectArrayList<AdaptivePatternProviderRegistration> sorted = new ObjectArrayList<>(registrations);
-        sorted.sort(Comparator.comparing(registration -> registration.registrationId().toString()));
-        AdaptivePatternProviderResolver.registrations = ObjectLists.unmodifiable(sorted);
+    public static void register(AdaptivePatternProviderRegistration registration) {
+        registrations.add(registration);
+        registrations.sort(Comparator.comparing(entry -> entry.registrationId().toString()));
     }
 
     /**

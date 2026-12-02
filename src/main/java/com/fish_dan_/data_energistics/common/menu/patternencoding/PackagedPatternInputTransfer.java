@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.menu.patternencoding;
 
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedPatternInputCompletion;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 
 import appeng.api.stacks.GenericStack;
 import appeng.helpers.IPatternTerminalMenuHost;
@@ -25,7 +25,7 @@ public final class PackagedPatternInputTransfer {
         ObjectList<GenericStack> inputs = new ObjectArrayList<>();
         for (int slot = 0; slot < inventory.size(); slot++) if (inventory.getStack(slot) != null) inputs.add(inventory.getStack(slot));
         boolean completed = false;
-        for (var adapter : DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().forType(type)) {
+        for (var adapter : PackagedRecipeCatalog.registered().forType(type)) {
             if (!(adapter instanceof PackagedPatternInputCompletion completion)) continue;
             var result = completion.completePatternInputs(level, recipeId, new ObjectImmutableList<>(inputs));
             if (result == null || result.size() > inventory.size()) return;

@@ -17,10 +17,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Screen-local extension factory staged by a client plugin. The closest registered menu superclass wins. Creation
+ * Screen-local extension factory registered by a client plugin. The closest registered menu superclass wins. Creation
  * happens once on the client thread before first layout; resizing reuses the created widgets and update callback.
  *
- * @param menuType native menu class whose screens receive this extension, unique within the client snapshot
+ * @param menuType native menu class whose screens receive this extension, unique in the registry
  * @param factory  non-null factory returning a per-frame update, or null when this screen needs no extension
  */
 @NullMarked

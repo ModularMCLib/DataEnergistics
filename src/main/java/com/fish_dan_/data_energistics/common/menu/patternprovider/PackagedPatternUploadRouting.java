@@ -5,7 +5,7 @@ import com.fish_dan_.data_energistics.api.registry.connector.ConnectorLink;
 import com.fish_dan_.data_energistics.api.registry.machine.upload.PatternUploadWorkstationAdapter;
 import com.fish_dan_.data_energistics.api.registry.provider.callback.PatternProviderWorkstationTarget;
 import com.fish_dan_.data_energistics.common.blockentity.patternprovider.DigitalPackagedPatternProviderBlockEntity;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 import com.fish_dan_.data_energistics.integration.ae.ae2.accessor.patternprovider.PatternProviderBatchAccess;
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderHost;
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderLogic;
@@ -102,7 +102,7 @@ final class PackagedPatternUploadRouting {
             if (registration == null || !(registration.dispatch() instanceof PackagedAdaptiveRoute)) return null;
         }
         var adapters = new ObjectArrayList<PackagedMachineAdapter>();
-        for (PackagedMachineAdapter adapter : DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().forType(type)) {
+        for (PackagedMachineAdapter adapter : PackagedRecipeCatalog.registered().forType(type)) {
             if (adapter instanceof PatternUploadWorkstationAdapter) adapters.add(adapter);
         }
         return adapters.isEmpty() ? null : adapters;

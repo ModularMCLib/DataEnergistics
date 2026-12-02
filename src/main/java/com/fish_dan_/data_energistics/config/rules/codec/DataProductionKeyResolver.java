@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.config.rules.codec;
 
 import com.fish_dan_.data_energistics.api.production.rule.OutputKeyKind;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.entrypoint.DataProductionResourceCatalog;
 
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -22,15 +22,7 @@ final class DataProductionKeyResolver {
         return switch (kind) {
             case ITEM -> BuiltInRegistries.ITEM.getOptional(id).map(item -> AEItemKey.of(new ItemStack(item))).orElse(null);
             case FLUID -> BuiltInRegistries.FLUID.getOptional(id).map(AEFluidKey::of).orElse(null);
-            case RESOURCE -> resolveResource(id);
+            case RESOURCE -> DataProductionResourceCatalog.find(id);
         };
-    }
-
-    private static @Nullable AEKey resolveResource(ResourceLocation id) {
-        try {
-            return DataEnergisticsEntrypointLoader.snapshot().dataProductionResources().find(id);
-        } catch (IllegalStateException ignored) {
-            return null;
-        }
     }
 }

@@ -4,14 +4,13 @@ package com.fish_dan_.data_energistics.api.registry.adaptive;
  * Registration-stage surface for adaptive pattern-provider definitions.
  *
  * <p>
- * Registrations are frozen before worlds are opened. Runtime matching consumes the immutable snapshot and does
- * not retain this mutation surface.
+ * Register definitions during the common plugin callback, before runtime matching starts.
  * </p>
  */
 public interface AdaptivePatternProviderRegistry {
 
     /**
-     * Stages one uniquely identified definition in the current plugin transaction.
+     * Registers one provider definition with a stable ID.
      *
      * @param registration complete provider definition
      */

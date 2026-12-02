@@ -12,7 +12,7 @@ public interface AdaptivePatternProviderToolbarRegistry {
 
     /**
      * Registers a non-null ID and factory. Lower order values appear first; ties use ID order.
-     * Duplicate IDs and writes after registration closes throw IllegalStateException.
+     * Use a stable action ID in your mod's namespace. Each action ID selects one factory.
      * A factory must return a fresh non-null binding per screen and may not share mutable widgets between screens.
      */
     void register(ResourceLocation actionId, int order,

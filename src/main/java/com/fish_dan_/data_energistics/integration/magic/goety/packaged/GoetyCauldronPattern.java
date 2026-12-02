@@ -91,16 +91,21 @@ public final class GoetyCauldronPattern {
 
     static @Nullable ItemStack completeEncoding(ServerLevel level, ResourceLocation id, ItemStack pattern) {
         var processing = pattern.get(AEComponents.ENCODED_PROCESSING_PATTERN);
-        if (processing == null || processing.sparseOutputs().isEmpty()) return null;
-        var output = firstOutput(processing);
-        if (output == null || !(output.what() instanceof AEItemKey key)) return null;
-
+        if (processing == null) return null;
         if (ITEM_BREW.equals(id)) {
             var plan = brew(processing, PackagedPatternEncoding.suppliedInputs(processing));
-            if (plan == null || !isBrew(key) || output.amount() != BOTTLES_PER_BREW) return null;
-            return PackagedPatternEncoding.withReturns(pattern, processing, BOTTLES_PER_BREW, plan.remainders());
+            if (plan == null) return null;
+            var product = GoetyBrewPreview.assemble(level, plan.materials());
+            if (product.isEmpty()) return null;
+            var encoded = new EncodedProcessingPattern(processing.sparseInputs(),
+                    ObjectList.of(new GenericStack(AEItemKey.of(product), plan.servings())));
+            var item = pattern.copy();
+            item.set(AEComponents.ENCODED_PROCESSING_PATTERN, encoded);
+            return PackagedPatternEncoding.withReturns(item, encoded, plan.servings(), plan.remainders());
         }
 
+        var output = firstOutput(processing);
+        if (output == null || !(output.what() instanceof AEItemKey key)) return null;
         var recipe = fixedRecipe(level, id);
         if (recipe == null) return null;
         var completed = completeFixedInputs(recipe, compact(processing.sparseInputs()));

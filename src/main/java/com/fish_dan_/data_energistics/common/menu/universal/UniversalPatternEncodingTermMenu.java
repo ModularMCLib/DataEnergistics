@@ -173,14 +173,19 @@ public class UniversalPatternEncodingTermMenu extends PatternEncodingTermMenu
             PatternEncodingSourceHelper.applyPatternSource(this,
                     PatternEncodingSourceHelper.resolveFallbackWorkstationForMode(this.mode));
             PatternEncodingSourceHelper.applyPendingTransferRecipeMetadata(this);
-            ItemStack encodedPattern = encodePatternVirtual();
+            var recipeType = PatternEncodingSourceHelper.resolveProcessingPatternRecipeType(this, data_energistics$getPreferenceSession(), this);
+            var recipeId = PatternEncodingSourceHelper.resolveProcessingPatternRecipeId(this, data_energistics$getPreferenceSession());
+            boolean deriveOutputs = this.mode == EncodingMode.PROCESSING && PackagedPatternEncoding.derivesOutputs(recipeType, recipeId);
+            ItemStack encodedPattern = encodePatternVirtual(deriveOutputs);
             if (encodedPattern == null) {
-                clearEncodedPatternSlot();
+                if (deriveOutputs) {
+                    getPlayer().sendSystemMessage(Component.translatable("message.data_energistics.packaged_encoding.rejected"));
+                } else {
+                    clearEncodedPatternSlot();
+                }
                 return;
             }
 
-            var recipeType = PatternEncodingSourceHelper.resolveProcessingPatternRecipeType(this, data_energistics$getPreferenceSession(), this);
-            var recipeId = PatternEncodingSourceHelper.resolveProcessingPatternRecipeId(this, data_energistics$getPreferenceSession());
             if (this.mode == EncodingMode.PROCESSING) {
                 encodedPattern = PackagedPatternEncoding.complete(((ServerPlayer) getPlayer()).serverLevel(), recipeType, recipeId, encodedPattern);
                 if (encodedPattern == null) {
@@ -850,10 +855,11 @@ public class UniversalPatternEncodingTermMenu extends PatternEncodingTermMenu
     }
 
     @Nullable
-    private ItemStack encodePatternVirtual() {
+    private ItemStack encodePatternVirtual(boolean deriveOutputs) {
         return switch (this.mode) {
             case CRAFTING -> encodeCraftingPatternVirtual();
-            case PROCESSING -> encodeProcessingPatternVirtual();
+            case PROCESSING -> PatternEncodingSourceHelper.encodeProcessingPattern(
+                    this.host.getLogic().getEncodedInputInv(), this.host.getLogic().getEncodedOutputInv(), deriveOutputs);
             case SMITHING_TABLE -> encodeSmithingTablePatternVirtual();
             case STONECUTTING -> encodeStonecuttingPatternVirtual();
         };
@@ -904,13 +910,6 @@ public class UniversalPatternEncodingTermMenu extends PatternEncodingTermMenu
         }
         var input = CraftingInput.of(CRAFTING_GRID_WIDTH, CRAFTING_GRID_HEIGHT, items);
         return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).orElse(null);
-    }
-
-    @Nullable
-    private ItemStack encodeProcessingPatternVirtual() {
-        return PatternEncodingSourceHelper.encodeProcessingPattern(
-                this.host.getLogic().getEncodedInputInv(),
-                this.host.getLogic().getEncodedOutputInv());
     }
 
     @Nullable

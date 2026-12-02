@@ -35,17 +35,21 @@ public final class TerminalPatternEncoding {
         TerminalWorkspaceState work = state.work();
         ItemStack encoded = switch (state.workspace()) {
             case PROCESSING -> {
-                var inputs = new ObjectArrayList<GenericStack>();
-                var outputs = new ObjectArrayList<GenericStack>();
+                var inputs = new ObjectArrayList<@Nullable GenericStack>(work.patternInputs.size());
                 boolean hasInput = false;
                 for (int index = 0; index < work.patternInputs.size(); index++) {
                     var input = work.patternInputs.get(index);
                     inputs.add(input);
                     hasInput |= input != null;
                 }
+                if (!hasInput) yield ItemStack.EMPTY;
+                var context = work.context();
+                if (PackagedPatternEncoding.derivesOutputs(context.recipeType(), context.recipeId()))
+                    yield PackagedPatternEncoding.draft(inputs);
+                var outputs = new ObjectArrayList<@Nullable GenericStack>(work.patternOutputs.size());
                 for (int index = 0; index < work.patternOutputs.size(); index++)
                     outputs.add(work.patternOutputs.get(index));
-                yield !hasInput || outputs.getFirst() == null ? ItemStack.EMPTY : PatternDetailsHelper.encodeProcessingPattern(inputs, outputs);
+                yield outputs.getFirst() == null ? ItemStack.EMPTY : PatternDetailsHelper.encodeProcessingPattern(inputs, outputs);
             }
             case CRAFTING -> {
                 var recipes = TerminalCraftingRecipes.resolve(player, work, true);

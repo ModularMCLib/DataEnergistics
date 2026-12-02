@@ -101,6 +101,11 @@ public final class BrewCauldronAdapter implements PackagedMachineAdapter, Reusab
     }
 
     @Override
+    public boolean derivesEncodingOutputs(ResourceLocation recipeType, ResourceLocation recipeId) {
+        return GoetyCauldronPattern.BREWING_TYPE.equals(recipeType) && GoetyCauldronPattern.ITEM_BREW.equals(recipeId);
+    }
+
+    @Override
     public @Nullable ItemStack completeEncoding(ServerLevel level, ResourceLocation recipeId, ItemStack encodedPattern) {
         return GoetyCauldronPattern.completeEncoding(level, recipeId, encodedPattern);
     }

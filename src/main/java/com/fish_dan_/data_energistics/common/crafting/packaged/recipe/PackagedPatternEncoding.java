@@ -6,6 +6,7 @@ import appeng.api.ids.AEComponents;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
+import appeng.core.definitions.AEItems;
 import appeng.crafting.pattern.EncodedProcessingPattern;
 
 import net.minecraft.resources.ResourceLocation;
@@ -13,7 +14,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 /** Completes machine-specific, countable recipe inputs before the terminal consumes a blank pattern. */
 public final class PackagedPatternEncoding {
@@ -21,6 +25,21 @@ public final class PackagedPatternEncoding {
     private static final int MAX_OUTPUTS = 27;
 
     private PackagedPatternEncoding() {}
+
+    public static boolean derivesOutputs(@Nullable ResourceLocation type, @Nullable ResourceLocation recipeId) {
+        if (type == null || recipeId == null) return false;
+        for (var adapter : PackagedRecipeCatalog.registered().forType(type)) {
+            if (adapter.derivesEncodingOutputs(type, recipeId)) return true;
+        }
+        return false;
+    }
+
+    /** Creates a private draft for an adapter that derives its outputs during completion. */
+    public static ItemStack draft(List<@Nullable GenericStack> inputs) {
+        var pattern = AEItems.PROCESSING_PATTERN.stack();
+        pattern.set(AEComponents.ENCODED_PROCESSING_PATTERN, new EncodedProcessingPattern(inputs, ObjectList.of()));
+        return pattern;
+    }
 
     public static @Nullable ItemStack complete(ServerLevel level, @Nullable ResourceLocation type,
                                                @Nullable ResourceLocation recipeId, ItemStack encodedPattern) {
@@ -40,7 +59,8 @@ public final class PackagedPatternEncoding {
                 return null;
             }
         }
-        return completed;
+        var processing = completed.get(AEComponents.ENCODED_PROCESSING_PATTERN);
+        return processing != null && !processing.sparseOutputs().isEmpty() && processing.sparseOutputs().getFirst() != null ? completed : null;
     }
 
     /** Reads the exact supplied keys selected in the encoder. */

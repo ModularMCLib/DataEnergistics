@@ -3,13 +3,16 @@ package com.fish_dan_.data_energistics.integration.entrypoint.client;
 import com.fish_dan_.data_energistics.api.entrypoint.DataEnergisticsEntrypoint;
 import com.fish_dan_.data_energistics.api.entrypoint.client.DataEnergisticsClientPlugin;
 import com.fish_dan_.data_energistics.api.entrypoint.client.DataEnergisticsClientRegistry;
+import com.fish_dan_.data_energistics.api.entrypoint.client.PatternInfoEntry;
 import com.fish_dan_.data_energistics.api.entrypoint.client.PatternRecipeTransferAdapter;
 import com.fish_dan_.data_energistics.client.key.GoetyKeyRenderers;
+import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyCauldronPattern;
 import com.fish_dan_.data_energistics.integration.magic.goety.transfer.GoetyPatternTransfer;
 
 import appeng.api.stacks.GenericStack;
 
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import org.jspecify.annotations.Nullable;
@@ -20,6 +23,9 @@ public final class GoetyClientPlugin implements DataEnergisticsClientPlugin, Pat
     @Override
     public void register(DataEnergisticsClientRegistry registry) {
         GoetyKeyRenderers.register();
+        registry.registerPatternInfo(new PatternInfoEntry(Component.translatable("button.data_energistics.goety_item_brew"),
+                Component.translatable("button.data_energistics.goety_item_brew.tooltip"),
+                GoetyCauldronPattern.BREWING_TYPE, GoetyCauldronPattern.ITEM_BREW));
         registry.registerPatternRecipeTransfer(this);
     }
 

@@ -1,18 +1,17 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.appeng.client.gui.me.items;
 
-import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import com.fish_dan_.data_energistics.client.preferences.PatternEncodingPreferencesClient;
 import com.fish_dan_.data_energistics.client.screen.Ae2NativeSlotHighlight;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.NetworkBlankPatternSlot;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternEncodingScreenControls;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternEncodingUploadClient;
+import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternInfoMenu;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.ProcessingPatternAmountContext;
 import com.fish_dan_.data_energistics.client.widget.PatternRecipeTypeToggleButton;
 import com.fish_dan_.data_energistics.common.data.DEAE2Keys;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreferenceMenu;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingSourceAware;
-import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyCauldronPattern;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
 
 import appeng.api.stacks.GenericStack;
@@ -24,12 +23,9 @@ import appeng.client.gui.style.ScreenStyle;
 import appeng.menu.me.items.PatternEncodingTermMenu;
 import appeng.parts.encoding.EncodingMode;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -39,6 +35,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -61,7 +58,7 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
     @Unique
     private @Nullable PatternRecipeTypeToggleButton dataEnergistics$sourceButton;
     @Unique
-    private @Nullable Button dataEnergistics$goetyBrewButton;
+    private @Nullable PatternInfoMenu dataEnergistics$infoMenu;
 
     @Unique
     private int dataEnergistics$processingInputAmountTarget = -1;
@@ -77,6 +74,7 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
 
     @Override
     public void data_energistics$initializeEncodingControls() {
+        dataEnergistics$closeInfoMenu();
         this.dataEnergistics$encodeWidget = widgets.widgets.get("encodePattern");
         if (this.dataEnergistics$originalEncodeMessage == null && this.dataEnergistics$encodeWidget != null)
             this.dataEnergistics$originalEncodeMessage = this.dataEnergistics$encodeWidget.getMessage();
@@ -85,14 +83,6 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         PatternEncodingUploadClient.attach((PatternEncodingTermScreen<?>) (Object) this, dataEnergistics$encodeBounds(), occupied);
         this.dataEnergistics$sourceButton = new PatternRecipeTypeToggleButton(enabled -> PatternEncodingPreferencesClient.setPatternSourceEnabled(menu, enabled));
         addRenderableWidget(this.dataEnergistics$sourceButton);
-        if (MOD.GOETY.isLoaded()) {
-            this.dataEnergistics$goetyBrewButton = Button.builder(Component.translatable("button.data_energistics.goety_item_brew"),
-                    button -> PatternEncodingPreferencesClient.toggleGoetyItemBrew(menu))
-                    .size(26, 13)
-                    .tooltip(Tooltip.create(Component.translatable("button.data_energistics.goety_item_brew.tooltip")))
-                    .build();
-            addRenderableWidget(this.dataEnergistics$goetyBrewButton);
-        }
         dataEnergistics$updateControls();
     }
 
@@ -113,6 +103,27 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
                                                                CallbackInfoReturnable<Boolean> cir) {
         this.dataEnergistics$processingInputAmountTarget = -1;
         this.dataEnergistics$processingOutputAmountTarget = -1;
+        if (dataEnergistics$infoMenu != null) {
+            if (btn == GLFW.GLFW_MOUSE_BUTTON_LEFT && dataEnergistics$infoMenu.contains(xCoord, yCoord)) {
+                dataEnergistics$infoMenu.click(xCoord, yCoord, btn);
+                if (!dataEnergistics$infoMenu.open()) dataEnergistics$closeInfoMenu();
+                cir.setReturnValue(true);
+                return;
+            }
+            dataEnergistics$closeInfoMenu();
+        }
+        var source = this.dataEnergistics$sourceButton;
+        if (btn == GLFW.GLFW_MOUSE_BUTTON_RIGHT && source != null && source.isMouseOver(xCoord, yCoord)) {
+            var session = ((PatternEncodingPreferenceMenu) menu).data_energistics$getPreferenceSession();
+            var context = session.rankingContext();
+            dataEnergistics$infoMenu = PatternInfoMenu.open(this, menu.getPlayer(), source.getX(), source.getY() + source.getHeight(),
+                    context == null ? null : context.recipeTypeId(), session.recipeId(),
+                    info -> PatternEncodingPreferencesClient.toggleRecipeInfo(menu, info.recipeType(), info.recipeId()));
+            if (dataEnergistics$infoMenu != null) {
+                cir.setReturnValue(true);
+                return;
+            }
+        }
         if (dataEnergistics$encodeBounds().contains((int) xCoord, (int) yCoord) &&
                 PatternEncodingUploadClient.encodeClicked(menu, btn)) {
             cir.setReturnValue(true);
@@ -149,7 +160,7 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
 
     @Override
     protected boolean isHovering(Slot slot, double x, double y) {
-        return !PatternEncodingUploadClient.contains(this, x, y) && super.isHovering(slot, x, y);
+        return !dataEnergistics$infoMenuContains(x, y) && !PatternEncodingUploadClient.contains(this, x, y) && super.isHovering(slot, x, y);
     }
 
     @Override
@@ -159,19 +170,20 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
 
     @Override
     public @Nullable StackWithBounds getStackUnderMouse(double x, double y) {
-        return PatternEncodingUploadClient.contains(this, x, y) ? null : super.getStackUnderMouse(x, y);
+        return dataEnergistics$infoMenuContains(x, y) || PatternEncodingUploadClient.contains(this, x, y) ? null : super.getStackUnderMouse(x, y);
     }
 
     @Override
     public ObjectList<Rect2i> getExclusionZones() {
         ObjectList<Rect2i> zones = new ObjectArrayList<>(super.getExclusionZones());
         zones.addAll(PatternEncodingUploadClient.exclusions(this));
+        if (dataEnergistics$infoMenu != null) zones.add(dataEnergistics$infoMenu.bounds());
         return zones;
     }
 
     @Override
     public @Nullable StackWithBounds dataEnergistics$getGenericStackUnderMouse(double x, double y) {
-        if (PatternEncodingUploadClient.contains(this, x, y) || menu.getMode() != EncodingMode.PROCESSING || hoveredSlot == null) return null;
+        if (dataEnergistics$infoMenuContains(x, y) || PatternEncodingUploadClient.contains(this, x, y) || menu.getMode() != EncodingMode.PROCESSING || hoveredSlot == null) return null;
         for (var slot : menu.getProcessingInputSlots()) {
             if (slot != hoveredSlot || !slot.isActive()) continue;
             GenericStack stack = GenericStack.fromItemStack(slot.getItem());
@@ -210,15 +222,40 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         Point clear = getStyle().getWidget("processingClearPattern").resolve(new Rect2i(leftPos, topPos, imageWidth, imageHeight));
         this.dataEnergistics$sourceButton.setX(clear.getX());
         this.dataEnergistics$sourceButton.setY(clear.getY() + 10);
-        if (this.dataEnergistics$goetyBrewButton != null) {
-            var button = this.dataEnergistics$goetyBrewButton;
-            button.visible = visible;
-            button.active = visible;
-            button.setX(clear.getX());
-            button.setY(clear.getY() + 23);
-            button.setMessage(Component.translatable("button.data_energistics.goety_item_brew")
-                    .withStyle(GoetyCauldronPattern.ITEM_BREW.equals(session.recipeId()) ? ChatFormatting.GREEN : ChatFormatting.WHITE));
+        if (!visible) dataEnergistics$closeInfoMenu();
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (dataEnergistics$infoMenu != null) dataEnergistics$infoMenu.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && dataEnergistics$infoMenu != null) {
+            dataEnergistics$closeInfoMenu();
+            return true;
         }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public void removed() {
+        dataEnergistics$closeInfoMenu();
+        super.removed();
+    }
+
+    @Unique
+    private boolean dataEnergistics$infoMenuContains(double x, double y) {
+        return dataEnergistics$infoMenu != null && dataEnergistics$infoMenu.contains(x, y);
+    }
+
+    @Unique
+    private void dataEnergistics$closeInfoMenu() {
+        if (dataEnergistics$infoMenu == null) return;
+        dataEnergistics$infoMenu.close();
+        dataEnergistics$infoMenu = null;
     }
 
     @Override

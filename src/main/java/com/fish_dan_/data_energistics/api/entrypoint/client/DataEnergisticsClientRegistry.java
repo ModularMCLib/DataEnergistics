@@ -20,4 +20,7 @@ public interface DataEnergisticsClientRegistry {
 
     /** Registers a recipe transfer adapter during client plugin registration. */
     void registerPatternRecipeTransfer(PatternRecipeTransferAdapter adapter);
+
+    /** Registers a choice for the processing editor's recipe information menu during client setup. */
+    void registerPatternInfo(PatternInfoEntry entry);
 }

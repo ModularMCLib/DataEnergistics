@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.terminal.player.workstation;
 
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedPatternEncoding;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternRecipeReference;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.common.terminal.player.persistence.TerminalPlayerState;
@@ -76,8 +77,9 @@ public final class TerminalPatternEncoding {
             ItemStack completed = PackagedPatternEncoding.complete(player.serverLevel(), context.recipeType(), context.recipeId(), encoded);
             if (completed == null) return ItemStack.EMPTY;
             encoded = completed;
+            var type = context.recipeType();
             EncodedPatternRecipeReference.applyProcessingRecipeMetadata(encoded,
-                    work.recordRecipeType() ? context.recipeType() : null, context.recipeId());
+                    type != null && (work.recordRecipeType() || PackagedRecipeCatalog.supportsType(type)) ? type : null, context.recipeId());
         }
         return encoded;
     }

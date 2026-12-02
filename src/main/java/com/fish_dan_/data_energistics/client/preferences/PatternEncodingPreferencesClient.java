@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.menu.patternprovider.PatternProvide
 import com.fish_dan_.data_energistics.common.network.packets.patternencoding.PatternEncodingPreferencesSyncPayload;
 import com.fish_dan_.data_energistics.config.client.ClientConfigurations;
 import com.fish_dan_.data_energistics.config.client.patternencoding.PatternEncodingClientPreferences;
+import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyCauldronPattern;
 
 import appeng.menu.me.items.PatternEncodingTermMenu;
 import appeng.parts.encoding.EncodingMode;
@@ -90,6 +91,20 @@ public final class PatternEncodingPreferencesClient {
             session.setRecipeContext(null, recipeId);
         }
         session.deferSnapshotUntil(EncodingMode.PROCESSING);
+    }
+
+    public static void toggleGoetyItemBrew(PatternEncodingTermMenu menu) {
+        var interfaces = Interfaces.require(menu);
+        if (interfaces.previewMenu().data_energistics$getEncodingMode() != EncodingMode.PROCESSING) return;
+        var session = interfaces.preferenceMenu().data_energistics$getPreferenceSession();
+        session.rememberEncodedPattern(interfaces.previewMenu());
+        if (GoetyCauldronPattern.ITEM_BREW.equals(session.recipeId())) {
+            session.setRecipeContext(null, null);
+        } else {
+            session.setRecipeContext(PatternEncodingRankingContext.of(GoetyCauldronPattern.BREWING_TYPE), GoetyCauldronPattern.ITEM_BREW);
+        }
+        interfaces.sourceAware().data_energistics$setPendingPatternSource(null);
+        sendSnapshot(menu);
     }
 
     /**

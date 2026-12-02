@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.appeng.client.gui.me.items;
 
+import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import com.fish_dan_.data_energistics.client.preferences.PatternEncodingPreferencesClient;
 import com.fish_dan_.data_energistics.client.screen.Ae2NativeSlotHighlight;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
@@ -11,6 +12,7 @@ import com.fish_dan_.data_energistics.client.widget.PatternRecipeTypeToggleButto
 import com.fish_dan_.data_energistics.common.data.DEAE2Keys;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreferenceMenu;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingSourceAware;
+import com.fish_dan_.data_energistics.integration.magic.goety.packaged.GoetyCauldronPattern;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
 
 import appeng.api.stacks.GenericStack;
@@ -22,9 +24,12 @@ import appeng.client.gui.style.ScreenStyle;
 import appeng.menu.me.items.PatternEncodingTermMenu;
 import appeng.parts.encoding.EncodingMode;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -55,6 +60,8 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
     private @Nullable Component dataEnergistics$originalEncodeMessage;
     @Unique
     private @Nullable PatternRecipeTypeToggleButton dataEnergistics$sourceButton;
+    @Unique
+    private @Nullable Button dataEnergistics$goetyBrewButton;
 
     @Unique
     private int dataEnergistics$processingInputAmountTarget = -1;
@@ -78,6 +85,14 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         PatternEncodingUploadClient.attach((PatternEncodingTermScreen<?>) (Object) this, dataEnergistics$encodeBounds(), occupied);
         this.dataEnergistics$sourceButton = new PatternRecipeTypeToggleButton(enabled -> PatternEncodingPreferencesClient.setPatternSourceEnabled(menu, enabled));
         addRenderableWidget(this.dataEnergistics$sourceButton);
+        if (MOD.GOETY.isLoaded()) {
+            this.dataEnergistics$goetyBrewButton = Button.builder(Component.translatable("button.data_energistics.goety_item_brew"),
+                    button -> PatternEncodingPreferencesClient.toggleGoetyItemBrew(menu))
+                    .size(26, 13)
+                    .tooltip(Tooltip.create(Component.translatable("button.data_energistics.goety_item_brew.tooltip")))
+                    .build();
+            addRenderableWidget(this.dataEnergistics$goetyBrewButton);
+        }
         dataEnergistics$updateControls();
     }
 
@@ -185,7 +200,8 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         }
         if (this.dataEnergistics$sourceButton == null) return;
         this.dataEnergistics$sourceButton.setState(((PatternEncodingSourceAware) menu).data_energistics$isPatternSourceEnabled());
-        var context = ((PatternEncodingPreferenceMenu) menu).data_energistics$getPreferenceSession().rankingContext();
+        var session = ((PatternEncodingPreferenceMenu) menu).data_energistics$getPreferenceSession();
+        var context = session.rankingContext();
         this.dataEnergistics$sourceButton.setDetailLine(context == null ? Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle.detail.none") :
                 Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle.detail", PatternProviderRecipeTypeNames.resolveDisplayName(context.recipeTypeId())));
         boolean visible = menu.getMode() == EncodingMode.PROCESSING;
@@ -194,6 +210,15 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         Point clear = getStyle().getWidget("processingClearPattern").resolve(new Rect2i(leftPos, topPos, imageWidth, imageHeight));
         this.dataEnergistics$sourceButton.setX(clear.getX());
         this.dataEnergistics$sourceButton.setY(clear.getY() + 10);
+        if (this.dataEnergistics$goetyBrewButton != null) {
+            var button = this.dataEnergistics$goetyBrewButton;
+            button.visible = visible;
+            button.active = visible;
+            button.setX(clear.getX());
+            button.setY(clear.getY() + 23);
+            button.setMessage(Component.translatable("button.data_energistics.goety_item_brew")
+                    .withStyle(GoetyCauldronPattern.ITEM_BREW.equals(session.recipeId()) ? ChatFormatting.GREEN : ChatFormatting.WHITE));
+        }
     }
 
     @Override

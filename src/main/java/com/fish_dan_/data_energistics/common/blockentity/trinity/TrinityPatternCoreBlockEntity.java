@@ -10,7 +10,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.TrinityReusableCraftingHost;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.TrinityReusableSlot;
 import com.fish_dan_.data_energistics.common.data.DEBlockEntities;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.trinity.TrinityPatternRecipeIdResolvers;
 import com.fish_dan_.data_energistics.common.trinity.core.TrinityCoreComponent;
 import com.fish_dan_.data_energistics.common.trinity.core.TrinityCoreKind;
 import com.fish_dan_.data_energistics.common.trinity.pattern.PatternRoute;
@@ -127,7 +127,7 @@ public final class TrinityPatternCoreBlockEntity extends AEBaseBlockEntity imple
         this.core = new PersistentTrinityPatternCore(
                 patternCapacityFromState(state),
                 this::decodeSupportedPattern,
-                DataEnergisticsEntrypointLoader.snapshot().trinityPatternRecipes(),
+                TrinityPatternRecipeIdResolvers.registered(),
                 this::onCoreChanged);
     }
 

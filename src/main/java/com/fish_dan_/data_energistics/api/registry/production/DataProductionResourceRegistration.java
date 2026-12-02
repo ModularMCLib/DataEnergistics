@@ -8,8 +8,7 @@ import net.minecraft.resources.ResourceLocation;
  * Declares one AE key that may be referenced by data-production rules.
  *
  * <p>
- * The registration is frozen with the common plugin snapshot. Rule compilation only consumes the frozen key, so
- * an optional integration can disappear without making the core rule parser load that integration's classes.
+ * Rule compilation looks up the registered key by ID, keeping optional classes out of the rule parser.
  * </p>
  */
 public record DataProductionResourceRegistration(ResourceLocation id, AEKey key) {

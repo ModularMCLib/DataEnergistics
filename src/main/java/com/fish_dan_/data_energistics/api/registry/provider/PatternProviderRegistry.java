@@ -11,28 +11,25 @@ import com.fish_dan_.data_energistics.api.registry.provider.menu.PatternProvider
 public interface PatternProviderRegistry {
 
     /**
-     * Registers one atomic provider declaration.
+     * Registers a provider declaration by its stable provider identity.
      *
-     * @param registration metadata and lifecycle callbacks to stage
+     * @param registration metadata and lifecycle callbacks
      */
     void register(PatternProviderRegistration registration);
 
     /**
-     * Registers callbacks for native provider types during the plugin's common-setup transaction.
-     * Registration IDs must be unique; the handle closes when the plugin returns.
+     * Registers callbacks for native provider types during the common registration callback.
      * Callbacks may inspect live server state only when invoked by the runtime.
      *
      * @param registration type matcher and optional runtime callbacks
-     * @throws IllegalStateException when the ID is already staged or the transaction is closed
      */
     void registerRuntime(PatternProviderRuntimeRegistration<?> registration);
 
     /**
-     * Registers one native menu extension during the common plugin transaction. Both logical sides use the same
+     * Registers one native menu extension during the common registration callback. Both logical sides use the same
      * factory after native construction. The native menu itself need not implement a DE control interface.
      *
      * @param registration non-null native menu class and factory; one declaration is allowed per class
-     * @throws IllegalStateException when the class is already registered or the transaction is closed
      */
     void registerMenu(PatternProviderMenuRegistration<?> registration);
 

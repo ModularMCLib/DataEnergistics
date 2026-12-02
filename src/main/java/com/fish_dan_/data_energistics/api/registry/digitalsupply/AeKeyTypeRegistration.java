@@ -5,7 +5,7 @@ import appeng.api.stacks.AEKeyType;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * One AE2 key type declared through the unified Data Energistics plugin transaction.
+ * One AE2 key type declared before the AE2 key registration event.
  *
  * <p>
  * The key type must already contain its stable codec and packet decoder. The registration only publishes the

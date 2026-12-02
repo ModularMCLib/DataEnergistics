@@ -1,8 +1,6 @@
 package com.fish_dan_.data_energistics.common.blockentity.tower.energy.registry;
 
-import com.fish_dan_.data_energistics.common.blockentity.tower.energy.access.UnlimitedEnergyAccess;
 import com.fish_dan_.data_energistics.common.blockentity.tower.energy.access.VerifiedUnlimitedEnergyAccess;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -10,6 +8,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
 
@@ -27,37 +26,30 @@ import java.util.Set;
  */
 public final class TowerEnergyEndpointIntegrationRegistry {
 
-    private final List<TowerEnergyEndpointIntegration> integrations;
-    private final List<TowerEnergyEndpointIntegration> lookupIntegrations;
+    private static final TowerEnergyEndpointIntegrationRegistry REGISTERED = builder()
+            .register(new NeoForgeEnergyEndpointIntegration(new VerifiedUnlimitedEnergyAccess()))
+            .build();
+
+    private final ObjectList<TowerEnergyEndpointIntegration> integrations;
+    private final ObjectList<TowerEnergyEndpointIntegration> lookupIntegrations;
 
     private TowerEnergyEndpointIntegrationRegistry(List<TowerEnergyEndpointIntegration> integrations) {
-        this.integrations = List.copyOf(integrations);
-        ObjectArrayList<TowerEnergyEndpointIntegration> lookupOrder = new ObjectArrayList<>(integrations);
-        lookupOrder.sort(Comparator.comparingInt(TowerEnergyEndpointIntegration::lookupOrder));
-        this.lookupIntegrations = List.copyOf(lookupOrder);
+        this.integrations = new ObjectArrayList<>(integrations);
+        this.lookupIntegrations = new ObjectArrayList<>(integrations);
+        this.lookupIntegrations.sort(Comparator.comparingInt(TowerEnergyEndpointIntegration::lookupOrder));
     }
 
     /**
      * Creates the production registry with all optional integrations in their precedence order.
      */
     public static TowerEnergyEndpointIntegrationRegistry createDefault() {
-        return DefaultHolder.INSTANCE;
+        return REGISTERED;
     }
 
-    private static TowerEnergyEndpointIntegrationRegistry buildDefault() {
-        UnlimitedEnergyAccess unlimitedEnergy = new VerifiedUnlimitedEnergyAccess();
-        Builder builder = builder();
-        for (TowerEnergyEndpointIntegration integration : DataEnergisticsEntrypointLoader.snapshot().towerEnergyIntegrations()) {
-            builder.register(integration);
-        }
-        return builder.register(new NeoForgeEnergyEndpointIntegration(unlimitedEnergy)).build();
-    }
-
-    private static final class DefaultHolder {
-
-        private static final TowerEnergyEndpointIntegrationRegistry INSTANCE = buildDefault();
-
-        private DefaultHolder() {}
+    public static void register(TowerEnergyEndpointIntegration integration) {
+        REGISTERED.integrations.add(REGISTERED.integrations.size() - 1, integration);
+        REGISTERED.lookupIntegrations.add(REGISTERED.lookupIntegrations.size() - 1, integration);
+        REGISTERED.lookupIntegrations.sort(Comparator.comparingInt(TowerEnergyEndpointIntegration::lookupOrder));
     }
 
     /**

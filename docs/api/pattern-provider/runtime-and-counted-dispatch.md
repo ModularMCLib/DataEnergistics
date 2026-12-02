@@ -1,6 +1,6 @@
 # Pattern Provider 运行时绑定与 Counted Dispatch
 
-冻结的 provider registration 会在 live AE2 provider publication 挂载时按 identity descriptor 绑定。只有 registration 声明了 `PatternProviderFactory` 时，才为该 provider lifecycle 创建 `CountedCraftingProviderAdapter`。
+AE2 发布供应器时，Data Energistics 按 identity descriptor 查找注册声明。声明包含 `PatternProviderFactory` 时，会为这个供应器创建 `CountedCraftingProviderAdapter`。
 
 ## Factory context
 

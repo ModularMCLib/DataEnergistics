@@ -11,7 +11,6 @@ import com.fish_dan_.data_energistics.api.registry.provider.runtime.PatternProvi
 import com.fish_dan_.data_energistics.api.registry.provider.runtime.PatternProviderIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.model.CraftingProviderId;
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.provider.CountedCraftingProviderAdapterRegistry;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsRegistrySnapshot;
 import com.fish_dan_.data_energistics.common.pattern.ProviderIdentity;
 import com.fish_dan_.data_energistics.common.pattern.ProviderIdentityResolver;
 import com.fish_dan_.data_energistics.integration.ae.ae2.accessor.patternprovider.PatternProviderBatchAccess;
@@ -20,13 +19,11 @@ import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.helpers.patternprovider.PatternContainer;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -36,59 +33,32 @@ import java.util.Optional;
  */
 public final class LivePatternProviderBindingRegistry {
 
-    private static volatile @Nullable LivePatternProviderBindingRegistry installed;
+    private static final LivePatternProviderBindingRegistry INSTANCE = new LivePatternProviderBindingRegistry();
 
-    private final Object2ObjectMap<ProviderIdentityDescriptor, PatternProviderRegistration> registrationsByIdentity;
-    private final Object2ObjectMap<ProviderIdentityDescriptor, PatternProviderWorkstationSource> workstationSourcesByIdentity;
-    private final ProviderIdentityResolver identityResolver;
-    private final PatternProviderRuntimeAdapters runtimeAdapters;
+    private final Object2ObjectMap<ProviderIdentityDescriptor, PatternProviderRegistration> registrationsByIdentity = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectMap<ProviderIdentityDescriptor, PatternProviderWorkstationSourceRegistration> workstationSourcesByIdentity = new Object2ObjectOpenHashMap<>();
+    private final ProviderIdentityResolver identityResolver = ProviderIdentityResolver.create();
+    private final PatternProviderRuntimeAdapters runtimeAdapters = new PatternProviderRuntimeAdapters();
     private final Object2ObjectMap<CraftingProviderId, ICraftingProvider> publications = new Object2ObjectOpenHashMap<>();
     private final Object2ObjectMap<CraftingProviderId, ProviderAdapterState> adaptersByPublication = new Object2ObjectOpenHashMap<>();
     private final Reference2ObjectMap<ICraftingProvider, ProviderAdapterState> adaptersByProvider = new Reference2ObjectOpenHashMap<>();
 
-    private LivePatternProviderBindingRegistry(List<PatternProviderRegistration> registrations,
-                                               List<PatternProviderWorkstationSourceRegistration> workstationSources,
-                                               List<PatternProviderRuntimeRegistration<?>> runtimeRegistrations) {
-        Object2ObjectMap<ProviderIdentityDescriptor, PatternProviderRegistration> indexed = new Object2ObjectOpenHashMap<>(
-                registrations.size());
-        for (PatternProviderRegistration registration : registrations) {
-            ProviderIdentityDescriptor descriptor = registration.metadata().providerIdentity();
-            PatternProviderRegistration existing = indexed.putIfAbsent(descriptor, registration);
-            if (existing != null) {
-                throw new IllegalStateException("Duplicate frozen pattern provider identity: " + descriptor);
-            }
-        }
-        this.registrationsByIdentity = Object2ObjectMaps.unmodifiable(indexed);
-        Object2ObjectMap<ProviderIdentityDescriptor, PatternProviderWorkstationSource> indexedSources = new Object2ObjectOpenHashMap<>(
-                workstationSources.size());
-        for (PatternProviderWorkstationSourceRegistration registration : workstationSources) {
-            PatternProviderWorkstationSource existing = indexedSources.putIfAbsent(
-                    registration.providerIdentity(),
-                    registration.source());
-            if (existing != null) {
-                throw new IllegalStateException(
-                        "Duplicate frozen pattern provider workstation source identity: " +
-                                registration.providerIdentity());
-            }
-        }
-        this.workstationSourcesByIdentity = Object2ObjectMaps.unmodifiable(indexedSources);
-        this.identityResolver = ProviderIdentityResolver.create();
-        this.runtimeAdapters = new PatternProviderRuntimeAdapters(runtimeRegistrations);
+    private LivePatternProviderBindingRegistry() {}
+
+    public static void register(PatternProviderRegistration registration) {
+        INSTANCE.registrationsByIdentity.put(registration.metadata().providerIdentity(), registration);
     }
 
-    public static void install(DataEnergisticsRegistrySnapshot snapshot) {
-        installed = new LivePatternProviderBindingRegistry(
-                snapshot.patternProviderRegistrations(),
-                snapshot.patternProviderWorkstationSourceRegistrations(),
-                snapshot.patternProviderRuntimeRegistrations());
+    public static void registerWorkstationSource(PatternProviderWorkstationSourceRegistration registration) {
+        INSTANCE.workstationSourcesByIdentity.put(registration.providerIdentity(), registration);
+    }
+
+    public static void registerRuntime(PatternProviderRuntimeRegistration<?> registration) {
+        INSTANCE.runtimeAdapters.register(registration);
     }
 
     public static LivePatternProviderBindingRegistry get() {
-        LivePatternProviderBindingRegistry registry = installed;
-        if (registry == null) {
-            throw new IllegalStateException("Pattern provider bindings have not been installed");
-        }
-        return registry;
+        return INSTANCE;
     }
 
     public void bind(CraftingProviderId publicationId, ICraftingProvider provider) {
@@ -175,7 +145,7 @@ public final class LivePatternProviderBindingRegistry {
     @Nullable
     public PatternProviderWorkstationSource resolveWorkstationSource(PatternProviderIdentity identity) {
         Optional<ProviderIdentityDescriptor> descriptor = identity.descriptor();
-        return descriptor.map(this.workstationSourcesByIdentity::get).orElse(null);
+        return descriptor.map(this.workstationSourcesByIdentity::get).map(PatternProviderWorkstationSourceRegistration::source).orElse(null);
     }
 
     public void clearLiveBindings() {

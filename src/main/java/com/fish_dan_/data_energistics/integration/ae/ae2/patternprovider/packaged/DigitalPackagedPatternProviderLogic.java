@@ -11,6 +11,7 @@ import com.fish_dan_.data_energistics.api.crafting.reusable.dispatch.ReusableCra
 import com.fish_dan_.data_energistics.api.crafting.reusable.dispatch.ReusableCraftingSessionView.AppendReceipt;
 import com.fish_dan_.data_energistics.api.registry.connector.ConnectorLink;
 import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedDispatchState;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.capacity.TargetedCountedCraftingProvider;
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.commit.CountedCraftingPreparation;
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.model.CraftingDispatchRejection;
@@ -22,7 +23,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.model.Dis
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.model.ProviderCapacitySnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.model.ProviderRoutingMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.provider.BoundPatternInputProvider;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 import com.fish_dan_.data_energistics.integration.ae.ae2.accessor.patternprovider.PatternProviderBatchAccess;
 
 import appeng.api.config.LockCraftingMode;
@@ -81,7 +81,7 @@ public final class DigitalPackagedPatternProviderLogic extends PatternProviderLo
         for (var side : Direction.values()) adjacent.add(new ConnectorLink(owner.getBlockEntity().getBlockPos().relative(side), side.getOpposite()));
         var lock = getConfigManager().getSetting(Settings.LOCK_CRAFTING_MODE);
         long bounded = lock == LockCraftingMode.LOCK_UNTIL_RESULT || lock == LockCraftingMode.LOCK_UNTIL_PULSE ? 1 : count;
-        return dispatch.prepareBatch(level, DataEnergisticsEntrypointLoader.snapshot().packagedCrafting(), pattern, prototype, bounded,
+        return dispatch.prepareBatch(level, PackagedRecipeCatalog.registered(), pattern, prototype, bounded,
                 ObjectList.of(), adjacent, null,
                 () -> node.isActive() && !owner.getBlockEntity().isRemoved() && !isBusy() &&
                         getCraftingLockedReason() == LockCraftingMode.NONE && access.dataEnergistics$getPatterns().contains(pattern),
@@ -255,7 +255,7 @@ public final class DigitalPackagedPatternProviderLogic extends PatternProviderLo
         for (var side : Direction.values()) {
             adjacent.add(new ConnectorLink(this.owner.getBlockEntity().getBlockPos().relative(side), side.getOpposite()));
         }
-        if (!this.dispatch.dispatch(level, DataEnergisticsEntrypointLoader.snapshot().packagedCrafting(),
+        if (!this.dispatch.dispatch(level, PackagedRecipeCatalog.registered(),
                 pattern, inputs, ObjectList.of(), adjacent))
             return false;
         access.dataEnergistics$invokeOnPushPatternSuccess(pattern);
@@ -273,7 +273,7 @@ public final class DigitalPackagedPatternProviderLogic extends PatternProviderLo
     public TickRateModulation tickingRequest(IGridNode node, int ticksSinceLastCall) {
         if (!this.node.isActive() || !(this.owner.getBlockEntity().getLevel() instanceof ServerLevel level)) return TickRateModulation.SLEEP;
         var access = (PatternProviderBatchAccess) (Object) this;
-        boolean worked = this.dispatch.tick(level, DataEnergisticsEntrypointLoader.snapshot().packagedCrafting(),
+        boolean worked = this.dispatch.tick(level, PackagedRecipeCatalog.registered(),
                 getReturnInv(), access.dataEnergistics$getActionSource());
         worked |= access.dataEnergistics$invokeDoWork();
         if (worked) this.owner.saveChanges();

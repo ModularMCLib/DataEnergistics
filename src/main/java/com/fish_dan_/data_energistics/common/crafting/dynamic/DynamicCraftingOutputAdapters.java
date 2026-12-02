@@ -18,27 +18,23 @@ import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.Optional;
 
 /**
- * Frozen adapter runtime that resolves and validates one outer pattern before a provider receives its inputs.
+ * Resolves and validates dynamic outputs before a provider receives the pattern's inputs.
  */
 public final class DynamicCraftingOutputAdapters {
 
-    private static volatile ObjectList<DynamicCraftingOutputAdapter> adapters = ObjectList.of();
+    private static final ObjectList<DynamicCraftingOutputAdapter> adapters = new ObjectArrayList<>();
 
     private DynamicCraftingOutputAdapters() {}
 
-    /**
-     * Installs the immutable plugin snapshot exactly once during common setup.
-     *
-     * @param values adapters in deterministic plugin and declaration order
-     */
-    public static void install(ObjectList<DynamicCraftingOutputAdapter> values) {
-        adapters = values;
+    public static void register(DynamicCraftingOutputAdapter adapter) {
+        adapters.add(adapter);
     }
 
     /**

@@ -508,20 +508,24 @@ public abstract class PatternEncodingTermMenuMixin extends MEStorageMenu
                     PatternEncodingSourceHelper.resolveFallbackWorkstationForMode(this.mode));
             PatternEncodingSourceHelper.applyPendingTransferRecipeMetadata(menu);
 
-            ItemStack encodedPattern = this.dataEnergistics$invokeEncodePattern();
-            if (this.mode == EncodingMode.PROCESSING && encodedPattern != null &&
+            var recipeType = PatternEncodingSourceHelper.resolveProcessingPatternRecipeType(this, data_energistics$getPreferenceSession(), this);
+            var recipeId = PatternEncodingSourceHelper.resolveProcessingPatternRecipeId(this, data_energistics$getPreferenceSession());
+            boolean deriveOutputs = this.mode == EncodingMode.PROCESSING && PackagedPatternEncoding.derivesOutputs(recipeType, recipeId);
+            ItemStack encodedPattern;
+            if (deriveOutputs && this.getHost() instanceof IPatternTerminalMenuHost host) {
+                var logic = host.getLogic();
+                encodedPattern = PatternEncodingSourceHelper.encodeProcessingPattern(logic.getEncodedInputInv(), logic.getEncodedOutputInv(), true);
+            } else {
+                encodedPattern = this.dataEnergistics$invokeEncodePattern();
+            }
+            if (!deriveOutputs && this.mode == EncodingMode.PROCESSING && encodedPattern != null &&
                     AEItems.PROCESSING_PATTERN.is(encodedPattern) &&
                     dataEnergistics$requiresProcessingPatternNormalization()) {
                 encodedPattern = dataEnergistics$patchProcessingPatternWithGenericStacks(encodedPattern);
             }
-            if (this.mode == EncodingMode.PROCESSING && encodedPattern != null) {
-                var completedPattern = PackagedPatternEncoding.complete(
-                        ((ServerPlayer) this.getPlayer()).serverLevel(),
-                        PatternEncodingSourceHelper.resolveProcessingPatternRecipeType(
-                                this, data_energistics$getPreferenceSession(), this),
-                        PatternEncodingSourceHelper.resolveProcessingPatternRecipeId(
-                                this, data_energistics$getPreferenceSession()),
-                        encodedPattern);
+            if (deriveOutputs || this.mode == EncodingMode.PROCESSING && encodedPattern != null) {
+                var completedPattern = encodedPattern == null ? null : PackagedPatternEncoding.complete(
+                        ((ServerPlayer) this.getPlayer()).serverLevel(), recipeType, recipeId, encodedPattern);
                 if (completedPattern == null) {
                     this.getPlayer().sendSystemMessage(Component.translatable(
                             "message.data_energistics.packaged_encoding.rejected"));
@@ -538,9 +542,7 @@ public abstract class PatternEncodingTermMenuMixin extends MEStorageMenu
                 return;
             }
 
-            EncodedPatternRecipeReference.applyProcessingRecipeMetadata(encodedPattern,
-                    PatternEncodingSourceHelper.resolveProcessingPatternRecipeType(this, data_energistics$getPreferenceSession(), this),
-                    PatternEncodingSourceHelper.resolveProcessingPatternRecipeId(this, data_energistics$getPreferenceSession()));
+            EncodedPatternRecipeReference.applyProcessingRecipeMetadata(encodedPattern, recipeType, recipeId);
             if (this.mode == EncodingMode.PROCESSING && !EncodedPatternMatching.apply(((ServerPlayer) getPlayer()).serverLevel(),
                     encodedPattern, this.dataEnergistics$processingInputModes, this.dataEnergistics$processingOutputModes)) {
                 getPlayer().sendSystemMessage(Component.translatable("message.data_energistics.processing_match.no_declared_tag"));
@@ -599,7 +601,7 @@ public abstract class PatternEncodingTermMenuMixin extends MEStorageMenu
         }
         ItemStack normalized = PatternEncodingSourceHelper.encodeProcessingPattern(
                 host.getLogic().getEncodedInputInv(),
-                host.getLogic().getEncodedOutputInv());
+                host.getLogic().getEncodedOutputInv(), false);
         if (normalized == null) {
             return null;
         }

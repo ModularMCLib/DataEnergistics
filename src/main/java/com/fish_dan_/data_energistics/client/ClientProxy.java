@@ -13,7 +13,6 @@ import com.fish_dan_.data_energistics.client.model.ClientModelRegistrar;
 import com.fish_dan_.data_energistics.client.particle.RadixLossParticle;
 import com.fish_dan_.data_energistics.client.particle.RailSteamParticle;
 import com.fish_dan_.data_energistics.client.registry.ClientExtensionRegistrar;
-import com.fish_dan_.data_energistics.client.registry.ClientPluginRegistrations;
 import com.fish_dan_.data_energistics.client.registry.DEItemColors;
 import com.fish_dan_.data_energistics.client.registry.DEShaders;
 import com.fish_dan_.data_energistics.client.render.ClientRendererRegistrar;
@@ -34,6 +33,7 @@ import com.fish_dan_.data_energistics.common.data.DEParticles;
 import com.fish_dan_.data_energistics.common.data.DEStorageCells;
 import com.fish_dan_.data_energistics.common.item.depot.DigitalStorageDepotTooltipComponent;
 import com.fish_dan_.data_energistics.config.client.ConfigurationClientRegistrar;
+import com.fish_dan_.data_energistics.integration.entrypoint.client.ClientPluginRegistry;
 import com.fish_dan_.data_energistics.integration.library.curios.equipment.client.CuriosDollRendererRegistry;
 import com.fish_dan_.data_energistics.integration.library.curios.equipment.client.CuriosWeaponPlatformRenderer;
 import com.fish_dan_.data_energistics.integration.map.ftbchunks.client.FtbChunksOrbitalAdapter;
@@ -167,7 +167,7 @@ public final class ClientProxy {
 
     private static void registerClientSetup() {
         ClientKeyActions.register();
-        ClientPluginRegistrations.initialize();
+        ClientPluginRegistry.registerPlugins();
         ConfigurationClientRegistrar.register();
         DEStorageCells.registerClientModels();
         RenderType translucent = RenderType.translucent();

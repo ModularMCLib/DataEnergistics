@@ -6,7 +6,7 @@ package com.fish_dan_.data_energistics.api.registry.recipe;
 public interface TrinityPatternRecipeIdRegistry {
 
     /**
-     * Stages one resolver in the current plugin transaction.
+     * Registers one resolver during the common plugin callback.
      *
      * @param resolver uniquely identified resolver
      */

@@ -1,7 +1,5 @@
 package com.fish_dan_.data_energistics.integration.viewer.jei.ingredient;
 
-import com.fish_dan_.data_energistics.Data_Energistics;
-
 import tamaized.ae2jeiintegration.api.integrations.jei.IngredientConverters;
 
 /**
@@ -9,22 +7,9 @@ import tamaized.ae2jeiintegration.api.integrations.jei.IngredientConverters;
  */
 public final class Ae2JeiIngredientRegistration {
 
-    private static boolean registered;
-
     private Ae2JeiIngredientRegistration() {}
 
-    /**
-     * Installs the converter once so AE2 JEI Integration can translate recipe slots and clickable ingredients.
-     */
-    public static synchronized void registerOnce() {
-        if (registered) {
-            return;
-        }
-        if (!IngredientConverters.register(DataResourceAe2JeiIngredientConverter.INSTANCE)) {
-            String message = "An AE2 JEI Integration converter is already registered for Data Energistics resources";
-            Data_Energistics.LOGGER.error(message);
-            throw new IllegalStateException(message);
-        }
-        registered = true;
+    public static void register() {
+        IngredientConverters.register(DataResourceAe2JeiIngredientConverter.INSTANCE);
     }
 }

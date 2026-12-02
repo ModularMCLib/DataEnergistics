@@ -1,13 +1,11 @@
-package com.fish_dan_.data_energistics.common.entrypoint.terminal;
+package com.fish_dan_.data_energistics.integration.entrypoint.common;
 
 import com.fish_dan_.data_energistics.api.entrypoint.DataEnergisticsEntrypoint;
 import com.fish_dan_.data_energistics.api.entrypoint.DataEnergisticsPlugin;
 import com.fish_dan_.data_energistics.api.entrypoint.DataEnergisticsRegistry;
 import com.fish_dan_.data_energistics.api.registry.terminal.UniversalTerminalConfigurationProfile;
-import com.fish_dan_.data_energistics.api.registry.terminal.UniversalTerminalRegistration;
 import com.fish_dan_.data_energistics.api.registry.terminal.UniversalTerminalRegistry;
 import com.fish_dan_.data_energistics.common.data.DEMenus;
-import com.fish_dan_.data_energistics.common.menu.universal.UniversalTerminalMenuLocator;
 import com.fish_dan_.data_energistics.common.terminal.UniversalTerminalData;
 
 import appeng.api.config.Settings;
@@ -16,8 +14,6 @@ import appeng.api.util.IConfigManager;
 import appeng.core.definitions.AEParts;
 
 import net.minecraft.world.item.ItemStack;
-
-import java.util.List;
 
 @DataEnergisticsEntrypoint
 public final class UniversalTerminalAdapters implements DataEnergisticsPlugin {
@@ -28,7 +24,7 @@ public final class UniversalTerminalAdapters implements DataEnergisticsPlugin {
     public UniversalTerminalAdapters() {}
 
     /**
-     * Stages Data Energistics' built-in terminal adapters in the unified registry transaction.
+     * Registers the built-in AE2 terminal adapters.
      */
     @Override
     public void register(DataEnergisticsRegistry registry) {
@@ -57,14 +53,6 @@ public final class UniversalTerminalAdapters implements DataEnergisticsPlugin {
                 AEParts.PATTERN_ENCODING_TERMINAL::is,
                 () -> new ItemStack(AEParts.PATTERN_ENCODING_TERMINAL.asItem()),
                 DEMenus.UNIVERSAL_PATTERN_ENCODING_TERM::get);
-    }
-
-    /**
-     * Publishes the frozen terminal snapshot to the runtime data facade after common setup.
-     */
-    public static void install(List<UniversalTerminalRegistration> definitions) {
-        UniversalTerminalMenuLocator.init();
-        UniversalTerminalData.installDefinitions(definitions);
     }
 
     private static IConfigManager createPatternAccessConfigManager(Runnable saveAction) {

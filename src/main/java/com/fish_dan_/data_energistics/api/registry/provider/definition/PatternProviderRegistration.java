@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * One atomic provider extension declaration.
  *
  * <p>
- * The metadata and all optional runtime behaviors are staged together, so a plugin cannot publish a provider
+ * The metadata and all optional runtime behaviors are declared together, so a plugin cannot publish a provider
  * matcher without its corresponding lifecycle callbacks.
  * </p>
  *

@@ -19,6 +19,8 @@ import net.minecraft.world.item.ItemStack;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectLists;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -32,26 +34,17 @@ public final class UniversalTerminalData {
     public static final String TERMINAL_PATTERN_ACCESS = "pattern_access";
     public static final String TERMINAL_PATTERN_ENCODING = "pattern_encoding";
 
-    /**
-     * Frozen terminal definitions published by the unified entrypoint loader.
-     * Runtime menu and inventory code only reads this immutable snapshot.
-     */
-    private static volatile List<UniversalTerminalRegistration> terminalDefinitions = List.of();
+    private static final ObjectList<UniversalTerminalRegistration> terminalDefinitions = new ObjectArrayList<>();
+    private static final ObjectList<UniversalTerminalRegistration> definitionView = ObjectLists.unmodifiable(terminalDefinitions);
 
     private UniversalTerminalData() {}
 
     public static List<UniversalTerminalRegistration> getDefinitions() {
-        return terminalDefinitions;
+        return definitionView;
     }
 
-    /**
-     * Publishes the immutable terminal snapshot assembled by the unified plugin registry.
-     *
-     * @param definitions definitions in deterministic registration order
-     */
-    public static void installDefinitions(
-                                          List<UniversalTerminalRegistration> definitions) {
-        terminalDefinitions = definitions;
+    public static void register(UniversalTerminalRegistration definition) {
+        terminalDefinitions.add(definition);
     }
 
     public static ItemStack createCombinedTerminal(ItemStack resultTemplate, HolderLookup.Provider registries,

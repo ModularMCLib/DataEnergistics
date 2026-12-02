@@ -28,11 +28,11 @@ import java.util.function.Function;
 
 /** Reuses Thaumaturge's existing crystal and Vis resonator item models for the ME terminal. */
 @NullMarked
-final class ThaumaturgeKeyRenderers {
+public final class ThaumaturgeKeyRenderers {
 
     private ThaumaturgeKeyRenderers() {}
 
-    static void register() {
+    public static void register() {
         AEKeyRendering.register(ThaumaturgeVisKey.TYPE, ThaumaturgeVisKey.class, new AspectItemRenderer<>(ThaumaturgeVisKey::primal));
         if (!MOD.THAUMIC_ENERGISTICS_CE.isLoaded()) {
             AEKeyRendering.register(EssentiaKey.TYPE, EssentiaKey.class,

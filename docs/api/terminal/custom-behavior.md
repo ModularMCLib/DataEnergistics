@@ -76,6 +76,6 @@ registry.universalTerminals().register(new ExampleTerminalBehavior());
 - `createStoredTerminal` 必须返回独立拥有的非空 stack；最安全的做法是 copy。
 - `createIcon` 每次返回可独立使用的非空 stack。
 - `createConfigManager` 返回 `null` 是合法的“无需配置”，其他声明为非空的回调不得返回 `null`。
-- 外部回调异常会在匹配或安装等边界记录并隔离，但注册名称冲突和多 matcher 命中属于真实歧义，不会静默兜底。
+- 外部回调异常在匹配或安装边界记录。安装时多个 matcher 同时接受同一物品会被视为歧义。
 
 旧 `UniversalTerminalAdapter` 的迁移方法见[旧 API 迁移](legacy-migration.md)。

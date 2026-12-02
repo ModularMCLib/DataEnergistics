@@ -8,15 +8,13 @@ import appeng.api.client.AEKeyRendering;
 import net.minecraft.client.Minecraft;
 
 /** Client renderer registration kept behind Forbidden Arcanus' optional class boundary. */
-final class ForbiddenArcanusKeyRenderers {
+public final class ForbiddenArcanusKeyRenderers {
 
     private ForbiddenArcanusKeyRenderers() {}
 
-    static void register() {
-        if (AEKeyRendering.get(ForbiddenArcanusEssenceKeyType.TYPE) == null) {
-            AEKeyRendering.register(ForbiddenArcanusEssenceKeyType.TYPE, ForbiddenArcanusEssenceKey.class,
-                    new SpriteKeyRenderer<>(key -> Minecraft.getInstance().getGuiSprites()
-                            .getSprite(key.getEssenceType().getSpriteLocation())));
-        }
+    public static void register() {
+        AEKeyRendering.register(ForbiddenArcanusEssenceKeyType.TYPE, ForbiddenArcanusEssenceKey.class,
+                new SpriteKeyRenderer<>(key -> Minecraft.getInstance().getGuiSprites()
+                        .getSprite(key.getEssenceType().getSpriteLocation())));
     }
 }

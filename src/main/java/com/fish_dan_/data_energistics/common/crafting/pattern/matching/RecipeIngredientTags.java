@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.crafting.pattern.matching;
 
+import com.fish_dan_.data_energistics.api.crafting.matching.RecipeMatchingRuleAdapter;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 
 import appeng.api.ids.AEComponents;
 import appeng.api.stacks.AEItemKey;
@@ -16,6 +16,7 @@ import net.minecraft.world.item.crafting.Recipe;
 
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -27,7 +28,13 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class RecipeIngredientTags {
 
+    private static final ObjectList<RecipeMatchingRuleAdapter> ADAPTERS = new ObjectArrayList<>();
+
     private RecipeIngredientTags() {}
+
+    public static void register(RecipeMatchingRuleAdapter adapter) {
+        ADAPTERS.add(adapter);
+    }
 
     /**
      * Resolves on the server during pattern editing. The pattern is read-only; unknown recipes, invalid slots,
@@ -73,7 +80,7 @@ public final class RecipeIngredientTags {
 
     private static ObjectList<Ingredient> ingredients(ServerLevel level, ResourceLocation recipeId,
                                                       Recipe<?> recipe, boolean output) {
-        for (var adapter : DataEnergisticsEntrypointLoader.snapshot().recipeMatching()) {
+        for (var adapter : ADAPTERS) {
             var roles = output ? adapter.outputIngredients(level, recipeId) : adapter.inputIngredients(level, recipeId);
             if (roles != null) return roles;
         }

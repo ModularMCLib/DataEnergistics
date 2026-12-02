@@ -18,6 +18,7 @@ import com.fish_dan_.data_energistics.api.registry.connector.ConnectorLink;
 import com.fish_dan_.data_energistics.common.crafting.packaged.execution.PackagedOperationState;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedBatchPattern;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedOutputMatching;
+import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedRecipeCatalog;
 import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternRecipeReference;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.custody.ReusableCustodyAggregation;
@@ -29,7 +30,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.Identity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.Operation;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.ToolOutcome;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedMachineClaims;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedRecoveryJournal;
@@ -231,7 +231,7 @@ public final class PackagedReusableState {
             var result = new ObjectArrayList<Target>();
             for (ConnectorLink link : links) {
                 if (!link.mode().supportsInput() || !level.isLoaded(link.position())) continue;
-                for (var machine : DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().forType(reference.recipeTypeId())) {
+                for (var machine : PackagedRecipeCatalog.registered().forType(reference.recipeTypeId())) {
                     if (!machine.supportsReusableRecipe(level, link.position(), recipeId)) continue;
                     String identity = target(link.position());
                     var candidate = new Target(identity, CountedCraftingTarget.route(identity), Optional.of(MODE));
@@ -266,7 +266,7 @@ public final class PackagedReusableState {
                 if (reference == null || recipeId == null) return null;
                 for (ConnectorLink link : links) {
                     if (!link.mode().supportsInput() || !target(link.position()).equals(identity)) continue;
-                    for (var machine : DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().forType(reference.recipeTypeId())) {
+                    for (var machine : PackagedRecipeCatalog.registered().forType(reference.recipeTypeId())) {
                         if (machine.supportsReusableRecipe(level, link.position(), recipeId)) {
                             candidate = new Entry(link.position(), link.side(), machine.id(), new PersistentReusableCraftingEndpoint(identity));
                             break;
@@ -521,7 +521,7 @@ public final class PackagedReusableState {
     }
 
     private static @Nullable PackagedMachineAdapter machine(Entry entry) {
-        return DataEnergisticsEntrypointLoader.snapshot().packagedCrafting().adapter(entry.adapter);
+        return PackagedRecipeCatalog.registered().adapter(entry.adapter);
     }
 
     private static KeyCounter[] prototype(Binding binding) {

@@ -37,6 +37,8 @@ public final class TrinityPatternRecipeIdResolvers implements TrinityPatternReci
      */
     public static final ResourceLocation AE2_SMITHING = resolverId("ae2/smithing");
 
+    private static final TrinityPatternRecipeIdResolvers REGISTERED = createWithBuiltIns();
+
     private final ObjectList<RegisteredResolver> resolvers;
 
     /**
@@ -52,7 +54,7 @@ public final class TrinityPatternRecipeIdResolvers implements TrinityPatternReci
             TrinityPatternRecipeIdResolver resolver = entry.getValue();
             captured.add(new RegisteredResolver(resolverId, resolver));
         }
-        this.resolvers = ObjectLists.unmodifiable(captured);
+        this.resolvers = captured;
     }
 
     /**
@@ -74,8 +76,16 @@ public final class TrinityPatternRecipeIdResolvers implements TrinityPatternReci
         return new TrinityPatternRecipeIdResolvers(builtIns());
     }
 
+    public static void register(TrinityPatternRecipeIdResolver resolver) {
+        REGISTERED.resolvers.add(new RegisteredResolver(resolver.id(), resolver));
+    }
+
+    public static TrinityPatternRecipeIdResolvers registered() {
+        return REGISTERED;
+    }
+
     /**
-     * @return number of frozen resolver registrations
+     * @return number of resolver registrations
      */
     public int size() {
         return this.resolvers.size();

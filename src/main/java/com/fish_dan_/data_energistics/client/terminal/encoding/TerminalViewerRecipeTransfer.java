@@ -79,15 +79,17 @@ public final class TerminalViewerRecipeTransfer {
 
     public static @Nullable CompoundTag prepare(AbstractContainerMenu menu,
                                                 @Nullable Recipe<?> recipe,
-                                                ObjectList<@Nullable GenericStack> inputs,
-                                                ObjectList<@Nullable GenericStack> outputs,
+                                                ObjectList<? extends @Nullable GenericStack> inputs,
+                                                ObjectList<? extends @Nullable GenericStack> outputs,
+                                                boolean preserveSlots,
                                                 ResourceLocation type, @Nullable ResourceLocation recipeId) {
         if (TerminalOverlayClient.encodingWorkspace(menu) == null) return null;
         TerminalWorkspace workspace = recipe != null && recipe.getType() == RecipeType.CRAFTING ? TerminalWorkspace.CRAFTING :
                 recipe != null && recipe.getType() == RecipeType.SMITHING ? TerminalWorkspace.SMITHING :
                         recipe != null && recipe.getType() == RecipeType.STONECUTTING ? TerminalWorkspace.STONECUTTING : TerminalWorkspace.PROCESSING;
-        var patternInputs = workspace == TerminalWorkspace.PROCESSING ? mergeProcessingStacks(inputs) : inputs;
-        var patternOutputs = workspace == TerminalWorkspace.PROCESSING ? mergeProcessingStacks(outputs) : outputs;
+        boolean merge = workspace == TerminalWorkspace.PROCESSING && !preserveSlots;
+        var patternInputs = merge ? mergeProcessingStacks(inputs) : inputs;
+        var patternOutputs = merge ? mergeProcessingStacks(outputs) : outputs;
         if (patternInputs.size() > workspace.patternInputSlots() || patternOutputs.size() > workspace.patternOutputSlots()) return null;
         var registries = Minecraft.getInstance().level.registryAccess();
         ListTag inputData = new ListTag();
@@ -111,7 +113,7 @@ public final class TerminalViewerRecipeTransfer {
         return data;
     }
 
-    private static ObjectList<GenericStack> mergeProcessingStacks(ObjectList<@Nullable GenericStack> stacks) {
+    private static ObjectList<GenericStack> mergeProcessingStacks(ObjectList<? extends @Nullable GenericStack> stacks) {
         ObjectList<GenericStack> merged = new ObjectArrayList<>();
         for (var stack : stacks) {
             if (stack == null) continue;

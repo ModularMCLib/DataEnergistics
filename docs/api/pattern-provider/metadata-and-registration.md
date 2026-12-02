@@ -40,7 +40,7 @@ category 和 workstation 列表会复制、去重并按 `ResourceLocation.toStri
 
 `External` 的 `schemaVersion` 必须大于零。它只描述 family；live instance 的 canonical fields 由 `ExternalPatternProviderIdentity` 提供。不要把位置、显示名或临时 routing key 放入 declaration-time descriptor。
 
-## 原子 registration
+## 供应器注册
 
 只有 counted factory：
 
@@ -76,7 +76,7 @@ registry.patternProviders().registerWorkstationSource(
                 context -> resolveRemoteWorkstations(context)));
 ```
 
-同一类声明的 `registrationId` 和 `providerIdentity` 都必须唯一。provider behavior 与 workstation source 可以使用同一个 identity family，但两个 workstation source 不能重复声明该 identity。冲突会使当前插件的整个 staging transaction 失败，而不是覆盖已有声明。
+声明使用稳定的 `registrationId`。供应器行为和工作站来源各按 `providerIdentity` 查找，两项声明可以使用同一个 identity。
 
 运行时 identity 和 counted factory 说明见[运行时绑定与 counted dispatch](runtime-and-counted-dispatch.md)，回调结果语义见[菜单和提交回调](callbacks.md)。
 

@@ -37,10 +37,16 @@ public interface PackagedMachineAdapter {
         return ObjectSet.of();
     }
 
+    /** Whether completion derives all outputs from the inputs for this exact category and recipe ID. */
+    default boolean derivesEncodingOutputs(ResourceLocation recipeType, ResourceLocation recipeId) {
+        return false;
+    }
+
     /**
      * Adds countable activation materials and real returned containers before a processing pattern is committed.
      * Called on the server with the exact viewer recipe ID. The input stack is not modified; return it unchanged
      * when this machine needs no augmentation, or null when the referenced recipe cannot be encoded correctly.
+     * When {@link #derivesEncodingOutputs} is true, the draft has no outputs and completion must supply them.
      * Implementations must resolve the ID directly, never infer a recipe from its declared output.
      */
     default @Nullable ItemStack completeEncoding(ServerLevel level, ResourceLocation recipeId, ItemStack encodedPattern) {

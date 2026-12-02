@@ -15,11 +15,10 @@ public interface DataEnergisticsEmiRegistry {
      * Registers one typed EMI recipe handler.
      *
      * <p>
-     * EMI permits several handlers for the same menu type, so Data Energistics keeps declaration ordering intact and
-     * rejects only duplicate public registration IDs.
+     * The handler is added immediately. EMI supports several handlers for the same menu type.
      * </p>
      *
-     * @param registrationId stable public ID used to reject duplicate declarations
+     * @param registrationId stable plugin-owned identifier
      * @param menuType       menu registration handled by {@code handler}
      * @param handler        typed EMI recipe handler
      * @param <T>            concrete menu type handled by the recipe handler

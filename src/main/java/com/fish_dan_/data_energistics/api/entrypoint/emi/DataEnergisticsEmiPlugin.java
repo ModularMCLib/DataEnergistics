@@ -5,16 +5,16 @@ package com.fish_dan_.data_energistics.api.entrypoint.emi;
  *
  * <p>
  * Implementations must be public, expose a public no-argument constructor, and be annotated with
- * {@link DataEnergisticsEmiEntrypoint}. Their registrations are isolated until the complete callback succeeds.
+ * {@link DataEnergisticsEmiEntrypoint}. EMI owns the lifetime of the resulting handlers.
  * </p>
  */
 @FunctionalInterface
 public interface DataEnergisticsEmiPlugin {
 
     /**
-     * Declares EMI integrations owned by this plugin.
+     * Registers handlers within EMI's current registration callback. EMI can repeat this phase on reload.
      *
-     * @param registry plugin-scoped EMI registration surface
+     * @param registry current EMI registration surface
      */
     void register(DataEnergisticsEmiRegistry registry);
 }

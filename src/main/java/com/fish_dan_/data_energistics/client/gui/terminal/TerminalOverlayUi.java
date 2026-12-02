@@ -15,6 +15,8 @@ import com.fish_dan_.data_energistics.client.gui.terminal.storage.TerminalPinned
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchField;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
 import com.fish_dan_.data_energistics.client.gui.terminal.window.TerminalWindowStack;
+import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternInfoMenu;
+import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternInfoMenu.Choices;
 import com.fish_dan_.data_energistics.client.terminal.TerminalClientPreferences;
 import com.fish_dan_.data_energistics.client.terminal.TerminalViewportLayout;
 import com.fish_dan_.data_energistics.client.terminal.input.TerminalGhostDrag;
@@ -24,6 +26,7 @@ import com.fish_dan_.data_energistics.client.terminal.search.TerminalSearchState
 import com.fish_dan_.data_energistics.client.terminal.storage.TerminalStorageIndex;
 import com.fish_dan_.data_energistics.client.terminal.storage.TerminalStorageInput;
 import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
+import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalPatternContext;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalWorkspace;
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.ResourceFilter;
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.ShiftClickDestination;
@@ -80,6 +83,7 @@ import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
+import org.joml.Vector2f;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -138,6 +142,7 @@ public final class TerminalOverlayUi {
     private TerminalViewportLayout viewport = TerminalViewportLayout.compute(320, 240, 0.025F, 0.033333335F, TerminalViewportLayout.MIN_WIDTH, 168, true, true,
             TerminalViewportLayout.OPERATION_WIDTH + TerminalViewportLayout.ENCODING_WIDTH, 0, 0);
     private CompoundTag snapshot = new CompoundTag();
+    private @Nullable Choices patternInfoMenu;
     private String workspace = "crafting";
     private SortMode sort;
     private ResourceFilter filter;
@@ -291,7 +296,10 @@ public final class TerminalOverlayUi {
                 } else if (mode == TerminalWorkspace.SMITHING) {
                     button(root, "substitutes", () -> request.accept("substitutes", new CompoundTag()));
                 } else if (mode == TerminalWorkspace.PROCESSING) {
-                    button(root, "record_type", () -> request.accept("record_type", new CompoundTag()));
+                    TerminalUiLayout.require(root, "record_type", Button.class).setOnClick(event -> {
+                        if (event.button == 0) request.accept("record_type", new CompoundTag());
+                        else if (event.button == 1) openPatternInfo(event.x, event.y);
+                    });
                 }
             } else {
                 field(root, "name").setTextRegexValidator(".{0,50}").setTextResponder(value -> request.accept("name", string("value", value)));
@@ -465,6 +473,7 @@ public final class TerminalOverlayUi {
         snapshot = value.copy();
         workspace = value.getString("workspace");
         if (rebuild) {
+            if (patternInfoMenu != null) patternInfoMenu.close();
             cancelSlotInput();
             refreshWorkCells();
             geometry(screenWidth, screenHeight);
@@ -539,9 +548,11 @@ public final class TerminalOverlayUi {
                         PatternProviderRecipeTypeNames.resolveDisplayName(ResourceLocation.parse(type));
                 Component transfer = text("transfer_details", recipeType,
                         context.getString("recipe").isEmpty() ? "—" : context.getString("recipe"));
-                element(active, "record_type").style(style -> style.tooltips(TerminalTooltipLines.split(
+                var tooltip = TerminalTooltipLines.split(ObjectList.of(text("transfer_info"),
                         Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle." + (recordType ? "enabled" : "disabled")),
-                        transfer)));
+                        transfer));
+                if (PatternInfoMenu.hasEntries()) tooltip.add(text("transfer_info.menu_hint"));
+                element(active, "record_type").style(style -> style.tooltips(tooltip.toArray(Component[]::new)));
             }
         }
         if (!workspace.equals("anvil") && !workspace.equals("stonecutting")) {
@@ -727,6 +738,7 @@ public final class TerminalOverlayUi {
      */
     public boolean beginSlotInput(double x, double y, int button, ItemStack carried) {
         cancelSlotInput();
+        if (patternInfoMenu != null && patternInfoMenu.isMouseOver((float) x, (float) y)) return false;
         Minecraft minecraft = Minecraft.getInstance();
         if (button < 0 || button > 1 || minecraft.options.keyPickItem.matchesMouse(button) || UIElement.isShiftDown() ||
                 carried.isEmpty())
@@ -892,6 +904,7 @@ public final class TerminalOverlayUi {
     }
 
     public boolean beginDrag(double x, double y, int button) {
+        if (patternInfoMenu != null && patternInfoMenu.isMouseOver((float) x, (float) y)) return false;
         if (subWindows.beginDrag(x, y, button)) return true;
         if (subWindows.contains(x, y)) return false;
         if (button != 0) return false;
@@ -989,7 +1002,8 @@ public final class TerminalOverlayUi {
     }
 
     public boolean contains(double x, double y) {
-        return visible ? mainContains(x, y) || subWindows.contains(x, y) : over(element(ui.rootElement, "entry"), x, y);
+        return visible ? mainContains(x, y) || subWindows.contains(x, y) ||
+                patternInfoMenu != null && patternInfoMenu.isMouseOver((float) x, (float) y) : over(element(ui.rootElement, "entry"), x, y);
     }
 
     private boolean mainContains(double x, double y) {
@@ -1132,6 +1146,10 @@ public final class TerminalOverlayUi {
 
     public boolean closePopup() {
         cancelSlotInput();
+        if (patternInfoMenu != null) {
+            patternInfoMenu.close();
+            return true;
+        }
         if (uploadUi.cancelEditing()) return true;
         if (!subWindows.closeTop()) return false;
         geometryDirty = true;
@@ -1154,6 +1172,7 @@ public final class TerminalOverlayUi {
         window.setVisible(value);
         element(ui.rootElement, "entry").setVisible(!value);
         if (!value) {
+            if (patternInfoMenu != null) patternInfoMenu.close();
             cancelSlotInput();
             window.selfAndAllChildren().forEach(element -> {
                 if (element instanceof TerminalActionButton button) button.resetInteraction();
@@ -1167,6 +1186,22 @@ public final class TerminalOverlayUi {
         data.putBoolean("value", value);
         request.accept("visible", data);
         geometryDirty = true;
+    }
+
+    private void openPatternInfo(float x, float y) {
+        if (patternInfoMenu != null) patternInfoMenu.close();
+        var context = TerminalPatternContext.load(snapshot.getCompound("work").getCompound("context"));
+        var location = ui.rootElement.worldToLocalLayoutOffset(new Vector2f(x + 1, y + 1));
+        var menu = PatternInfoMenu.create(location.x, location.y, screenWidth, screenHeight, context.recipeType(), context.recipeId(),
+                info -> request.accept("pattern_info", new TerminalPatternContext(info.recipeType(), info.recipeId()).save()),
+                () -> this.patternInfoMenu = null);
+        if (menu == null) return;
+        this.patternInfoMenu = menu;
+        ui.rootElement.addChild(menu);
+    }
+
+    public void closePatternInfoOutside(double x, double y) {
+        if (patternInfoMenu != null && !patternInfoMenu.isIntersectWithPoint(x, y)) patternInfoMenu.close();
     }
 
     private void moveWindow(int x, int y) {

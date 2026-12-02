@@ -26,9 +26,10 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.cpu.Reusa
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.cpu.ReusableCpuSessionLedger.Submission;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.cpu.ReusableCpuSessionLedger.SubmissionEntry;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
+import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FrozenReusableInputRules;
 import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityReusableStatus;
 import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityReusableStatus.Phase;
-import com.fish_dan_.data_energistics.common.entrypoint.DataEnergisticsEntrypointLoader;
+import com.fish_dan_.data_energistics.common.trinity.TrinityPatternRecipeIdResolvers;
 import com.fish_dan_.data_energistics.common.trinity.pattern.RoutedCraftingPatternDetails;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
@@ -117,7 +118,7 @@ final class TrinityReusableDispatch {
         }
         IPatternDetails delegate = pattern instanceof RoutedCraftingPatternDetails routed ? routed.delegate() : pattern;
         var recipeId = delegate instanceof IMolecularAssemblerSupportedPattern nativePattern ?
-                DataEnergisticsEntrypointLoader.snapshot().trinityPatternRecipes().resolve(nativePattern).map(TrinityPatternRecipeIdResolution::recipeId) :
+                TrinityPatternRecipeIdResolvers.registered().resolve(nativePattern).map(TrinityPatternRecipeIdResolution::recipeId) :
                 Optional.ofNullable(EncodedPatternRecipeReference.getProcessingRecipeId(delegate.getDefinition().toStack()));
         TrinityReusableRecipe recipe = new TrinityReusableRecipe(pattern, work.exactBindings(), recipeId);
         var outputs = owner.reusableOutputs(job, pattern, recipe);
@@ -154,7 +155,7 @@ final class TrinityReusableDispatch {
             try (submission) {
                 for (Target target : targets) {
                     hadTarget = true;
-                    if (!recipe.matches(target, owner.cpu().actionSource(), level, DataEnergisticsEntrypointLoader.snapshot().reusableInputs())) {
+                    if (!recipe.matches(target, owner.cpu().actionSource(), level, FrozenReusableInputRules.registered())) {
                         continue;
                     }
                     hadRule = true;

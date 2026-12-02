@@ -5,7 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * Immutable declaration of one machine-specific Trinity pattern-search contribution.
  *
- * @param registrationId stable public ID used to reject duplicate contributors
+ * @param registrationId stable ID used in contribution diagnostics
  * @param contributor    contribution invoked for each decoded encoded-pattern stack
  */
 public record TrinityPatternSearchTermRegistration(

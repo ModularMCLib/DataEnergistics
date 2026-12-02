@@ -6,15 +6,11 @@ import com.fish_dan_.data_energistics.integration.magic.astral.AstralSorceryKeyT
 import appeng.api.client.AEKeyRendering;
 
 /** Client-side Astral Sorcery key renderer kept behind the optional-mod class boundary. */
-final class AstralSorceryKeyRenderers {
-
-    private static final AstralSorceryKeyRenderer HANDLER = new AstralSorceryKeyRenderer();
+public final class AstralSorceryKeyRenderers {
 
     private AstralSorceryKeyRenderers() {}
 
-    static void register() {
-        if (AEKeyRendering.get(AstralSorceryKeyType.TYPE) == null) {
-            AEKeyRendering.register(AstralSorceryKeyType.TYPE, AstralSorceryKey.class, HANDLER);
-        }
+    public static void register() {
+        AEKeyRendering.register(AstralSorceryKeyType.TYPE, AstralSorceryKey.class, new AstralSorceryKeyRenderer());
     }
 }

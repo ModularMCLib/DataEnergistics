@@ -155,12 +155,14 @@ public final class PatternInfoMenu {
         private void rebuild() {
             viewContainer.clearAllChildren();
             for (var group : groups.object2ObjectEntrySet()) {
+                String modId = group.getKey();
                 var entries = group.getValue();
                 if (entries.size() == 1) {
-                    addRecipe(entries.getFirst(), 4);
+                    var entry = entries.getFirst();
+                    var name = Component.translatable("gui.data_energistics.player_terminal.transfer_info.recipe_type", modId, entry.name());
+                    addRecipe(entry, name, 4);
                     continue;
                 }
-                String modId = group.getKey();
                 boolean open = modId.equals(expanded);
                 String display = ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getDisplayName()).orElse(modId);
                 var name = Component.literal((open ? "− " : "+ ") + display);
@@ -172,14 +174,13 @@ public final class PatternInfoMenu {
                     rebuild();
                 });
                 viewContainer.addChild(header);
-                if (open) for (var entry : entries) addRecipe(entry, 12);
+                if (open) for (var entry : entries) addRecipe(entry, entry.name(), 12);
             }
             int height = Math.min(screenHeight, Math.min(MAX_VISIBLE_ROWS, viewContainer.getChildren().size()) * ROW_HEIGHT + 2 * PADDING);
             layout(layout -> layout.top(Math.clamp(anchorY, 0, screenHeight - height)).height(height));
         }
 
-        private void addRecipe(PatternInfoEntry entry, int indent) {
-            var name = Component.literal(entry.recipeType().toString());
+        private void addRecipe(PatternInfoEntry entry, Component name, int indent) {
             var tooltip = entry.tooltip() == null ? ObjectList.of(entry.name()) : ObjectList.of(entry.name(), entry.tooltip());
             var button = row(name, indent, selected(entry), tooltip);
             button.setOnClick(event -> {

@@ -797,6 +797,7 @@
 	"gui.data_energistics.player_terminal.transfer_details": "Recipe type: %s\nRecipe ID: %s",
 	"gui.data_energistics.player_terminal.transfer_info": "Transfer Info",
 	"gui.data_energistics.player_terminal.transfer_info.menu_hint": "Right-click to choose recipe information",
+	"gui.data_energistics.player_terminal.transfer_info.recipe_type": "%s: %s",
 	"gui.data_energistics.player_terminal.transfer_info.expand": "Right-click to expand recipe types",
 	"gui.data_energistics.player_terminal.transfer_info.collapse": "Right-click to collapse recipe types",
 	"gui.data_energistics.player_terminal.type": "Resource type: %s",

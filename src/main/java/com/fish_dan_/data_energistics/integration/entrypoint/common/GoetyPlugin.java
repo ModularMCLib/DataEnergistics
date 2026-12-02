@@ -11,6 +11,7 @@ import com.fish_dan_.data_energistics.integration.magic.goety.digitalsupply.Goet
 import com.fish_dan_.data_energistics.integration.magic.goety.digitalsupply.GoetySoulKey;
 import com.fish_dan_.data_energistics.integration.magic.goety.digitalsupply.GoetySoulKeyType;
 import com.fish_dan_.data_energistics.integration.magic.goety.packaged.DarkAltarAdapter;
+import com.fish_dan_.data_energistics.integration.magic.goety.packaged.NecroBrazierAdapter;
 
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -22,6 +23,7 @@ public final class GoetyPlugin implements DataEnergisticsPlugin {
     public void register(DataEnergisticsRegistry registry) {
         NeoForge.EVENT_BUS.addListener(GoetyDataExtractorEvents::onDataExtractorKill);
         registry.packagedCrafting().register(new DarkAltarAdapter());
+        registry.packagedCrafting().register(new NecroBrazierAdapter());
         registry.aeKeyTypes().register(new AeKeyTypeRegistration(
                 GoetySoulKeyType.ID,
                 GoetySoulKeyType.INSTANCE,

@@ -15,12 +15,11 @@ public interface DataEnergisticsJeiRegistry {
      * Registers one category-specific JEI recipe-transfer handler.
      *
      * <p>
-     * The factory is deferred until Data Energistics reaches JEI's transfer-registration phase, where JEI supplies
-     * the scoped {@code IRecipeTransferHandlerHelper}. The declared menu and recipe types are validated before the
-     * frozen registration is published, so plugins cannot accidentally claim the same transfer target.
+     * The factory uses the current JEI transfer helper. JEI receives the handler immediately and uses the handler's
+     * own menu and recipe types.
      * </p>
      *
-     * @param registrationId stable public ID used to reject duplicate declarations
+     * @param registrationId stable plugin-owned identifier
      * @param menuClass      exact open-menu class handled by the transfer
      * @param menuType       menu registration matching {@code menuClass}
      * @param recipeType     JEI category handled by the transfer

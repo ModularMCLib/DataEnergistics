@@ -236,7 +236,6 @@ public final class GoetyCauldronPattern {
                 var remainder = remainder(material);
                 if (!remainder.isEmpty()) returned.add(AEItemKey.of(remainder), remainder.getCount());
             }
-            returned.add(AEItemKey.of(ladle), 1);
             return returned;
         }
 

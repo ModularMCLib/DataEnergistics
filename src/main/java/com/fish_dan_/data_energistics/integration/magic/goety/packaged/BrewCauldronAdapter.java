@@ -88,8 +88,16 @@ public final class BrewCauldronAdapter implements PackagedMachineAdapter, Reusab
             return Optional.empty();
         var inputs = new KeyCounter();
         for (var stack : context.exactInputsFast()) inputs.add(stack.what(), stack.amount());
-        var pot = plan(context.level(), context.recipeId().orElseThrow(), context.pattern(), new KeyCounter[] { inputs });
-        return pot != null && inputs.get(key) == 1 && key.equals(AEItemKey.of(pot.ladle())) ? Optional.of(ReusableInputRule.unchanged(id(), 1L, key)) : Optional.empty();
+        var recipeId = context.recipeId().orElseThrow();
+        var pattern = context.pattern();
+        var pot = plan(context.level(), recipeId, pattern, new KeyCounter[] { inputs });
+        if (pot == null || inputs.get(key) != 1 || !key.equals(AEItemKey.of(pot.ladle()))) return Optional.empty();
+        var product = expectedProduct(context.level(), recipeId, pattern, pot);
+        // Reusable sessions hold the ladle between rounds, so it cannot also be an expected product.
+        if (!PackagedOutputMatching.matchesWithAdditionalReturns(pattern, product, (long) product.getCount() * pot.servings(), pot.remainders())) {
+            return Optional.empty();
+        }
+        return Optional.of(ReusableInputRule.unchanged(id(), 1L, key));
     }
 
     @Override
@@ -105,15 +113,21 @@ public final class BrewCauldronAdapter implements PackagedMachineAdapter, Reusab
             return null;
         var pot = plan(level, recipeId, pattern, inputs);
         if (pot == null) return null;
+        var expected = expectedProduct(level, recipeId, pattern, pot);
+        var returns = pot.remainders();
+        returns.add(AEItemKey.of(pot.ladle()), 1);
+        if (!PackagedOutputMatching.matchesWithAdditionalReturns(pattern, expected, (long) expected.getCount() * pot.servings(), returns)) return null;
+        return pot.save(level, expected);
+    }
+
+    private static ItemStack expectedProduct(ServerLevel level, ResourceLocation recipeId, IPatternDetails pattern, Pot pot) {
+        if (!GoetyCauldronPattern.ITEM_BREW.equals(recipeId)) {
+            var recipe = GoetyCauldronPattern.fixedRecipe(level, recipeId);
+            return recipe == null ? ItemStack.EMPTY : GoetyCauldronPattern.product(level, recipe, pot);
+        }
         var processing = pattern.getDefinition().get(AEComponents.ENCODED_PROCESSING_PATTERN);
         var output = processing == null ? pattern.getPrimaryOutput() : GoetyCauldronPattern.firstOutput(processing);
-        if (output == null || !(output.what() instanceof AEItemKey key)) return null;
-        var recipe = GoetyCauldronPattern.fixedRecipe(level, recipeId);
-        ItemStack expected = recipe == null ? key.toStack() : GoetyCauldronPattern.product(level, recipe, pot);
-        if (expected.isEmpty() || recipe == null && (!GoetyCauldronPattern.isBrew(key) || output.amount() != pot.servings()) ||
-                !PackagedOutputMatching.matchesWithAdditionalReturns(pattern, expected, (long) expected.getCount() * pot.servings(), pot.remainders()))
-            return null;
-        return pot.save(level, expected);
+        return output != null && output.what() instanceof AEItemKey key && GoetyCauldronPattern.isBrew(key) && output.amount() == pot.servings() ? key.toStack() : ItemStack.EMPTY;
     }
 
     private static @Nullable Pot plan(ServerLevel level, ResourceLocation id, IPatternDetails pattern, KeyCounter[] inputs) {

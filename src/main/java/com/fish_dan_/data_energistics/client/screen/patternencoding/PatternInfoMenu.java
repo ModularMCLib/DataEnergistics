@@ -113,10 +113,10 @@ public final class PatternInfoMenu {
     /** Upload-style rows with one expandable mod group at a time. */
     public static final class Choices extends ScrollerView {
 
-        private static final int ROW_HEIGHT = 20;
+        private static final int ROW_HEIGHT = 14;
         private static final int MAX_VISIBLE_ROWS = 8;
-        private static final int WIDTH = 160;
-        private static final int PADDING = 2;
+        private static final int WIDTH = 80;
+        private static final int PADDING = 1;
 
         private final Object2ObjectMap<String, ObjectList<PatternInfoEntry>> groups = new Object2ObjectLinkedOpenHashMap<>();
         private final float anchorY;

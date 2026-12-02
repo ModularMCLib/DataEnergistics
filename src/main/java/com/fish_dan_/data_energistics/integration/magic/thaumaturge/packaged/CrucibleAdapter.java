@@ -3,7 +3,7 @@ package com.fish_dan_.data_energistics.integration.magic.thaumaturge.packaged;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.crafting.packaged.PackagedMachineOperation;
 import com.fish_dan_.data_energistics.common.crafting.packaged.recipe.PackagedOutputMatching;
-import com.fish_dan_.data_energistics.integration.magic.thaumaturge.key.ThaumaturgeEssentiaKeys;
+import com.fish_dan_.data_energistics.integration.magic.thaumaturge.supply.CrucibleEssentiaSupply;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEItemKey;
@@ -50,39 +50,26 @@ public final class CrucibleAdapter extends CrucibleRecipeAdapter {
     @Override
     public boolean advance(PackagedMachineOperation operation) {
         var level = operation.level();
-        if (!(level.getBlockEntity(operation.position()) instanceof BlockEntityCrucible crucible) || crucible.getHeat() <= 150 || crucible.getTank().getFluidAmount() < 50) return false;
+        if (!(level.getBlockEntity(operation.position()) instanceof BlockEntityCrucible crucible) || !CrucibleEssentiaSupply.ready(crucible)) return false;
         var holder = level.getRecipeManager().byKey(operation.recipeId()).orElse(null);
         if (holder == null || !(holder.value() instanceof CrucibleRecipe recipe)) return false;
         var player = actor(operation, holder);
         if (player == null || player.isDeadOrDying()) return false;
 
         var catalyst = ThaumaturgePackagedStacks.items(operation).getFirst();
-        var combined = crucible.getAspects();
-        for (var cost : recipe.aspects().entries()) {
-            int missing = cost.amount() - combined.amountOf(cost.aspect());
-            if (missing <= 0) continue;
-            var key = ThaumaturgeEssentiaKeys.of(cost.aspect());
-            if (key == null || operation.available(key).longValueExact() < missing) return false;
-            combined = combined.add(cost.aspect(), missing);
-        }
-        var input = new CrucibleRecipeInput(catalyst, combined);
-        if (!recipe.matches(input, level) || !PackagedOutputMatching.matches(operation, ThaumaturgePackagedStacks.expected(operation),
-                recipe.assemble(input, level.registryAccess())))
+        if (!recipe.catalyst().test(catalyst) || !PackagedOutputMatching.matches(operation, ThaumaturgePackagedStacks.expected(operation),
+                recipe.getResultItem(level.registryAccess())))
             return false;
 
-        for (var cost : recipe.aspects().entries()) {
-            int missing = cost.amount() - crucible.getAspects().amountOf(cost.aspect());
-            if (missing > 0) {
-                int accepted = crucible.addAspects(cost.aspect(), missing);
-                if (accepted != missing) throw new IllegalStateException("Crucible rejected the prepared essentia");
-                operation.delivered(ThaumaturgeEssentiaKeys.of(cost.aspect().unwrapKey().orElseThrow()), accepted);
-            }
+        var input = new CrucibleRecipeInput(catalyst, crucible.getAspects());
+        if (!recipe.matches(input, level)) {
+            CrucibleEssentiaSupply.request(operation);
+            return false;
         }
 
         var remainder = NativeRecipeSelection.run(holder, player, () -> crucible.attemptSmeltForAutomation(catalyst, player, output -> {
             operation.delivered(AEItemKey.of(catalyst), catalyst.getCount());
             ThaumaturgePackagedStacks.returned(operation, output);
-            ThaumaturgePackagedStacks.returnUnusedEssentia(operation);
             operation.complete();
         }, false));
         if (remainder != null && !remainder.isEmpty()) {

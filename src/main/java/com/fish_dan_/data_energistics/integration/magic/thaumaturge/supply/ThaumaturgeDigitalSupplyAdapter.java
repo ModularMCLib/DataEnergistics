@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.integration.magic.thaumaturge.key.Thaumatu
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
@@ -56,23 +57,27 @@ public final class ThaumaturgeDigitalSupplyAdapter implements DigitalSupplyInter
     @Override
     public void tick(DigitalSupplyInterfaceTarget target, DigitalSupplyTransferContext transfer) {
         var links = target.links();
-        var level = target.level();
+        var level = (ServerLevel) target.level();
         LongOpenHashSet nodes = new LongOpenHashSet();
         var auraChunks = new Long2ObjectOpenHashMap<ConnectorMode>();
-        auraChunks.put(ChunkPos.asLong(target.position()), target.connectorEndpoint().mode());
+        long localChunk = ChunkPos.asLong(target.position());
         for (var link : links.bindings()) {
             if (!links.isOnline(link)) continue;
-            EssentiaLinkTransfer.tick(target, link, transfer);
 
             BlockPos pos = link.position();
             var entity = level.getBlockEntity(pos);
+            EssentiaLinkTransfer.tick(level, link, entity, transfer);
             if (entity instanceof BlockEntityNode node && link.mode().supportsPull() && node.isEnergized() && nodes.add(pos.asLong())) {
                 pullNode(node, transfer);
             }
             if (entity instanceof BlockEntityVisGenerator || level.getBlockState(pos).is(TTBlocks.ARCANE_WORKBENCH.get())) {
-                auraChunks.merge(ChunkPos.asLong(pos), link.mode(), (first, second) -> first == second ? first : ConnectorMode.BOTH);
+                long linkedChunk = ChunkPos.asLong(pos);
+                if (linkedChunk != localChunk || link.mode() != ConnectorMode.BOTH) {
+                    auraChunks.merge(linkedChunk, link.mode(), (first, second) -> first == second ? first : ConnectorMode.BOTH);
+                }
             }
         }
+        auraChunks.putIfAbsent(localChunk, target.connectorEndpoint().mode());
         for (var entry : auraChunks.long2ObjectEntrySet()) {
             var pos = new ChunkPos(entry.getLongKey()).getMiddleBlockPosition(target.position().getY());
             var mode = entry.getValue();
@@ -114,7 +119,8 @@ public final class ThaumaturgeDigitalSupplyAdapter implements DigitalSupplyInter
                         return restored;
                     }));
         } else if (send && (!pull || vis < base * 0.45F)) {
-            int amount = centivis(Math.min(base * 0.7F - vis, AuraHelper.capacityRemaining(level, pos)));
+            float room = AuraHelper.capacityRemaining(level, pos);
+            int amount = centivis(pull ? Math.min(base * 0.7F - vis, room) : room);
             transfer.networkToTarget(ThaumaturgeVisKey.AURA, amount, (offered, simulate) -> {
                 if (!simulate) AuraHelper.addVis(level, pos, offered / (float) CENTIVIS_PER_VIS);
                 return offered;

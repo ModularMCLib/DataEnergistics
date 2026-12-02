@@ -10,7 +10,6 @@ import com.fish_dan_.data_energistics.common.crafting.pattern.matching.EncodedPa
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedMachineClaims;
 import com.fish_dan_.data_energistics.common.world.packaged.PackagedRecoveryJournal;
 import com.fish_dan_.data_energistics.core.mixins.normal.com.leclowndu93150.thaumaturge.infusion.InfusionMatrixAccess;
-import com.fish_dan_.data_energistics.integration.magic.thaumaturge.key.ThaumaturgeEssentiaKeys;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.ids.AEComponents;
@@ -19,15 +18,12 @@ import appeng.api.stacks.KeyCounter;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
-import com.leclowndu93150.thaumaturge.api.aspect.Aspects;
-import com.leclowndu93150.thaumaturge.api.aspect.IAspect;
 import com.leclowndu93150.thaumaturge.content.infusion.BlockEntityInfusionMatrix;
 import com.leclowndu93150.thaumaturge.content.infusion.BlockEntityPedestal;
 import com.leclowndu93150.thaumaturge.content.infusion.InfusionInput;
@@ -42,8 +38,6 @@ import it.unimi.dsi.fastutil.objects.ObjectSet;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.UUID;
-
 /** Stages a real infusion layout and leaves the job, instability, and native output on the placed matrix. */
 @NullMarked
 public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization implements PackagedMachineAdapter {
@@ -51,7 +45,6 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
     private static final ObjectSet<ResourceLocation> TYPES = ObjectSet.of(Data_Energistics.id("thaumaturge:infusion"),
             Data_Energistics.id("thaumaturge:infusion_enchantment"), Data_Energistics.id("thaumaturge:runic_augment"));
     private static final String POSITIONS = "infusion_positions";
-    private static final String ESSENTIA = "infusion_essentia";
 
     @Override
     public ResourceLocation id() {
@@ -78,13 +71,13 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
         var holder = level.getRecipeManager().byKey(recipeId).orElse(null);
         var processing = pattern.get(AEComponents.ENCODED_PROCESSING_PATTERN);
         if (holder == null || !(holder.value() instanceof InfusionJobRecipe recipe) || processing == null) return null;
-        var ingredients = ThaumaturgePackagedStacks.split(level, PackagedPatternEncoding.suppliedInputs(processing), null);
+        var filtered = ThaumaturgePackagedStacks.withoutSupplyResources(processing);
+        if (filtered == null) return null;
+        var ingredients = ThaumaturgePackagedStacks.itemInputs(PackagedPatternEncoding.suppliedInputs(filtered));
         if (ingredients == null) return null;
-        var input = match(level, recipe, ingredients.items(), null);
+        var input = match(level, recipe, ingredients, null);
         if (input == null) return null;
-        var withEssentia = ThaumaturgePackagedStacks.withEssentia(pattern, recipe.jobEssentia(input));
-        if (withEssentia == null) return null;
-        return PackagedPatternEncoding.withReturns(withEssentia, withEssentia.get(AEComponents.ENCODED_PROCESSING_PATTERN),
+        return PackagedPatternEncoding.withReturns(ThaumaturgePackagedStacks.withProcessing(pattern, filtered), filtered,
                 result(level, recipe, input).getCount(), returns(input));
     }
 
@@ -94,10 +87,10 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
         if (!areaLoaded(level, position) || !(level.getBlockEntity(position) instanceof BlockEntityInfusionMatrix matrix) || matrix.isCrafting() || !MatrixEnvironment.validLocation(level, position)) return null;
         var holder = level.getRecipeManager().byKey(recipeId).orElse(null);
         if (holder == null || !(holder.value() instanceof InfusionJobRecipe recipe)) return null;
-        var ingredients = ThaumaturgePackagedStacks.split(level, inputs, null);
+        var ingredients = ThaumaturgePackagedStacks.itemInputs(inputs);
         if (ingredients == null) return null;
-        var input = match(level, recipe, ingredients.items(), pattern);
-        if (input == null || !affordableInputs(level, recipe, input, ingredients.essentia())) return null;
+        var input = match(level, recipe, ingredients, pattern);
+        if (input == null) return null;
 
         var environment = MatrixEnvironment.survey(level, position);
         if (environment.pedestals().size() < input.components().size()) return null;
@@ -116,7 +109,7 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
         var items = new ObjectArrayList<ItemStack>(input.size());
         items.add(input.catalyst());
         items.addAll(input.components());
-        var progress = ThaumaturgePackagedStacks.save(level, items, ingredients.essentia(), result(level, recipe, input));
+        var progress = ThaumaturgePackagedStacks.save(level, items, result(level, recipe, input));
         progress.putLongArray(POSITIONS, positions.toLongArray());
         return progress;
     }
@@ -179,11 +172,6 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
             NativePackagedJob.claim(pedestals.get(index), operation.id());
         }
         NativePackagedJob.claim(matrix, operation.id());
-        var balance = new CompoundTag();
-        ThaumaturgePackagedStacks.fundEssentia(operation, balance);
-        var evidence = new CompoundTag();
-        evidence.put(ESSENTIA, balance);
-        PackagedRecoveryJournal.get(level).write(operation.id(), evidence);
         operation.progress().putBoolean("started", true);
         operation.changed();
         return true;
@@ -219,7 +207,6 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
             NativePackagedJob.release(pedestal);
         }
         NativePackagedJob.collectDrops(operation);
-        ThaumaturgePackagedStacks.returnEssentia(operation, evidence.getCompound(ESSENTIA));
         if (matrix != null && NativePackagedJob.owns(matrix, operation.id())) NativePackagedJob.release(matrix);
     }
 
@@ -231,19 +218,6 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
                 if (!level.getChunkSource().hasChunk(x, z)) return false;
             }
         }
-        return true;
-    }
-
-    public static boolean drainPackagedEssentia(ServerLevel level, UUID operation, Holder<IAspect> aspect) {
-        var journal = PackagedRecoveryJournal.get(level);
-        var evidence = journal.read(operation);
-        var balance = evidence.getCompound(ESSENTIA);
-        var id = aspect.unwrapKey().orElseThrow().location().toString();
-        int available = balance.getInt(id);
-        if (available <= 0) return false;
-        if (available == 1) balance.remove(id);
-        else balance.putInt(id, available - 1);
-        journal.write(operation, evidence);
         return true;
     }
 
@@ -270,15 +244,6 @@ public final class InfusionMatrixAdapter extends ThaumaturgeRecipeAuthorization 
             if (recipe.matches(input, level) && (pattern == null || matchesResult(level, recipe, input, pattern))) return input;
         }
         return null;
-    }
-
-    private static boolean affordableInputs(ServerLevel level, InfusionJobRecipe recipe, InfusionInput input, KeyCounter essentia) {
-        var cost = recipe.jobEssentia(input);
-        for (var entry : essentia) {
-            var aspect = Aspects.resolve(level, ThaumaturgeEssentiaKeys.aspectOf(entry.getKey()));
-            if (aspect == null || entry.getLongValue() > cost.amountOf(aspect)) return false;
-        }
-        return true;
     }
 
     private static boolean matchesResult(ServerLevel level, InfusionJobRecipe recipe, InfusionInput input, IPatternDetails pattern) {

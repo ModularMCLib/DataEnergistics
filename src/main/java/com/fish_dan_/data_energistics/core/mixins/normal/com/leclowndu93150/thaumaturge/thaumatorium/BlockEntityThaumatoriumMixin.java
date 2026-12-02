@@ -7,13 +7,13 @@ import com.fish_dan_.data_energistics.integration.magic.thaumaturge.packaged.Tha
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import com.leclowndu93150.thaumaturge.api.aspect.AspectList;
 import com.leclowndu93150.thaumaturge.content.essentia.thaumatorium.BlockEntityThaumatorium;
 import com.leclowndu93150.thaumaturge.content.essentia.thaumatorium.work.RecipeQueue;
 import com.leclowndu93150.thaumaturge.content.essentia.thaumatorium.work.RequirementTracker;
@@ -84,19 +84,8 @@ abstract class BlockEntityThaumatoriumMixin implements ThaumatoriumAccess {
     }
 
     @Override
-    public void dataEnergistics$recoverDeposits(CompoundTag deposits) {
-        var received = this.requirements.received();
-        var recovered = new CompoundTag();
-        for (var entry : received.entries()) {
-            var id = entry.aspect().unwrapKey().orElseThrow().location().toString();
-            int amount = Math.min(entry.amount(), deposits.getInt(id));
-            if (amount > 0) {
-                received = received.remove(entry.aspect(), amount);
-                recovered.putInt(id, amount);
-            }
-        }
-        for (var key : deposits.getAllKeys()) deposits.putInt(key, recovered.getInt(key));
-        this.requirements.restoreReceived(received);
+    public void dataEnergistics$setBufferedEssentia(AspectList aspects) {
+        this.requirements.restoreReceived(aspects);
         ((BlockEntityThaumatorium) (Object) this).setChangedAndSync();
     }
 }

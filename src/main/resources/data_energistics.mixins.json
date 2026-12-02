@@ -53,6 +53,7 @@
 		"normal.cn.dancingsnow.neoecoae.blocks.entity.ECOIntegratedWorkingStationBlockEntityMixin",
 		"normal.com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntityMixin",
 		"normal.com.leclowndu93150.thaumaturge.crucible.ThaumaturgeCraftingManagerMixin",
+		"normal.com.leclowndu93150.thaumaturge.crucible.CrucibleEssentiaAccess",
 		"normal.com.leclowndu93150.thaumaturge.infusion.BlockEntityInfusionMatrixMixin",
 		"normal.com.leclowndu93150.thaumaturge.infusion.InfusionMatrixAccess",
 		"normal.com.leclowndu93150.thaumaturge.infusion.InfusionRecipeMatcherMixin",

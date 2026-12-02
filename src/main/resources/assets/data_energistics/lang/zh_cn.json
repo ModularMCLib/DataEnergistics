@@ -797,6 +797,8 @@
 	"gui.data_energistics.player_terminal.transfer_details": "配方类型：%s\n配方 ID：%s",
 	"gui.data_energistics.player_terminal.transfer_info": "转移信息",
 	"gui.data_energistics.player_terminal.transfer_info.menu_hint": "右键选择配方信息",
+	"gui.data_energistics.player_terminal.transfer_info.expand": "右键展开配方类型",
+	"gui.data_energistics.player_terminal.transfer_info.collapse": "右键收起配方类型",
 	"gui.data_energistics.player_terminal.type": "资源类型：%s",
 	"gui.data_energistics.player_terminal.type.all": "全部",
 	"gui.data_energistics.player_terminal.type.selected": "已选择 %s 种",

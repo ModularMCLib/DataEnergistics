@@ -16,6 +16,7 @@ import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchFie
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
 import com.fish_dan_.data_energistics.client.gui.terminal.window.TerminalWindowStack;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternInfoMenu;
+import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternInfoMenu.Choices;
 import com.fish_dan_.data_energistics.client.terminal.TerminalClientPreferences;
 import com.fish_dan_.data_energistics.client.terminal.TerminalViewportLayout;
 import com.fish_dan_.data_energistics.client.terminal.input.TerminalGhostDrag;
@@ -38,7 +39,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Menu;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
@@ -142,7 +142,7 @@ public final class TerminalOverlayUi {
     private TerminalViewportLayout viewport = TerminalViewportLayout.compute(320, 240, 0.025F, 0.033333335F, TerminalViewportLayout.MIN_WIDTH, 168, true, true,
             TerminalViewportLayout.OPERATION_WIDTH + TerminalViewportLayout.ENCODING_WIDTH, 0, 0);
     private CompoundTag snapshot = new CompoundTag();
-    private @Nullable Menu<?, ?> patternInfoMenu;
+    private @Nullable Choices patternInfoMenu;
     private String workspace = "crafting";
     private SortMode sort;
     private ResourceFilter filter;
@@ -1192,12 +1192,16 @@ public final class TerminalOverlayUi {
         if (patternInfoMenu != null) patternInfoMenu.close();
         var context = TerminalPatternContext.load(snapshot.getCompound("work").getCompound("context"));
         var location = ui.rootElement.worldToLocalLayoutOffset(new Vector2f(x + 1, y + 1));
-        var menu = PatternInfoMenu.create(location.x, location.y, context.recipeType(), context.recipeId(),
-                info -> request.accept("pattern_info", new TerminalPatternContext(info.recipeType(), info.recipeId()).save()));
+        var menu = PatternInfoMenu.create(location.x, location.y, screenWidth, screenHeight, context.recipeType(), context.recipeId(),
+                info -> request.accept("pattern_info", new TerminalPatternContext(info.recipeType(), info.recipeId()).save()),
+                () -> this.patternInfoMenu = null);
         if (menu == null) return;
         this.patternInfoMenu = menu;
-        menu.setOnClose(() -> this.patternInfoMenu = null);
         ui.rootElement.addChild(menu);
+    }
+
+    public void closePatternInfoOutside(double x, double y) {
+        if (patternInfoMenu != null && !patternInfoMenu.isIntersectWithPoint(x, y)) patternInfoMenu.close();
     }
 
     private void moveWindow(int x, int y) {

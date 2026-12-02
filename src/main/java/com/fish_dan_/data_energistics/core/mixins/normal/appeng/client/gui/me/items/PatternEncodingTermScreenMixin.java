@@ -104,7 +104,7 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         this.dataEnergistics$processingInputAmountTarget = -1;
         this.dataEnergistics$processingOutputAmountTarget = -1;
         if (dataEnergistics$infoMenu != null) {
-            if (btn == GLFW.GLFW_MOUSE_BUTTON_LEFT && dataEnergistics$infoMenu.contains(xCoord, yCoord)) {
+            if (dataEnergistics$infoMenu.contains(xCoord, yCoord)) {
                 dataEnergistics$infoMenu.click(xCoord, yCoord, btn);
                 if (!dataEnergistics$infoMenu.open()) dataEnergistics$closeInfoMenu();
                 cir.setReturnValue(true);
@@ -238,6 +238,13 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (!dataEnergistics$infoMenuContains(x, y)) return super.mouseScrolled(x, y, horizontal, vertical);
+        dataEnergistics$infoMenu.scroll(x, y, horizontal, vertical);
+        return true;
     }
 
     @Override

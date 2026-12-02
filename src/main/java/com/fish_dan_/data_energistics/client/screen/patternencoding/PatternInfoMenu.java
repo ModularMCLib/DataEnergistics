@@ -1,23 +1,32 @@
 package com.fish_dan_.data_energistics.client.screen.patternencoding;
 
 import com.fish_dan_.data_energistics.api.entrypoint.client.PatternInfoEntry;
+import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
 
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
+import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Menu;
-import com.lowdragmc.lowdraglib2.gui.util.TreeBuilder;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.fml.ModList;
 
+import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyPosition;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -29,15 +38,15 @@ public final class PatternInfoMenu {
 
     private static final ObjectList<PatternInfoEntry> ENTRIES = new ObjectArrayList<>();
 
-    private final Menu<PatternInfoEntry, PatternInfoEntry> menu;
+    private final Choices menu;
     private final ModularUI ui;
 
-    private PatternInfoMenu(Screen screen, Player player, Menu<PatternInfoEntry, PatternInfoEntry> menu) {
+    private PatternInfoMenu(Screen screen, Player player, Choices menu) {
         this.menu = menu;
         var root = new UIElement().setAllowHitTest(false)
                 .layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).widthPercent(100).heightPercent(100));
         root.addChild(menu);
-        this.ui = new ModularUI(UI.of(root), player);
+        this.ui = new ModularUI(UI.of(root, ObjectList.of(DEStylesheets.PLAYER_TERMINAL.get())), player);
         ui.setScreenAndInit(screen);
     }
 
@@ -50,28 +59,15 @@ public final class PatternInfoMenu {
     }
 
     /** Creates a menu at the click position in its host's coordinates, if any plugin offers a choice. */
-    public static @Nullable Menu<PatternInfoEntry, PatternInfoEntry> create(float x, float y, @Nullable ResourceLocation selectedType,
-                                                                            @Nullable ResourceLocation selectedId, Consumer<PatternInfoEntry> selected) {
-        if (ENTRIES.isEmpty()) return null;
-        var tree = TreeBuilder.<PatternInfoEntry, PatternInfoEntry>start(null);
-        for (var entry : ENTRIES) tree.leaf(entry, entry);
-
-        var menu = new Menu<>(tree.build(), entry -> {
-            var name = entry.name();
-            if (entry.recipeType().equals(selectedType) && entry.recipeId().equals(selectedId))
-                name = name.copy().withStyle(ChatFormatting.GREEN);
-            var label = new Label().setText(name);
-            if (entry.tooltip() != null) label.style(style -> style.tooltips(TerminalTooltipLines.split(entry.tooltip())));
-            return label;
-        });
-        menu.setOnNodeClicked(node -> selected.accept(node.getContent()));
-        menu.layout(layout -> layout.left(x).top(y));
-        return menu;
+    public static @Nullable Choices create(float x, float y, int screenWidth, int screenHeight,
+                                           @Nullable ResourceLocation selectedType, @Nullable ResourceLocation selectedId,
+                                           Consumer<PatternInfoEntry> selected, Runnable closed) {
+        return hasEntries() ? new Choices(x, y, screenWidth, screenHeight, selectedType, selectedId, selected, closed) : null;
     }
 
     public static @Nullable PatternInfoMenu open(Screen screen, Player player, float x, float y, @Nullable ResourceLocation selectedType,
                                                  @Nullable ResourceLocation selectedId, Consumer<PatternInfoEntry> selected) {
-        var menu = create(x, y, selectedType, selectedId, selected);
+        var menu = create(x, y, screen.width, screen.height, selectedType, selectedId, selected, () -> {});
         return menu == null ? null : new PatternInfoMenu(screen, player, menu);
     }
 
@@ -89,12 +85,18 @@ public final class PatternInfoMenu {
     }
 
     public void close() {
+        if (open()) menu.close();
         ui.onRemoved();
     }
 
     public void click(double x, double y, int button) {
         ui.refreshHoveredElementAtScreen((float) x, (float) y);
         ui.getWidget().mouseClicked(x, y, button);
+    }
+
+    public void scroll(double x, double y, double horizontal, double vertical) {
+        ui.refreshHoveredElementAtScreen((float) x, (float) y);
+        ui.getWidget().mouseScrolled(x, y, horizontal, vertical);
     }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -105,6 +107,114 @@ public final class PatternInfoMenu {
             ui.getWidget().render(graphics, mouseX, mouseY, partialTick);
         } finally {
             graphics.pose().popPose();
+        }
+    }
+
+    /** Upload-style rows with one expandable mod group at a time. */
+    public static final class Choices extends ScrollerView {
+
+        private static final int ROW_HEIGHT = 20;
+        private static final int MAX_VISIBLE_ROWS = 8;
+        private static final int WIDTH = 160;
+        private static final int PADDING = 2;
+
+        private final Object2ObjectMap<String, ObjectList<PatternInfoEntry>> groups = new Object2ObjectLinkedOpenHashMap<>();
+        private final float anchorY;
+        private final int screenHeight;
+        private final @Nullable ResourceLocation selectedType;
+        private final @Nullable ResourceLocation selectedId;
+        private final Consumer<PatternInfoEntry> select;
+        private final Runnable closed;
+        private @Nullable String expanded;
+
+        private Choices(float x, float y, int screenWidth, int screenHeight, @Nullable ResourceLocation selectedType,
+                        @Nullable ResourceLocation selectedId, Consumer<PatternInfoEntry> select, Runnable closed) {
+            this.anchorY = y;
+            this.screenHeight = screenHeight;
+            this.selectedType = selectedType;
+            this.selectedId = selectedId;
+            this.select = select;
+            this.closed = closed;
+            for (var entry : ENTRIES)
+                groups.computeIfAbsent(entry.recipeType().getNamespace(), ignored -> new ObjectArrayList<>()).add(entry);
+
+            addClass("terminal-panel");
+            style(style -> style.zIndex(20));
+            int width = Math.min(WIDTH, screenWidth);
+            layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(Math.clamp(x, 0, screenWidth - width))
+                    .width(width).paddingAll(PADDING));
+            scrollerStyle(style -> style.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.NEVER)
+                    .horizontalScrollDisplay(ScrollDisplay.NEVER).adaptiveHeight(false).adaptiveWidth(false)
+                    .minScrollPixel(ROW_HEIGHT).maxScrollPixel(ROW_HEIGHT));
+            viewPort.layout(layout -> layout.paddingAll(0));
+            viewPort.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
+            viewContainer.layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.COLUMN));
+            rebuild();
+        }
+
+        private void rebuild() {
+            viewContainer.clearAllChildren();
+            for (var group : groups.object2ObjectEntrySet()) {
+                var entries = group.getValue();
+                if (entries.size() == 1) {
+                    addRecipe(entries.getFirst(), 4);
+                    continue;
+                }
+                String modId = group.getKey();
+                boolean open = modId.equals(expanded);
+                String display = ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getDisplayName()).orElse(modId);
+                var name = Component.literal((open ? "− " : "+ ") + display);
+                var hint = Component.translatable("gui.data_energistics.player_terminal.transfer_info." + (open ? "collapse" : "expand"));
+                var header = row(name, 4, !open && entries.stream().anyMatch(this::selected), ObjectList.of(Component.literal(modId), hint));
+                header.setOnClick(event -> {
+                    if (event.button != 1) return;
+                    expanded = open ? null : modId;
+                    rebuild();
+                });
+                viewContainer.addChild(header);
+                if (open) for (var entry : entries) addRecipe(entry, 12);
+            }
+            int height = Math.min(screenHeight, Math.min(MAX_VISIBLE_ROWS, viewContainer.getChildren().size()) * ROW_HEIGHT + 2 * PADDING);
+            layout(layout -> layout.top(Math.clamp(anchorY, 0, screenHeight - height)).height(height));
+        }
+
+        private void addRecipe(PatternInfoEntry entry, int indent) {
+            var name = Component.literal(entry.recipeType().toString());
+            var tooltip = entry.tooltip() == null ? ObjectList.of(entry.name()) : ObjectList.of(entry.name(), entry.tooltip());
+            var button = row(name, indent, selected(entry), tooltip);
+            button.setOnClick(event -> {
+                if (event.button != 0) return;
+                select.accept(entry);
+                close();
+            });
+            viewContainer.addChild(button);
+        }
+
+        private boolean selected(PatternInfoEntry entry) {
+            return entry.recipeType().equals(selectedType) && entry.recipeId().equals(selectedId);
+        }
+
+        private static TerminalActionButton row(Component name, int indent, boolean selected, ObjectList<Component> tooltip) {
+            var button = new TerminalActionButton();
+            button.addClass("terminal-upload-button");
+            button.addClass("terminal-upload-row");
+            if (selected) button.addClass("selected");
+            button.noText();
+            button.layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT).flexShrink(0));
+            var label = new Label().setText(name);
+            label.addClass("terminal-label");
+            label.addClass("terminal-upload-name");
+            label.textStyle(style -> style.textWrap(TextWrap.HOVER_ROLL));
+            label.setAllowHitTest(false);
+            label.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(indent).right(4).top(0).height(ROW_HEIGHT));
+            button.addChild(label);
+            button.style(style -> style.tooltips(TerminalTooltipLines.split(tooltip).toArray(Component[]::new)));
+            return button;
+        }
+
+        public void close() {
+            getParent().removeChild(this);
+            closed.run();
         }
     }
 }

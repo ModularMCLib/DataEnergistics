@@ -1,6 +1,6 @@
 # 插件注册
 
-所有 Data Energistics 扩展都从一个公共入口注册。入口类实现 `DataEnergisticsPlugin`，使用 `@DataEnergisticsEntrypoint` 标记，并通过 `DataEnergisticsRegistry` 选择需要的 facet。
+公共扩展入口实现 `DataEnergisticsPlugin`，使用 `@DataEnergisticsEntrypoint` 标记，并通过 `DataEnergisticsRegistry` 选择需要的注册接口。
 
 ## 最小入口
 
@@ -39,6 +39,9 @@ public final class ExampleDataEnergisticsPlugin implements DataEnergisticsPlugin
 
 | Facet | 用途 |
 | --- | --- |
+| `aeKeyTypes()` | AE2 资源键类型 |
+| `dataProductionResources()` | 数据提取和拟态生产使用的资源键 |
+| `digitalSupplyInterfaces()` | 数位化供应接口适配 |
 | `universalTerminals()` | Universal Terminal 定义 |
 | `patternProviders()` | provider 元数据、factory 和 lifecycle callback |
 | `craftingMachines()` | 外部机器容量观察与样板上传事务 |
@@ -52,35 +55,24 @@ public final class ExampleDataEnergisticsPlugin implements DataEnergisticsPlugin
 | `trinityPatternSearch()` | Trinity 样板搜索词贡献 |
 | `towerEnergyIntegrations()` | 能量塔端点集成 |
 
-优先通过这些 facet 声明扩展。不要访问 `registry`、`common` 或 `util` 包中的内部静态集合；这些集合不是 API，也不提供晚注册保证。
+通过这些接口声明扩展即可。
 
-## 原子事务与冲突
+## 注册时机
 
-一个入口的一次 `register` 是原子 staging transaction。回调正常结束且所有唯一性校验通过后才提交；如果构造、注册或提交校验失败，该入口已暂存的所有 terminal、provider、resolver 和 adapter 都会一起丢弃并记录日志。
+公共入口在模组构造期间运行。每次注册调用直接写入对应功能的注册表。构造或注册失败时，模组加载会报告入口类和所属模组。
 
-常见冲突包括：
-
-- 重复 Universal Terminal 持久化名称；
-- 重复 pattern-provider registration ID；
-- 两项 pattern-provider registration 使用相同 identity descriptor；
-- 两项 pattern-provider workstation source 使用相同 identity descriptor；
-- 同一机器能力重复注册 block-entity type；
-- 重复 adaptive-provider registration ID；
-- 重复 Trinity resolver ID；
-- 同一 virtual-output adapter 实例重复注册。
-
-不要捕获这些冲突后继续提交一个不完整入口。应使用自己模组的命名空间和稳定 ID，在开发阶段直接修正声明。
-
-## 生命周期警告
-
-`DataEnergisticsRegistry` 和各 facet 仅在 `register` 回调中有效。不要把它们保存到静态字段、实例字段、lambda 延迟任务或服务器启动后的缓存中。注册结束后，Data Energistics 发布的是复制并冻结后的运行时值，而不是一个可继续修改的 registrar。
+在 `register` 回调期间使用注册接口。注册 ID 使用本模组的命名空间，持久化名称和机器适配器 ID 在更新后也应保持稳定。
 
 可选依赖的入口写法见[可选模组加载](optional-mod-loading.md)。
 
 ## 客户端注册阶段
 
-客户端扩展使用同一个 `@DataEnergisticsEntrypoint`，设置 `clientOnly = true`，并实现 `DataEnergisticsClientPlugin`。回调接收 `DataEnergisticsClientRegistry`，目前提供 `adaptivePatternProviderToolbar()`。
+客户端扩展使用同一个 `@DataEnergisticsEntrypoint`，设置 `clientOnly = true`，并实现 `DataEnergisticsClientPlugin`。回调接收 `DataEnergisticsClientRegistry`。
 
-公共扫描器在加载类之前根据 annotation metadata 跳过客户端入口；客户端排队初始化阶段才构造这些入口。`requiredMods`、public 无参构造器、确定性发现顺序和插件事务隔离仍然适用。原有入口默认 `clientOnly = false`，继续实现 `DataEnergisticsPlugin`。
+- `adaptivePatternProviderToolbar()` 和 `patternProviderScreens()` 注册客户端控件和界面工厂。 [Adaptive 工具栏注册](../adaptive-pattern-provider/toolbar-registration.md) · [运行时类型注册](../pattern-provider/runtime-registration.md)
+- `registerPatternInfo` 为加工样板的 **转移信息** 右键菜单添加配方类型和配方 ID。服务端编码器需要支持该配方。
+- `registerPatternRecipeTransfer` 向 JEI 与 EMI 提供原生配方 ID、材料或成品。要求保留投料顺序的配方可以提供整组有序槽位。
 
-不要在 common 入口中引用客户端 widget 或按钮工厂。common 入口只声明按钮动作 ID，client 入口负责工厂及显示同步。完整示例见[Adaptive 工具栏注册](../adaptive-pattern-provider/toolbar-registration.md)。
+扫描器在类加载前匹配 `clientOnly` 和 `requiredMods`，然后在客户端 setup 的排队任务中调用客户端入口。
+
+需要访问查看器自身的 handler 注册表时，可以使用 `@DataEnergisticsJeiEntrypoint` 或 `@DataEnergisticsEmiEntrypoint`。注册直接交给当前查看器回调，查看器重载后会重新调用入口。

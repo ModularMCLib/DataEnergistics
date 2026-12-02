@@ -69,7 +69,7 @@ registry.recipeMatching().register(new ExampleRecipeMatchingRules());
 
 适配器在 common setup 注册一次，运行时无状态，在服务端线程按准确 recipe ID 只读解析。不能持有 Level 或 Recipe 的长期引用，不能加载区块或修改世界。返回列表应为不可变 fastutil 集合，例如 `ObjectLists.unmodifiable(new ObjectArrayList<>(roles))`，并保留 Ingredient 的原始组件约束。
 
-注册器执行事务内和事务间重复 ID 校验；失败插件的声明不发布。成功注册结果冻结为不可变、有确定顺序的集合。外部 Mod 使用 `DataEnergisticsRegistry.recipeMatching()`，不要依赖内部 snapshot、编码组件或解析器类名。
+通过 `DataEnergisticsRegistry.recipeMatching()` 注册带有稳定 ID 的匹配适配器。运行时按照声明顺序查询适配器。
 
 ## 重叠数量分配
 

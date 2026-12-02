@@ -172,7 +172,6 @@
 	"button.data_energistics.pattern_encoding_recipe_type_toggle.detail.none": "配方类型：无",
 	"button.data_energistics.pattern_encoding_recipe_type_toggle.disabled": "不记录配方类型",
 	"button.data_energistics.pattern_encoding_recipe_type_toggle.enabled": "记录配方类型",
-	"button.data_energistics.goety_item_brew": "酿药",
 	"button.data_energistics.goety_item_brew.tooltip": "按顺序放入 Goety 药材，最后放巨勺和三个玻璃瓶。输出设为三瓶对应的成品。",
 	"button.data_energistics.pattern_provider.redstone_tuning": "红石调整",
 	"button.data_energistics.pattern_provider.redstone_tuning.emit_on_dispatch": "样板供应器发出合成材料时，向外发出一次红石脉冲",

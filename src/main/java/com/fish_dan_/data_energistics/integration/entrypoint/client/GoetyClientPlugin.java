@@ -15,6 +15,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import com.Polarice3.Goety.common.blocks.ModBlocks;
 import org.jspecify.annotations.Nullable;
 
 @DataEnergisticsEntrypoint(clientOnly = true, requiredMods = "goety")
@@ -23,7 +24,7 @@ public final class GoetyClientPlugin implements DataEnergisticsClientPlugin, Pat
     @Override
     public void register(DataEnergisticsClientRegistry registry) {
         GoetyKeyRenderers.register();
-        registry.registerPatternInfo(new PatternInfoEntry(Component.translatable("button.data_energistics.goety_item_brew"),
+        registry.registerPatternInfo(new PatternInfoEntry(ModBlocks.BREWING_CAULDRON.get().getName(),
                 Component.translatable("button.data_energistics.goety_item_brew.tooltip"),
                 GoetyCauldronPattern.BREWING_TYPE, GoetyCauldronPattern.ITEM_BREW));
         registry.registerPatternRecipeTransfer(this);

@@ -51,6 +51,16 @@ public abstract class ExpansionBlockEntityMixin implements ExpansionLevel {
         }
     }
 
+    @Inject(method = "loadWithComponents", at = @At("RETURN"))
+    private void dataEnergistics$recoverLegacyExpansionLevel(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
+        // Older saves clipped the placed level to V but could retain the full enchantment in the item components.
+        if (dataEnergistics$expansionLevel != 5 || !tag.contains("components")) return;
+
+        var components = ((BlockEntity) (Object) this).components();
+        int originalLevel = ExpansionEnchantment.level(components.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        if (originalLevel > dataEnergistics$expansionLevel) dataEnergistics$setExpansionLevel(originalLevel);
+    }
+
     @Inject(method = "saveWithoutMetadata", at = @At("RETURN"))
     private void dataEnergistics$saveLevel(HolderLookup.Provider registries, CallbackInfoReturnable<CompoundTag> cir) {
         if (dataEnergistics$expansionLevel > 0) {

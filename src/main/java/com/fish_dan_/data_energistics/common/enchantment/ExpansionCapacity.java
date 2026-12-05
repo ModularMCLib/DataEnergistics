@@ -8,7 +8,7 @@ package com.fish_dan_.data_energistics.common.enchantment;
 public interface ExpansionCapacity {
 
     /**
-     * Applies the already normalized level from zero through V.
+     * Applies the level already validated by the block entity.
      * This may clamp existing energy when capacity falls, but must not fill newly available space.
      */
     void dataEnergistics$updateExpansionCapacity(int level);

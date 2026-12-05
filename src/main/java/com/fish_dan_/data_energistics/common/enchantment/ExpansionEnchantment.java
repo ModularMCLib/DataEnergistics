@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.anvil.enchantment.DigitalAnvilCalculation;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -20,12 +21,12 @@ public final class ExpansionEnchantment {
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("expansion"));
     public static final TagKey<Item> SUPPORTED_ITEMS = TagKey.create(Registries.ITEM, Data_Energistics.id("enchantable/expansion"));
     public static final String LEVEL_TAG = "data_energistics:expansion_level";
-    public static final int MAX_LEVEL = 5;
 
     private ExpansionEnchantment() {}
 
+    /** Bounds levels from block data to the range supported by the digital anvil and item enchantments. */
     public static int normalizeLevel(int level) {
-        return Math.clamp(level, 0, MAX_LEVEL);
+        return Math.clamp(level, 0, DigitalAnvilCalculation.MAX_LEVEL);
     }
 
     public static int level(ItemStack stack) {
@@ -34,18 +35,18 @@ public final class ExpansionEnchantment {
 
     public static int level(ItemEnchantments enchantments) {
         for (var entry : enchantments.entrySet()) {
-            if (entry.getKey().is(KEY)) return normalizeLevel(entry.getIntValue());
+            if (entry.getKey().is(KEY)) return entry.getIntValue();
         }
         return 0;
     }
 
     public static double aeCapacity(double capacity, int level) {
-        return capacity * (1.0D + 0.15D * normalizeLevel(level));
+        return capacity * (1.0D + 0.15D * level);
     }
 
     /** Uses integer arithmetic and saturates at the native long limit. */
     public static long feCapacity(long capacity, int level) {
-        int numerator = 10 + 3 * normalizeLevel(level);
+        int numerator = 10 + 3 * level;
         long whole = capacity / 10;
         long remainder = capacity % 10 * numerator / 10;
         if (whole > (Long.MAX_VALUE - remainder) / numerator) return Long.MAX_VALUE;
@@ -55,7 +56,7 @@ public final class ExpansionEnchantment {
     public static ItemEnchantments withLevel(ItemEnchantments existing, HolderLookup.Provider registries, int level) {
         var enchantments = new ItemEnchantments.Mutable(existing);
         registries.lookupOrThrow(Registries.ENCHANTMENT).get(KEY)
-                .ifPresent(expansion -> enchantments.set(expansion, normalizeLevel(level)));
+                .ifPresent(expansion -> enchantments.set(expansion, level));
         return enchantments.toImmutable();
     }
 }

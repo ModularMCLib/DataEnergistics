@@ -12,7 +12,7 @@ public interface ExpansionLevel {
 
     /**
      * Restores a level and updates native capacity before energy deserialization.
-     * The block entity normalizes the level to zero through V before passing it to any native container.
+     * The block entity bounds the level to the item enchantment range before passing it to a native container.
      * A capacity decrease discards excess energy.
      */
     void dataEnergistics$setExpansionLevel(int level);

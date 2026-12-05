@@ -1,6 +1,8 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
+import com.fish_dan_.data_energistics.common.anvil.enchantment.DigitalAnvilCalculation;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
 import com.fish_dan_.data_energistics.common.data.DEItems;
 
@@ -109,12 +111,24 @@ public final class ExpansionGameTest {
             helper.assertTrue(Math.abs(item.getAEMaxPower(stack) - capacity) < 0.001, "Unexpected AE capacity at level " + level);
         }
         var expansion = registries.registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(ExpansionEnchantment.KEY);
+        var book = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(expansion, 5));
         var anvil = new AnvilMenu(0, helper.makeMockPlayer(GameType.SURVIVAL).getInventory());
         anvil.getSlot(0).set(new ItemStack(item));
-        anvil.getSlot(1).set(EnchantedBookItem.createForEnchantment(new EnchantmentInstance(expansion, 5)));
-        var stack = anvil.getSlot(2).getItem().copy();
-        helper.assertValueEqual(ExpansionEnchantment.level(stack), 5, "Anvil must apply the Expansion book to the cell");
-        double expected = base * 1.75;
+        anvil.getSlot(1).set(book);
+        var levelFive = anvil.getSlot(2).getItem().copy();
+        helper.assertValueEqual(ExpansionEnchantment.level(levelFive), 5, "Vanilla anvil must apply Expansion V");
+        anvil.getSlot(0).set(levelFive);
+        helper.assertValueEqual(ExpansionEnchantment.level(anvil.getSlot(2).getItem()), 5, "Vanilla anvil is still capped at level V");
+        var limited = DigitalAnvilCalculation.calculate(levelFive, book, "", 0, 0).output();
+        helper.assertValueEqual(ExpansionEnchantment.level(limited), 5, "Digital anvil needs the level restriction research for Expansion VI");
+
+        int unrestrictedLevels = DigitalAnvilUpgrade.UNRESTRICTED_LEVELS.mask();
+        var maximum = DigitalAnvilCalculation.calculate(levelFive, ItemStack.EMPTY, "", unrestrictedLevels, 255).output();
+        helper.assertValueEqual(ExpansionEnchantment.level(maximum), 255, "Expansion honors the digital anvil level limit");
+        helper.assertValueEqual(item.getAEMaxPower(maximum), base * 39.25, "Expansion 255 item capacity");
+        var stack = DigitalAnvilCalculation.calculate(levelFive, book, "", unrestrictedLevels, 0).output();
+        helper.assertValueEqual(ExpansionEnchantment.level(stack), 6, "Upgraded digital anvil can merge Expansion V into VI");
+        double expected = base * 1.90;
         helper.assertValueEqual(item.injectAEPower(stack, expected + 50, Actionable.MODULATE), 50.0, "Item charge overflow");
         place(helper, stack);
 
@@ -127,10 +141,17 @@ public final class ExpansionGameTest {
         helper.setBlock(STORAGE, block);
         var restored = (EnergyCellBlockEntity) helper.getBlockEntity(STORAGE);
         helper.assertValueEqual(restored.getAEMaxPower(), base, "Unenchanted cell capacity");
+        var legacy = saved.copy();
+        legacy.putInt(ExpansionEnchantment.LEVEL_TAG, 5);
+        legacy.putDouble("internalCurrentPower", base * 1.75);
+        restored.loadWithComponents(legacy, registries);
+        helper.assertValueEqual(restored.getAEMaxPower(), expected, "Saved item components must recover a previously clipped level");
+        helper.assertValueEqual(restored.getAECurrentPower(), base * 1.75, "Migration preserves the charge stored by the old version");
+
         restored.loadWithComponents(saved, registries);
         helper.assertValueEqual(restored.getAECurrentPower(), expected, "Loading the block must not clip expanded charge");
         var drop = storageDrop(helper, block);
-        helper.assertValueEqual(ExpansionEnchantment.level(drop), 5, "Dismantled cell level");
+        helper.assertValueEqual(ExpansionEnchantment.level(drop), 6, "Dismantled cell level");
         helper.assertValueEqual(item.getAECurrentPower(drop), expected, "Dismantled cell charge");
 
         var menu = new GrindstoneMenu(0, helper.makeMockPlayer(GameType.SURVIVAL).getInventory());
@@ -174,8 +195,10 @@ public final class ExpansionGameTest {
         helper.assertTrue(base > 0 && accepted > 0, "The unenchanted storage must accept FE");
         helper.setBlock(STORAGE, Blocks.AIR);
 
-        var stack = enchanted(helper, new ItemStack(block), 5);
-        int expanded = base * 5 / 2;
+        var levelFive = enchanted(helper, new ItemStack(block), 5);
+        var stack = DigitalAnvilCalculation.calculate(levelFive, ItemStack.EMPTY, "", DigitalAnvilUpgrade.UNRESTRICTED_LEVELS.mask(), 1).output();
+        helper.assertValueEqual(ExpansionEnchantment.level(stack), 6, "Upgraded digital anvil can boost Expansion to VI");
+        int expanded = (int) ((long) base * 28 / 10);
         var itemStorage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
         helper.assertTrue(itemStorage != null, "Storage block item must accept FE");
         helper.assertValueEqual(itemStorage.getMaxEnergyStored(), expanded, "Enchanted item FE capacity");
@@ -200,7 +223,7 @@ public final class ExpansionGameTest {
         helper.getBlockEntity(STORAGE).loadWithComponents(saved, registries);
         helper.assertValueEqual(feStorage(helper, inputSide).getEnergyStored(), expanded, "Saved FE must be restored before clipping");
         var drop = storageDrop(helper, block);
-        helper.assertValueEqual(ExpansionEnchantment.level(drop), 5, "FE drop enchantment");
+        helper.assertValueEqual(ExpansionEnchantment.level(drop), 6, "FE drop enchantment");
         helper.setBlock(STORAGE, Blocks.AIR);
         place(helper, drop);
         helper.assertValueEqual(feStorage(helper, inputSide).getEnergyStored(), expanded, "Stored FE must survive dismantling and replacement");

@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.client.input;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.input.cannon.CannonChargeInput;
+import com.fish_dan_.data_energistics.common.enchantment.swordqi.SwordQiEnchantment;
 import com.fish_dan_.data_energistics.common.item.connector.RemoteLinkConnectorItem;
 import com.fish_dan_.data_energistics.common.item.depot.DigitalStorageDepotBlockItem;
 import com.fish_dan_.data_energistics.common.item.vacuum.MeVacuumItem;
@@ -10,6 +11,7 @@ import com.fish_dan_.data_energistics.common.network.packets.action.ConnectorCli
 import com.fish_dan_.data_energistics.common.network.packets.action.ConnectorScrollPayload;
 import com.fish_dan_.data_energistics.common.network.packets.action.DigitalStorageDepotScrollPayload;
 import com.fish_dan_.data_energistics.common.network.packets.action.MeVacuumLaunchPayload;
+import com.fish_dan_.data_energistics.common.network.packets.action.SwordQiSwingPayload;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,6 +22,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import org.lwjgl.glfw.GLFW;
@@ -28,6 +31,13 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientInputEvents {
 
     private ClientInputEvents() {}
+
+    @SubscribeEvent
+    public static void onLeftClickEmpty(PlayerInteractEvent.LeftClickEmpty event) {
+        if (SwordQiEnchantment.levelOn(event.getEntity()) > 0) {
+            PacketDistributor.sendToServer(SwordQiSwingPayload.INSTANCE);
+        }
+    }
 
     @SubscribeEvent
     public static void onInteractionKeyTriggered(InputEvent.InteractionKeyMappingTriggered event) {

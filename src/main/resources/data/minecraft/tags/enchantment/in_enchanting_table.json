@@ -1,4 +1,8 @@
 {
 	"replace": false,
-	"values": ["data_energistics:expansion", "data_energistics:splitting"]
+	"values": [
+		"data_energistics:expansion",
+		"data_energistics:splitting",
+		"data_energistics:sword_qi"
+	]
 }

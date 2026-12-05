@@ -73,6 +73,8 @@ public final class DEAttachments {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<CannonPayloadSource>> CANNON_PAYLOAD_SOURCE = TYPES.register(
             "cannon_payload_source", () -> AttachmentType.builder(() -> new CannonPayloadSource(Optional.empty()))
                     .serialize(CannonPayloadSource.CODEC).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> LAST_SWORD_QI_TICK = TYPES.register(
+            "last_sword_qi_tick", () -> AttachmentType.builder(() -> Long.MIN_VALUE).build());
 
     private DEAttachments() {}
 

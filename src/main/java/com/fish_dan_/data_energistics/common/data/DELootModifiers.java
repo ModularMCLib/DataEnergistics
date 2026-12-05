@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.data;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctChestLoot;
+import com.fish_dan_.data_energistics.common.enchantment.loot.ChestEnchantmentLoot;
 
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
@@ -16,7 +16,8 @@ public final class DELootModifiers {
             NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Data_Energistics.MOD_ID);
 
     static {
-        LOOT_MODIFIERS.register("archers_instinct_chest", () -> ArchersInstinctChestLoot.CODEC);
+        LOOT_MODIFIERS.register("archers_instinct_chest", () -> ChestEnchantmentLoot.ARCHERS_INSTINCT_CODEC);
+        LOOT_MODIFIERS.register("chest_enchantment", () -> ChestEnchantmentLoot.CODEC);
     }
 
     private DELootModifiers() {}

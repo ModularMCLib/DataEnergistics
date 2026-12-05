@@ -470,6 +470,8 @@
 	"emi.category.data_energistics.multiblock_preview": "Multiblock Preview",
 	"enchantment.data_energistics.expansion": "Expansion",
 	"enchantment.data_energistics.expansion.desc": "Each level increases AE energy cell capacity by 15% and FE storage block capacity by 30%.",
+	"enchantment.data_energistics.splitting": "Splitting",
+	"enchantment.data_energistics.splitting.desc": "Fires one additional arrow of the same type per level for each arrow fired. Extra arrows cannot be picked up. Has no effect on the Entropy Thread Bow.",
 	"entity.data_energistics.dispersing_data": "Dispersing Manifest Binary",
 	"entity.data_energistics.orbiting_light_saber": "Orbiting Light Saber",
 	"entity.data_energistics.sanctifier_blade": "Sanctifier Execution Blade",

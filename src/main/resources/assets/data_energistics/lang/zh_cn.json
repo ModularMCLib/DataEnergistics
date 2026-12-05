@@ -470,6 +470,8 @@
 	"emi.category.data_energistics.multiblock_preview": "多方块预览",
 	"enchantment.data_energistics.expansion": "扩容",
 	"enchantment.data_energistics.expansion.desc": "每级使 AE 能源元件容量增加 15%，FE 储能方块容量增加 30%。",
+	"enchantment.data_energistics.splitting": "分裂",
+	"enchantment.data_energistics.splitting.desc": "每射出一根箭，每级额外射出一根同种箭。额外的箭无法拾取。对熵丝弦无效。",
 	"entity.data_energistics.dispersing_data": "即散显性二进制",
 	"entity.data_energistics.orbiting_light_saber": "环绕光剑",
 	"entity.data_energistics.sanctifier_blade": "圣裁副光剑",

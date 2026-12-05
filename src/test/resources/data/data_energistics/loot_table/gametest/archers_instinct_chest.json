@@ -1,0 +1,34 @@
+{
+	"type": "minecraft:chest",
+	"pools": [
+		{
+			"rolls": 1,
+			"entries": [
+				{
+					"type": "minecraft:item",
+					"name": "minecraft:bow",
+					"functions": [
+						{
+							"function": "minecraft:set_enchantments",
+							"enchantments": { "minecraft:power": 2 }
+						}
+					]
+				}
+			]
+		},
+		{
+			"rolls": 1,
+			"entries": [{ "type": "minecraft:item", "name": "minecraft:crossbow" }]
+		},
+		{
+			"rolls": 1,
+			"entries": [{ "type": "minecraft:item", "name": "minecraft:arrow" }]
+		},
+		{
+			"rolls": 1,
+			"entries": [
+				{ "type": "minecraft:item", "name": "data_energistics:star_shard" }
+			]
+		}
+	]
+}

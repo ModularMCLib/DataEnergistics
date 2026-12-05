@@ -468,6 +468,8 @@
 	"effect.data_energistics.radix_redundancy": "Radix Redundancy",
 	"effect.data_energistics.radix_stasis": "Radix Stasis",
 	"emi.category.data_energistics.multiblock_preview": "Multiblock Preview",
+	"enchantment.data_energistics.expansion": "Expansion",
+	"enchantment.data_energistics.expansion.desc": "Each level increases AE energy cell capacity by 15% and FE storage block capacity by 30%.",
 	"entity.data_energistics.dispersing_data": "Dispersing Manifest Binary",
 	"entity.data_energistics.orbiting_light_saber": "Orbiting Light Saber",
 	"entity.data_energistics.sanctifier_blade": "Sanctifier Execution Blade",

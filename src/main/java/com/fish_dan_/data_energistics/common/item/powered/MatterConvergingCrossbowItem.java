@@ -39,7 +39,7 @@ import appeng.menu.locator.ItemMenuHostLocator;
 import appeng.menu.locator.MenuLocators;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
+import net.minecraft.core.HolderLookup.RegistryLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -47,7 +47,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
@@ -60,8 +59,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -72,12 +69,10 @@ import net.neoforged.neoforge.event.EventHooks;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectLists;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerStorage, IUpgradeableItem, IMenuItem, IMouseWheelItem {
 
@@ -127,8 +122,8 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
     }
 
     @Override
-    public int getEnchantmentValue(ItemStack stack) {
-        return 1;
+    public boolean isEnchantable(ItemStack stack) {
+        return false;
     }
 
     @Override
@@ -234,31 +229,23 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
 
     @Override
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
-        if (this.isBlockedBowEnchantment(enchantment)) {
-            return false;
-        }
-        return super.supportsEnchantment(stack, enchantment);
-    }
-
-    @Override
-    public boolean isPrimaryItemFor(ItemStack stack, Holder<Enchantment> enchantment) {
-        if (stack.is(Items.BOOK)) {
-            return true;
-        }
-
-        Optional<HolderSet<Item>> primaryItems = enchantment.value().definition().primaryItems();
-        return this.supportsEnchantment(stack, enchantment) && (primaryItems.isEmpty() || stack.is(primaryItems.get()));
+        return false;
     }
 
     @Override
     public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
-        ItemEnchantments storedEnchantments = book.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-        for (Holder<Enchantment> enchantment : storedEnchantments.keySet()) {
-            if (this.isBlockedBowEnchantment(enchantment)) {
-                return false;
-            }
-        }
-        return super.isBookEnchantable(stack, book);
+        return false;
+    }
+
+    // The digital anvil writes the stored enchantments. Gameplay queries deliberately see an empty set.
+    @Override
+    public int getEnchantmentLevel(ItemStack stack, Holder<Enchantment> enchantment) {
+        return 0;
+    }
+
+    @Override
+    public ItemEnchantments getAllEnchantments(ItemStack stack, RegistryLookup<Enchantment> lookup) {
+        return ItemEnchantments.EMPTY;
     }
 
     @Override
@@ -324,9 +311,7 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
     }
 
     public static int getChargeDuration(ItemStack stack, LivingEntity entity) {
-        float baseSeconds = CHARGE_DURATION_TICKS / 20.0F;
-        float seconds = EnchantmentHelper.modifyCrossbowChargingTime(stack, entity, baseSeconds);
-        return Math.max(1, Mth.floor(seconds * 20.0F));
+        return CHARGE_DURATION_TICKS;
     }
 
     private static float getPowerForTime(int usedTicks, ItemStack stack, LivingEntity entity) {
@@ -398,11 +383,10 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
         stack.set(DEDataComponents.CANNON_SHOT_SEQUENCE.get(), stack.getOrDefault(DEDataComponents.CANNON_SHOT_SEQUENCE.get(), 0) + 1);
 
         float projectileSpeed = this.getProjectileSpeed(stack);
-        float spread = EnchantmentHelper.processProjectileSpread(serverLevel, stack, shooter, 0);
-        ObjectList<ItemStack> ammunition = new ObjectArrayList<>(charged.getItems());
+        List<ItemStack> ammunition = charged.getItems();
         for (int index = 0; index < ammunition.size(); index++) {
             MatterConvergingBoltEntity projectile = this.createProjectile(level, shooter, stack, ammunition.get(index), shooter instanceof Player);
-            var direction = BowShotPattern.direction(shooter, projectile, BowShotPattern.angle(index, ammunition.size(), spread), target);
+            var direction = BowShotPattern.direction(shooter, projectile, 0.0F, target);
             projectile.shoot(direction.x, direction.y, direction.z, projectileSpeed, inaccuracy);
             serverLevel.addFreshEntity(projectile);
             float pitch = index == 0 ? 1 : 1 / (shooter.getRandom().nextFloat() * 0.5F + 1.8F) + ((index & 1) == 1 ? 0.63F : 0.43F);
@@ -423,11 +407,13 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
             return false;
         }
 
-        ObjectList<ItemStack> ammo = this.extractAmmoForLoading(crossbow, player);
+        ItemStack ammo = this.extractAmmo(crossbow, player);
         if (ammo.isEmpty()) {
             return false;
         }
 
+        ammo.set(DEDataComponents.CANNON_MODERN_AMMO.get(), true);
+        if (this.isDataDustAmmo(ammo)) this.applyDataDustShotData(crossbow, ammo);
         this.extractAEPower(crossbow, energyPerShot, Actionable.MODULATE);
         crossbow.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(ammo));
         return true;
@@ -440,9 +426,6 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
         projectile.setModernEffects(ammoStack.getOrDefault(DEDataComponents.CANNON_MODERN_AMMO.get(), false));
         projectile.setCritical(isCrit);
         projectile.setHoming(this.hasRedstoneCard(weaponStack));
-        if (level instanceof ServerLevel serverLevel) {
-            projectile.setPierceLevel(EnchantmentHelper.getPiercingCount(serverLevel, weaponStack, ammoStack));
-        }
         return projectile;
     }
 
@@ -450,41 +433,20 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
         return MountedAmmoCells.extractOne(weaponStack, mode(weaponStack), new PlayerSource(player));
     }
 
-    private boolean isBlockedBowEnchantment(Holder<Enchantment> enchantment) {
-        return enchantment.is(Enchantments.FLAME) || enchantment.is(Enchantments.INFINITY);
-    }
-
     private ChargedProjectiles takeChargedProjectiles(ItemStack stack) {
         ChargedProjectiles charged = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
         stack.remove(DataComponents.CHARGED_PROJECTILES);
-        return charged;
-    }
 
-    private ObjectList<ItemStack> extractAmmoForLoading(ItemStack weaponStack, Player player) {
-        ItemStack ammo = this.extractAmmo(weaponStack, player);
-        if (ammo.isEmpty()) {
-            return ObjectLists.emptyList();
+        // Only the original round in an old Multishot load was consumed from the ammo cell.
+        List<ItemStack> ammunition = charged.getItems();
+        if (ammunition.size() < 2) return charged;
+        List<ItemStack> physicalRounds = new ObjectArrayList<>();
+        physicalRounds.add(ammunition.getFirst());
+        for (int index = 1; index < ammunition.size(); index++) {
+            ItemStack round = ammunition.get(index);
+            if (!round.has(DataComponents.INTANGIBLE_PROJECTILE)) physicalRounds.add(round);
         }
-        ammo.set(DEDataComponents.CANNON_MODERN_AMMO.get(), true);
-        if (this.isDataDustAmmo(ammo)) {
-            this.applyDataDustShotData(weaponStack, ammo);
-            return ObjectLists.singleton(ammo);
-        }
-
-        int projectileCount = 1;
-        if (player.level() instanceof ServerLevel serverLevel) {
-            projectileCount = EnchantmentHelper.processProjectileCount(serverLevel, weaponStack, player, 1);
-        }
-
-        ObjectList<ItemStack> projectiles = new ObjectArrayList<>(Math.max(projectileCount, 1));
-        projectiles.add(ammo);
-        for (int i = 1; i < projectileCount; i++) {
-            ItemStack duplicate = ammo.copyWithCount(1);
-            duplicate.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
-            projectiles.add(duplicate);
-        }
-
-        return projectiles;
+        return ChargedProjectiles.of(physicalRounds);
     }
 
     private void tryStoreAmmoFromPlayer(ItemStack weaponStack, Player player) {

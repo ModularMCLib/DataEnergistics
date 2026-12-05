@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.anvil.enchantment;
 
 import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
 import com.fish_dan_.data_energistics.common.anvil.payment.DigitalAnvilCost;
+import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -27,6 +28,7 @@ public final class DigitalAnvilCalculation {
         boolean unrestrictedLevels = DigitalAnvilUpgrade.UNRESTRICTED_LEVELS.enabled(upgrades);
         boolean fixedPenalty = DigitalAnvilUpgrade.FIXED_PENALTY.enabled(upgrades);
         boolean copying = DigitalAnvilUpgrade.COPY_ENCHANTMENTS.enabled(upgrades) && right.is(Items.BOOK);
+        boolean digitizedWeapon = left.getItem() instanceof MatterConvergingCrossbowItem;
         ItemEnchantments original = EnchantmentHelper.getEnchantmentsForCrafting(left);
         if (copying && original.isEmpty()) return DigitalAnvilOperation.EMPTY;
         if (!copying && !unrestrictedTypes && !EnchantmentHelper.canStoreEnchantments(left)) return DigitalAnvilOperation.EMPTY;
@@ -75,7 +77,7 @@ public final class DigitalAnvilCalculation {
                     int current = enchantments.getLevel(enchantment);
                     int incoming = entry.getIntValue();
                     int target = current == incoming ? incoming + 1 : Math.max(current, incoming);
-                    boolean compatible = unrestrictedTypes || left.supportsEnchantment(enchantment);
+                    boolean compatible = unrestrictedTypes || (digitizedWeapon ? enchantment.value().isSupportedItem(left) : left.supportsEnchantment(enchantment));
                     if (!unrestrictedTypes) {
                         for (Holder<Enchantment> existing : enchantments.keySet()) {
                             if (!existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
@@ -97,7 +99,7 @@ public final class DigitalAnvilCalculation {
                     changed = true;
                 }
                 if (rejected && !accepted) return DigitalAnvilOperation.EMPTY;
-                if (book && !unrestrictedTypes && !output.isBookEnchantable(right)) return DigitalAnvilOperation.EMPTY;
+                if (book && !unrestrictedTypes && !digitizedWeapon && !output.isBookEnchantable(right)) return DigitalAnvilOperation.EMPTY;
             }
         }
 

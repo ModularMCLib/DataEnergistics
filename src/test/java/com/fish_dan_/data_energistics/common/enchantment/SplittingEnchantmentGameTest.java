@@ -1,9 +1,11 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.anvil.enchantment.DigitalAnvilCalculation;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.data.DEEntities;
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.entity.projectile.MatterConvergingBoltEntity;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowMode;
 import com.fish_dan_.data_energistics.common.item.powered.cannon.storage.MountedAmmoCells;
@@ -19,8 +21,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
@@ -122,20 +126,35 @@ public final class SplittingEnchantmentGameTest {
     }
 
     @GameTest(template = "empty_5x5")
-    public static void splittingAppliesToEntropyThreadBowWithoutExtraBolts(GameTestHelper helper) {
+    public static void entropyThreadBowOnlyStoresDigitalAnvilEnchantments(GameTestHelper helper) {
         var item = DEItems.MATTER_CONVERGING_CROSSBOW.get();
         var mode = MatterConvergingCrossbowMode.CROSSBOW;
         ItemStack bow = new ItemStack(item);
         bow.set(DEDataComponents.MATTER_CONVERGING_CROSSBOW_MODE.get(), mode.id());
         bow.set(DEDataComponents.RESEARCH_UPGRADES.get(), ItemResearchUpgrades.EMPTY.with(mode.researchId()));
-        bow.enchant(helper.getLevel().registryAccess().holderOrThrow(Enchantments.MULTISHOT), 1);
         var splitting = splitting(helper);
+        var registry = helper.getLevel().registryAccess();
+        var multishot = registry.holderOrThrow(Enchantments.MULTISHOT);
+        var quickCharge = registry.holderOrThrow(Enchantments.QUICK_CHARGE);
+        ItemStack book = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(splitting, 5));
+        book.enchant(multishot, 1);
+        book.enchant(quickCharge, 3);
         Player shooter = shooter(helper, bow, ItemStack.EMPTY);
+        int baseChargeTime = MatterConvergingCrossbowItem.getChargeDuration(bow, shooter);
+
         AnvilMenu anvil = new AnvilMenu(1, shooter.getInventory());
         anvil.getSlot(0).set(bow);
-        anvil.getSlot(1).set(EnchantedBookItem.createForEnchantment(new EnchantmentInstance(splitting, 5)));
-        bow = anvil.getSlot(2).getItem().copy();
-        helper.assertValueEqual(bow.getEnchantmentLevel(splitting), 5, "Splitting level on the entropy thread bow");
+        anvil.getSlot(1).set(book);
+        helper.assertTrue(anvil.getSlot(2).getItem().isEmpty(), "The ordinary anvil must reject the book");
+
+        bow = DigitalAnvilCalculation.calculate(bow, book, "", 0, 0).output();
+        helper.assertValueEqual(bow.getTagEnchantments().getLevel(splitting), 5, "stored Splitting level");
+        helper.assertValueEqual(bow.getTagEnchantments().getLevel(multishot), 1, "stored Multishot level");
+        helper.assertValueEqual(bow.getTagEnchantments().getLevel(quickCharge), 3, "stored Quick Charge level");
+        helper.assertTrue(bow.getAllEnchantments(registry.lookupOrThrow(Registries.ENCHANTMENT)).isEmpty(),
+                "The digitized bow must expose no gameplay enchantments");
+        helper.assertValueEqual(bow.getEnchantmentLevel(quickCharge), 0, "active Quick Charge level");
+        helper.assertValueEqual(MatterConvergingCrossbowItem.getChargeDuration(bow, shooter), baseChargeTime, "charge time with stored Quick Charge");
         shooter.setItemInHand(InteractionHand.MAIN_HAND, bow);
 
         MountedAmmoCells.setCells(bow, ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, ItemStack.EMPTY, AEItems.ITEM_CELL_1K.stack())));
@@ -147,16 +166,25 @@ public final class SplittingEnchantmentGameTest {
         item.use(helper.getLevel(), shooter, InteractionHand.MAIN_HAND);
         item.releaseUsing(bow, helper.getLevel(), shooter, bow.getUseDuration(shooter) - MatterConvergingCrossbowItem.getChargeDuration(bow, shooter));
         shooter.stopUsingItem();
-        helper.assertTrue(bow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems().size() == 3,
-                "Multishot must load three bolts");
+        var loaded = bow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems();
+        helper.assertValueEqual(loaded.size(), 1, "bolt loaded with stored Multishot");
         helper.assertValueEqual(MountedAmmoCells.amount(bow, mode, matterBall), 1L, "ammunition remaining after loading");
         helper.assertValueEqual(item.getAECurrentPower(bow), 800.0D, "energy remaining after loading");
+        ItemStack original = loaded.getFirst();
+        ItemStack oldDuplicate = original.copy();
+        oldDuplicate.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
+        bow.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(List.of(original, oldDuplicate, oldDuplicate)));
         item.use(helper.getLevel(), shooter, InteractionHand.MAIN_HAND);
 
         var bolts = helper.getEntities(DEEntities.MATTER_CONVERGING_BOLT.get());
-        helper.assertValueEqual(bolts.size(), 3, "bolts fired by Multishot with Splitting V");
+        helper.assertValueEqual(bolts.size(), 1, "bolts fired from a legacy Multishot load");
         helper.assertValueEqual(MountedAmmoCells.amount(bow, mode, matterBall), 1L, "ammunition remaining after firing");
         helper.assertValueEqual(item.getAECurrentPower(bow), 800.0D, "energy remaining after firing");
+        var fired = bolts.getFirst();
+        fired.setPierceLevel(3);
+        var reloaded = new MatterConvergingBoltEntity(DEEntities.MATTER_CONVERGING_BOLT.get(), helper.getLevel());
+        reloaded.load(fired.saveWithoutId(new CompoundTag()));
+        helper.assertValueEqual(reloaded.getPierceLevel(), 0, "piercing on a legacy digitized bolt after reload");
         helper.succeed();
     }
 
@@ -171,8 +199,8 @@ public final class SplittingEnchantmentGameTest {
         helper.assertTrue(enchantment.value().getMaxLevel() == 5, "The enchantment maximum must be V");
         helper.assertTrue(new ItemStack(Items.BOW).isPrimaryItemFor(enchantment), "The enchanting table must offer Splitting on bows");
         helper.assertTrue(new ItemStack(Items.CROSSBOW).isPrimaryItemFor(enchantment), "The enchanting table must offer Splitting on crossbows");
-        helper.assertTrue(new ItemStack(DEItems.MATTER_CONVERGING_CROSSBOW.get()).isPrimaryItemFor(enchantment),
-                "The enchanting table must offer Splitting on the entropy thread bow");
+        helper.assertFalse(new ItemStack(DEItems.MATTER_CONVERGING_CROSSBOW.get()).isPrimaryItemFor(enchantment),
+                "The enchanting table must reject the digitized weapon");
         helper.assertFalse(new ItemStack(Items.TRIDENT).supportsEnchantment(enchantment), "Tridents must reject Splitting");
         helper.succeed();
     }

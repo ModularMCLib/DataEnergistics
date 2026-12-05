@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.entity.projectile.cannon.GrenadePay
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.RailImpact;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.RailShot;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.WeaponDamage;
+import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowMode;
 import com.fish_dan_.data_energistics.common.item.powered.cannon.CannonBallistics;
 import com.fish_dan_.data_energistics.common.item.powered.cannon.ammunition.AmmunitionRules;
@@ -230,14 +231,15 @@ public class MatterConvergingBoltEntity extends ThrowableItemProjectile implemen
         this.fragmentDamage = state.fragmentDamage();
         this.singularityTicks = state.singularityTicks();
         this.traveledDistance = state.traveledDistance();
+        this.weaponStack = state.weapon();
+        boolean digitizedShot = this.weaponStack.getItem() instanceof MatterConvergingCrossbowItem;
         this.getEntityData().set(DATA_COLOR, state.color());
-        this.getEntityData().set(DATA_PIERCE_LEVEL, state.pierceLevel());
-        this.consumedPierceCount = state.consumedPierceCount();
+        this.getEntityData().set(DATA_PIERCE_LEVEL, digitizedShot ? 0 : state.pierceLevel());
+        this.consumedPierceCount = digitizedShot ? 0 : state.consumedPierceCount();
         this.getEntityData().set(DATA_HOMING, state.homing());
         this.getEntityData().set(DATA_ENERGY_CARD_COUNT, state.energyCards());
         this.critical = state.critical();
         this.preferredHomingTargetId = state.homingTarget().orElse(null);
-        this.weaponStack = state.weapon();
         if (!this.weaponStack.isEmpty()) {
             this.getEntityData().set(DATA_ENERGY_CARD_COUNT, this.getEnergyCardCount(this.weaponStack));
         }
@@ -268,7 +270,7 @@ public class MatterConvergingBoltEntity extends ThrowableItemProjectile implemen
         }
         DamageSource damageSource = owner instanceof LivingEntity livingOwner ? this.damageSources().mobProjectile(this, livingOwner) : this.damageSources().thrown(this, owner);
         float damage = this.getImpactDamage();
-        if (this.level() instanceof ServerLevel serverLevel && !this.weaponStack.isEmpty()) {
+        if (this.level() instanceof ServerLevel serverLevel && !this.weaponStack.isEmpty() && !(this.weaponStack.getItem() instanceof MatterConvergingCrossbowItem)) {
             damage = EnchantmentHelper.modifyDamage(serverLevel, this.weaponStack, target, damageSource, damage);
         }
         damage *= this.cannonShot.damageScale();

@@ -24,6 +24,7 @@ public final class SplittingEnchantment {
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("splitting"));
     public static final String SPLIT_ARROW_TAG = Data_Energistics.MOD_ID + ":split_arrow";
     private static final float COPY_SPACING = 1.5F * Mth.DEG_TO_RAD;
+    private static final float MAX_COPY_SPREAD = 12.0F * Mth.DEG_TO_RAD;
 
     private SplittingEnchantment() {}
 
@@ -31,13 +32,14 @@ public final class SplittingEnchantment {
     public static void spawnCopies(ServerLevel level, LivingEntity shooter, ItemStack weapon, AbstractArrow source,
                                    ItemStack ammo, Function<ItemStack, ? extends Projectile> createCopy) {
         int copies = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolder(KEY)
-                .map(enchantment -> Math.min(enchantment.value().getMaxLevel(), weapon.getEnchantmentLevel(enchantment)))
+                .map(enchantment -> Math.min(Enchantment.MAX_LEVEL, weapon.getEnchantmentLevel(enchantment)))
                 .orElse(0);
         if (copies <= 0) return;
 
         Vec3 motion = source.getDeltaMovement();
         Vec3 axis = shooter.getUpVector(1.0F);
         float speed = (float) motion.length();
+        float spacing = Math.min(COPY_SPACING, MAX_COPY_SPREAD / ((copies + 1) / 2));
         for (int index = 0; index < copies; index++) {
             ItemStack copyAmmo = ammo.copyWithCount(1);
             copyAmmo.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
@@ -48,7 +50,7 @@ public final class SplittingEnchantment {
             }
 
             int step = (index / 2 + 1) * ((index & 1) == 0 ? 1 : -1);
-            Vector3f direction = motion.toVector3f().rotateAxis(step * COPY_SPACING, (float) axis.x, (float) axis.y, (float) axis.z);
+            Vector3f direction = motion.toVector3f().rotateAxis(step * spacing, (float) axis.x, (float) axis.y, (float) axis.z);
             copy.setPos(source.position());
             copy.shoot(direction.x, direction.y, direction.z, speed, 0.0F);
             level.addFreshEntity(copy);

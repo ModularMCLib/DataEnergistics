@@ -83,6 +83,7 @@
 		"normal.com.blakebr0.extendedcrafting.tileentity.PackagedCompressorBufferMixin",
 		"normal.com.brandon3055.draconicevolution.blocks.reactor.ProcessExplosionAnonymous1Mixin",
 		"normal.com.brandon3055.draconicevolution.entity.guardian.GuardianFightManagerMixin",
+		"normal.com.brandon3055.draconicevolution.items.equipment.ModularBowMixin",
 		"normal.com.breakinblocks.neovitae.common.block.HellfireForgeBlockMixin",
 		"normal.com.breakinblocks.neovitae.common.blockentity.TabulaVitaeBlockEntityMixin",
 		"normal.com.extendedae_plus.content.crystal.SuperCrystalAssemblerBlockEntityMixin",

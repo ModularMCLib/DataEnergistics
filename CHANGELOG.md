@@ -1,5 +1,35 @@
 # ChangeLog
 
+## Version [v3.4.5](https://github.com/ModularMCLib/DataEnergistics/compare/v3.4.4-1.21...v3.4.5-1.21)
+### Added
+
+- 接入 Thaumaturge 封包合成与数位化供应接口 by @QiuYe-QAQ in [#476](https://github.com/ModularMCLib/DataEnergistics/pull/476)
+- 修复自适应和极限承载接口的远程批量抽取 by @QiuYe-QAQ in [#477](https://github.com/ModularMCLib/DataEnergistics/pull/477)
+- 接入 Spectrum 和 Theurgy，调整 Thaumaturge 的封包供料 by @QiuYe-QAQ in [#478](https://github.com/ModularMCLib/DataEnergistics/pull/478)
+
+### Fixed
+
+- 修复早期 Mixin 日志导致的 KubeJS 启动崩溃 by @QiuYe-QAQ in [#459](https://github.com/ModularMCLib/DataEnergistics/pull/459)
+- 补全 NeoForge 和 CurseForge 依赖元数据 by @QiuYe-QAQ in [#461](https://github.com/ModularMCLib/DataEnergistics/pull/461)
+- 修复数据提取器规则 YAML 的空 ID 读写并调整 Create 编译依赖 by @QiuYe-QAQ in [#462](https://github.com/ModularMCLib/DataEnergistics/pull/462)
+- 修复 Registrate 仓库并更新 1.21.1 模组依赖 by @QiuYe-QAQ in [#463](https://github.com/ModularMCLib/DataEnergistics/pull/463)
+- 修复 Malum 与 Lodestone 的启动兼容性 by @QiuYe-QAQ in [#465](https://github.com/ModularMCLib/DataEnergistics/pull/465)
+- 优化三位一体循环缺料诊断 by @QiuYe-QAQ in [#466](https://github.com/ModularMCLib/DataEnergistics/pull/466)
+- 修复合成图导出的物品光效渲染 by @QiuYe-QAQ in [#467](https://github.com/ModularMCLib/DataEnergistics/pull/467)
+- 修复三位一体循环求解与压缩器催化剂，补全 GuideME by @QiuYe-QAQ in [#468](https://github.com/ModularMCLib/DataEnergistics/pull/468)
+- 修复 ExtendedAE Plus 上传搜索词被提前清空 by @QiuYe-QAQ in [#469](https://github.com/ModularMCLib/DataEnergistics/pull/469)
+- 修复三位一体规划、封包返还和确认页排序 by @QiuYe-QAQ in [#471](https://github.com/ModularMCLib/DataEnergistics/pull/471)
+- 修复 Occultism 嵌套仪式和自适应封包发配 by @QiuYe-QAQ in [#473](https://github.com/ModularMCLib/DataEnergistics/pull/473)
+- 修复星辉祭坛的封包批量发配 by @QiuYe-QAQ in [#474](https://github.com/ModularMCLib/DataEnergistics/pull/474)
+- 修复灵灾符文工作台封包下单断线 by @QiuYe-QAQ in [#475](https://github.com/ModularMCLib/DataEnergistics/pull/475)
+- 恢复下单数量输入框的默认全选 by @QiuYe-QAQ in [#482](https://github.com/ModularMCLib/DataEnergistics/pull/482)
+- 修复极限承载接口直接取出非物品资源 by @QiuYe-QAQ in [#483](https://github.com/ModularMCLib/DataEnergistics/pull/483)
+
+### Changed
+
+- 接入 Goety 亡灵火炬和女巫坩埚封包自动化 by @QiuYe-QAQ in [#479](https://github.com/ModularMCLib/DataEnergistics/pull/479)
+
+ 
 ## Version [v3.4.4](https://github.com/ModularMCLib/DataEnergistics/compare/v3.4.3-1.21...v3.4.4-1.21)
 ### Added
 

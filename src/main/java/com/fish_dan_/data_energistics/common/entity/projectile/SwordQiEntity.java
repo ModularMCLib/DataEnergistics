@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.common.entity.projectile;
 import com.fish_dan_.data_energistics.common.data.DEEntities;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunRayTrace;
 
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -11,9 +12,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidType;
 
@@ -24,7 +24,10 @@ import java.util.UUID;
 
 public final class SwordQiEntity extends Projectile {
 
-    private static final double RANGE = 8.0;
+    public static final float WIDTH = 3.0F;
+    public static final float HEIGHT = 0.25F;
+    public static final float DEPTH = 1.0F;
+    private static final double RANGE = 24.0;
     private static final double SPEED = 1.0;
     private static final EntityDataAccessor<ItemStack> WEAPON = SynchedEntityData.defineId(SwordQiEntity.class, EntityDataSerializers.ITEM_STACK);
 
@@ -40,14 +43,45 @@ public final class SwordQiEntity extends Projectile {
     public SwordQiEntity(ServerLevel level, Player owner, ItemStack weapon, float damage) {
         this(DEEntities.SWORD_QI.get(), level);
         setOwner(owner);
-        setPos(owner.getEyePosition());
-        setDeltaMovement(owner.getLookAngle().scale(SPEED));
+        setYRot(owner.getYRot());
+        setXRot(owner.getXRot());
+        Vec3 direction = owner.getLookAngle().normalize();
+        setDeltaMovement(direction.scale(SPEED));
+        Vec3 lateral = lateralDirection();
+        Vec3 frontOffset = new Vec3(-lateral.z, 0, lateral.x).scale(DEPTH);
+        setPos(owner.getEyePosition().add(frontOffset));
+        // The whole box starts in front of the sword and its leading edge uses the same range budget.
+        remainingRange = RANGE - direction.dot(frontOffset) - Math.abs(direction.y) * HEIGHT / 2;
         entityData.set(WEAPON, weapon.copyWithCount(1));
         this.damage = damage;
     }
 
     public ItemStack weapon() {
         return entityData.get(WEAPON);
+    }
+
+    public Vec3 lateralDirection() {
+        Vec3 motion = getDeltaMovement();
+        double horizontalSpeed = motion.horizontalDistance();
+        if (horizontalSpeed < 1.0E-7) return Vec3.directionFromRotation(0, getYRot() - 90).normalize();
+        return new Vec3(motion.z / horizontalSpeed, 0, -motion.x / horizontalSpeed);
+    }
+
+    @Override
+    protected AABB makeBoundingBox() {
+        return SwordQiSweep.boundsAt(position(), lateralDirection());
+    }
+
+    @Override
+    public void setDeltaMovement(Vec3 movement) {
+        super.setDeltaMovement(movement);
+        setBoundingBox(makeBoundingBox());
+    }
+
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        setDeltaMovement(packet.getXa(), packet.getYa(), packet.getZa());
     }
 
     @Override
@@ -75,22 +109,39 @@ public final class SwordQiEntity extends Projectile {
         }
 
         double speed = motion.length();
+        if (speed == 0.0) {
+            discard();
+            return;
+        }
         double distance = Math.min(speed, remainingRange);
-        Vec3 end = from.add(motion.normalize().scale(distance));
-        var block = level.clip(new ClipContext(from, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        boolean blocked = block.getType() == HitResult.Type.BLOCK;
-        Vec3 to = blocked ? block.getLocation() : end;
-        if (from.distanceToSqr(to) > 0.0) {
+        SwordQiSweep sweep = new SwordQiSweep(from, motion.scale(distance / speed), lateralDirection());
+        double blockContact = firstBlockContact(level, sweep);
+        if (blockContact > 0) {
             var source = damageSources().mobProjectile(this, owner);
-            for (GunRayTrace.Hit hit : GunRayTrace.collect(level, this, from, to, 0.0,
-                    target -> target != owner && canHitEntity(target) && !pierced.contains(target.getUUID()) && (!(target instanceof Player player) || level.getServer().isPvpAllowed() && owner.canHarmPlayer(player)))) {
+            for (GunRayTrace.Hit hit : GunRayTrace.collect(level, this, from, sweep.bounds(),
+                    target -> target != owner && canHitEntity(target) && !pierced.contains(target.getUUID()) && (!(target instanceof Player player) || level.getServer().isPvpAllowed() && owner.canHarmPlayer(player)),
+                    box -> {
+                        double contact = sweep.firstContact(box);
+                        return contact < blockContact ? sweep.positionAt(contact) : null;
+                    })) {
                 setPos(hit.position());
                 pierced.add(hit.target().getUUID());
                 hit.target().hurt(source, damage);
             }
         }
-        setPos(to);
+        setPos(sweep.positionAt(Math.min(1, blockContact)));
         remainingRange -= distance;
-        if (blocked || remainingRange <= 1.0E-6 || speed == 0.0) discard();
+        if (blockContact <= 1 || remainingRange <= 1.0E-6) discard();
+    }
+
+    private double firstBlockContact(ServerLevel level, SwordQiSweep sweep) {
+        double first = Double.POSITIVE_INFINITY;
+        for (var shape : level.getBlockCollisions(this, sweep.bounds())) {
+            for (AABB box : shape.toAabbs()) {
+                first = Math.min(first, sweep.firstContact(box));
+            }
+            if (first == 0) break;
+        }
+        return first;
     }
 }

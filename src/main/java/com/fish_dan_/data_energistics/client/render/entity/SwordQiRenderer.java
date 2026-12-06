@@ -30,8 +30,7 @@ import java.util.WeakHashMap;
 public final class SwordQiRenderer extends EntityRenderer<SwordQiEntity> {
 
     private static final ResourceLocation TEXTURE = Data_Energistics.id("textures/entity/sword_qi.png");
-    private static final float HALF_WIDTH = 0.90F;
-    private static final float HALF_LENGTH = HALF_WIDTH / 3.0F;
+    private static final float HALF_WIDTH = SwordQiEntity.WIDTH / 2;
     private final Map<SwordQiEntity, Integer> colors = new WeakHashMap<>();
 
     public SwordQiRenderer(EntityRendererProvider.Context context) {
@@ -43,18 +42,17 @@ public final class SwordQiRenderer extends EntityRenderer<SwordQiEntity> {
         ItemStack weapon = entity.weapon();
         if (!weapon.isEmpty()) {
             int color = colors.computeIfAbsent(entity, wave -> bladeColor(wave, weapon));
-            Vec3 motion = entity.getDeltaMovement();
+            Vec3 lateral = entity.lateralDirection();
             poses.pushPose();
-            poses.mulPose(Axis.YP.rotation((float) Math.atan2(motion.x, motion.z)));
-            poses.mulPose(Axis.XP.rotation((float) -Math.atan2(motion.y, motion.horizontalDistance())));
-            // Tilt the crescent so it remains visible when seen from directly behind.
-            poses.mulPose(Axis.XP.rotationDegrees(-40));
+            // Lower the flat sprite within the hitbox so it remains visible from eye level.
+            poses.translate(0, -SwordQiEntity.HEIGHT / 2, 0);
+            poses.mulPose(Axis.YP.rotation((float) Math.atan2(-lateral.z, lateral.x)));
             var vertices = buffers.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE, false));
             var pose = poses.last();
-            vertex(vertices, pose, -HALF_WIDTH, HALF_LENGTH, 0, 0, color);
-            vertex(vertices, pose, HALF_WIDTH, HALF_LENGTH, 1, 0, color);
-            vertex(vertices, pose, HALF_WIDTH, -HALF_LENGTH, 1, 1, color);
-            vertex(vertices, pose, -HALF_WIDTH, -HALF_LENGTH, 0, 1, color);
+            vertex(vertices, pose, -HALF_WIDTH, 0, 0, 0, color);
+            vertex(vertices, pose, HALF_WIDTH, 0, 1, 0, color);
+            vertex(vertices, pose, HALF_WIDTH, -SwordQiEntity.DEPTH, 1, 1, color);
+            vertex(vertices, pose, -HALF_WIDTH, -SwordQiEntity.DEPTH, 0, 1, color);
             poses.popPose();
         }
         super.render(entity, yaw, partialTick, poses, buffers, light);

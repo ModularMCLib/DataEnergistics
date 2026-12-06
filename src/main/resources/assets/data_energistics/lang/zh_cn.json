@@ -475,7 +475,7 @@
 	"enchantment.data_energistics.splitting": "分裂",
 	"enchantment.data_energistics.splitting.desc": "每射出一根箭，每级额外射出一根同种箭。额外的箭无法拾取。对熵丝弦无效。",
 	"enchantment.data_energistics.sword_qi": "剑气",
-	"enchantment.data_energistics.sword_qi.desc": "左键挥剑时发射一道剑气，穿透实体，飞行 8 格或撞到实体方块时消失。额外消耗 1 点耐久。",
+	"enchantment.data_energistics.sword_qi.desc": "左键挥剑时发射一道宽 3 格、高 0.25 格、进深 1 格的剑气，穿透实体，最远抵达 24 格，撞到实体方块时消失。额外消耗 1 点耐久。",
 	"entity.data_energistics.dispersing_data": "即散显性二进制",
 	"entity.data_energistics.orbiting_light_saber": "环绕光剑",
 	"entity.data_energistics.sanctifier_blade": "圣裁副光剑",

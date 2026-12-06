@@ -475,7 +475,7 @@
 	"enchantment.data_energistics.splitting": "Splitting",
 	"enchantment.data_energistics.splitting.desc": "Fires one additional arrow of the same type per level for each arrow fired. Extra arrows cannot be picked up. Has no effect on the Entropy Thread Bow.",
 	"enchantment.data_energistics.sword_qi": "Sword Qi",
-	"enchantment.data_energistics.sword_qi.desc": "Attacking launches a piercing wave that disappears after eight blocks or on hitting a solid block. Costs one extra durability.",
+	"enchantment.data_energistics.sword_qi.desc": "Swings launch a piercing wave 3 blocks wide, 0.25 blocks high, and 1 block deep. It reaches up to 24 blocks and stops on solid blocks. Costs one extra durability.",
 	"entity.data_energistics.dispersing_data": "Dispersing Manifest Binary",
 	"entity.data_energistics.orbiting_light_saber": "Orbiting Light Saber",
 	"entity.data_energistics.sanctifier_blade": "Sanctifier Execution Blade",

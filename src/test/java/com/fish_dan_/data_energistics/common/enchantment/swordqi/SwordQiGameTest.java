@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.InteractionHand;
@@ -58,7 +59,7 @@ public final class SwordQiGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = "empty_9x9")
+    @GameTest(template = "empty_5x5")
     public static void swordQiUsesTheDamageMultiplierOfTheActualLevel(GameTestHelper helper) {
         var swordQi = helper.getLevel().registryAccess().holderOrThrow(SwordQiEnchantment.KEY);
         ItemStack book = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(swordQi, 3));
@@ -66,64 +67,107 @@ public final class SwordQiGameTest {
         helper.assertValueEqual(overlevel.getEnchantmentLevel(swordQi), 4, "combining two Sword Qi III enchantments in the upgraded digital anvil");
 
         ItemStack[] swords = { sword(helper, 1), sword(helper, 2), sword(helper, 3), overlevel };
-        Cow[] targets = new Cow[swords.length];
+        double[] damages = { 4.0, 16.0 / 3.0, 6.0, 6.4 };
         for (int index = 0; index < swords.length; index++) {
-            double x = 1.5 + index * 2;
-            Player attacker = attacker(helper, swords[index], x);
-            targets[index] = target(helper, x, 3.5);
+            Player attacker = attacker(helper, swords[index], 2.5);
+            Cow target = target(helper, 2.5, 2.25);
             SwordQiEnchantment.onSwingInAir(attacker);
             attacker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            SwordQiEntity wave = wave(helper, attacker);
+            wave.tick();
+            helper.assertTrue(Math.abs(target.getHealth() - (10.0 - damages[index])) < 0.001,
+                    "Sword Qi level " + (index + 1) + " should deal " + damages[index] + " damage");
+            wave.discard();
+            target.discard();
         }
-
-        helper.runAfterDelay(10, () -> {
-            double[] damages = { 4.0, 16.0 / 3.0, 6.0, 6.4 };
-            for (int index = 0; index < damages.length; index++) {
-                helper.assertTrue(Math.abs(targets[index].getHealth() - (10.0 - damages[index])) < 0.001,
-                        "Sword Qi level " + (index + 1) + " should deal " + damages[index] + " damage");
-            }
-            helper.succeed();
-        });
+        helper.succeed();
     }
 
-    @GameTest(template = "empty_9x9")
-    public static void swordQiPiercesTargetsUntilItHitsAWallOrReachesEightBlocks(GameTestHelper helper) {
-        Player blockedAttacker = attacker(helper, sword(helper, 1), 2.5);
-        Vec3 origin = new Vec3(3.5, 1, 0.75);
+    @GameTest(template = "empty_50x32x50", batch = "sword_qi_flight")
+    public static void swordQiSweepsThreeBlocksAcrossAndExpiresAtTwentyFourBlocks(GameTestHelper helper) {
+        Player blockedAttacker = attacker(helper, sword(helper, 1), 12.5);
+        Vec3 origin = new Vec3(23.5, 1, 4.5);
         Player rangedAttacker = attacker(helper, sword(helper, 1), origin.x);
         rangedAttacker.setPos(helper.absoluteVec(origin));
         rangedAttacker.setYRot(-30);
         Vec3 direction = rangedAttacker.getLookAngle();
-        Cow near = targetAlong(helper, origin, direction, 2.0);
-        Cow far = targetAlong(helper, origin, direction, 7.0);
-        Cow beyond = targetAlong(helper, origin, direction, 8.85);
-        Cow behindWall = target(helper, 2.5, 5.5);
-        helper.setBlock(2, 2, 4, Blocks.GLASS);
+        Vec3 lateral = new Vec3(direction.z, 0, -direction.x).normalize();
+        Cow near = target(helper, origin.add(direction.scale(3)).add(lateral.scale(-1.4)).add(0, 0.75, 0));
+        Cow far = target(helper, origin.add(direction.scale(23)).add(lateral.scale(1.4)).add(0, 0.75, 0));
+        Cow tooWide = target(helper, origin.add(direction.scale(8)).add(lateral.scale(2.2)).add(0, 0.75, 0));
+        Cow beyond = target(helper, origin.add(direction.scale(24.8)).add(0, 0.75, 0));
+        Cow behindLaunch = target(helper, origin.subtract(direction).add(0, 0.75, 0));
+        double eyeHeight = rangedAttacker.getEyeHeight();
+        Cow grazed = target(helper, origin.add(direction.scale(11)).add(0, eyeHeight + 0.10, 0));
+        Cow above = target(helper, origin.add(direction.scale(15)).add(0, eyeHeight + 0.15, 0));
+        Cow behindWall = target(helper, 12.5, 9.5);
+        helper.setBlock(13, 2, 7, Blocks.GLASS);
         SwordQiEnchantment.onSwingInAir(blockedAttacker);
         SwordQiEnchantment.onSwingInAir(rangedAttacker);
         SwordQiEntity blocked = wave(helper, blockedAttacker);
         SwordQiEntity ranged = wave(helper, rangedAttacker);
-        Vec3 start = ranged.position();
-        double wall = helper.absoluteVec(new Vec3(2.5, 2, 4)).z;
+        Vec3 start = rangedAttacker.getEyePosition();
+        double wall = helper.absoluteVec(new Vec3(13.5, 2, 7)).z;
 
-        helper.runAfterDelay(10, () -> {
-            helper.assertValueEqual(near.getHealth(), 6.0F, "health of the first target on the ray");
-            helper.assertValueEqual(far.getHealth(), 6.0F, "health of the second target on the ray");
-            helper.assertValueEqual(beyond.getHealth(), 10.0F, "health beyond eight blocks");
-            helper.assertValueEqual(behindWall.getHealth(), 10.0F, "health behind solid glass");
-            helper.assertTrue(blocked.isRemoved() && Math.abs(blocked.getZ() - wall) < 0.001, "The blocked wave must stop at the glass");
-            helper.assertTrue(ranged.isRemoved() && Math.abs(start.distanceTo(ranged.position()) - 8.0) < 0.001, "The clear wave must expire at eight blocks");
+        helper.runAfterDelay(27, () -> {
+            helper.assertValueEqual(near.getHealth(), 6.0F, "target on the left side of the wave");
+            helper.assertValueEqual(far.getHealth(), 6.0F, "target on the right side at twenty-three blocks");
+            helper.assertValueEqual(tooWide.getHealth(), 10.0F, "target outside the lateral edge");
+            helper.assertValueEqual(grazed.getHealth(), 6.0F, "target inside the upper edge");
+            helper.assertValueEqual(above.getHealth(), 10.0F, "target above the upper edge");
+            helper.assertValueEqual(beyond.getHealth(), 10.0F, "target beyond twenty-four blocks");
+            helper.assertValueEqual(behindLaunch.getHealth(), 10.0F, "target behind the launch point");
+            helper.assertValueEqual(behindWall.getHealth(), 10.0F, "target behind the first block contact");
+            helper.assertTrue(blocked.isRemoved() && Math.abs(blocked.getZ() - wall) < 0.001, "Side contact with glass must stop the entire wave");
+            helper.assertTrue(ranged.isRemoved() && Math.abs(start.distanceTo(ranged.position()) - 24.0) < 0.001, "The clear wave must expire at twenty-four blocks");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = "empty_5x5")
+    public static void swordQiEntityBoundsEncloseTheWaveThroughSpawnAndMotionUpdates(GameTestHelper helper) {
+        Player attacker = attacker(helper, sword(helper, 1), 2.5);
+        SwordQiEnchantment.onSwingInAir(attacker);
+        SwordQiEntity wave = wave(helper, attacker);
+        Vec3 straightOffset = new Vec3(0, 0, -0.5);
+        assertWaveBounds(helper, wave, 3, 1, straightOffset);
+
+        double diagonal = Math.sqrt(0.5);
+        wave.setDeltaMovement(diagonal, 0, diagonal);
+        Vec3 diagonalOffset = new Vec3(-diagonal / 2, 0, -diagonal / 2);
+        assertWaveBounds(helper, wave, 4 * diagonal, 4 * diagonal, diagonalOffset);
+
+        var replica = new SwordQiEntity(DEEntities.SWORD_QI.get(), helper.getLevel());
+        replica.recreateFromPacket(new ClientboundAddEntityPacket(wave, attacker.getId(), wave.blockPosition()));
+        assertWaveBounds(helper, replica, 4 * diagonal, 4 * diagonal, diagonalOffset);
+        replica.lerpMotion(0, 0, 1);
+        assertWaveBounds(helper, replica, 3, 1, straightOffset);
+        replica.lerpTo(replica.getX() + 2, replica.getY() + 1, replica.getZ() + 2, 0, 0, 3);
+        assertWaveBounds(helper, replica, 3, 1, straightOffset);
+
+        wave.discard();
+        helper.succeed();
+    }
+
+    private static void assertWaveBounds(GameTestHelper helper, SwordQiEntity wave, double worldWidth, double worldDepth, Vec3 centerOffset) {
+        var bounds = wave.getBoundingBox();
+        Vec3 size = new Vec3(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());
+        helper.assertTrue(size.distanceTo(new Vec3(worldWidth, 0.25, worldDepth)) < 1.0E-6,
+                "The entity bounds should cover the width, height, and depth of the wave: " + bounds);
+        helper.assertTrue(bounds.getCenter().distanceTo(wave.position().add(centerOffset)) < 1.0E-6,
+                "The entity bounds should extend back from the leading edge of the wave: " + bounds);
     }
 
     @GameTest(template = "empty_5x5")
     public static void swordQiDoesNotHitATargetInConsecutiveFlightSegmentsTwice(GameTestHelper helper) {
         Player attacker = attacker(helper, sword(helper, 1), 2.5);
         Cow target = target(helper, 2.5, 1.5);
+        Cow rear = target(helper, 3.75, 0.45);
         SwordQiEnchantment.onSwingInAir(attacker);
         SwordQiEntity wave = wave(helper, attacker);
         wave.tick();
         helper.assertValueEqual(target.getHealth(), 6.0F, "health on entry into the target");
+        helper.assertValueEqual(rear.getHealth(), 6.0F, "target inside the rear of the one-block-deep wave");
         target.invulnerableTime = 0;
         wave.tick();
         helper.assertValueEqual(target.getHealth(), 6.0F, "health on leaving the same target");
@@ -171,7 +215,7 @@ public final class SwordQiGameTest {
         attacker.moveTo(helper.absoluteVec(new Vec3(2.5, 1, 0.5)), 0, 0);
         ItemStack sword = sword(helper, 1);
         attacker.setItemInHand(InteractionHand.MAIN_HAND, sword);
-        var block = new BlockPos(2, 2, 2);
+        var block = new BlockPos(2, 2, 3);
         helper.setBlock(block, Blocks.GLASS);
         BlockPos absolute = helper.absolutePos(block);
 
@@ -205,14 +249,13 @@ public final class SwordQiGameTest {
     }
 
     private static Cow target(GameTestHelper helper, double x, double z) {
-        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(x, 1.75, z));
-        cow.setNoGravity(true);
-        return cow;
+        return target(helper, new Vec3(x, 1.75, z));
     }
 
-    private static Cow targetAlong(GameTestHelper helper, Vec3 origin, Vec3 direction, double distance) {
-        Vec3 position = origin.add(direction.scale(distance));
-        return target(helper, position.x, position.z);
+    private static Cow target(GameTestHelper helper, Vec3 position) {
+        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, position);
+        cow.setNoGravity(true);
+        return cow;
     }
 
     private static SwordQiEntity wave(GameTestHelper helper, Player owner) {

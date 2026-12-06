@@ -67,7 +67,7 @@ public final class DEEntities {
             .<SanctifierBladeEntity>of(SanctifierBladeEntity::new, MobCategory.MISC)
             .sized(0.5F, 0.5F).clientTrackingRange(16).updateInterval(1).build("sanctifier_blade"));
     public static final DeferredHolder<EntityType<?>, EntityType<SwordQiEntity>> SWORD_QI = ENTITY_TYPES.register("sword_qi", () -> EntityType.Builder
-            .<SwordQiEntity>of(SwordQiEntity::new, MobCategory.MISC).sized(0.25F, 0.25F)
+            .<SwordQiEntity>of(SwordQiEntity::new, MobCategory.MISC).sized(SwordQiEntity.WIDTH, SwordQiEntity.HEIGHT).eyeHeight(0)
             .clientTrackingRange(8).updateInterval(1).noSave().noSummon().build("sword_qi"));
     public static final DeferredHolder<EntityType<?>, EntityType<TntConfigurablePrimedEntity>> TNT_CONFIGURABLE_PRIMED = ENTITY_TYPES.register("tnt_configurable_primed", () -> EntityType.Builder
             .<TntConfigurablePrimedEntity>of(TntConfigurablePrimedEntity::new, MobCategory.MISC)

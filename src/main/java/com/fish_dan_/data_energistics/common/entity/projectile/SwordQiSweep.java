@@ -1,14 +1,17 @@
 package com.fish_dan_.data_energistics.common.entity.projectile;
 
+import com.fish_dan_.data_energistics.common.entity.projectile.SwordQiEntity.Orientation;
+
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** One tick of movement for the horizontal sword qi box, anchored at its leading face. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** One tick of movement for the oriented sword qi box, anchored at its leading face. */
 final class SwordQiSweep {
 
-    private static final Vec3 WORLD_X = new Vec3(1, 0, 0);
-    private static final Vec3 WORLD_Y = new Vec3(0, 1, 0);
-    private static final Vec3 WORLD_Z = new Vec3(0, 0, 1);
+    private static final List<Vec3> WORLD_AXES = List.of(new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
     private static final double HALF_WIDTH = SwordQiEntity.WIDTH / 2;
     private static final double HALF_HEIGHT = SwordQiEntity.HEIGHT / 2;
     private static final double HALF_DEPTH = SwordQiEntity.DEPTH / 2;
@@ -18,28 +21,48 @@ final class SwordQiSweep {
     private final Vec3 center;
     private final Vec3 movement;
     private final Vec3 halfWidth;
+    private final Vec3 halfHeight;
     private final Vec3 halfDepth;
-    private final Vec3[] axes;
+    private final List<Vec3> axes;
     private final AABB bounds;
 
-    SwordQiSweep(Vec3 start, Vec3 movement, Vec3 lateral) {
+    SwordQiSweep(Vec3 start, Vec3 movement, Orientation orientation) {
         this.start = start;
         this.movement = movement;
-        Vec3 forward = new Vec3(-lateral.z, 0, lateral.x);
-        this.halfWidth = lateral.scale(HALF_WIDTH);
-        this.halfDepth = forward.scale(HALF_DEPTH);
+        this.halfWidth = orientation.lateral().scale(HALF_WIDTH);
+        this.halfHeight = orientation.up().scale(HALF_HEIGHT);
+        this.halfDepth = orientation.forward().scale(HALF_DEPTH);
         this.center = start.subtract(halfDepth);
-        this.axes = new Vec3[] { WORLD_X, WORLD_Y, WORLD_Z, lateral, forward };
-        this.bounds = boundsAt(start, lateral).expandTowards(movement).inflate(EPSILON);
+        this.axes = separatingAxes(orientation);
+        this.bounds = boundsAt(start, orientation).expandTowards(movement).inflate(EPSILON);
     }
 
-    static AABB boundsAt(Vec3 front, Vec3 lateral) {
-        double centerX = front.x + lateral.z * HALF_DEPTH;
-        double centerZ = front.z - lateral.x * HALF_DEPTH;
-        double extentX = Math.abs(lateral.x) * HALF_WIDTH + Math.abs(lateral.z) * HALF_DEPTH;
-        double extentZ = Math.abs(lateral.z) * HALF_WIDTH + Math.abs(lateral.x) * HALF_DEPTH;
-        return new AABB(centerX - extentX, front.y - HALF_HEIGHT, centerZ - extentZ,
-                centerX + extentX, front.y + HALF_HEIGHT, centerZ + extentZ);
+    static AABB boundsAt(Vec3 front, Orientation orientation) {
+        Vec3 center = front.subtract(orientation.forward().scale(HALF_DEPTH));
+        Vec3 extents = absolute(orientation.lateral()).scale(HALF_WIDTH)
+                .add(absolute(orientation.up()).scale(HALF_HEIGHT))
+                .add(absolute(orientation.forward()).scale(HALF_DEPTH));
+        return new AABB(center.subtract(extents), center.add(extents));
+    }
+
+    private static Vec3 absolute(Vec3 vector) {
+        return new Vec3(Math.abs(vector.x), Math.abs(vector.y), Math.abs(vector.z));
+    }
+
+    private static List<Vec3> separatingAxes(Orientation orientation) {
+        var waveAxes = List.of(orientation.lateral(), orientation.up(), orientation.forward());
+        var axes = new ArrayList<Vec3>(15);
+        axes.addAll(WORLD_AXES);
+        axes.addAll(waveAxes);
+        // Test the face normals and the axes perpendicular to pairs of edges.
+        for (Vec3 worldAxis : WORLD_AXES) {
+            for (Vec3 waveAxis : waveAxes) {
+                Vec3 cross = worldAxis.cross(waveAxis);
+                double length = cross.length();
+                if (length > EPSILON) axes.add(cross.scale(1 / length));
+            }
+        }
+        return axes;
     }
 
     AABB bounds() {
@@ -56,9 +79,8 @@ final class SwordQiSweep {
         double enter = 0;
         double leave = 1;
 
-        // Both boxes share the vertical axis, so their horizontal edges supply the remaining separating axes.
         for (Vec3 axis : axes) {
-            double waveExtent = Math.abs(axis.dot(halfWidth)) + Math.abs(axis.dot(halfDepth)) + Math.abs(axis.y) * HALF_HEIGHT;
+            double waveExtent = Math.abs(axis.dot(halfWidth)) + Math.abs(axis.dot(halfHeight)) + Math.abs(axis.dot(halfDepth));
             double boxExtent = (Math.abs(axis.x) * target.getXsize() + Math.abs(axis.y) * target.getYsize() + Math.abs(axis.z) * target.getZsize()) / 2;
             double extent = waveExtent + boxExtent;
             double projectedOffset = axis.dot(offset);

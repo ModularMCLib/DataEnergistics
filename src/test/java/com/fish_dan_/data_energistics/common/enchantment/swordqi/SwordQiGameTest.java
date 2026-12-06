@@ -149,6 +149,57 @@ public final class SwordQiGameTest {
         helper.succeed();
     }
 
+    @GameTest(template = "empty_9x9")
+    public static void swordQiStaysLevelInTheLaunchViewWhenAimedUpOrDown(GameTestHelper helper) {
+        double diagonal = Math.sqrt(0.5);
+        Vec3 lateral = new Vec3(diagonal, 0, -diagonal);
+        Vec3 halfWidth = lateral.scale(1.5);
+        for (float pitch : new float[] { -45, 45, -90, 90 }) {
+            Player attacker = attacker(helper, sword(helper, 1), 4.5);
+            attacker.moveTo(helper.absoluteVec(new Vec3(4.5, 3.5, 4.5)), -45, pitch);
+            Vec3 forward = attacker.getLookAngle().normalize();
+            Vec3 up = forward.cross(lateral).normalize();
+            Vec3 eyes = attacker.getEyePosition();
+            SwordQiEnchantment.onSwingInAir(attacker);
+            SwordQiEntity wave = wave(helper, attacker);
+            attacker.setYRot(0);
+            attacker.setXRot(0);
+
+            var orientation = wave.orientation();
+            helper.assertTrue(orientation.lateral().distanceTo(lateral) < 1.0E-6, "The wave should keep the horizontal axis of the launch view at pitch " + pitch);
+            helper.assertTrue(orientation.up().distanceTo(up) < 1.0E-6, "The wave should keep the vertical axis of the launch view at pitch " + pitch);
+            helper.assertTrue(orientation.forward().distanceTo(forward) < 1.0E-6, "The wave should keep flying along the launch view at pitch " + pitch);
+            helper.assertTrue(wave.position().distanceTo(eyes.add(forward)) < 1.0E-6, "The leading face should start one block along the sight line");
+
+            Vec3 bottomFront = wave.position().subtract(up.scale(0.125));
+            Vec3 bottomBack = bottomFront.subtract(forward);
+            var bounds = wave.getBoundingBox().inflate(1.0E-6);
+            boolean enclosesFront = bounds.contains(bottomFront.add(halfWidth)) && bounds.contains(bottomFront.subtract(halfWidth));
+            boolean enclosesBack = bounds.contains(bottomBack.add(halfWidth)) && bounds.contains(bottomBack.subtract(halfWidth));
+            helper.assertTrue(enclosesFront && enclosesBack, "The entity bounds should enclose the tilted sprite");
+
+            var replica = new SwordQiEntity(DEEntities.SWORD_QI.get(), helper.getLevel());
+            replica.recreateFromPacket(new ClientboundAddEntityPacket(wave, attacker.getId(), wave.blockPosition()));
+            helper.assertTrue(replica.orientation().up().distanceTo(up) < 0.001, "The spawn packet should retain the wave's pitch");
+            wave.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_9x9")
+    public static void swordQiStopsWhenItsRaisedEdgeAlreadyTouchesAGlassBlock(GameTestHelper helper) {
+        Player attacker = attacker(helper, sword(helper, 1), 4.5);
+        attacker.moveTo(helper.absoluteVec(new Vec3(4.5, 3.4 - attacker.getEyeHeight(), 2.5)), 0, -45);
+        helper.setBlock(5, 4, 3, Blocks.GLASS);
+        SwordQiEnchantment.onSwingInAir(attacker);
+        SwordQiEntity wave = wave(helper, attacker);
+        Vec3 front = wave.position();
+
+        wave.tick();
+        helper.assertTrue(wave.isRemoved() && wave.position().distanceTo(front) < 1.0E-6, "The tilted box should stop on the glass at its raised front corner");
+        helper.succeed();
+    }
+
     private static void assertWaveBounds(GameTestHelper helper, SwordQiEntity wave, double worldWidth, double worldDepth, Vec3 centerOffset) {
         var bounds = wave.getBoundingBox();
         Vec3 size = new Vec3(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());

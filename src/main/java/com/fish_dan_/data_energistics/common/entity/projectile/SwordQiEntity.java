@@ -32,7 +32,8 @@ public final class SwordQiEntity extends Projectile {
     private static final EntityDataAccessor<ItemStack> WEAPON = SynchedEntityData.defineId(SwordQiEntity.class, EntityDataSerializers.ITEM_STACK);
 
     private final Set<UUID> pierced = new ObjectOpenHashSet<>();
-    private double remainingRange = RANGE;
+    // The leading face starts one depth ahead of the player's eyes.
+    private double remainingRange = RANGE - DEPTH;
     private float damage;
 
     public SwordQiEntity(EntityType<? extends SwordQiEntity> type, Level level) {
@@ -47,11 +48,7 @@ public final class SwordQiEntity extends Projectile {
         setXRot(owner.getXRot());
         Vec3 direction = owner.getLookAngle().normalize();
         setDeltaMovement(direction.scale(SPEED));
-        Vec3 lateral = lateralDirection();
-        Vec3 frontOffset = new Vec3(-lateral.z, 0, lateral.x).scale(DEPTH);
-        setPos(owner.getEyePosition().add(frontOffset));
-        // The whole box starts in front of the sword and its leading edge uses the same range budget.
-        remainingRange = RANGE - direction.dot(frontOffset) - Math.abs(direction.y) * HEIGHT / 2;
+        setPos(owner.getEyePosition().add(direction.scale(DEPTH)));
         entityData.set(WEAPON, weapon.copyWithCount(1));
         this.damage = damage;
     }
@@ -60,16 +57,21 @@ public final class SwordQiEntity extends Projectile {
         return entityData.get(WEAPON);
     }
 
-    public Vec3 lateralDirection() {
+    public Orientation orientation() {
         Vec3 motion = getDeltaMovement();
-        double horizontalSpeed = motion.horizontalDistance();
-        if (horizontalSpeed < 1.0E-7) return Vec3.directionFromRotation(0, getYRot() - 90).normalize();
-        return new Vec3(motion.z / horizontalSpeed, 0, -motion.x / horizontalSpeed);
+        double speed = motion.length();
+        Vec3 forward = speed == 0 ? getLookAngle().normalize() : motion.scale(1 / speed);
+        // A vertical shot still needs the yaw at launch to establish the view's horizontal axis.
+        Vec3 heading = forward.horizontalDistanceSqr() < 1.0E-14 ? calculateViewVector(0, getYRot()) : forward;
+        double horizontalLength = heading.horizontalDistance();
+        Vec3 lateral = new Vec3(heading.z / horizontalLength, 0, -heading.x / horizontalLength);
+        Vec3 up = forward.cross(lateral).normalize();
+        return new Orientation(up.cross(forward), up, forward);
     }
 
     @Override
     protected AABB makeBoundingBox() {
-        return SwordQiSweep.boundsAt(position(), lateralDirection());
+        return SwordQiSweep.boundsAt(position(), orientation());
     }
 
     @Override
@@ -114,7 +116,7 @@ public final class SwordQiEntity extends Projectile {
             return;
         }
         double distance = Math.min(speed, remainingRange);
-        SwordQiSweep sweep = new SwordQiSweep(from, motion.scale(distance / speed), lateralDirection());
+        SwordQiSweep sweep = new SwordQiSweep(from, motion.scale(distance / speed), orientation());
         double blockContact = firstBlockContact(level, sweep);
         if (blockContact > 0) {
             var source = damageSources().mobProjectile(this, owner);
@@ -144,4 +146,6 @@ public final class SwordQiEntity extends Projectile {
         }
         return first;
     }
+
+    public record Orientation(Vec3 lateral, Vec3 up, Vec3 forward) {}
 }

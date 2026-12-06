@@ -22,7 +22,6 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -42,18 +41,18 @@ public final class SwordQiRenderer extends EntityRenderer<SwordQiEntity> {
         ItemStack weapon = entity.weapon();
         if (!weapon.isEmpty()) {
             int color = colors.computeIfAbsent(entity, wave -> bladeColor(wave, weapon));
-            Vec3 lateral = entity.lateralDirection();
-            poses.pushPose();
-            // Lower the flat sprite within the hitbox so it remains visible from eye level.
-            poses.translate(0, -SwordQiEntity.HEIGHT / 2, 0);
-            poses.mulPose(Axis.YP.rotation((float) Math.atan2(-lateral.z, lateral.x)));
+            var orientation = entity.orientation();
+            Vec3 up = orientation.up();
+            // Draw along the lower face so the sprite is visible when viewed along its flight path.
+            Vec3 front = up.scale(-SwordQiEntity.HEIGHT / 2);
+            Vec3 back = front.subtract(orientation.forward().scale(SwordQiEntity.DEPTH));
+            Vec3 across = orientation.lateral().scale(HALF_WIDTH);
             var vertices = buffers.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE, false));
             var pose = poses.last();
-            vertex(vertices, pose, -HALF_WIDTH, 0, 0, 0, color);
-            vertex(vertices, pose, HALF_WIDTH, 0, 1, 0, color);
-            vertex(vertices, pose, HALF_WIDTH, -SwordQiEntity.DEPTH, 1, 1, color);
-            vertex(vertices, pose, -HALF_WIDTH, -SwordQiEntity.DEPTH, 0, 1, color);
-            poses.popPose();
+            vertex(vertices, pose, front.subtract(across), up, 0, 0, color);
+            vertex(vertices, pose, front.add(across), up, 1, 0, color);
+            vertex(vertices, pose, back.add(across), up, 1, 1, color);
+            vertex(vertices, pose, back.subtract(across), up, 0, 1, color);
         }
         super.render(entity, yaw, partialTick, poses, buffers, light);
     }
@@ -63,9 +62,10 @@ public final class SwordQiRenderer extends EntityRenderer<SwordQiEntity> {
         return TEXTURE;
     }
 
-    private static void vertex(VertexConsumer vertices, PoseStack.Pose pose, float x, float z, float u, float v, int color) {
-        vertices.addVertex(pose.pose(), x, 0, z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0, 1, 0);
+    private static void vertex(VertexConsumer vertices, PoseStack.Pose pose, Vec3 point, Vec3 normal, float u, float v, int color) {
+        vertices.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
+                .setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
     }
 
     private static int bladeColor(SwordQiEntity wave, ItemStack weapon) {

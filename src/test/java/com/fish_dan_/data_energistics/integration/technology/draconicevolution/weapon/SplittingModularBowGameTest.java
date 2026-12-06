@@ -6,8 +6,10 @@ import com.fish_dan_.data_energistics.common.enchantment.SplittingEnchantment;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -26,6 +28,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.brandon3055.brandonscore.utils.EnergyUtils;
+import com.brandon3055.draconicevolution.DEConfig;
 import com.brandon3055.draconicevolution.api.capability.DECapabilities;
 import com.brandon3055.draconicevolution.api.modules.lib.StackModuleContext;
 import com.brandon3055.draconicevolution.entity.projectile.DraconicArrowEntity;
@@ -91,6 +94,36 @@ public final class SplittingModularBowGameTest {
                     "Each arrow must retain the spectral, flame, and full-charge effects");
             helper.assertTrue(arrow.getProjectileImmuneOverride(), "Each arrow must retain the projectile immunity module");
             helper.assertValueEqual(arrow.getBaseDamage(), original.getBaseDamage(), "damage with the installed module");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_5x5")
+    public static void splittingModularBowDealsEachHitWithProjectileImmunityCancellation(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("draconicevolution")) {
+            helper.succeed();
+            return;
+        }
+
+        Player shooter = shooter(helper);
+        ItemStack bow = applySplittingInAnvil(helper, shooter, DEContent.BOW_DRACONIC.get().getDefaultInstance(), 1);
+        var arrows = shoot(helper, shooter, bow, new ItemStack(Items.ARROW, 2), 2);
+        var target = helper.spawnWithNoFreeWill(EntityType.RAVAGER, new Vec3(2.5, 1, 4));
+        var previousTargets = DEConfig.projectileAntiImmuneEntities;
+        try {
+            DEConfig.projectileAntiImmuneEntities = List.of("minecraft:ravager");
+            for (var arrow : arrows) {
+                arrow.setProjectileImmuneOverride(true);
+                arrow.setCritArrow(false);
+                int damage = Mth.ceil((float) arrow.getDeltaMovement().length() * arrow.getBaseDamage());
+                float healthBefore = target.getHealth();
+                arrow.tick();
+                helper.assertValueEqual(target.getHealth(), healthBefore - damage, "health after an immunity-cancelling arrow");
+                var source = target.getLastDamageSource();
+                helper.assertTrue(source != null && source.getDirectEntity() == null, "The module must still hide the projectile from its damage source");
+            }
+        } finally {
+            DEConfig.projectileAntiImmuneEntities = previousTargets;
         }
         helper.succeed();
     }

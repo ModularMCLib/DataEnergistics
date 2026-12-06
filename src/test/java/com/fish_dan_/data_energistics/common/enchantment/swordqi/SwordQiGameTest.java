@@ -260,6 +260,27 @@ public final class SwordQiGameTest {
     }
 
     @GameTest(template = "empty_5x5")
+    public static void meleeAndSwordQiBothHurtTheSamePointBlankTarget(GameTestHelper helper) {
+        Player attacker = attacker(helper, sword(helper, 1), 2.5);
+        attacker.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(40);
+        Cow target = target(helper, 2.5, 0.95);
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        target.setHealth(40);
+
+        attacker.attack(target);
+        helper.assertValueEqual(target.getHealth(), 32.0F, "health after the melee hit");
+        helper.assertTrue(target.invulnerableTime > 10, "The melee hit should start the vanilla hurt cooldown");
+
+        SwordQiEntity wave = wave(helper, attacker);
+        wave.tick();
+        helper.assertValueEqual(target.getHealth(), 28.0F, "health after adding the Sword Qi hit");
+        helper.assertFalse(target.hurt(helper.getLevel().damageSources().playerAttack(attacker), 1.0F),
+                "Ordinary melee attacks should still use the vanilla cooldown");
+        wave.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_5x5")
     public static void leftClickingABlockStartsOneSwordQiWaveAndCostsOneDurability(GameTestHelper helper) {
         var level = helper.getLevel();
         var attacker = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "sword-qi-test"));

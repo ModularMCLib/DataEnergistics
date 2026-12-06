@@ -59,7 +59,7 @@ public final class SplittingOverlevelGameTest {
     }
 
     @GameTest(template = "empty_5x5")
-    public static void maximumBoostUsesTheFullSplittingLevelAndKeepsArrowsForward(GameTestHelper helper) {
+    public static void maximumBoostSpreadsCopiesOverAOneBlockDisc(GameTestHelper helper) {
         var splitting = helper.getLevel().registryAccess().holderOrThrow(SplittingEnchantment.KEY);
         ItemStack bow = new ItemStack(Items.BOW);
         bow.enchant(splitting, 5);
@@ -67,14 +67,26 @@ public final class SplittingOverlevelGameTest {
         bow = DigitalAnvilCalculation.calculate(bow, ItemStack.EMPTY, "", upgrade, Enchantment.MAX_LEVEL - 5).output();
         helper.assertValueEqual(bow.getEnchantmentLevel(splitting), Enchantment.MAX_LEVEL, "Splitting after the maximum boost");
         Player shooter = shooter(helper, bow, new ItemStack(Items.ARROW));
+        shooter.getRandom().setSeed(487129);
+        shooter.setYRot(36);
+        shooter.setXRot(-30);
         bow.use(helper.getLevel(), shooter, InteractionHand.MAIN_HAND);
         bow.releaseUsing(helper.getLevel(), shooter, bow.getUseDuration(shooter) - 20);
 
         var arrows = helper.getEntities(EntityType.ARROW);
         helper.assertValueEqual(arrows.size(), Enchantment.MAX_LEVEL + 1, "base arrow and a copy for each enchantment level");
-        Vec3 forward = arrows.stream().filter(arrow -> arrow.pickup == AbstractArrow.Pickup.ALLOWED).findFirst().orElseThrow().getDeltaMovement().normalize();
-        helper.assertTrue(arrows.stream().allMatch(arrow -> arrow.getDeltaMovement().normalize().dot(forward) > 0.95D),
-                "At the maximum level every copy must stay near the original direction");
+        var original = arrows.stream().filter(arrow -> arrow.pickup == AbstractArrow.Pickup.ALLOWED).findFirst().orElseThrow();
+        Vec3 motion = original.getDeltaMovement();
+        Vec3 forward = motion.normalize();
+        for (var arrow : arrows) {
+            Vec3 offset = arrow.position().subtract(original.position());
+            helper.assertTrue(offset.lengthSqr() <= 0.250001 && Math.abs(offset.dot(forward)) < 1.0E-6, "Each origin must be inside the normal disc of radius 0.5");
+            helper.assertTrue(arrow.getDeltaMovement().distanceTo(motion) < 1.0E-5, "Each copy must preserve the original arrow's velocity");
+        }
+        var copies = arrows.stream().filter(arrow -> arrow != original).toList();
+        helper.assertTrue(copies.stream().anyMatch(arrow -> arrow.position().distanceTo(original.position()) < 0.25), "The disc should include inner positions");
+        helper.assertTrue(copies.stream().anyMatch(arrow -> arrow.position().distanceTo(original.position()) > 0.4), "The disc should include positions near its edge");
+        helper.assertTrue(copies.stream().map(arrow -> arrow.position().y).distinct().count() > 1, "The disc should distribute arrows vertically as well");
         arrows.forEach(Entity::discard);
         helper.succeed();
     }

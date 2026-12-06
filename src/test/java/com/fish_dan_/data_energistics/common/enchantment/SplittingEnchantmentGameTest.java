@@ -10,6 +10,7 @@ import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossb
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowMode;
 import com.fish_dan_.data_energistics.common.item.powered.cannon.storage.MountedAmmoCells;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.domain.DeferredSource;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
@@ -22,7 +23,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
@@ -54,6 +57,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.Comparator;
 import java.util.List;
 
 @GameTestHolder(Data_Energistics.MOD_ID)
@@ -106,7 +110,40 @@ public final class SplittingEnchantmentGameTest {
     @GameTest(template = "empty_5x5")
     public static void splittingOneAndMultishotFireSixArrows(GameTestHelper helper) {
         fireMultishotCrossbow(helper, new ItemStack(Items.ARROW, 2), 1);
-        assertArrowPickupCounts(helper, helper.getEntities(EntityType.ARROW), 1, 2, 3);
+        var arrows = helper.getEntities(EntityType.ARROW);
+        assertArrowPickupCounts(helper, arrows, 1, 2, 3);
+        var copies = arrows.stream().filter(arrow -> arrow.pickup == AbstractArrow.Pickup.DISALLOWED).toList();
+        for (var original : arrows) {
+            if (original.pickup == AbstractArrow.Pickup.DISALLOWED) continue;
+            long parallel = copies.stream().filter(copy -> original.getDeltaMovement().distanceTo(copy.getDeltaMovement()) < 1.0E-5).count();
+            helper.assertValueEqual(parallel, 1L, "copies flying along each original Multishot arrow's path");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_5x5")
+    public static void eachArrowOfASplitMultishotVolleyDamagesTheSameTarget(GameTestHelper helper) {
+        fireMultishotCrossbow(helper, new ItemStack(Items.ARROW, 2), 1);
+        var arrows = helper.getEntities(EntityType.ARROW).stream()
+                .sorted(Comparator.comparing(arrow -> arrow.pickup != AbstractArrow.Pickup.DISALLOWED)).toList();
+        assertArrowPickupCounts(helper, arrows, 1, 2, 3);
+        var target = helper.spawnWithNoFreeWill(EntityType.RAVAGER, new Vec3(2.5, 1, 4));
+        var firstArrow = arrows.getFirst();
+        var pending = DeferredSource.capture(helper.getLevel().damageSources().arrow(firstArrow, firstArrow.getOwner()));
+        for (var arrow : arrows) {
+            arrow.setCritArrow(false);
+            int damage = Mth.ceil((float) arrow.getDeltaMovement().length() * arrow.getBaseDamage());
+            float healthBefore = target.getHealth();
+            arrow.tick();
+            helper.assertValueEqual(target.getHealth(), healthBefore - damage, "health after an individual arrow from the volley");
+        }
+
+        var encoded = DeferredSource.CODEC.encodeStart(NbtOps.INSTANCE, pending).getOrThrow();
+        var restored = DeferredSource.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow().restore(helper.getLevel());
+        float healthBefore = target.getHealth();
+        helper.assertTrue(restored.getDirectEntity() == null, "The fired arrow should be gone before damage replay");
+        target.hurt(restored, 1.0F);
+        helper.assertValueEqual(target.getHealth(), healthBefore - 1, "health after a deferred arrow hit");
         helper.succeed();
     }
 

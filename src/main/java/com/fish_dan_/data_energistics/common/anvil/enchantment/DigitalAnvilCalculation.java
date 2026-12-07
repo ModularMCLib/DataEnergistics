@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.common.anvil.payment.DigitalAnvilCost;
 import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.trident.SkewerEnchantment;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 
 import net.minecraft.core.Holder;
@@ -82,9 +83,9 @@ public final class DigitalAnvilCalculation {
                     int target = current == incoming ? incoming + 1 : Math.max(current, incoming);
                     boolean compatible = unrestrictedTypes || (digitizedWeapon ? enchantment.value().isSupportedItem(left) : left.supportsEnchantment(enchantment));
                     if (enchantment.is(DurabilityConversion.KEY)) compatible = DurabilityConversion.canConvert(left) || left.is(Items.ENCHANTED_BOOK);
+                    if (enchantment.is(SkewerEnchantment.KEY)) compatible = left.supportsEnchantment(enchantment);
                     for (Holder<Enchantment> existing : enchantments.keySet()) {
-                        if (DurabilityConversion.isIncompatible(enchantment, existing)
-                                || !unrestrictedTypes && !existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
+                        if (DurabilityConversion.isIncompatible(enchantment, existing) || SkewerEnchantment.isIncompatible(enchantment, existing) || !unrestrictedTypes && !existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
                             compatible = false;
                             base++;
                         }
@@ -149,6 +150,6 @@ public final class DigitalAnvilCalculation {
     }
 
     private static boolean canExceedLevelLimit(Holder<Enchantment> enchantment) {
-        return !enchantment.is(ArchersInstinctEnchantment.KEY) && !enchantment.is(DurabilityConversion.KEY) && !enchantment.is(PhaseSwapEnchantment.KEY);
+        return !enchantment.is(ArchersInstinctEnchantment.KEY) && !enchantment.is(DurabilityConversion.KEY) && !enchantment.is(PhaseSwapEnchantment.KEY) && !enchantment.is(SkewerEnchantment.KEY);
     }
 }

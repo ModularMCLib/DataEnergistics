@@ -2,6 +2,7 @@
 	"replace": false,
 	"values": [
 		"data_energistics:expansion",
+		"data_energistics:skewer",
 		"data_energistics:splitting",
 		"data_energistics:sword_qi"
 	]

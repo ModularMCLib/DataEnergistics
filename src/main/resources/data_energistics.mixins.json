@@ -160,6 +160,7 @@
 		"normal.net.minecraft.world.inventory.AbstractContainerMenuMixin",
 		"normal.net.minecraft.world.inventory.AnvilMenuMixin",
 		"normal.net.minecraft.world.inventory.ResultSlotMixin",
+		"normal.net.minecraft.world.inventory.SkewerEnchantmentMenuMixin",
 		"normal.net.minecraft.world.inventory.ExpansionGrindstoneMixin",
 		"normal.net.minecraft.world.item.DurabilityConversionItemStackMixin",
 		"normal.net.minecraft.world.item.DurabilityConversionProjectileWeaponMixin",

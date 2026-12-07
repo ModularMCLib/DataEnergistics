@@ -474,6 +474,8 @@
 	"enchantment.data_energistics.expansion.desc": "Each level increases AE energy cell capacity by 15% and FE storage block capacity by 30%.",
 	"enchantment.data_energistics.phase_swap": "Phase Swap",
 	"enchantment.data_energistics.phase_swap.desc": "Swaps places with a target hit by an arrow or crossbow rocket, or by a fully charged sword attack. If the sword launches Sword Qi, it swaps with the first target hit by the wave.",
+	"enchantment.data_energistics.skewer": "Skewer",
+	"enchantment.data_energistics.skewer.desc": "Thrown tridents continue flying after hitting a living target and hit that target a second time. Incompatible with Piercing.",
 	"enchantment.data_energistics.splitting": "Splitting",
 	"enchantment.data_energistics.splitting.desc": "Fires one additional arrow of the same type per level for each arrow fired. Extra arrows are randomly spread within a 1-block-wide circle around each original arrow. Each arrow deals damage separately. Extra arrows cannot be picked up. Has no effect on the Entropy Thread Bow.",
 	"enchantment.data_energistics.durability_conversion": "Durability Conversion",

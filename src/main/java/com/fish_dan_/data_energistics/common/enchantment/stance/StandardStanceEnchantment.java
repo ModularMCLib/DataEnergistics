@@ -20,7 +20,7 @@ public final class StandardStanceEnchantment {
         if (level <= 0 || remaining <= 1) return remaining;
 
         // Convert the integer use timer back to elapsed ticks, then spend the next tick at the faster rate.
-        int rate = 100 + 15 * Math.min(level, 3);
+        int rate = 100 + 15 * level;
         long elapsed = Math.max(0L, (long) duration - remaining);
         long realTicks = (elapsed * 100 + rate - 1) / rate;
         long bonus = Math.max(0, (realTicks + 1) * rate / 100 - elapsed - 1);

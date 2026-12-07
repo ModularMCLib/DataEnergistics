@@ -3,6 +3,8 @@ package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.en
 import com.fish_dan_.data_energistics.common.combat.survival.PlayerSurvival;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapPositions;
 import com.fish_dan_.data_energistics.common.enchantment.swordqi.SwordQiEnchantment;
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformFlightMining;
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformMotion;
@@ -11,10 +13,12 @@ import com.fish_dan_.data_energistics.common.weapon.platform.retention.PlatformI
 
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -53,13 +57,27 @@ abstract class PlayerMixin {
         return attack;
     }
 
+    @WrapOperation(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"))
+    private boolean dataEnergistics$capturePhaseSwapHit(Entity target, DamageSource source, float damage, Operation<Boolean> original,
+                                                        @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon,
+                                                        @Share("phaseSwapTarget") LocalRef<@Nullable LivingEntity> swapTarget) {
+        Player player = (Player) (Object) this;
+        boolean canSwap = chargedWeapon.get() == null && target instanceof LivingEntity && PhaseSwapEnchantment.canSwapOnMelee(player, player.getWeaponItem());
+        boolean landed = original.call(target, source, damage);
+        if (landed && canSwap && target instanceof LivingEntity living) swapTarget.set(living);
+        return landed;
+    }
+
     @Inject(method = "attack", at = @At("RETURN"))
-    private void dataEnergistics$paySwordQiAfterAttack(Entity target, CallbackInfo ci,
-                                                       @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon) {
+    private void dataEnergistics$finishSwordAttack(Entity target, CallbackInfo ci,
+                                                   @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon,
+                                                   @Share("phaseSwapTarget") LocalRef<@Nullable LivingEntity> swapTarget) {
+        Player player = (Player) (Object) this;
+        LivingEntity victim = swapTarget.get();
+        if (victim != null) PhaseSwapPositions.trySwap(player, victim);
         // A sword with one point left must still perform its normal melee attack.
         ItemStack weapon = chargedWeapon.get();
         if (weapon != null) {
-            Player player = (Player) (Object) this;
             player.resetAttackStrengthTicker();
             weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
         }

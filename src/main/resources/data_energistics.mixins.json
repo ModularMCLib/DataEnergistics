@@ -177,6 +177,8 @@
 		"normal.net.minecraft.world.level.chunk.LevelChunkMixin",
 		"normal.net.minecraft.world.level.gameevent.vibrations.ListenerMixin",
 		"normal.net.minecraft.world.ticks.LevelTicksMixin",
+		"normal.net.minecraft.world.level.storage.loot.PhaseSwapLootPoolMixin",
+		"normal.net.minecraft.world.level.storage.loot.PhaseSwapLootTableMixin",
 		"normal.net.neoforged.neoforge.capabilities.DurabilityConversionItemCapabilityMixin",
 		"normal.net.neoforged.neoforge.energy.EnergyStorageAccessor",
 		"normal.net.neoforged.neoforge.items.wrapper.InvWrapperMixin",

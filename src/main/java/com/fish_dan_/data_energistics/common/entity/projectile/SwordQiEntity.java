@@ -1,6 +1,8 @@
 package com.fish_dan_.data_energistics.common.entity.projectile;
 
 import com.fish_dan_.data_energistics.common.data.DEEntities;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapPositions;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunRayTrace;
 
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -9,6 +11,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +38,7 @@ public final class SwordQiEntity extends Projectile {
     // The leading face starts one depth ahead of the player's eyes.
     private double remainingRange = RANGE - DEPTH;
     private float damage;
+    private boolean phaseSwapPending;
 
     public SwordQiEntity(EntityType<? extends SwordQiEntity> type, Level level) {
         super(type, level);
@@ -51,6 +55,7 @@ public final class SwordQiEntity extends Projectile {
         setPos(owner.getEyePosition().add(direction.scale(DEPTH)));
         entityData.set(WEAPON, weapon.copyWithCount(1));
         this.damage = damage;
+        this.phaseSwapPending = PhaseSwapEnchantment.isPresent(level, weapon);
     }
 
     public ItemStack weapon() {
@@ -128,7 +133,10 @@ public final class SwordQiEntity extends Projectile {
                     })) {
                 setPos(hit.position());
                 pierced.add(hit.target().getUUID());
-                hit.target().hurt(source, damage);
+                if (hit.target().hurt(source, damage) && phaseSwapPending && hit.target() instanceof LivingEntity victim) {
+                    phaseSwapPending = false;
+                    PhaseSwapPositions.trySwap(owner, victim);
+                }
             }
         }
         setPos(sweep.positionAt(Math.min(1, blockContact)));

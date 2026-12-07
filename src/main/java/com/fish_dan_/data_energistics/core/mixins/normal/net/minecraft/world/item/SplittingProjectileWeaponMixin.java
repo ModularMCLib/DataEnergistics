@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
 import com.fish_dan_.data_energistics.common.enchantment.SplittingEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -25,10 +26,11 @@ public abstract class SplittingProjectileWeaponMixin {
     protected abstract Projectile createProjectile(Level level, LivingEntity shooter, ItemStack weapon, ItemStack ammo, boolean isCrit);
 
     @WrapOperation(method = "shoot", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"))
-    private boolean dataEnergistics$splitArrow(ServerLevel level, Entity projectile, Operation<Boolean> original,
-                                               @Local(argsOnly = true, ordinal = 0) LivingEntity shooter,
-                                               @Local(argsOnly = true) ItemStack weapon, @Local(argsOnly = true) boolean isCrit,
-                                               @Local(ordinal = 1) ItemStack ammo) {
+    private boolean dataEnergistics$prepareProjectile(ServerLevel level, Entity projectile, Operation<Boolean> original,
+                                                      @Local(argsOnly = true, ordinal = 0) LivingEntity shooter,
+                                                      @Local(argsOnly = true) ItemStack weapon, @Local(argsOnly = true) boolean isCrit,
+                                                      @Local(ordinal = 1) ItemStack ammo) {
+        if (projectile instanceof Projectile shot) PhaseSwapEnchantment.onProjectileFired(level, shot, weapon);
         boolean spawned = original.call(level, projectile);
         if (spawned && projectile instanceof AbstractArrow arrow) {
             SplittingEnchantment.spawnCopies(level, shooter, weapon, arrow, ammo,

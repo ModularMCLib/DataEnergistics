@@ -476,6 +476,8 @@
 	"enchantment.data_energistics.expansion.desc": "每级使 AE 能源元件容量增加 15%，FE 储能方块容量增加 30%。",
 	"enchantment.data_energistics.phase_swap": "相位互换",
 	"enchantment.data_energistics.phase_swap.desc": "与被箭矢、弩发射的烟花火箭或满冷却剑击命中的目标互换位置。如果该次挥剑发出了剑气，则与剑气命中的第一个目标换位。",
+	"enchantment.data_energistics.photosynthesis": "光合作用",
+	"enchantment.data_energistics.photosynthesis.desc": "I 级每 30 秒修复佩戴的头盔 1 点耐久。每升一级，间隔缩短 10 秒，每次多修复 1 点。头盔完全修复后，每 30 秒修复另一件随身物品 1 点耐久，每升一级缩短 5 秒。间隔最短为 1 Tick。",
 	"enchantment.data_energistics.skewer": "穿插",
 	"enchantment.data_energistics.skewer.desc": "投出的三叉戟命中生物后，在目标两侧来回穿插。每级额外穿过目标一次，每次独立结算伤害。与穿透互斥。",
 	"enchantment.data_energistics.splitting": "分裂",

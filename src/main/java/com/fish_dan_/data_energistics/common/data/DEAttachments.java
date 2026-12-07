@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.effect.ChromaticGlowState;
 import com.fish_dan_.data_energistics.common.effect.WeaponBurnState;
 import com.fish_dan_.data_energistics.common.effect.reboot.RadixRebootHistory;
 import com.fish_dan_.data_energistics.common.effect.reboot.RadixRebootSnapshot;
+import com.fish_dan_.data_energistics.common.enchantment.photosynthesis.PhotosynthesisRepairProgress;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.CannonPayloadSource;
 import com.fish_dan_.data_energistics.common.item.powered.sanctifier.SanctifierAttachments;
 import com.fish_dan_.data_energistics.common.item.powered.sanctifier.SanctifierCarryState;
@@ -75,6 +76,8 @@ public final class DEAttachments {
                     .serialize(CannonPayloadSource.CODEC).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> LAST_SWORD_QI_TICK = TYPES.register(
             "last_sword_qi_tick", () -> AttachmentType.builder(() -> Long.MIN_VALUE).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<PhotosynthesisRepairProgress>> PHOTOSYNTHESIS_REPAIR = TYPES.register(
+            "photosynthesis_repair", () -> AttachmentType.builder(PhotosynthesisRepairProgress::new).build());
 
     private DEAttachments() {}
 

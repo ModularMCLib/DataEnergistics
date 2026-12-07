@@ -476,6 +476,8 @@
 	"enchantment.data_energistics.expansion.desc": "Each level increases AE energy cell capacity by 15% and FE storage block capacity by 30%.",
 	"enchantment.data_energistics.phase_swap": "Phase Swap",
 	"enchantment.data_energistics.phase_swap.desc": "Swaps places with a target hit by an arrow or crossbow rocket, or by a fully charged sword attack. If the sword launches Sword Qi, it swaps with the first target hit by the wave.",
+	"enchantment.data_energistics.photosynthesis": "Photosynthesis",
+	"enchantment.data_energistics.photosynthesis.desc": "At level I, repairs 1 durability on the worn helmet every 30 seconds. Each additional level repairs 1 more durability and shortens the interval by 10 seconds. Once the helmet is fully repaired, repairs 1 durability on another carried item every 30 seconds, with 5 seconds less per additional level. The minimum interval is 1 tick.",
 	"enchantment.data_energistics.skewer": "Skewer",
 	"enchantment.data_energistics.skewer.desc": "After a thrown trident hits a living target, it crosses through the target once more per level, alternating sides and dealing damage on each pass. Incompatible with Piercing.",
 	"enchantment.data_energistics.splitting": "Splitting",

@@ -1,0 +1,22 @@
+{
+	"values": [
+		"#minecraft:enchantable/weapon",
+		"#minecraft:enchantable/bow",
+		"#minecraft:enchantable/crossbow",
+		"#data_energistics:enchantable/skewer",
+		"#minecraft:pickaxes",
+		"#minecraft:shovels",
+		"#minecraft:hoes",
+		{
+			"id": "#c:tools",
+			"required": false
+		},
+		"minecraft:shears",
+		"minecraft:fishing_rod",
+		"minecraft:brush",
+		"minecraft:flint_and_steel",
+		"data_energistics:data_crystal_cutting_knife",
+		"data_energistics:data_light_saber",
+		"data_energistics:data_sanctifier"
+	]
+}

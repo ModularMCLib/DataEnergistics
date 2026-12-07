@@ -64,10 +64,10 @@ public final class PhotosynthesisEnchantment {
     }
 
     private static ItemStack findOtherDamagedItem(LivingEntity wearer) {
-        ItemStack target = firstDamaged(wearer.getHandSlots());
+        ItemStack target = firstDamaged(wearer.getArmorSlots());
         if (!target.isEmpty()) return target;
 
-        target = firstDamaged(wearer.getArmorSlots());
+        target = firstDamaged(wearer.getHandSlots());
         if (!target.isEmpty()) return target;
 
         return wearer instanceof Player player ? firstDamaged(player.getInventory().items) : ItemStack.EMPTY;

@@ -14,14 +14,13 @@ public final class SkewerEnchantment {
 
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("skewer"));
     public static final int MINIMUM_TABLE_COST = 15;
-    static final int MAX_LEVEL = 3;
 
     private SkewerEnchantment() {}
 
     public static int extraPasses(ServerLevel level, ItemStack weapon) {
         var registries = level.registryAccess();
         if (registries.holder(Enchantments.PIERCING).map(weapon::getEnchantmentLevel).orElse(0) > 0) return 0;
-        return registries.holder(KEY).filter(weapon::supportsEnchantment).map(enchantment -> Math.min(MAX_LEVEL, weapon.getEnchantmentLevel(enchantment))).orElse(0);
+        return registries.holder(KEY).filter(weapon::supportsEnchantment).map(enchantment -> Math.min(Enchantment.MAX_LEVEL, weapon.getEnchantmentLevel(enchantment))).orElse(0);
     }
 
     public static boolean isIncompatible(Holder<Enchantment> first, Holder<Enchantment> second) {

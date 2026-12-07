@@ -2,10 +2,7 @@ package com.fish_dan_.data_energistics.common.anvil.enchantment;
 
 import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
 import com.fish_dan_.data_energistics.common.anvil.payment.DigitalAnvilCost;
-import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
-import com.fish_dan_.data_energistics.common.enchantment.enderization.EnderizationEnchantment;
-import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.trident.SkewerEnchantment;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 
@@ -95,9 +92,8 @@ public final class DigitalAnvilCalculation {
                         rejected = true;
                         continue;
                     }
-                    boolean fixedLevel = !canExceedLevelLimit(enchantment);
-                    target = Math.min(target, unrestrictedLevels && !fixedLevel ? MAX_LEVEL : enchantment.value().getMaxLevel());
-                    if (fixedLevel && target <= current) continue;
+                    target = Math.min(target, unrestrictedLevels ? MAX_LEVEL : enchantment.value().getMaxLevel());
+                    if (target < current) continue;
                     enchantments.set(enchantment, target);
                     int weight = enchantment.value().getAnvilCost();
                     if (book) weight = Math.max(1, weight / 2);
@@ -112,12 +108,11 @@ public final class DigitalAnvilCalculation {
 
         int maxLevel = 0;
         for (Holder<Enchantment> enchantment : enchantments.keySet()) {
-            if (canExceedLevelLimit(enchantment)) maxLevel = Math.max(maxLevel, enchantments.getLevel(enchantment));
+            maxLevel = Math.max(maxLevel, enchantments.getLevel(enchantment));
         }
         int boost = unrestrictedLevels && maxLevel > 0 ? Math.min(requestedBoost, MAX_LEVEL - maxLevel) : 0;
         if (boost > 0) {
             for (Holder<Enchantment> enchantment : enchantments.keySet()) {
-                if (!canExceedLevelLimit(enchantment)) continue;
                 if (!changed) base += (long) Math.max(1, enchantment.value().getAnvilCost() / 2) * enchantments.getLevel(enchantment);
                 enchantments.set(enchantment, enchantments.getLevel(enchantment) + boost);
             }
@@ -148,9 +143,5 @@ public final class DigitalAnvilCalculation {
             // A legal item may carry a huge prior-work penalty; an unrepresentable quote cannot be offered.
             return DigitalAnvilOperation.EMPTY;
         }
-    }
-
-    private static boolean canExceedLevelLimit(Holder<Enchantment> enchantment) {
-        return !enchantment.is(ArchersInstinctEnchantment.KEY) && !enchantment.is(DurabilityConversion.KEY) && !enchantment.is(EnderizationEnchantment.KEY) && !enchantment.is(PhaseSwapEnchantment.KEY) && !enchantment.is(SkewerEnchantment.KEY);
     }
 }

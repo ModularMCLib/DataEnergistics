@@ -12,6 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -31,7 +32,7 @@ public final class SkewerFlight {
             UUIDUtil.CODEC.fieldOf("target").forGetter(flight -> flight.target),
             Vec3.CODEC.fieldOf("launch_motion").forGetter(flight -> flight.launchMotion),
             Codec.floatRange(Float.MIN_VALUE, Float.MAX_VALUE).fieldOf("damage").forGetter(flight -> flight.damage),
-            Codec.intRange(0, SkewerEnchantment.MAX_LEVEL * PASS_TICKS - 1).fieldOf("ticks_left").forGetter(flight -> flight.ticksLeft))
+            Codec.intRange(0, Enchantment.MAX_LEVEL * PASS_TICKS - 1).fieldOf("ticks_left").forGetter(flight -> flight.ticksLeft))
             .apply(instance, SkewerFlight::new));
 
     private final UUID target;

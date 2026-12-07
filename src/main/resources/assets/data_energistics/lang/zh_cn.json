@@ -481,7 +481,7 @@
 	"enchantment.data_energistics.splitting": "分裂",
 	"enchantment.data_energistics.splitting.desc": "每射出一根箭，每级额外射出一根同种箭。额外箭随机分布在每支原箭周围直径 1 格的圆内，各箭独立结算伤害。额外的箭无法拾取。对熵丝弦无效。",
 	"enchantment.data_energistics.durability_conversion": "耐电转换",
-	"enchantment.data_energistics.durability_conversion.desc": "将工具耐久转换为可充电的 AE 能量。I、II、III 级每点耐久分别消耗 10、15、20 AE。电量不足时停用，与耐久附魔互斥。",
+	"enchantment.data_energistics.durability_conversion.desc": "将工具耐久转换为可充电的 AE 能量。I 级每点耐久转换为 10 AE 容量，此后每级增加 5 AE。使用时每点耐久固定消耗 10 AE。电量不足时停用，与耐久附魔互斥。",
 	"enchantment.data_energistics.standard_stance": "标准姿势",
 	"enchantment.data_energistics.standard_stance.desc": "每级提高 15% 的拉弓速度和近战攻击冷却恢复速度。",
 	"enchantment.data_energistics.sword_qi": "剑气",

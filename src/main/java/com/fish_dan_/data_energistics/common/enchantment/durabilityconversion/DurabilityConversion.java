@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class DurabilityConversion {
 
-    private static final int MAX_LEVEL = 3;
+    private static final int AE_PER_WEAR = 10;
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("durability_conversion"));
     public static final TagKey<Item> SUPPORTED_ITEMS = TagKey.create(Registries.ITEM, Data_Energistics.id("enchantable/durability_conversion"));
 
@@ -38,16 +38,16 @@ public final class DurabilityConversion {
     }
 
     public static boolean isActive(ItemStack stack) {
-        return rate(stack) != 0;
+        return conversionRate(stack) != 0;
     }
 
-    static int rate(ItemStack stack) {
-        return canConvert(stack) ? rate(stack.getTagEnchantments()) : 0;
+    static int conversionRate(ItemStack stack) {
+        return canConvert(stack) ? conversionRate(stack.getTagEnchantments()) : 0;
     }
 
-    private static int rate(ItemEnchantments enchantments) {
+    private static int conversionRate(ItemEnchantments enchantments) {
         for (var entry : enchantments.entrySet()) {
-            if (entry.getKey().is(KEY)) return 5 * (Math.min(entry.getIntValue(), MAX_LEVEL) + 1);
+            if (entry.getKey().is(KEY) && entry.getIntValue() > 0) return 5 * (entry.getIntValue() + 1);
         }
         return 0;
     }
@@ -67,22 +67,22 @@ public final class DurabilityConversion {
 
     public static boolean preventsUse(ItemStack stack, @Nullable LivingEntity user, int durability) {
         if (user != null && user.hasInfiniteMaterials()) return false;
-        int rate = rate(stack);
-        return rate != 0 && charge(stack, rate) < (double) durability * rate;
+        int rate = conversionRate(stack);
+        return rate != 0 && charge(stack, rate) < (double) durability * AE_PER_WEAR;
     }
 
     /** Called after NeoForge's item damage hook and vanilla's durability enchantments. */
     public static int replaceWear(ItemStack stack, int wear) {
-        int rate = rate(stack);
+        int rate = conversionRate(stack);
         if (rate == 0) return wear;
-        if (wear > 0) setCharge(stack, Math.max(0, charge(stack, rate) - (double) wear * rate));
+        if (wear > 0) setCharge(stack, Math.max(0, charge(stack, rate) - (double) wear * AE_PER_WEAR));
         return 0;
     }
 
     public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
         if (!canConvert(stack)) return;
-        int oldRate = rate(previous);
-        int newRate = rate(stack.getTagEnchantments());
+        int oldRate = conversionRate(previous);
+        int newRate = conversionRate(stack.getTagEnchantments());
         if (oldRate == newRate) return;
         if (oldRate == 0) {
             setCharge(stack, charge(stack, newRate));

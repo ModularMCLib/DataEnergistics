@@ -481,7 +481,7 @@
 	"enchantment.data_energistics.splitting": "Splitting",
 	"enchantment.data_energistics.splitting.desc": "Fires one additional arrow of the same type per level for each arrow fired. Extra arrows are randomly spread within a 1-block-wide circle around each original arrow. Each arrow deals damage separately. Extra arrows cannot be picked up. Has no effect on the Entropy Thread Bow.",
 	"enchantment.data_energistics.durability_conversion": "Durability Conversion",
-	"enchantment.data_energistics.durability_conversion.desc": "Converts tool durability into rechargeable AE energy. Each point of durability costs 10, 15, or 20 AE by level. The tool stops working when it lacks energy. Incompatible with Unbreaking.",
+	"enchantment.data_energistics.durability_conversion.desc": "Converts tool durability into rechargeable AE energy. Level I converts each point of durability to 10 AE of capacity, plus 5 AE per additional level. Using the tool always costs 10 AE per point of wear. The tool stops working when it lacks energy. Incompatible with Unbreaking.",
 	"enchantment.data_energistics.standard_stance": "Standard Stance",
 	"enchantment.data_energistics.standard_stance.desc": "Increases bow draw speed and the rate at which melee attacks recharge by 15% per level.",
 	"enchantment.data_energistics.sword_qi": "Sword Qi",

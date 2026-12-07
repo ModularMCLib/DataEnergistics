@@ -1,0 +1,18 @@
+{
+	"description": {
+		"translate": "enchantment.data_energistics.enderization"
+	},
+	"supported_items": "#minecraft:enchantable/armor",
+	"weight": 5,
+	"max_level": 1,
+	"min_cost": {
+		"base": 10,
+		"per_level_above_first": 0
+	},
+	"max_cost": {
+		"base": 50,
+		"per_level_above_first": 0
+	},
+	"anvil_cost": 2,
+	"slots": ["head", "chest", "legs", "feet"]
+}

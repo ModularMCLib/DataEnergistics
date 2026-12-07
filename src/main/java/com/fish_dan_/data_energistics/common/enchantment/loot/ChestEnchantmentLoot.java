@@ -62,9 +62,7 @@ public final class ChestEnchantmentLoot extends LootModifier {
         boolean durabilityConversion = this.enchantment.equals(DurabilityConversion.KEY);
         for (ItemStack stack : generatedLoot) {
             boolean eligible = durabilityConversion ? DurabilityConversion.canConvert(stack) : stack.is(enchantment.value().definition().supportedItems());
-            if (eligible && stack.supportsEnchantment(enchantment)
-                    && (archersInstinct || EnchantmentHelper.isEnchantmentCompatible(stack.getTagEnchantments().keySet(), enchantment))
-                    && random.nextInt(100) < this.weaponChance) {
+            if (eligible && stack.supportsEnchantment(enchantment) && (archersInstinct || EnchantmentHelper.isEnchantmentCompatible(stack.getTagEnchantments().keySet(), enchantment)) && random.nextInt(100) < this.weaponChance) {
                 stack.enchant(enchantment, 1);
             }
         }

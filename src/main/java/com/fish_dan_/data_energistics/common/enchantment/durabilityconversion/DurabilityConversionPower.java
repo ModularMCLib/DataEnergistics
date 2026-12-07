@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 public enum DurabilityConversionPower implements IAEItemPowerStorage {
+
     INSTANCE;
 
     public static @Nullable IAEItemPowerStorage findChargeable(ItemStack stack) {

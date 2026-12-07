@@ -33,8 +33,7 @@ public final class DurabilityConversion {
     }
 
     public static boolean canConvert(ItemStack stack) {
-        return stack.isDamageableItem() && stack.getMaxDamage() > 0
-                && !(stack.getItem() instanceof ArmorItem || stack.getItem() instanceof ElytraItem || stack.getItem() instanceof IAEItemPowerStorage);
+        return stack.isDamageableItem() && stack.getMaxDamage() > 0 && !(stack.getItem() instanceof ArmorItem || stack.getItem() instanceof ElytraItem || stack.getItem() instanceof IAEItemPowerStorage);
     }
 
     public static boolean isActive(ItemStack stack) {

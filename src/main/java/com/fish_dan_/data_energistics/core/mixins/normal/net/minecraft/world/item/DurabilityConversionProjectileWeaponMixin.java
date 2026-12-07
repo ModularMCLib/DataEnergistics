@@ -23,11 +23,10 @@ public abstract class DurabilityConversionProjectileWeaponMixin {
 
     @WrapOperation(method = "shoot", at = @At(value = "INVOKE", target = "Ljava/util/List;get(I)Ljava/lang/Object;"))
     private Object dataEnergistics$requireShotEnergy(List<?> projectiles, int index, Operation<Object> original,
-                                                    @Local(argsOnly = true, ordinal = 0) LivingEntity shooter,
-                                                    @Local(argsOnly = true) ItemStack weapon) {
+                                                     @Local(argsOnly = true, ordinal = 0) LivingEntity shooter,
+                                                     @Local(argsOnly = true) ItemStack weapon) {
         ItemStack projectile = (ItemStack) original.call(projectiles, index);
-        if (!projectile.isEmpty() && DurabilityConversion.isActive(weapon)
-                && DurabilityConversion.preventsUse(weapon, shooter, getDurabilityUse(projectile))) return ItemStack.EMPTY;
+        if (!projectile.isEmpty() && DurabilityConversion.isActive(weapon) && DurabilityConversion.preventsUse(weapon, shooter, getDurabilityUse(projectile))) return ItemStack.EMPTY;
         return projectile;
     }
 }

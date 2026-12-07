@@ -42,8 +42,7 @@ public final class ClientInputEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         var player = event.getEntity();
-        if (player.level().isClientSide() && event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START
-                && SwordQiEnchantment.hasFullAttackCharge(player) && SwordQiEnchantment.levelOn(player) > 0) {
+        if (player.level().isClientSide() && event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START && SwordQiEnchantment.hasFullAttackCharge(player) && SwordQiEnchantment.levelOn(player) > 0) {
             player.resetAttackStrengthTicker();
         }
     }

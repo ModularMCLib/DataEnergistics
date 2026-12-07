@@ -22,7 +22,13 @@ public final class SwordQiEnchantment {
 
     public static void onSwingInAir(Player player) {
         ItemStack weapon = player.getMainHandItem();
-        if (tryLaunch(player, weapon)) weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+        if (tryLaunch(player, weapon)) {
+            player.resetAttackStrengthTicker();
+            weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+        } else if (player.level() instanceof ServerLevel && levelOn(player, weapon) > 0) {
+            // Vanilla resets the local attack ticker on every miss.
+            player.resetAttackStrengthTicker();
+        }
     }
 
     public static int levelOn(Player player) {
@@ -35,8 +41,12 @@ public final class SwordQiEnchantment {
                 .map(weapon::getEnchantmentLevel).orElse(0);
     }
 
+    public static boolean hasFullAttackCharge(Player player) {
+        return player.getAttackStrengthScale(0.0F) >= 1.0F;
+    }
+
     public static boolean tryLaunch(Player player, ItemStack weapon) {
-        if (!(player.level() instanceof ServerLevel level)) return false;
+        if (!(player.level() instanceof ServerLevel level) || !hasFullAttackCharge(player)) return false;
         int enchantmentLevel = levelOn(player, weapon);
         long now = level.getGameTime();
         if (enchantmentLevel <= 0 || player.getData(DEAttachments.LAST_SWORD_QI_TICK) == now) return false;

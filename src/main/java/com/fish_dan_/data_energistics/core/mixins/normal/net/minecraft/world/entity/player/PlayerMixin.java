@@ -57,7 +57,11 @@ abstract class PlayerMixin {
                                                        @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon) {
         // A sword with one point left must still perform its normal melee attack.
         ItemStack weapon = chargedWeapon.get();
-        if (weapon != null) weapon.hurtAndBreak(1, (Player) (Object) this, EquipmentSlot.MAINHAND);
+        if (weapon != null) {
+            Player player = (Player) (Object) this;
+            player.resetAttackStrengthTicker();
+            weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+        }
     }
 
     @WrapOperation(method = { "dropEquipment", "getBaseExperienceReward" }, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z"))

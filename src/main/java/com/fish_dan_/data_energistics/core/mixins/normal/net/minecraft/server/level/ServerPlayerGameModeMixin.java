@@ -49,7 +49,10 @@ public abstract class ServerPlayerGameModeMixin {
                                                             int maxBuildHeight, int sequence, CallbackInfo ci,
                                                             @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon) {
         ItemStack weapon = chargedWeapon.get();
-        if (weapon != null) weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+        if (weapon != null) {
+            player.resetAttackStrengthTicker();
+            weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+        }
     }
 
     @WrapMethod(method = "useItemOn")

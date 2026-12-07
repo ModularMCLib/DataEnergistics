@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
 import com.fish_dan_.data_energistics.common.anvil.payment.DigitalAnvilCost;
 import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
+import com.fish_dan_.data_energistics.common.enchantment.enderization.EnderizationEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.trident.SkewerEnchantment;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
@@ -150,6 +151,6 @@ public final class DigitalAnvilCalculation {
     }
 
     private static boolean canExceedLevelLimit(Holder<Enchantment> enchantment) {
-        return !enchantment.is(ArchersInstinctEnchantment.KEY) && !enchantment.is(DurabilityConversion.KEY) && !enchantment.is(PhaseSwapEnchantment.KEY) && !enchantment.is(SkewerEnchantment.KEY);
+        return !enchantment.is(ArchersInstinctEnchantment.KEY) && !enchantment.is(DurabilityConversion.KEY) && !enchantment.is(EnderizationEnchantment.KEY) && !enchantment.is(PhaseSwapEnchantment.KEY) && !enchantment.is(SkewerEnchantment.KEY);
     }
 }

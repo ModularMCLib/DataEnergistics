@@ -470,6 +470,8 @@
 	"emi.category.data_energistics.multiblock_preview": "多方块预览",
 	"enchantment.data_energistics.archers_instinct": "射手本能",
 	"enchantment.data_energistics.archers_instinct.desc": "弓拉满或弩装填完成时自动发射。",
+	"enchantment.data_energistics.enderization": "末影化",
+	"enchantment.data_energistics.enderization.desc": "每穿戴一件带有此附魔的护甲，免除本次弹射物伤害的概率增加 10%，最高 40%。闪避成功时，若 8 格内有安全落点，则随机瞬移。处于水中时，每件附魔护甲每秒造成一颗心的伤害。",
 	"enchantment.data_energistics.expansion": "扩容",
 	"enchantment.data_energistics.expansion.desc": "每级使 AE 能源元件容量增加 15%，FE 储能方块容量增加 30%。",
 	"enchantment.data_energistics.phase_swap": "相位互换",

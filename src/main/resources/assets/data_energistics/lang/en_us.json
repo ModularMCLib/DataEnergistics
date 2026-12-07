@@ -470,6 +470,8 @@
 	"emi.category.data_energistics.multiblock_preview": "Multiblock Preview",
 	"enchantment.data_energistics.archers_instinct": "Archer's Instinct",
 	"enchantment.data_energistics.archers_instinct.desc": "Automatically fires the weapon when fully drawn or loaded.",
+	"enchantment.data_energistics.enderization": "Enderization",
+	"enchantment.data_energistics.enderization.desc": "Each enchanted armor piece adds a 10% chance to negate projectile damage, up to 40%. On a dodge, you teleport to a random safe spot within 8 blocks if one is available. In water, you take one heart of damage per enchanted piece every second.",
 	"enchantment.data_energistics.expansion": "Expansion",
 	"enchantment.data_energistics.expansion.desc": "Each level increases AE energy cell capacity by 15% and FE storage block capacity by 30%.",
 	"enchantment.data_energistics.phase_swap": "Phase Swap",

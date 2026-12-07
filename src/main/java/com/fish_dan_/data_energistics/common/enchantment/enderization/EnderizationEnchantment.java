@@ -23,8 +23,8 @@ public final class EnderizationEnchantment {
 
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("enderization"));
     private static final List<EquipmentSlot> ARMOR_SLOTS = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
-    private static final int WATER_DAMAGE_INTERVAL = 20;
-    private static final float WATER_DAMAGE_PER_PIECE = 2.0F;
+    private static final int WET_DAMAGE_INTERVAL = 20;
+    private static final float WET_DAMAGE_PER_PIECE = 2.0F;
 
     private EnderizationEnchantment() {}
 
@@ -44,13 +44,15 @@ public final class EnderizationEnchantment {
     }
 
     @SubscribeEvent
-    public static void waterDamage(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LivingEntity wearer) || wearer.level().isClientSide() ||
-                wearer.tickCount % WATER_DAMAGE_INTERVAL != 0 || !wearer.isInWater() || !wearer.isAlive())
+    public static void waterAndRainDamage(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof LivingEntity wearer) || !(wearer.level() instanceof ServerLevel level) ||
+                wearer.tickCount % WET_DAMAGE_INTERVAL != 0 || !wearer.isInWaterOrRain() || !wearer.isAlive())
             return;
 
         int pieces = countPieces(wearer);
-        if (pieces > 0) wearer.hurt(wearer.damageSources().drown(), WATER_DAMAGE_PER_PIECE * pieces);
+        if (pieces > 0 && wearer.hurt(wearer.damageSources().drown(), WET_DAMAGE_PER_PIECE * pieces) && wearer.isAlive()) {
+            EnderizationTeleport.tryTeleport(wearer, level);
+        }
     }
 
     private static int countPieces(LivingEntity wearer) {

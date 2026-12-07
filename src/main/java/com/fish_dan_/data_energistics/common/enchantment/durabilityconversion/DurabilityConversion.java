@@ -1,0 +1,98 @@
+package com.fish_dan_.data_energistics.common.enchantment.durabilityconversion;
+
+import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.data.DEDataComponents;
+
+import appeng.api.implementations.items.IAEItemPowerStorage;
+
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ElytraItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+
+import org.jspecify.annotations.Nullable;
+
+public final class DurabilityConversion {
+
+    private static final int MAX_LEVEL = 3;
+    public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("durability_conversion"));
+    public static final TagKey<Item> SUPPORTED_ITEMS = TagKey.create(Registries.ITEM, Data_Energistics.id("enchantable/durability_conversion"));
+
+    private DurabilityConversion() {}
+
+    public static boolean isIncompatible(Holder<Enchantment> first, Holder<Enchantment> second) {
+        return first.is(KEY) && second.is(Enchantments.UNBREAKING) || second.is(KEY) && first.is(Enchantments.UNBREAKING);
+    }
+
+    public static boolean canConvert(ItemStack stack) {
+        return stack.isDamageableItem() && stack.getMaxDamage() > 0
+                && !(stack.getItem() instanceof ArmorItem || stack.getItem() instanceof ElytraItem || stack.getItem() instanceof IAEItemPowerStorage);
+    }
+
+    public static boolean isActive(ItemStack stack) {
+        return rate(stack) != 0;
+    }
+
+    static int rate(ItemStack stack) {
+        return canConvert(stack) ? rate(stack.getTagEnchantments()) : 0;
+    }
+
+    private static int rate(ItemEnchantments enchantments) {
+        for (var entry : enchantments.entrySet()) {
+            if (entry.getKey().is(KEY)) return 5 * (Math.min(entry.getIntValue(), MAX_LEVEL) + 1);
+        }
+        return 0;
+    }
+
+    static double charge(ItemStack stack, int rate) {
+        double maximum = (double) stack.getMaxDamage() * rate;
+        Double stored = stack.get(DEDataComponents.DURABILITY_CONVERSION_CHARGE.get());
+        if (stored == null) {
+            return Math.clamp(maximum - (double) stack.getDamageValue() * rate, 0, maximum);
+        }
+        return Double.isFinite(stored) ? Math.clamp(stored, 0, maximum) : 0;
+    }
+
+    static void setCharge(ItemStack stack, double charge) {
+        stack.set(DEDataComponents.DURABILITY_CONVERSION_CHARGE.get(), charge);
+    }
+
+    public static boolean preventsUse(ItemStack stack, @Nullable LivingEntity user, int durability) {
+        if (user != null && user.hasInfiniteMaterials()) return false;
+        int rate = rate(stack);
+        return rate != 0 && charge(stack, rate) < (double) durability * rate;
+    }
+
+    /** Called after NeoForge's item damage hook and vanilla's durability enchantments. */
+    public static int replaceWear(ItemStack stack, int wear) {
+        int rate = rate(stack);
+        if (rate == 0) return wear;
+        if (wear > 0) setCharge(stack, Math.max(0, charge(stack, rate) - (double) wear * rate));
+        return 0;
+    }
+
+    public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
+        if (!canConvert(stack)) return;
+        int oldRate = rate(previous);
+        int newRate = rate(stack.getTagEnchantments());
+        if (oldRate == newRate) return;
+        if (oldRate == 0) {
+            setCharge(stack, charge(stack, newRate));
+            stack.setDamageValue(0);
+        } else if (newRate == 0) {
+            int remaining = (int) (charge(stack, oldRate) / oldRate);
+            stack.remove(DEDataComponents.DURABILITY_CONVERSION_CHARGE.get());
+            stack.setDamageValue(stack.getMaxDamage() - remaining);
+        } else {
+            setCharge(stack, charge(stack, oldRate) * newRate / oldRate);
+        }
+    }
+}

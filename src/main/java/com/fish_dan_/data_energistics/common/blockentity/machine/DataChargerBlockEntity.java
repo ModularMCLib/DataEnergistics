@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.api.recipe.charger.DataChargerRecipeInput;
 import com.fish_dan_.data_energistics.common.block.machine.DataChargerBlock;
 import com.fish_dan_.data_energistics.common.data.DEBlockEntities;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversionPower;
 import com.fish_dan_.data_energistics.common.recipe.RecipeReloadEpoch;
 import com.fish_dan_.data_energistics.common.recipe.charger.DataChargerRecipeRegistry;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DataFlowKey;
@@ -13,7 +14,6 @@ import com.fish_dan_.data_energistics.integration.ae.ae2.key.DigitalizationKeyTy
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.config.PowerUnit;
-import appeng.api.implementations.items.IAEItemPowerStorage;
 import appeng.api.inventories.InternalInventory;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionSource;
@@ -26,7 +26,6 @@ import appeng.api.util.AECableType;
 import appeng.blockentity.grid.AENetworkedPoweredBlockEntity;
 import appeng.recipes.AERecipeTypes;
 import appeng.recipes.handlers.ChargerRecipe;
-import appeng.util.Platform;
 import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import appeng.util.inv.filter.IAEItemFilter;
@@ -311,7 +310,7 @@ public class DataChargerBlockEntity extends AENetworkedPoweredBlockEntity implem
     }
 
     public static boolean supportsAePower(ItemStack stack) {
-        return Platform.isChargeable(stack) && stack.getItem() instanceof IAEItemPowerStorage;
+        return DurabilityConversionPower.findChargeable(stack) != null;
     }
 
     public static boolean supportsDataFlow(ItemStack stack) {
@@ -327,7 +326,8 @@ public class DataChargerBlockEntity extends AENetworkedPoweredBlockEntity implem
     }
 
     public static boolean canChargeAePower(ItemStack stack) {
-        return supportsAePower(stack) && stack.getItem() instanceof IAEItemPowerStorage powerStorage && powerStorage.getAECurrentPower(stack) + 1.0E-4D < powerStorage.getAEMaxPower(stack);
+        var powerStorage = DurabilityConversionPower.findChargeable(stack);
+        return powerStorage != null && powerStorage.getAECurrentPower(stack) + 1.0E-4D < powerStorage.getAEMaxPower(stack);
     }
 
     public static boolean canChargeDataFlow(ItemStack stack) {
@@ -336,9 +336,8 @@ public class DataChargerBlockEntity extends AENetworkedPoweredBlockEntity implem
     }
 
     private boolean chargeAePower(ItemStack stack) {
-        if (!canChargeAePower(stack) || !(stack.getItem() instanceof IAEItemPowerStorage powerStorage)) {
-            return false;
-        }
+        var powerStorage = DurabilityConversionPower.findChargeable(stack);
+        if (powerStorage == null) return false;
 
         double currentPower = powerStorage.getAECurrentPower(stack);
         double missingPower = Math.max(0.0D, powerStorage.getAEMaxPower(stack) - currentPower);

@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.enchantment.loot;
 
 import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -58,8 +59,12 @@ public final class ChestEnchantmentLoot extends LootModifier {
         var enchantment = registered.get();
         var random = context.getRandom();
         boolean archersInstinct = this.enchantment.equals(ArchersInstinctEnchantment.KEY);
+        boolean durabilityConversion = this.enchantment.equals(DurabilityConversion.KEY);
         for (ItemStack stack : generatedLoot) {
-            if (stack.is(enchantment.value().definition().supportedItems()) && stack.supportsEnchantment(enchantment) && (archersInstinct || EnchantmentHelper.isEnchantmentCompatible(stack.getTagEnchantments().keySet(), enchantment)) && random.nextInt(100) < this.weaponChance) {
+            boolean eligible = durabilityConversion ? DurabilityConversion.canConvert(stack) : stack.is(enchantment.value().definition().supportedItems());
+            if (eligible && stack.supportsEnchantment(enchantment)
+                    && (archersInstinct || EnchantmentHelper.isEnchantmentCompatible(stack.getTagEnchantments().keySet(), enchantment))
+                    && random.nextInt(100) < this.weaponChance) {
                 stack.enchant(enchantment, 1);
             }
         }

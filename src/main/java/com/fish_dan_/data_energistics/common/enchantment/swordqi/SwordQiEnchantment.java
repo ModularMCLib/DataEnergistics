@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.enchantment.swordqi;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.entity.projectile.SwordQiEntity;
 
 import net.minecraft.core.registries.Registries;
@@ -49,7 +50,8 @@ public final class SwordQiEnchantment {
         if (!(player.level() instanceof ServerLevel level) || !hasFullAttackCharge(player)) return false;
         int enchantmentLevel = levelOn(player, weapon);
         long now = level.getGameTime();
-        if (enchantmentLevel <= 0 || player.getData(DEAttachments.LAST_SWORD_QI_TICK) == now) return false;
+        if (enchantmentLevel <= 0 || player.getData(DEAttachments.LAST_SWORD_QI_TICK) == now
+                || DurabilityConversion.preventsUse(weapon, player, 1)) return false;
 
         // Read the actual enchantment level so that the digital anvil's higher levels still take effect.
         float damage = (float) (player.getAttributeValue(Attributes.ATTACK_DAMAGE) * enchantmentLevel / (enchantmentLevel + 1.0));

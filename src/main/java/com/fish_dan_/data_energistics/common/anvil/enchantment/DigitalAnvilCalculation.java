@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.common.anvil.enchantment;
 import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
 import com.fish_dan_.data_energistics.common.anvil.payment.DigitalAnvilCost;
 import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 
 import net.minecraft.core.Holder;
@@ -79,12 +80,12 @@ public final class DigitalAnvilCalculation {
                     int incoming = entry.getIntValue();
                     int target = current == incoming ? incoming + 1 : Math.max(current, incoming);
                     boolean compatible = unrestrictedTypes || (digitizedWeapon ? enchantment.value().isSupportedItem(left) : left.supportsEnchantment(enchantment));
-                    if (!unrestrictedTypes) {
-                        for (Holder<Enchantment> existing : enchantments.keySet()) {
-                            if (!existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
-                                compatible = false;
-                                base++;
-                            }
+                    if (enchantment.is(DurabilityConversion.KEY)) compatible = DurabilityConversion.canConvert(left) || left.is(Items.ENCHANTED_BOOK);
+                    for (Holder<Enchantment> existing : enchantments.keySet()) {
+                        if (DurabilityConversion.isIncompatible(enchantment, existing)
+                                || !unrestrictedTypes && !existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
+                            compatible = false;
+                            base++;
                         }
                     }
                     if (!compatible) {
@@ -147,6 +148,6 @@ public final class DigitalAnvilCalculation {
     }
 
     private static boolean canExceedLevelLimit(Holder<Enchantment> enchantment) {
-        return !enchantment.is(ArchersInstinctEnchantment.KEY);
+        return !enchantment.is(ArchersInstinctEnchantment.KEY) && !enchantment.is(DurabilityConversion.KEY);
     }
 }

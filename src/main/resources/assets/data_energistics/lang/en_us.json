@@ -474,6 +474,8 @@
 	"enchantment.data_energistics.expansion.desc": "Each level increases AE energy cell capacity by 15% and FE storage block capacity by 30%.",
 	"enchantment.data_energistics.splitting": "Splitting",
 	"enchantment.data_energistics.splitting.desc": "Fires one additional arrow of the same type per level for each arrow fired. Extra arrows are randomly spread within a 1-block-wide circle around each original arrow. Each arrow deals damage separately. Extra arrows cannot be picked up. Has no effect on the Entropy Thread Bow.",
+	"enchantment.data_energistics.durability_conversion": "Durability Conversion",
+	"enchantment.data_energistics.durability_conversion.desc": "Converts tool durability into rechargeable AE energy. Each point of durability costs 10, 15, or 20 AE by level. The tool stops working when it lacks energy. Incompatible with Unbreaking.",
 	"enchantment.data_energistics.sword_qi": "Sword Qi",
 	"enchantment.data_energistics.sword_qi.desc": "With a fully recharged attack, swinging launches a piercing wave 3 blocks wide, 0.25 blocks high, and 1 block deep. It reaches up to 24 blocks and stops on solid blocks. The wave deals damage separately from the melee hit. Costs one extra durability.",
 	"entity.data_energistics.dispersing_data": "Dispersing Manifest Binary",

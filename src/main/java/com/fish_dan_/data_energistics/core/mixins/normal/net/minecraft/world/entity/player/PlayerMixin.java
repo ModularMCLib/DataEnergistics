@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.en
 
 import com.fish_dan_.data_energistics.common.combat.survival.PlayerSurvival;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.enchantment.swordqi.SwordQiEnchantment;
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformFlightMining;
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformMotion;
@@ -47,7 +48,7 @@ abstract class PlayerMixin {
         boolean attack = original.call(player, target);
         if (attack) {
             ItemStack weapon = player.getMainHandItem();
-            if (SwordQiEnchantment.tryLaunch(player, weapon)) chargedWeapon.set(weapon);
+            if (!DurabilityConversion.preventsUse(weapon, player, 2) && SwordQiEnchantment.tryLaunch(player, weapon)) chargedWeapon.set(weapon);
         }
         return attack;
     }

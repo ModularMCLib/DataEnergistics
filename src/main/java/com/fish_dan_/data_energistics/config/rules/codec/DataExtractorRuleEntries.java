@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.config.rules.codec;
 
+import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.production.rule.DataProductionRule;
 import com.fish_dan_.data_energistics.api.production.rule.OutputAmountMode;
 import com.fish_dan_.data_energistics.api.production.rule.OutputFamily;
@@ -47,10 +48,14 @@ public final class DataExtractorRuleEntries {
             String path = "carrierRules[" + index + "]";
             MimeticCarrierEntry entry = entries[index];
             DataType dataType = entry.dataType();
-            var inputs = parseOptionalIds(source, path + ".inputIds", entry.inputIds());
+            String[] configuredInputs = entry.inputIds();
+            var inputs = configuredInputs == null ? new ObjectArrayList<ResourceLocation>()
+                    : parseOptionalIds(source, path + ".inputIds", configuredInputs);
             if (inputs.isEmpty()) {
-                throw invalid(source, path + ".inputIds", "a carrier rule needs at least one input id",
-                        "empty", "supply entity ids for MOB or item ids for ORE and CROP");
+                // A blank row (for example one added through the config screen but never filled in) is a
+                // placeholder, not a fatal error: skip it instead of failing the whole rule table.
+                Data_Energistics.LOGGER.debug("Skipping blank Data Extractor carrier rule {}", path);
+                continue;
             }
             ResourceLocation recordedId = entry.recordedId().isBlank() ? null : parseId(source, path + ".recordedId", entry.recordedId());
             float progress = positive(source, path + ".progressPerInput", entry.progressPerInput());

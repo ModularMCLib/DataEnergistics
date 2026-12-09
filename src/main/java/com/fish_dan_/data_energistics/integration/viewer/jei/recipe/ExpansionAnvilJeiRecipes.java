@@ -5,11 +5,11 @@ import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.ExpansionAnv
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectLists;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.recipe.vanilla.IJeiAnvilRecipe;
 import mezz.jei.api.registration.IRecipeRegistration;
-
-import java.util.List;
 
 public final class ExpansionAnvilJeiRecipes {
 
@@ -18,11 +18,14 @@ public final class ExpansionAnvilJeiRecipes {
     public static void register(IRecipeRegistration registration, RegistryAccess registries) {
         var factory = registration.getVanillaRecipeFactory();
         registration.addRecipes(RecipeTypes.ANVIL, ExpansionAnvilRecipeView.fromRegistry(registries.registryOrThrow(Registries.ENCHANTMENT)).stream()
-                .map(recipe -> factory.createAnvilRecipe(recipe.baseInput(), List.of(recipe.book()), List.of(recipe.output()), recipe.id()))
-                .toList());
+                .map(recipe -> factory.createAnvilRecipe(recipe.baseInput(), ObjectLists.singleton(recipe.book()), ObjectLists.singleton(recipe.output()), recipe.id()))
+                .collect(ObjectImmutableList.toList()));
     }
 
     public static boolean isGeneratedDuplicate(IJeiAnvilRecipe recipe) {
-        return recipe.getUid() == null && recipe.getLeftInputs().size() == 1 && ExpansionAnvilRecipeView.isEnergyCell(recipe.getLeftInputs().getFirst()) && !recipe.getRightInputs().isEmpty() && recipe.getRightInputs().stream().allMatch(ExpansionAnvilRecipeView::isExpansionBook);
+        var leftInputs = recipe.getLeftInputs();
+        var rightInputs = recipe.getRightInputs();
+        return recipe.getUid() == null && leftInputs.size() == 1 && ExpansionAnvilRecipeView.isEnergyCell(leftInputs.getFirst()) &&
+                !rightInputs.isEmpty() && rightInputs.stream().allMatch(ExpansionAnvilRecipeView::isExpansionBook);
     }
 }

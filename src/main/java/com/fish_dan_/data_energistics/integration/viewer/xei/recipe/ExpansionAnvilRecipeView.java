@@ -19,24 +19,24 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 
-import java.util.ArrayList;
-import java.util.List;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 /** Vanilla anvil recipes shown for AE energy cells in both viewers. */
 public record ExpansionAnvilRecipeView(ResourceLocation id, Item item, Holder<Enchantment> enchantment, int level) {
 
     private static final TagKey<Item> AE_ENERGY_CELLS = TagKey.create(Registries.ITEM, Data_Energistics.id("enchantable/ae_energy_cells"));
 
-    public static List<ExpansionAnvilRecipeView> fromRegistry(Registry<Enchantment> enchantments) {
+    public static ObjectList<ExpansionAnvilRecipeView> fromRegistry(Registry<Enchantment> enchantments) {
         var expansion = enchantments.getHolder(ExpansionEnchantment.KEY).orElse(null);
         var cells = BuiltInRegistries.ITEM.getTag(AE_ENERGY_CELLS).orElse(null);
-        if (expansion == null || cells == null) return List.of();
+        if (expansion == null || cells == null) return ObjectImmutableList.of();
 
-        List<ExpansionAnvilRecipeView> recipes = new ArrayList<>();
+        var recipes = new ObjectArrayList<ExpansionAnvilRecipeView>();
         for (var cell : cells) {
             var item = cell.value();
-            var base = item.getDefaultInstance();
-            if (!isEnergyCell(base) || !base.supportsEnchantment(expansion)) continue;
+            if (!(item instanceof EnergyCellBlockItem) || !item.getDefaultInstance().supportsEnchantment(expansion)) continue;
 
             var itemId = BuiltInRegistries.ITEM.getKey(item);
             String path = "anvil/expansion/" + itemId.getNamespace() + "/" + itemId.getPath() + "/";
@@ -44,7 +44,7 @@ public record ExpansionAnvilRecipeView(ResourceLocation id, Item item, Holder<En
                 recipes.add(new ExpansionAnvilRecipeView(Data_Energistics.id(path + level), item, expansion, level));
             }
         }
-        return List.copyOf(recipes);
+        return new ObjectImmutableList<>(recipes);
     }
 
     public static boolean isEnergyCell(ItemStack stack) {
@@ -52,8 +52,9 @@ public record ExpansionAnvilRecipeView(ResourceLocation id, Item item, Holder<En
     }
 
     public static boolean isExpansionBook(ItemStack stack) {
+        if (!stack.is(Items.ENCHANTED_BOOK)) return false;
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
-        return stack.is(Items.ENCHANTED_BOOK) && enchantments.size() == 1 && ExpansionEnchantment.level(enchantments) > 0;
+        return enchantments.size() == 1 && ExpansionEnchantment.level(enchantments) > 0;
     }
 
     public ItemStack baseInput() {

@@ -26,7 +26,7 @@ public abstract class DurabilityConversionProjectileWeaponMixin {
                                                      @Local(argsOnly = true, ordinal = 0) LivingEntity shooter,
                                                      @Local(argsOnly = true) ItemStack weapon) {
         ItemStack projectile = (ItemStack) original.call(projectiles, index);
-        if (!projectile.isEmpty() && DurabilityConversion.isActive(weapon) && DurabilityConversion.preventsUse(weapon, shooter, getDurabilityUse(projectile))) return ItemStack.EMPTY;
+        if (!projectile.isEmpty() && DurabilityConversion.preventsUse(weapon, shooter, () -> getDurabilityUse(projectile))) return ItemStack.EMPTY;
         return projectile;
     }
 }

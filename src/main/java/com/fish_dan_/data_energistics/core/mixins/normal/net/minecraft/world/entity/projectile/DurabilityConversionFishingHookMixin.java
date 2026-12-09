@@ -26,7 +26,6 @@ public abstract class DurabilityConversionFishingHookMixin {
     @Inject(method = "retrieve", at = @At("HEAD"), cancellable = true)
     private void dataEnergistics$requireReelEnergy(ItemStack rod, CallbackInfoReturnable<Integer> cir) {
         FishingHook hook = (FishingHook) (Object) this;
-        if (!DurabilityConversion.isActive(rod)) return;
         int wear = hook.onGround() ? 2 : hookedIn != null ? (hookedIn instanceof ItemEntity ? 3 : 5) : nibble > 0 ? 1 : 0;
         if (DurabilityConversion.preventsUse(rod, hook.getPlayerOwner(), wear)) cir.setReturnValue(0);
     }

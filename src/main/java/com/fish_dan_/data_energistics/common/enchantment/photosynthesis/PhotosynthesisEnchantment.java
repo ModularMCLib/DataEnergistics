@@ -11,12 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-@EventBusSubscriber(modid = Data_Energistics.MOD_ID)
 public final class PhotosynthesisEnchantment {
 
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("photosynthesis"));
@@ -26,26 +21,14 @@ public final class PhotosynthesisEnchantment {
 
     private PhotosynthesisEnchantment() {}
 
-    @SubscribeEvent
-    public static void repairMobEquipment(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof LivingEntity wearer && !(wearer instanceof Player)) repair(wearer);
-    }
-
-    @SubscribeEvent
-    public static void repairPlayerEquipment(PlayerTickEvent.Post event) {
-        repair(event.getEntity());
-    }
-
-    private static void repair(LivingEntity wearer) {
-        if (!(wearer.level() instanceof ServerLevel level)) return;
-
+    public static void repair(LivingEntity wearer, ServerLevel level) {
         ItemStack helmet = wearer.getItemBySlot(EquipmentSlot.HEAD);
         int rank = 0;
         if (!helmet.isEmpty() && wearer.isAlive() && !wearer.isSpectator()) {
             rank = level.registryAccess().holder(KEY).filter(helmet::supportsEnchantment).map(helmet::getEnchantmentLevel).orElse(0);
         }
         if (rank <= 0) {
-            if (wearer.hasData(DEAttachments.PHOTOSYNTHESIS_REPAIR)) wearer.removeData(DEAttachments.PHOTOSYNTHESIS_REPAIR);
+            wearer.removeData(DEAttachments.PHOTOSYNTHESIS_REPAIR);
             return;
         }
 

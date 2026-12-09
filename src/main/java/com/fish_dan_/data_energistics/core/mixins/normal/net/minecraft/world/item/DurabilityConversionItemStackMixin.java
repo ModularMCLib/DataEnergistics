@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
-import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversionPower;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +20,7 @@ import net.minecraft.world.level.Level;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -38,15 +38,18 @@ public abstract class DurabilityConversionItemStackMixin {
     @Inject(method = "use", at = @At("HEAD"), cancellable = true)
     private void dataEnergistics$requireEnergy(Level level, Player user, InteractionHand hand, CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir) {
         ItemStack stack = (ItemStack) (Object) this;
-        if (!DurabilityConversion.isActive(stack)) return;
-        int wear = 1;
-        if (stack.getItem() instanceof CrossbowItem) {
-            var projectiles = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
-            if (!projectiles.isEmpty()) {
-                wear = projectiles.getItems().stream().mapToInt(ammo -> ammo.is(Items.FIREWORK_ROCKET) ? 3 : 1).sum();
-            }
+        boolean blocked = stack.getItem() instanceof CrossbowItem ? DurabilityConversion.preventsUse(stack, user, () -> dataEnergistics$crossbowWear(stack)) : DurabilityConversion.preventsUse(stack, user, 1);
+        if (blocked) cir.setReturnValue(InteractionResultHolder.fail(stack));
+    }
+
+    @Unique
+    private static int dataEnergistics$crossbowWear(ItemStack stack) {
+        var projectiles = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+        int wear = 0;
+        for (ItemStack ammo : projectiles.getItems()) {
+            wear += ammo.is(Items.FIREWORK_ROCKET) ? 3 : 1;
         }
-        if (DurabilityConversion.preventsUse(stack, user, wear)) cir.setReturnValue(InteractionResultHolder.fail(stack));
+        return Math.max(1, wear);
     }
 
     @Inject(method = { "useOn", "onItemUseFirst" }, at = @At("HEAD"), cancellable = true)
@@ -77,11 +80,8 @@ public abstract class DurabilityConversionItemStackMixin {
 
     @Inject(method = "getBarWidth", at = @At("HEAD"), cancellable = true)
     private void dataEnergistics$showEnergyLevel(CallbackInfoReturnable<Integer> cir) {
-        ItemStack stack = (ItemStack) (Object) this;
-        if (DurabilityConversion.isActive(stack)) {
-            var power = DurabilityConversionPower.INSTANCE;
-            cir.setReturnValue((int) Math.round(13 * power.getAECurrentPower(stack) / power.getAEMaxPower(stack)));
-        }
+        int width = DurabilityConversion.energyBarWidth((ItemStack) (Object) this);
+        if (width >= 0) cir.setReturnValue(width);
     }
 
     @Inject(method = "getBarColor", at = @At("HEAD"), cancellable = true)

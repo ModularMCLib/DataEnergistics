@@ -20,6 +20,8 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.IntSupplier;
+
 public final class DurabilityConversion {
 
     private static final int AE_PER_WEAR = 10;
@@ -33,7 +35,9 @@ public final class DurabilityConversion {
     }
 
     public static boolean canConvert(ItemStack stack) {
-        return stack.isDamageableItem() && stack.getMaxDamage() > 0 && !(stack.getItem() instanceof ArmorItem || stack.getItem() instanceof ElytraItem || stack.getItem() instanceof IAEItemPowerStorage);
+        var item = stack.getItem();
+        return stack.isDamageableItem() && stack.getMaxDamage() > 0 &&
+                !(item instanceof ArmorItem || item instanceof ElytraItem || item instanceof IAEItemPowerStorage);
     }
 
     public static boolean isActive(ItemStack stack) {
@@ -52,7 +56,10 @@ public final class DurabilityConversion {
     }
 
     static double charge(ItemStack stack, int rate) {
-        double maximum = (double) stack.getMaxDamage() * rate;
+        return charge(stack, rate, (double) stack.getMaxDamage() * rate);
+    }
+
+    static double charge(ItemStack stack, int rate, double maximum) {
         Double stored = stack.get(DEDataComponents.DURABILITY_CONVERSION_CHARGE.get());
         if (stored == null) {
             return Math.clamp(maximum - (double) stack.getDamageValue() * rate, 0, maximum);
@@ -65,9 +72,24 @@ public final class DurabilityConversion {
     }
 
     public static boolean preventsUse(ItemStack stack, @Nullable LivingEntity user, int durability) {
-        if (user != null && user.hasInfiniteMaterials()) return false;
-        int rate = conversionRate(stack);
+        int rate = requiredChargeRate(stack, user);
         return rate != 0 && charge(stack, rate) < (double) durability * AE_PER_WEAR;
+    }
+
+    public static boolean preventsUse(ItemStack stack, @Nullable LivingEntity user, IntSupplier durability) {
+        int rate = requiredChargeRate(stack, user);
+        return rate != 0 && charge(stack, rate) < (double) durability.getAsInt() * AE_PER_WEAR;
+    }
+
+    private static int requiredChargeRate(ItemStack stack, @Nullable LivingEntity user) {
+        return user != null && user.hasInfiniteMaterials() ? 0 : conversionRate(stack);
+    }
+
+    public static int energyBarWidth(ItemStack stack) {
+        int rate = conversionRate(stack);
+        if (rate == 0) return -1;
+        double capacity = (double) stack.getMaxDamage() * rate;
+        return (int) Math.round(13 * charge(stack, rate, capacity) / capacity);
     }
 
     /** Called after NeoForge's item damage hook and vanilla's durability enchantments. */

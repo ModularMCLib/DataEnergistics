@@ -15,15 +15,17 @@ public enum DurabilityConversionPower implements IAEItemPowerStorage {
 
     public static @Nullable IAEItemPowerStorage findChargeable(ItemStack stack) {
         if (DurabilityConversion.isActive(stack)) return INSTANCE;
-        return Platform.isChargeable(stack) && stack.getItem() instanceof IAEItemPowerStorage power ? power : null;
+        var item = stack.getItem();
+        return Platform.isChargeable(stack) ? (IAEItemPowerStorage) item : null;
     }
 
     @Override
     public double injectAEPower(ItemStack stack, double amount, Actionable mode) {
         int rate = DurabilityConversion.conversionRate(stack);
         if (rate == 0 || !Double.isFinite(amount) || amount <= 0) return amount;
-        double current = DurabilityConversion.charge(stack, rate);
-        double next = Math.min(current + amount, (double) stack.getMaxDamage() * rate);
+        double capacity = (double) stack.getMaxDamage() * rate;
+        double current = DurabilityConversion.charge(stack, rate, capacity);
+        double next = Math.min(current + amount, capacity);
         if (next > current && mode == Actionable.MODULATE) DurabilityConversion.setCharge(stack, next);
         return Math.max(0, amount - (next - current));
     }

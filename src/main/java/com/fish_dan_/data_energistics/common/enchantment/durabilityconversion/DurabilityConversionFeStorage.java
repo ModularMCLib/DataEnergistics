@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.enchantment.durabilityconversion;
 
-import appeng.api.config.Actionable;
 import appeng.api.config.PowerUnit;
 
 import net.minecraft.world.item.ItemStack;
@@ -10,11 +9,15 @@ public record DurabilityConversionFeStorage(ItemStack stack) implements IEnergyS
 
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
-        var power = DurabilityConversionPower.INSTANCE;
-        double remainingAe = power.getAEMaxPower(stack) - power.getAECurrentPower(stack);
+        if (maxReceive <= 0) return 0;
+        int rate = DurabilityConversion.conversionRate(stack);
+        if (rate == 0) return 0;
+        double capacity = (double) stack.getMaxDamage() * rate;
+        double charge = DurabilityConversion.charge(stack, rate, capacity);
+        double remainingAe = capacity - charge;
         int accepted = Math.min(maxReceive, (int) Math.ceil(PowerUnit.AE.convertTo(PowerUnit.FE, remainingAe)));
         if (accepted <= 0) return 0;
-        if (!simulate) power.injectAEPower(stack, PowerUnit.FE.convertTo(PowerUnit.AE, accepted), Actionable.MODULATE);
+        if (!simulate) DurabilityConversion.setCharge(stack, Math.min(capacity, charge + PowerUnit.FE.convertTo(PowerUnit.AE, accepted)));
         return accepted;
     }
 

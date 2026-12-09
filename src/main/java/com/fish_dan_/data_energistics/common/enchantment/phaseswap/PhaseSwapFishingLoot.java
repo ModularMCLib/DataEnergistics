@@ -1,27 +1,20 @@
 package com.fish_dan_.data_energistics.common.enchantment.phaseswap;
 
-import com.fish_dan_.data_energistics.Data_Energistics;
-
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
 
 import java.util.function.Consumer;
 
-@EventBusSubscriber(modid = Data_Energistics.MOD_ID)
 public final class PhaseSwapFishingLoot {
 
     private static final int BOOK_WEIGHT = 1;
 
     private PhaseSwapFishingLoot() {}
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onLootTableLoad(LootTableLoadEvent event) {
         if (BuiltInLootTables.FISHING_TREASURE.equals(event.getKey())) {
             ((TreasureTable) event.getTable()).dataEnergistics$enablePhaseSwapBook();

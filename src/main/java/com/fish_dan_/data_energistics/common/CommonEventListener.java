@@ -8,6 +8,12 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.data.DEVerticalMultiBlocks;
 import com.fish_dan_.data_energistics.common.effect.RadixStasisAiLogic;
 import com.fish_dan_.data_energistics.common.effect.WeaponBurn;
+import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversionUse;
+import com.fish_dan_.data_energistics.common.enchantment.enderization.EnderizationEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapFishingLoot;
+import com.fish_dan_.data_energistics.common.enchantment.photosynthesis.PhotosynthesisEnchantment;
 import com.fish_dan_.data_energistics.common.entrypoint.provider.LivePatternProviderBindingRegistry;
 import com.fish_dan_.data_energistics.common.multiblock.json.loading.JsonMultiBlockReloadListener;
 import com.fish_dan_.data_energistics.common.orbital.OrbitalServerEvents;
@@ -24,19 +30,29 @@ import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMapping;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import org.jspecify.annotations.Nullable;
 
@@ -90,6 +106,69 @@ public final class CommonEventListener {
         TimeShiftTransformLogic.onEntityTick(event);
         RadixStasisAiLogic.onEntityTick(event);
         WeaponBurn.tick(event);
+        if (event.getEntity() instanceof LivingEntity wearer && wearer.level() instanceof ServerLevel level) {
+            EnderizationEnchantment.waterAndRainDamage(wearer, level);
+            if (!(wearer instanceof Player)) PhotosynthesisEnchantment.repair(wearer, level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (player.level() instanceof ServerLevel level) {
+            ArchersInstinctEnchantment.releaseAtFullDraw(player, level);
+            PhotosynthesisEnchantment.repair(player, level);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onProjectileDodge(LivingIncomingDamageEvent event) {
+        EnderizationEnchantment.dodgeProjectile(event);
+    }
+
+    @SubscribeEvent
+    public static void onLivingDamaged(LivingDamageEvent.Post event) {
+        PhaseSwapEnchantment.onProjectileDamage(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLootTableLoad(LootTableLoadEvent event) {
+        PhaseSwapFishingLoot.onLootTableLoad(event);
+    }
+
+    @SubscribeEvent
+    public static void onAttackEntity(AttackEntityEvent event) {
+        DurabilityConversionUse.attack(event);
+    }
+
+    @SubscribeEvent
+    public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
+        DurabilityConversionUse.mine(event);
+    }
+
+    @SubscribeEvent
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        DurabilityConversionUse.breakBlock(event);
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        DurabilityConversionUse.interact(event);
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        DurabilityConversionUse.interact(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onShieldBlock(LivingShieldBlockEvent event) {
+        DurabilityConversionUse.blockWithShield(event);
+    }
+
+    @SubscribeEvent
+    public static void onItemTooltip(ItemTooltipEvent event) {
+        DurabilityConversionUse.tooltip(event);
     }
 
     @SubscribeEvent

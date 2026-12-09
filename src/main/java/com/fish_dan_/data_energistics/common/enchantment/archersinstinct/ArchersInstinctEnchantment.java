@@ -13,21 +13,15 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-@EventBusSubscriber(modid = Data_Energistics.MOD_ID)
 public final class ArchersInstinctEnchantment {
 
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Data_Energistics.id("archers_instinct"));
 
     private ArchersInstinctEnchantment() {}
 
-    @SubscribeEvent
-    public static void releaseAtFullDraw(PlayerTickEvent.Post event) {
-        Player player = event.getEntity();
-        if (!(player.level() instanceof ServerLevel level) || !player.isUsingItem() || !player.isAlive() || player.isSpectator()) return;
+    public static void releaseAtFullDraw(Player player, ServerLevel level) {
+        if (!player.isUsingItem() || !player.isAlive() || player.isSpectator()) return;
 
         InteractionHand hand = player.getUsedItemHand();
         ItemStack weapon = player.getUseItem();
@@ -35,8 +29,7 @@ public final class ArchersInstinctEnchantment {
         var item = weapon.getItem();
         if (!(item instanceof BowItem || item instanceof CrossbowItem)) return;
 
-        var enchantment = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolder(KEY);
-        if (enchantment.isEmpty() || weapon.getEnchantmentLevel(enchantment.get()) == 0) return;
+        if (level.registryAccess().holder(KEY).map(weapon::getEnchantmentLevel).orElse(0) == 0) return;
 
         int drawnTicks = weapon.getUseDuration(player) - player.getUseItemRemainingTicks();
         if (item instanceof CrossbowItem) {

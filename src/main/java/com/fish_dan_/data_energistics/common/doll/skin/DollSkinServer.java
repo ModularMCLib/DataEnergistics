@@ -29,6 +29,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.mojang.authlib.GameProfile;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -65,6 +66,7 @@ public final class DollSkinServer {
     private final ObjectOpenHashSet<UUID> busy = new ObjectOpenHashSet<>();
     private final ObjectOpenHashSet<UUID> fetching = new ObjectOpenHashSet<>();
     private final ObjectOpenHashSet<UUID> resolving = new ObjectOpenHashSet<>();
+    private final Object2LongOpenHashMap<UUID> retryProfileAt = new Object2LongOpenHashMap<>();
     private DollPresets presets = new DollPresets(ObjectImmutableList.of(), Map.of());
     private UUID library = DollSkinPackets.NONE;
     private boolean ready;
@@ -210,18 +212,21 @@ public final class DollSkinServer {
 
     private void resolvePreset(UUID id) {
         var cached = catalog.get(id);
-        if (!ready || (cached != null && cached.profile().isEmpty()) || !resolving.add(id)) return;
+        if (!ready || (cached != null && cached.profile().isEmpty()) || retryProfileAt.getLong(id) > server.getTickCount() || !resolving.add(id)) return;
         readProfile(id).whenComplete((skin, error) -> server.execute(() -> {
             if (error != null) {
                 resolving.remove(id);
+                retryProfileAt.put(id, server.getTickCount() + 1200L);
                 Data_Energistics.LOGGER.debug("Could not resolve doll skin {}", id, error);
                 return;
             }
             onDisk(repository -> repository.official(skin), entry -> {
                 resolving.remove(id);
+                retryProfileAt.removeLong(id);
                 publish(entry);
             }, cause -> {
                 resolving.remove(id);
+                retryProfileAt.put(id, server.getTickCount() + 1200L);
                 Data_Energistics.LOGGER.warn("Unable to cache configured doll skin {}", id, cause);
             });
         }));
@@ -292,7 +297,7 @@ public final class DollSkinServer {
         selections.remove(player.getUUID());
         CompletableFuture.supplyAsync(() -> {
             try {
-                return MinecraftSkinProfiles.find(server, request.query());
+                return MinecraftSkinProfiles.find(request.query());
             } catch (Exception error) {
                 throw new CompletionException(error);
             }
@@ -329,7 +334,7 @@ public final class DollSkinServer {
     private CompletableFuture<MinecraftSkinProfiles.ProfileSkin> readProfile(UUID id) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return MinecraftSkinProfiles.texture(server, id);
+                return MinecraftSkinProfiles.texture(id);
             } catch (Exception error) {
                 throw new CompletionException(error);
             }

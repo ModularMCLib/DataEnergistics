@@ -1,12 +1,15 @@
 package com.fish_dan_.data_energistics.common.doll.skin;
 
-import net.minecraft.server.MinecraftServer;
-
 import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.ProfileLookupCallback;
+import com.mojang.authlib.minecraft.MinecraftSessionService;
+import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
+import com.mojang.authlib.yggdrasil.YggdrasilEnvironment;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.Proxy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,18 +27,24 @@ final class MinecraftSkinProfiles {
     private static final Pattern TEXTURE = Pattern.compile("/texture/[a-fA-F0-9]{32,64}");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).followRedirects(HttpClient.Redirect.NEVER).build();
 
+    // Lookups run off-thread and use the public Minecraft service independently of game login.
+    private static final YggdrasilAuthenticationService AUTHENTICATION = new YggdrasilAuthenticationService(
+            Proxy.NO_PROXY, YggdrasilEnvironment.PROD.getEnvironment());
+    private static final GameProfileRepository PROFILES = AUTHENTICATION.createProfileRepository();
+    private static final MinecraftSessionService SESSION = AUTHENTICATION.createMinecraftSessionService();
+
     private MinecraftSkinProfiles() {}
 
-    static GameProfile find(MinecraftServer server, String input) throws Exception {
+    static GameProfile find(String input) throws Exception {
         String query = input.strip();
         String compact = query.replace("-", "");
         if (UUID_HEX.matcher(compact).matches()) {
-            return profile(server, UUID.fromString(compact.substring(0, 8) + "-" + compact.substring(8, 12) + "-" + compact.substring(12, 16) + "-" + compact.substring(16, 20) + "-" + compact.substring(20)));
+            return profile(UUID.fromString(compact.substring(0, 8) + "-" + compact.substring(8, 12) + "-" + compact.substring(12, 16) + "-" + compact.substring(16, 20) + "-" + compact.substring(20)));
         }
         if (!USERNAME.matcher(query).matches()) throw new IOException("Invalid Minecraft profile name or UUID");
 
         var result = new CompletableFuture<GameProfile>();
-        server.getProfileRepository().findProfilesByNames(new String[] { query }, new ProfileLookupCallback() {
+        PROFILES.findProfilesByNames(new String[] { query }, new ProfileLookupCallback() {
 
             @Override
             public void onProfileLookupSucceeded(GameProfile profile) {
@@ -50,10 +59,9 @@ final class MinecraftSkinProfiles {
         return result.get(6, TimeUnit.SECONDS);
     }
 
-    static ProfileSkin texture(MinecraftServer server, UUID id) throws Exception {
-        var session = server.getSessionService();
-        GameProfile profile = profile(server, id);
-        var skin = session.getTextures(profile).skin();
+    static ProfileSkin texture(UUID id) throws Exception {
+        GameProfile profile = profile(id);
+        var skin = SESSION.getTextures(profile).skin();
         if (skin == null) throw new IOException("The Minecraft profile has no skin");
         URI source = URI.create(skin.getUrl());
         if (!"textures.minecraft.net".equalsIgnoreCase(source.getHost()) || !TEXTURE.matcher(source.getPath()).matches()) {
@@ -69,8 +77,8 @@ final class MinecraftSkinProfiles {
         }
     }
 
-    private static GameProfile profile(MinecraftServer server, UUID id) throws IOException {
-        var result = server.getSessionService().fetchProfile(id, true);
+    private static GameProfile profile(UUID id) throws IOException {
+        var result = SESSION.fetchProfile(id, true);
         if (result == null) throw new IOException("Minecraft profile not found for " + id);
         return result.profile();
     }

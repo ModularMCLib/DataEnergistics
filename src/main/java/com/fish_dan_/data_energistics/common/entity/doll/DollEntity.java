@@ -22,7 +22,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
@@ -297,8 +296,9 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     }
 
     @Override
-    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
-        super.dropCustomDeathLoot(level, source, recentlyHit);
+    protected void dropEquipment() {
+        super.dropEquipment();
+        // The carried inventory follows equipment drop rules, including with mob loot disabled.
         clearCrank();
         for (int slot = 0; slot < DollInventory.SIZE; slot++) {
             ItemStack item = dollInventory.removeItemNoUpdate(slot);

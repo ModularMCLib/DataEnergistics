@@ -24,10 +24,13 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class ClientModelRegistrar {
 
+    public static final ModelResourceLocation CRANK_ROD = ModelResourceLocation.standalone(Data_Energistics.id("block/crank_rod"));
+
     private ClientModelRegistrar() {}
 
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
         FloatingGunProjectileRenderer.registerModels(event);
+        event.register(CRANK_ROD);
         event.register(DataTridentModel.GEOMETRY);
         StorageCellModels.models().values()
                 .forEach(model -> event.register(ModelResourceLocation.standalone(model)));

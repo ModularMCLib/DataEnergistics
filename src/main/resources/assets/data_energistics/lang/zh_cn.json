@@ -1357,6 +1357,8 @@
 	"doll.data_energistics.roaming": "附近活动",
 	"doll.data_energistics.cranking": "摇曲柄（%s）",
 	"doll.data_energistics.blocked": "等候清障（%s）",
+	"item.data_energistics.crank_rod": "曲柄连杆",
+	"item.data_energistics.crank_rod.full": "这只曲柄已经装了四根连杆。",
 	"doll.data_energistics.apply": "应用",
 	"doll.data_energistics.skin_custom": "自定义",
 	"doll.data_energistics.skin_default": "默认",

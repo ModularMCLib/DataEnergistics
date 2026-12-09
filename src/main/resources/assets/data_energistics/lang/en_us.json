@@ -1357,6 +1357,8 @@
 	"doll.data_energistics.roaming": "Roaming",
 	"doll.data_energistics.cranking": "Cranking (%s)",
 	"doll.data_energistics.blocked": "Waiting (%s)",
+	"item.data_energistics.crank_rod": "Crank Rod",
+	"item.data_energistics.crank_rod.full": "This crank already has four rods.",
 	"doll.data_energistics.apply": "Apply",
 	"doll.data_energistics.skin_custom": "Custom",
 	"doll.data_energistics.skin_default": "Default",

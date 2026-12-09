@@ -49,8 +49,7 @@ public final class DataExtractorRuleEntries {
             MimeticCarrierEntry entry = entries[index];
             DataType dataType = entry.dataType();
             String[] configuredInputs = entry.inputIds();
-            var inputs = configuredInputs == null ? new ObjectArrayList<ResourceLocation>()
-                    : parseOptionalIds(source, path + ".inputIds", configuredInputs);
+            var inputs = configuredInputs == null ? new ObjectArrayList<ResourceLocation>() : parseOptionalIds(source, path + ".inputIds", configuredInputs);
             if (inputs.isEmpty()) {
                 // A blank row (for example one added through the config screen but never filled in) is a
                 // placeholder, not a fatal error: skip it instead of failing the whole rule table.

@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.screen.doll;
 
+import com.fish_dan_.data_energistics.client.gui.doll.skin.DollSkinDialogs;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 
 import com.lowdragmc.lowdraglib2.gui.holder.IModularUIHolderMenu;
@@ -10,6 +11,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 
 /** Native menu shell. LDLib2 owns the mounted presentation and its input routing. */
@@ -28,6 +31,17 @@ public final class DollScreen extends AbstractContainerScreen<DollMenu> {
         leftPos = Math.round(ui.getLeftPos());
         topPos = Math.round(ui.getTopPos());
         setFocused(ui.getWidget());
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        if (!DollSkinDialogs.drop(menu, files)) super.onFilesDrop(files);
+    }
+
+    @Override
+    public void removed() {
+        DollSkinDialogs.close(menu);
+        super.removed();
     }
 
     @Override

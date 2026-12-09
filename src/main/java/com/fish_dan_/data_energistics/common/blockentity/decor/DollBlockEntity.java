@@ -3,6 +3,8 @@ package com.fish_dan_.data_energistics.common.blockentity.decor;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.block.decor.DollBlock;
 import com.fish_dan_.data_energistics.common.data.DEBlockEntities;
+import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
+import com.fish_dan_.data_energistics.common.doll.skin.LegacyDollSkins;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollContents;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost;
@@ -12,10 +14,12 @@ import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Nameable;
 import net.minecraft.world.entity.player.Player;
@@ -31,7 +35,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
     private static final String CUSTOM_NAME_TAG = "CustomName";
     private static final String SAVE_KEY = "Doll";
     private final DollInventory inventory = new DollInventory();
-    private DollAppearance appearance;
+    private @Nullable DollAppearance appearance;
     private boolean locked;
 
     @Nullable
@@ -39,7 +43,6 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
 
     public DollBlockEntity(BlockPos pos, BlockState state) {
         super(DEBlockEntities.FISH_DAN_BLOCK_ENTITY.get(), pos, state);
-        appearance = DollAppearance.DEFAULT;
         inventory.addListener(container -> setChanged());
     }
 
@@ -86,7 +89,15 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
     }
 
     public DollContents contents() {
-        return inventory.snapshot(appearance, DollContents.MAX_HEALTH);
+        return inventory.snapshot(appearance(), DollContents.MAX_HEALTH);
+    }
+
+    private DollAppearance appearance() {
+        if (appearance != null) return appearance;
+        var state = getBlockState();
+        var oldId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        int variant = state.getValue(DollBlock.VARIANT);
+        return level instanceof ServerLevel serverLevel ? DollSkinServer.legacy(serverLevel, oldId, variant) : LegacyDollSkins.appearance(oldId, variant);
     }
 
     @Override
@@ -96,7 +107,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
 
     @Override
     public View dollView() {
-        return new View(appearance, DollContents.MAX_HEALTH, false, locked, Work.IDLE, 0);
+        return new View(appearance(), DollContents.MAX_HEALTH, false, locked, Work.IDLE, 0);
     }
 
     @Override

@@ -3,6 +3,8 @@ package com.fish_dan_.data_energistics.common.gui.doll;
 import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.gui.doll.DollPreview;
+import com.fish_dan_.data_energistics.client.gui.doll.skin.DollSkinPanel;
+import com.fish_dan_.data_energistics.common.entity.doll.DollContents;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost;
 import com.fish_dan_.data_energistics.common.entity.doll.DollInventory;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
@@ -37,17 +39,20 @@ public final class DollUi {
     private DollUi(DollMenu menu) {
         this.menu = menu;
         UIElement equipment = panel("doll-equipment");
-        equipment.addChild((menu.clientSide() ? new DollPreview(menu, () -> menu.view().appearance()) : new UIElement()).addClass("doll-preview"));
+        UIElement cards = panel("doll-cards");
+        UIElement skins = panel("doll-skins");
+        var skinPanel = menu.clientSide() ? new DollSkinPanel(menu, root, cards, skins) : null;
+        equipment.addChild((skinPanel == null ? new UIElement() : new DollPreview(menu, skinPanel::selection)).addClass("doll-preview"));
         for (int index = 0; index < DollInventory.CARRIER; index++) equipment.addChild(slot(index));
         root.addChild(equipment);
 
-        root.addChild(panel("doll-cards"));
+        root.addChild(cards);
 
         UIElement status = panel("doll-status");
         status.addChildren(health, state, work);
         root.addChild(status);
 
-        root.addChild(panel("doll-skins"));
+        root.addChild(skins);
 
         var backpack = SharedBackpackStyles.createInventory();
         backpack.addClass("doll-backpack");
@@ -60,7 +65,8 @@ public final class DollUi {
         root.addChild(controls);
         refresh(previous);
         root.addEventListener(UIEvents.TICK, event -> {
-            if (!menu.clientSide()) return;
+            if (skinPanel == null) return;
+            skinPanel.refresh();
             DollHost.View current = menu.view();
             if (current.equals(previous)) return;
             previous = current;
@@ -87,7 +93,7 @@ public final class DollUi {
     }
 
     private void refresh(DollHost.View view) {
-        health.setText(text("health", Math.round(view.health() * 10) / 10.0F));
+        health.setText(text("health", Math.round(view.health() * 10) / 10.0F, DollContents.MAX_HEALTH));
         state.setText(text(view.active() ? "active" : "inactive"));
         String behavior = switch (view.work()) {
             case IDLE -> "idle";

@@ -29,9 +29,7 @@
 .doll-health { top: 4px; }
 .doll-state { top: 20px; }
 .doll-work { top: 36px; }
-.doll-card { width: 41px; height: 51px; }
 .doll-variants { position: absolute; left: 3px; top: 2px; width: 163px; height: 24px; flex-direction: row; }
-.doll-variant { width: 27px; height: 22px; }
 .doll-apply { position: absolute; right: 3px; bottom: 3px; width: 40px; height: 16px; }
 .doll-activate, .doll-lock { position: absolute; top: 54px; height: 18px; }
 .doll-activate { left: 23px; width: 25px; }
@@ -45,3 +43,50 @@
     base-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/selected.png, 0, 0, 160, 20, 1, 1, 1, 1);
 }
 .doll-button .__button_text__ { font-size: 6; text-shadow: false; text-color: #FF343548; text-wrap: hover_roll; }
+
+.doll-cards { gap-all: 2px; }
+.doll-card { width: 36px; height: 51px; flex-shrink: 0; }
+.doll-card-page { width: 10px; height: 51px; flex-shrink: 0; }
+.doll-variants { height: 34px; }
+.doll-variant { width: 49px; height: 28px; flex-shrink: 0; }
+.doll-skin-icon { position: absolute; top: 2px; left: 17px; width: 15px; height: 15px; }
+.doll-variant .__button_text__ { margin-top: 15px; }
+.doll-apply { width: 27px; }
+.doll-arms, .doll-visibility, .doll-upload, .doll-profile, .doll-gallery-page {
+    position: absolute;
+    bottom: 3px;
+    height: 16px;
+}
+.doll-upload { left: 3px; width: 32px; }
+.doll-profile { left: 37px; width: 30px; }
+.doll-visibility { left: 69px; width: 36px; }
+.doll-arms { left: 107px; width: 28px; }
+.doll-gallery-page { top: 4px; right: 3px; width: 11px; height: 26px; }
+.doll-dialog {
+    width: 200px;
+    height: 124px;
+    background: sprite(data_energistics:textures/guis/digital_panel.png, 0, 0, 256, 256, 2, 2, 2, 2);
+}
+.doll-dialog-primary, .doll-dialog-arm, .doll-dialog-preview, .doll-dialog-input,
+.doll-dialog-status, .doll-dialog-confirm, .doll-dialog-cancel, .doll-dialog-share {
+    position: absolute;
+}
+.doll-dialog-status {
+    left: 8px;
+    top: 9px;
+    width: 184px;
+    height: 16px;
+    font-size: 8;
+    adaptive-width: false;
+    adaptive-height: false;
+    text-wrap: hover_roll;
+    text-shadow: false;
+    text-color: #FF343548;
+}
+.doll-dialog-primary { left: 8px; top: 64px; width: 88px; height: 18px; }
+.doll-dialog-arm { left: 8px; top: 42px; width: 48px; height: 18px; }
+.doll-dialog-input { left: 8px; top: 37px; width: 184px; height: 18px; }
+.doll-dialog-preview { right: 10px; top: 28px; width: 67px; height: 67px; }
+.doll-dialog-share { left: 8px; bottom: 9px; width: 59px; height: 18px; }
+.doll-dialog-confirm { right: 52px; bottom: 9px; width: 60px; height: 18px; }
+.doll-dialog-cancel { right: 8px; bottom: 9px; width: 42px; height: 18px; }

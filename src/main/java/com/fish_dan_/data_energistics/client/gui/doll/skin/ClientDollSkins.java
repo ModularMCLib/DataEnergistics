@@ -1,0 +1,311 @@
+package com.fish_dan_.data_energistics.client.gui.doll.skin;
+
+import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
+import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
+import com.fish_dan_.data_energistics.common.doll.skin.SkinPng;
+import com.fish_dan_.data_energistics.common.doll.skin.SkinRepository;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Blob;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Catalog;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Offer;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Result;
+
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import com.google.gson.Gson;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.serialization.JsonOps;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import org.jspecify.annotations.Nullable;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+@EventBusSubscriber(modid = Data_Energistics.MOD_ID, value = Dist.CLIENT)
+public final class ClientDollSkins {
+
+    private static final Object2ObjectLinkedOpenHashMap<UUID, SkinEntry> CATALOG = new Object2ObjectLinkedOpenHashMap<>();
+    private static final Object2ObjectOpenHashMap<UUID, Wanted> OFFERS = new Object2ObjectOpenHashMap<>();
+    private static final Object2ObjectOpenHashMap<String, ResourceLocation> TEXTURES = new Object2ObjectOpenHashMap<>();
+    private static final ObjectArrayFIFOQueue<Wanted> DOWNLOADS = new ObjectArrayFIFOQueue<>();
+    private static final ObjectOpenHashSet<UUID> QUEUED = new ObjectOpenHashSet<>();
+    private static final Object2LongOpenHashMap<UUID> RETRY = new Object2LongOpenHashMap<>();
+    private static final Gson JSON = new Gson();
+
+    private static UUID library = DollSkinPackets.NONE;
+    private static ObjectList<SkinEntry> entries = ObjectImmutableList.of();
+    private static ObjectList<DollPresets.Group> presets = ObjectImmutableList.of();
+    private static @Nullable Wanted current;
+    private static @Nullable ByteArrayOutputStream receiving;
+    private static int length;
+    private static long ticks;
+    private static long deadline;
+    private static long generation;
+    private static long revision;
+    private static boolean dirty;
+    private static CompletableFuture<Void> indexWrite = CompletableFuture.completedFuture(null);
+    private static @Nullable Result response;
+
+    private ClientDollSkins() {}
+
+    public static ObjectList<SkinEntry> entries() {
+        return entries;
+    }
+
+    public static ObjectList<DollPresets.Group> presets() {
+        return presets;
+    }
+
+    public static long revision() {
+        return revision;
+    }
+
+    public static @Nullable SkinEntry entry(UUID id) {
+        return CATALOG.get(id);
+    }
+
+    public static @Nullable String name(UUID id) {
+        var entry = entry(id);
+        return entry == null ? null : entry.name();
+    }
+
+    public static @Nullable Result response() {
+        return response;
+    }
+
+    public static void result(Result message) {
+        response = message;
+        revision++;
+    }
+
+    public static void presets(ObjectList<DollPresets.Group> groups) {
+        presets = groups;
+        revision++;
+    }
+
+    public static void catalog(Catalog packet) {
+        if (packet.reset() || !packet.library().equals(library)) {
+            clear();
+            library = packet.library();
+        }
+
+        packet.removed().ifPresent(CATALOG::remove);
+        for (SkinEntry entry : packet.entries()) {
+            if (!SkinEntry.validHash(entry.hash())) continue;
+            CATALOG.put(entry.id(), entry);
+            enqueue(new Wanted(entry.id(), entry.hash(), -1));
+        }
+        entries = new ObjectImmutableList<>(CATALOG.values());
+        dirty = true;
+        revision++;
+    }
+
+    public static void offer(Offer packet) {
+        if (!SkinEntry.validHash(packet.hash())) return;
+        Wanted wanted = new Wanted(packet.id(), packet.hash(), packet.entityId());
+        OFFERS.put(wanted.id(), wanted);
+        enqueue(wanted);
+    }
+
+    public static @Nullable ResourceLocation texture(UUID id, int entityId) {
+        SkinEntry available = CATALOG.get(id);
+        Wanted wanted = OFFERS.get(id);
+        if (available != null) {
+            ResourceLocation texture = TEXTURES.get(available.hash());
+            if (texture != null) return texture;
+            if (wanted == null || !wanted.hash().equals(available.hash())) wanted = new Wanted(id, available.hash(), entityId);
+        } else if (wanted != null) {
+            ResourceLocation texture = TEXTURES.get(wanted.hash());
+            if (texture != null) return texture;
+        } else if (entityId >= 0) {
+            wanted = new Wanted(id, "", entityId);
+        }
+        if (wanted != null) enqueue(wanted);
+        return null;
+    }
+
+    private static void enqueue(Wanted wanted) {
+        if (library.equals(DollSkinPackets.NONE) || TEXTURES.containsKey(wanted.hash()) || RETRY.getLong(wanted.id()) > ticks || !QUEUED.add(wanted.id())) return;
+        DOWNLOADS.enqueue(wanted);
+    }
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        ticks++;
+        if (current != null && ticks >= deadline) finish();
+        if (current == null && !DOWNLOADS.isEmpty() && Minecraft.getInstance().getConnection() != null) {
+            download(DOWNLOADS.dequeue());
+        }
+        if (dirty && ticks % 20 == 0) writeIndex();
+    }
+
+    private static void writeIndex() {
+        dirty = false;
+        if (library.equals(DollSkinPackets.NONE)) return;
+        UUID root = library;
+        var snapshot = new SkinRepository.Index(root, entries());
+        indexWrite = indexWrite.thenRunAsync(() -> {
+            try {
+                var json = SkinRepository.Index.CODEC.encodeStart(JsonOps.INSTANCE, snapshot).getOrThrow();
+                SkinRepository.writeAtomic(path(root).resolve("index.json"), JSON.toJson(json).getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | RuntimeException error) {
+                Data_Energistics.LOGGER.warn("Unable to cache doll skin index {}", root, error);
+            }
+        }, Util.ioPool());
+    }
+
+    private static void download(Wanted wanted) {
+        current = wanted;
+        deadline = ticks + 200;
+        if (wanted.hash().isEmpty()) {
+            request(wanted);
+            return;
+        }
+        UUID root = library;
+        long session = generation;
+        CompletableFuture.supplyAsync(() -> readCached(root, wanted), Util.ioPool()).thenAccept(image -> Minecraft.getInstance().execute(() -> {
+            if (session != generation || current != wanted) {
+                if (image != null) image.close();
+            } else if (image != null) {
+                register(wanted.hash(), image);
+                finish();
+            } else {
+                request(wanted);
+            }
+        }));
+    }
+
+    private static @Nullable NativeImage readCached(UUID library, Wanted wanted) {
+        Path file = path(library).resolve("skin").resolve(wanted.hash() + ".png");
+        if (!Files.isRegularFile(file)) return null;
+        try (var input = Files.newInputStream(file)) {
+            byte[] png = input.readNBytes(SkinPng.MAX_BYTES + 1);
+            if (png.length <= SkinPng.MAX_BYTES && SkinPng.hash(png).equals(wanted.hash())) return NativeImage.read(png);
+        } catch (IOException error) {
+            Data_Energistics.LOGGER.debug("Unable to read cached skin {}", wanted.hash(), error);
+        }
+        return null;
+    }
+
+    private static void request(Wanted wanted) {
+        PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.FETCH, wanted.entityId(), wanted.id(), "", false));
+    }
+
+    public static void blob(Blob packet) {
+        Wanted wanted = current;
+        if (!library.equals(packet.library()) || wanted == null || !wanted.id().equals(packet.id()) || !SkinEntry.validHash(packet.hash()) || (!wanted.hash().isEmpty() && !wanted.hash().equals(packet.hash()))) return;
+
+        if (packet.offset() == 0) {
+            if (packet.length() < 1 || packet.length() > SkinPng.MAX_BYTES) return;
+            length = packet.length();
+            receiving = new ByteArrayOutputStream(length);
+        }
+        if (receiving == null || packet.length() != length || packet.offset() != receiving.size() || packet.data().length == 0 || packet.data().length > length - packet.offset()) {
+            finish();
+            return;
+        }
+        receiving.writeBytes(packet.data());
+        if (receiving.size() != length) return;
+        byte[] complete = receiving.toByteArray();
+        receiving = null;
+        UUID root = library;
+        long session = generation;
+        String hash = packet.hash();
+        CompletableFuture.supplyAsync(() -> acceptTexture(root, hash, complete), Util.ioPool()).thenAccept(image -> Minecraft.getInstance().execute(() -> {
+            if (session != generation || current != wanted) {
+                if (image != null) image.close();
+                return;
+            }
+            if (image != null) {
+                OFFERS.put(wanted.id(), new Wanted(wanted.id(), hash, wanted.entityId()));
+                register(hash, image);
+            }
+            finish();
+        }));
+    }
+
+    private static @Nullable NativeImage acceptTexture(UUID library, String hash, byte[] png) {
+        if (!SkinPng.hash(png).equals(hash)) return null;
+        try {
+            NativeImage image = NativeImage.read(png);
+            try {
+                SkinRepository.writeAtomic(path(library).resolve("skin").resolve(hash + ".png"), png);
+            } catch (IOException error) {
+                Data_Energistics.LOGGER.debug("Unable to persist cached skin {}", hash, error);
+            }
+            return image;
+        } catch (IOException error) {
+            Data_Energistics.LOGGER.warn("Invalid PNG delivered for doll skin {}", hash, error);
+            return null;
+        }
+    }
+
+    private static Path path(UUID library) {
+        return SkinRepository.root().resolve("client").resolve("cache").resolve(library.toString());
+    }
+
+    private static void register(String hash, NativeImage image) {
+        ResourceLocation location = Data_Energistics.id("doll_skin/" + hash);
+        Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(image));
+        TEXTURES.put(hash, location);
+        revision++;
+    }
+
+    private static void finish() {
+        if (current != null) {
+            QUEUED.remove(current.id());
+            RETRY.put(current.id(), ticks + 100);
+        }
+        current = null;
+        receiving = null;
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        if (dirty) writeIndex();
+        clear();
+    }
+
+    private static void clear() {
+        generation++;
+        var textures = Minecraft.getInstance().getTextureManager();
+        for (ResourceLocation texture : TEXTURES.values()) textures.release(texture);
+        TEXTURES.clear();
+        CATALOG.clear();
+        entries = ObjectImmutableList.of();
+        OFFERS.clear();
+        QUEUED.clear();
+        DOWNLOADS.clear();
+        RETRY.clear();
+        presets = ObjectImmutableList.of();
+        response = null;
+        current = null;
+        receiving = null;
+        library = DollSkinPackets.NONE;
+        dirty = false;
+        revision++;
+    }
+
+    private record Wanted(UUID id, String hash, int entityId) {}
+}

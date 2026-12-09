@@ -1,8 +1,10 @@
 package com.fish_dan_.data_energistics.common.entity.doll;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.client.gui.doll.skin.ClientDollSkins;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.entity.doll.ai.DollWanderGoal;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 
@@ -11,6 +13,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -126,6 +129,22 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     public void applyAppearance(DollAppearance appearance) {
         entityData.set(SKIN, appearance.skin());
         entityData.set(SLIM, appearance.slim());
+        if (!level().isClientSide) appearance.skin().ifPresent(id -> DollSkinServer.appearanceChanged(this, id));
+    }
+
+    @Override
+    public Component getName() {
+        var skin = entityData.get(SKIN);
+        if (skin.isEmpty()) return super.getName();
+        UUID id = skin.orElseThrow();
+        if (level() instanceof ServerLevel serverLevel) {
+            var name = DollSkinServer.name(serverLevel, id);
+            if (name != null) return Component.literal(name);
+        } else {
+            var name = ClientDollSkins.name(id);
+            if (name != null) return Component.literal(name);
+        }
+        return super.getName();
     }
 
     @Override

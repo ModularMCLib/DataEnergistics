@@ -16,6 +16,7 @@ import com.fish_dan_.data_energistics.common.network.packets.anvil.DigitalAnvilS
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.action.CraftingPlanTreeActionPayload;
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.protocol.CraftingPlanGraphPayload;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollActionPayload;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollViewPayload;
 import com.fish_dan_.data_energistics.common.network.packets.input.KeyStatePayload;
 import com.fish_dan_.data_energistics.common.network.packets.meteorite.DataMeteoriteCompassRequestPayload;
@@ -71,6 +72,7 @@ public final class DEPayloads {
         PayloadRegistrar registrar = event.registrar("26.12.9");
         registrar.playToServer(DollActionPayload.TYPE, DollActionPayload.STREAM_CODEC, DollActionPayload::handle);
         registrar.playToClient(DollViewPayload.TYPE, DollViewPayload.STREAM_CODEC, DollViewPayload::handle);
+        DollSkinPackets.register(registrar);
         registrar.playToServer(KeyStatePayload.TYPE, KeyStatePayload.STREAM_CODEC, KeyStatePayload::handle);
         registrar.playToClient(SanctifierCarryPayload.TYPE, SanctifierCarryPayload.STREAM_CODEC, SanctifierCarryPayload::handle);
         registrar.playToServer(TerminalRequestPayload.TYPE, TerminalRequestPayload.STREAM_CODEC, TerminalRequestPayload::handle);

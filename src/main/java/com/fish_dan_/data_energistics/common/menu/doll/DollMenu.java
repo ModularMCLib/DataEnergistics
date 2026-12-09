@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.menu.doll;
 
 import com.fish_dan_.data_energistics.common.blockentity.decor.DollBlockEntity;
 import com.fish_dan_.data_energistics.common.data.DEMenus;
+import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost;
@@ -52,7 +53,7 @@ public final class DollMenu extends AbstractContainerMenu {
     }
 
     public static void open(ServerPlayer player, DollBlockEntity host) {
-        open(player, host, Component.translatable("entity.data_energistics.doll"));
+        open(player, host, host.getName());
     }
 
     private static void open(ServerPlayer player, DollHost host, Component name) {
@@ -114,6 +115,9 @@ public final class DollMenu extends AbstractContainerMenu {
             case ACTIVATION -> host.toggleActivation(sender);
             case LOCK -> host.toggleLock();
             case APPEARANCE -> {
+                if (!host.dollView().appearance().skin().equals(appearance.skin()) && !DollSkinServer.selectable(sender, appearance)) {
+                    yield "doll.data_energistics.skin_unavailable";
+                }
                 host.applyAppearance(appearance);
                 yield null;
             }

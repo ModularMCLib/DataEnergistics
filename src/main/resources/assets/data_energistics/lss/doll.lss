@@ -1,0 +1,47 @@
+/* Assemble the doll screen from the same panels, slots and controls as the terminal. */
+.doll-window {
+    width: 256px;
+    height: 224px;
+    background: sprite(data_energistics:textures/guis/digital_panel.png, 0, 0, 256, 256, 2, 2, 2, 2);
+}
+.doll-equipment, .doll-cards, .doll-status, .doll-skins, .doll-controls {
+    position: absolute;
+    background: group(#FFAAADC0, border(-1, #FFF2F2F2));
+}
+.doll-equipment { left: 7px; top: 16px; width: 72px; height: 56px; }
+.doll-cards { left: 80px; top: 16px; width: 169px; height: 56px; flex-direction: row; padding-all: 2px; }
+.doll-status { left: 7px; top: 74px; width: 72px; height: 57px; }
+.doll-skins { left: 80px; top: 74px; width: 169px; height: 57px; }
+.doll-backpack { position: absolute; left: 7px; top: 134px; width: 162px; height: 76px; }
+.doll-controls { left: 170px; top: 134px; width: 79px; height: 76px; }
+.doll-preview { position: absolute; left: 18px; top: 0px; width: 36px; height: 56px; }
+.doll-slot-0, .doll-slot-1, .doll-slot-2, .doll-slot-3, .doll-slot-4, .doll-slot-5, .doll-slot-6 {
+    position: absolute;
+}
+.doll-slot-0 { left: 0px; top: 1px; }
+.doll-slot-1 { left: 0px; top: 19px; }
+.doll-slot-2 { left: 0px; top: 37px; }
+.doll-slot-3 { left: 54px; top: 1px; }
+.doll-slot-4 { left: 54px; top: 19px; }
+.doll-slot-5 { left: 54px; top: 37px; }
+.doll-slot-6 { left: 3px; top: 54px; }
+.doll-text { position: absolute; left: 4px; width: 64px; height: 12px; font-size: 7; text-color: #FF343548; text-shadow: false; adaptive-width: false; adaptive-height: false; text-wrap: hover_roll; }
+.doll-health { top: 4px; }
+.doll-state { top: 20px; }
+.doll-work { top: 36px; }
+.doll-card { width: 41px; height: 51px; }
+.doll-variants { position: absolute; left: 3px; top: 2px; width: 163px; height: 24px; flex-direction: row; }
+.doll-variant { width: 27px; height: 22px; }
+.doll-apply { position: absolute; right: 3px; bottom: 3px; width: 40px; height: 16px; }
+.doll-activate, .doll-lock { position: absolute; top: 54px; height: 18px; }
+.doll-activate { left: 23px; width: 25px; }
+.doll-lock { left: 50px; width: 26px; }
+.doll-button {
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/normal.png, 0, 0, 160, 20, 1, 1, 1, 1);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/hovered.png, 0, 0, 160, 20, 1, 1, 1, 1);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/pressed.png, 0, 0, 160, 20, 1, 1, 1, 1);
+}
+.doll-button.doll-selected {
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/selected.png, 0, 0, 160, 20, 1, 1, 1, 1);
+}
+.doll-button .__button_text__ { font-size: 6; text-shadow: false; text-color: #FF343548; text-wrap: hover_roll; }

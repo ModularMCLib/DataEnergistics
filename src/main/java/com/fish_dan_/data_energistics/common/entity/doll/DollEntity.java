@@ -1,0 +1,261 @@
+package com.fish_dan_.data_energistics.common.entity.doll;
+
+import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.data.DEDataComponents;
+import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.entity.doll.ai.DollWanderGoal;
+import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public final class DollEntity extends PathfinderMob implements DollHost {
+
+    public static final int ACTIVITY_RADIUS = 8;
+    public static final double WALK_SPEED = 0.24;
+
+    private static final String SAVE_KEY = "Doll";
+    private static final EntityDataAccessor<Optional<UUID>> SKIN = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Boolean> SLIM = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> ACTIVE = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final ObjectList<EntityDataAccessor<ItemStack>> DISPLAY = ObjectImmutableList.of(
+            equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData());
+
+    private final DollInventory dollInventory = new DollInventory();
+    private Optional<UUID> owner = Optional.empty();
+    private BlockPos home = BlockPos.ZERO;
+    private boolean locked;
+
+    public DollEntity(EntityType<? extends DollEntity> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+        dollInventory.addListener(inventory -> syncEquipment());
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, DollContents.MAX_HEALTH)
+                .add(Attributes.MOVEMENT_SPEED, WALK_SPEED).add(Attributes.FOLLOW_RANGE, 12);
+    }
+
+    private static EntityDataAccessor<ItemStack> equipmentData() {
+        return SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.ITEM_STACK);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SKIN, Optional.empty());
+        builder.define(SLIM, false);
+        builder.define(ACTIVE, false);
+        for (EntityDataAccessor<ItemStack> slot : DISPLAY) builder.define(slot, ItemStack.EMPTY);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(1, new DollWanderGoal(this));
+        goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 4.0F) {
+
+            @Override
+            public boolean canUse() {
+                return mayWander() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return mayWander() && super.canContinueToUse();
+            }
+        });
+    }
+
+    public void initialize(UUID owner, BlockPos home, DollContents contents) {
+        this.owner = Optional.of(owner);
+        this.home = home.immutable();
+        restrictTo(this.home, ACTIVITY_RADIUS);
+        applyAppearance(contents.appearance());
+        setHealth(contents.health());
+        dollInventory.restore(contents.slots());
+    }
+
+    public BlockPos home() {
+        return home;
+    }
+
+    public boolean active() {
+        return entityData.get(ACTIVE);
+    }
+
+    public boolean mayWander() {
+        return active() && isAlive();
+    }
+
+    public DollAppearance appearance() {
+        return new DollAppearance(entityData.get(SKIN), entityData.get(SLIM));
+    }
+
+    @Override
+    public void applyAppearance(DollAppearance appearance) {
+        entityData.set(SKIN, appearance.skin());
+        entityData.set(SLIM, appearance.slim());
+    }
+
+    @Override
+    public DollInventory dollInventory() {
+        return dollInventory;
+    }
+
+    @Override
+    public View dollView() {
+        return new View(appearance(), getHealth(), active(), locked, active() ? Work.ROAMING : Work.IDLE, 0);
+    }
+
+    public void preview(View view, DollAppearance appearance, DollInventory inventory) {
+        applyAppearance(appearance);
+        entityData.set(ACTIVE, view.active());
+        for (int slot = 0; slot < DISPLAY.size(); slot++) setDisplayItem(slot, inventory.getItem(slot));
+    }
+
+    private void syncEquipment() {
+        if (level().isClientSide()) return;
+        for (int slot = 0; slot < DISPLAY.size(); slot++) setDisplayItem(slot, dollInventory.getItem(slot));
+    }
+
+    private void setDisplayItem(int slot, ItemStack stack) {
+        EntityDataAccessor<ItemStack> accessor = DISPLAY.get(slot);
+        if (!ItemStack.matches(entityData.get(accessor), stack)) entityData.set(accessor, stack.copy());
+    }
+
+    @Override
+    public ItemStack getItemBySlot(EquipmentSlot equipment) {
+        int slot = DollInventory.displaySlot(equipment);
+        if (level().isClientSide() && slot >= 0) return entityData.get(DISPLAY.get(slot));
+        return super.getItemBySlot(equipment);
+    }
+
+    @Override
+    public boolean mayEdit(Player player) {
+        return isAlive() && player.level() == level() && player.distanceToSqr(this) <= 64 && owner.filter(player.getUUID()::equals).isPresent() && player.mayInteract(level(), blockPosition());
+    }
+
+    @Override
+    public @Nullable String toggleActivation(ServerPlayer player) {
+        if (active()) {
+            entityData.set(ACTIVE, false);
+            getNavigation().stop();
+        } else {
+            if (!DollInventory.canActivate(dollInventory.getItem(DollInventory.CARRIER))) return "doll.data_energistics.carrier_required";
+            locked = true;
+            entityData.set(ACTIVE, true);
+        }
+        return null;
+    }
+
+    @Override
+    public @Nullable String toggleLock() {
+        if (active()) return "doll.data_energistics.stop_first";
+        locked = !locked;
+        return null;
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (level().isClientSide()) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer serverPlayer) || !mayEdit(player)) return InteractionResult.PASS;
+
+        if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
+            ItemStack packed = asItem(dollInventory.snapshot(appearance(), getHealth()));
+            discard();
+            if (!player.getInventory().add(packed)) player.drop(packed, false);
+        } else {
+            DollMenu.open(serverPlayer, this);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, source, recentlyHit);
+        for (int slot = 0; slot < DollInventory.SIZE; slot++) {
+            ItemStack item = dollInventory.removeItemNoUpdate(slot);
+            if (!item.isEmpty()) spawnAtLocation(item);
+        }
+        spawnAtLocation(asItem(DollContents.empty(appearance())));
+    }
+
+    private ItemStack asItem(DollContents contents) {
+        ItemStack item = new ItemStack(DEItems.DOLL.get());
+        item.set(DEDataComponents.DOLL_CONTENTS.get(), contents);
+        return item;
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        SavedDoll state = new SavedDoll(owner, home, dollInventory.snapshot(appearance(), getHealth()), active(), locked);
+        tag.put(SAVE_KEY, SavedDoll.CODEC.encodeStart(registryAccess().createSerializationContext(NbtOps.INSTANCE), state).getOrThrow());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (!tag.contains(SAVE_KEY, Tag.TAG_COMPOUND)) {
+            home = blockPosition();
+            restrictTo(home, ACTIVITY_RADIUS);
+            return;
+        }
+
+        SavedDoll.CODEC.parse(registryAccess().createSerializationContext(NbtOps.INSTANCE), tag.getCompound(SAVE_KEY))
+                .resultOrPartial(error -> Data_Energistics.LOGGER.error("Invalid doll data for {}: {}", getUUID(), error))
+                .ifPresent(state -> {
+                    owner = state.owner();
+                    home = state.home();
+                    restrictTo(home, ACTIVITY_RADIUS);
+                    applyAppearance(state.contents().appearance());
+                    setHealth(state.contents().health());
+                    dollInventory.restore(state.contents().slots());
+                    entityData.set(ACTIVE, state.active() && DollInventory.canActivate(dollInventory.getItem(DollInventory.CARRIER)));
+                    locked = state.locked() || active();
+                });
+    }
+
+    private record SavedDoll(Optional<UUID> owner, BlockPos home, DollContents contents, boolean active, boolean locked) {
+
+        private static final Codec<SavedDoll> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(SavedDoll::owner),
+                BlockPos.CODEC.fieldOf("home").forGetter(SavedDoll::home),
+                DollContents.CODEC.fieldOf("contents").forGetter(SavedDoll::contents),
+                Codec.BOOL.optionalFieldOf("active", false).forGetter(SavedDoll::active),
+                Codec.BOOL.optionalFieldOf("locked", false).forGetter(SavedDoll::locked))
+                .apply(instance, SavedDoll::new));
+    }
+}

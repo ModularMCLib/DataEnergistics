@@ -191,9 +191,7 @@ public final class DECreativeTabs {
                         output.accept(DEItems.ENDER_COHESION_METEORITE_1);
                         output.accept(DEItems.ENDER_COHESION_METEORITE_2);
                         output.accept(DEItems.DATA_METEORITE_COMPASS);
-                        output.accept(DEItems.FISH_DAN);
-                        output.accept(DEItems.QIUYEQAQ2024);
-                        output.accept(DEItems.TED_XENON);
+                        output.accept(DEItems.DOLL);
                     })
                     .withTabsAfter(MULTIBLOCK_TAB_KEY)
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS.location())

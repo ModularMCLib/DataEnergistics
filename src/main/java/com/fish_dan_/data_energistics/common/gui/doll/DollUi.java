@@ -1,0 +1,131 @@
+package com.fish_dan_.data_energistics.common.gui.doll;
+
+import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
+import com.fish_dan_.data_energistics.client.gui.doll.DollPreview;
+import com.fish_dan_.data_energistics.common.entity.doll.DollHost;
+import com.fish_dan_.data_energistics.common.entity.doll.DollInventory;
+import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollActionPayload.Action;
+
+import com.lowdragmc.lowdraglib2.gui.holder.IModularUIHolderMenu;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+
+import net.minecraft.network.chat.Component;
+
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+
+/** Real menu slots share the same LDLib2 tree and stylesheet on both logical sides. */
+public final class DollUi {
+
+    private final DollMenu menu;
+    private final UIElement root = panel("doll-window");
+    private final Label health = label("doll-health");
+    private final Label state = label("doll-state");
+    private final Label work = label("doll-work");
+    private final Button activate;
+    private final Button lock;
+
+    private DollHost.View previous = DollHost.View.DEFAULT;
+
+    private DollUi(DollMenu menu) {
+        this.menu = menu;
+        UIElement equipment = panel("doll-equipment");
+        equipment.addChild((menu.clientSide() ? new DollPreview(menu, () -> menu.view().appearance()) : new UIElement()).addClass("doll-preview"));
+        for (int index = 0; index < DollInventory.CARRIER; index++) equipment.addChild(slot(index));
+        root.addChild(equipment);
+
+        root.addChild(panel("doll-cards"));
+
+        UIElement status = panel("doll-status");
+        status.addChildren(health, state, work);
+        root.addChild(status);
+
+        root.addChild(panel("doll-skins"));
+
+        var backpack = SharedBackpackStyles.createInventory();
+        backpack.addClass("doll-backpack");
+        root.addChild(backpack);
+
+        UIElement controls = panel("doll-controls");
+        activate = button("doll-activate", text("activate"), () -> request(Action.ACTIVATION));
+        lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
+        controls.addChildren(slot(DollInventory.CARRIER), activate, lock);
+        root.addChild(controls);
+        refresh(previous);
+        root.addEventListener(UIEvents.TICK, event -> {
+            if (!menu.clientSide()) return;
+            DollHost.View current = menu.view();
+            if (current.equals(previous)) return;
+            previous = current;
+            refresh(current);
+        });
+    }
+
+    public static ModularUI mount(DollMenu menu) {
+        DollUi screen = new DollUi(menu);
+        ModularUI ui = ModularUI.of(UI.of(screen.root, ObjectImmutableList.of(
+                DEStylesheets.DOLL.get(), DEStylesheets.SHARED_BACKPACK.get())), menu.player());
+        ((IModularUIHolderMenu) (Object) menu).setModularUI(ui);
+        if (menu.slots.size() != DollInventory.SIZE + 36 || menu.slots.get(DollInventory.CARRIER) != menu.dollSlot(DollInventory.CARRIER)) {
+            throw new IllegalStateException("Doll menu requires seven doll slots followed by the player inventory");
+        }
+        return ui;
+    }
+
+    private ItemSlot slot(int index) {
+        ItemSlot slot = new ItemSlot(menu.dollSlot(index));
+        SharedBackpackStyles.standalone(slot);
+        slot.addClass("doll-slot-" + index);
+        return slot;
+    }
+
+    private void refresh(DollHost.View view) {
+        health.setText(text("health", Math.round(view.health() * 10) / 10.0F));
+        state.setText(text(view.active() ? "active" : "inactive"));
+        String behavior = switch (view.work()) {
+            case IDLE -> "idle";
+            case ROAMING -> "roaming";
+            case CRANKING -> "cranking";
+            case BLOCKED -> "blocked";
+        };
+        work.setText(text(behavior, view.workers()));
+        activate.setText(text(view.active() ? "deactivate" : "activate"));
+        lock.setText(text(view.locked() ? "unlock" : "lock"));
+        lock.setActive(!view.active());
+    }
+
+    private void request(Action action) {
+        if (menu.clientSide()) menu.request(action, menu.view().appearance());
+    }
+
+    private static Component text(String key, Object... arguments) {
+        return Component.translatable("doll.data_energistics." + key, arguments);
+    }
+
+    private static UIElement panel(String style) {
+        UIElement panel = new UIElement();
+        panel.addClass(style);
+        return panel;
+    }
+
+    private static Label label(String style) {
+        Label label = new Label();
+        label.addClass("doll-text").addClass(style);
+        return label;
+    }
+
+    private static Button button(String style, Component title, Runnable action) {
+        Button button = new Button();
+        button.addClass("doll-button").addClass(style);
+        button.setText(title);
+        button.setOnClick(event -> action.run());
+        return button;
+    }
+}

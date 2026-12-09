@@ -1,0 +1,32 @@
+{
+	"description": {
+		"translate": "enchantment.data_energistics.standard_stance"
+	},
+	"supported_items": "#data_energistics:enchantable/standard_stance",
+	"weight": 5,
+	"max_level": 3,
+	"min_cost": {
+		"base": 5,
+		"per_level_above_first": 8
+	},
+	"max_cost": {
+		"base": 45,
+		"per_level_above_first": 0
+	},
+	"anvil_cost": 2,
+	"slots": ["mainhand"],
+	"effects": {
+		"minecraft:attributes": [
+			{
+				"amount": {
+					"type": "minecraft:linear",
+					"base": 0.15,
+					"per_level_above_first": 0.15
+				},
+				"attribute": "minecraft:generic.attack_speed",
+				"id": "data_energistics:enchantment.standard_stance",
+				"operation": "add_multiplied_total"
+			}
+		]
+	}
+}

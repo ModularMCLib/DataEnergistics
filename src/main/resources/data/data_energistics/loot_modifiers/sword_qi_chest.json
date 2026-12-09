@@ -1,0 +1,7 @@
+{
+	"type": "data_energistics:chest_enchantment",
+	"conditions": [],
+	"enchantment": "data_energistics:sword_qi",
+	"book_chance_percent": 5,
+	"weapon_chance_percent": 17
+}

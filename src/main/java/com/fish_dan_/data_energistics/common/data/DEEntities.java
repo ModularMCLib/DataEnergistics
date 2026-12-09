@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.entity.projectile.MatterConvergingB
 import com.fish_dan_.data_energistics.common.entity.projectile.OrbitalAnnihilatorProjectileEntity;
 import com.fish_dan_.data_energistics.common.entity.projectile.OrbitingLightSaberEntity;
 import com.fish_dan_.data_energistics.common.entity.projectile.SanctifierBladeEntity;
+import com.fish_dan_.data_energistics.common.entity.projectile.SwordQiEntity;
 import com.fish_dan_.data_energistics.common.entity.projectile.ThrownLightSaberEntity;
 import com.fish_dan_.data_energistics.common.entity.resource.DispersingDataEntity;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.FloatingGunFlight;
@@ -65,6 +66,9 @@ public final class DEEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<SanctifierBladeEntity>> SANCTIFIER_BLADE = ENTITY_TYPES.register("sanctifier_blade", () -> EntityType.Builder
             .<SanctifierBladeEntity>of(SanctifierBladeEntity::new, MobCategory.MISC)
             .sized(0.5F, 0.5F).clientTrackingRange(16).updateInterval(1).build("sanctifier_blade"));
+    public static final DeferredHolder<EntityType<?>, EntityType<SwordQiEntity>> SWORD_QI = ENTITY_TYPES.register("sword_qi", () -> EntityType.Builder
+            .<SwordQiEntity>of(SwordQiEntity::new, MobCategory.MISC).sized(SwordQiEntity.WIDTH, SwordQiEntity.HEIGHT).eyeHeight(0)
+            .clientTrackingRange(8).updateInterval(1).noSave().noSummon().build("sword_qi"));
     public static final DeferredHolder<EntityType<?>, EntityType<TntConfigurablePrimedEntity>> TNT_CONFIGURABLE_PRIMED = ENTITY_TYPES.register("tnt_configurable_primed", () -> EntityType.Builder
             .<TntConfigurablePrimedEntity>of(TntConfigurablePrimedEntity::new, MobCategory.MISC)
             .sized(0.98F, 0.98F)

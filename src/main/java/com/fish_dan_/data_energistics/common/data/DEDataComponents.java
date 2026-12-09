@@ -47,6 +47,10 @@ public final class DEDataComponents {
             Registries.DATA_COMPONENT_TYPE,
             Data_Energistics.MOD_ID);
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Double>> DURABILITY_CONVERSION_CHARGE = DATA_COMPONENT_TYPES.register(
+            "durability_conversion_charge", () -> DataComponentType.<Double>builder()
+                    .persistent(Codec.DOUBLE).networkSynchronized(ByteBufCodecs.DOUBLE).build());
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PlaneConfigurationData>> AREA_PLANE_CONFIGURATION = DATA_COMPONENT_TYPES.register(
             "area_plane_configuration", () -> DataComponentType.<PlaneConfigurationData>builder()
                     .persistent(PlaneConfigurationData.CODEC)

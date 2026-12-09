@@ -56,6 +56,8 @@ public final class DataExtractorRulesConfiguration {
     private transient LoadedRules cachedRules;
     private transient int cachedFingerprint;
     private transient boolean hasCachedRules;
+    private transient boolean reportedInvalidRules;
+    private transient int invalidRulesFingerprint;
 
     public DataExtractorRulesConfiguration() {}
 
@@ -75,7 +77,20 @@ public final class DataExtractorRulesConfiguration {
             this.hasCachedRules = true;
             return compiled;
         } catch (RuleFormatException exception) {
-            throw new IllegalStateException("Data Extractor rule configuration is invalid", exception);
+            // A broken rule file must never take the game down: log the precise reason once and keep
+            // running with an empty rule set, so the player can fix the file and reload afterwards.
+            if (!this.reportedInvalidRules || this.invalidRulesFingerprint != fingerprint) {
+                Data_Energistics.LOGGER.error(
+                        "Data Extractor rules were rejected and are ignored until the file is fixed: {}",
+                        exception.getMessage());
+                this.reportedInvalidRules = true;
+                this.invalidRulesFingerprint = fingerprint;
+            }
+            LoadedRules fallback = LoadedRules.empty();
+            this.cachedRules = fallback;
+            this.cachedFingerprint = fingerprint;
+            this.hasCachedRules = true;
+            return fallback;
         }
     }
 

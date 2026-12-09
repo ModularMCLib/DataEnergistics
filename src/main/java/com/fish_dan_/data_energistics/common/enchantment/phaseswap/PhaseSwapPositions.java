@@ -13,7 +13,9 @@ public final class PhaseSwapPositions {
     private PhaseSwapPositions() {}
 
     public static boolean trySwap(LivingEntity first, LivingEntity second) {
-        if (first == second || !first.isAlive() || !(first.level() instanceof ServerLevel level) || second.level() != level || !canMove(first) || !canMove(second)) return false;
+        if (first == second || !first.isAlive() || second.isRemoved() || !(first.level() instanceof ServerLevel level) ||
+                second.level() != level || !canMove(first) || !canMove(second))
+            return false;
 
         Vec3 firstOrigin = first.position();
         Vec3 secondOrigin = second.position();
@@ -32,7 +34,7 @@ public final class PhaseSwapPositions {
     }
 
     private static boolean canMove(LivingEntity entity) {
-        return !entity.isRemoved() && !entity.isSpectator() && !entity.isPassenger() && !entity.isVehicle() && !entity.isSleeping() && !PlatformMotion.blocked(entity);
+        return !entity.isSpectator() && !entity.isPassenger() && !entity.isVehicle() && !entity.isSleeping() && !PlatformMotion.blocked(entity);
     }
 
     private static boolean fits(ServerLevel level, LivingEntity entity, LivingEntity partner, Vec3 destination) {

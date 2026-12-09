@@ -38,7 +38,7 @@ public final class SplittingEnchantment {
     /** Adds copies after a base projectile fires so each Multishot arrow keeps its original path. */
     public static void spawnCopies(ServerLevel level, LivingEntity shooter, ItemStack weapon, AbstractArrow source,
                                    ItemStack ammo, Function<ItemStack, ? extends Projectile> createCopy) {
-        int copies = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolder(KEY)
+        int copies = level.registryAccess().holder(KEY)
                 .map(enchantment -> Math.min(Enchantment.MAX_LEVEL, weapon.getEnchantmentLevel(enchantment)))
                 .orElse(0);
         if (copies <= 0) return;
@@ -46,8 +46,9 @@ public final class SplittingEnchantment {
         source.addTag(SOURCE_ARROW_TAG);
         Vec3 origin = source.position();
         Vec3 motion = source.getDeltaMovement();
-        float speed = (float) motion.length();
-        Vec3 forward = speed > 0 ? motion.scale(1 / motion.length()) : shooter.getLookAngle();
+        double motionLength = motion.length();
+        float speed = (float) motionLength;
+        Vec3 forward = speed > 0 ? motion.scale(1 / motionLength) : shooter.getLookAngle();
         Vec3 lateral = forward.cross(Math.abs(forward.y) < 0.99 ? WORLD_UP : WORLD_X).normalize();
         Vec3 up = forward.cross(lateral);
         RandomSource random = shooter.getRandom();

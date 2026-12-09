@@ -41,7 +41,7 @@ public abstract class ServerPlayerGameModeMixin {
                                                int maxBuildHeight, int sequence, CallbackInfo ci,
                                                @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon) {
         ItemStack weapon = player.getMainHandItem();
-        if (SwordQiEnchantment.tryLaunch(player, weapon)) chargedWeapon.set(weapon);
+        if (SwordQiEnchantment.tryLaunch(player, weapon, 1)) chargedWeapon.set(weapon);
     }
 
     @Inject(method = "handleBlockBreakAction", at = @At("RETURN"))

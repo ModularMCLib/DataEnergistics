@@ -2,7 +2,6 @@ package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.en
 
 import com.fish_dan_.data_energistics.common.combat.survival.PlayerSurvival;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
-import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapPositions;
 import com.fish_dan_.data_energistics.common.enchantment.swordqi.SwordQiEnchantment;
@@ -52,7 +51,7 @@ abstract class PlayerMixin {
         boolean attack = original.call(player, target);
         if (attack) {
             ItemStack weapon = player.getMainHandItem();
-            if (!DurabilityConversion.preventsUse(weapon, player, 2) && SwordQiEnchantment.tryLaunch(player, weapon)) chargedWeapon.set(weapon);
+            if (SwordQiEnchantment.tryLaunch(player, weapon, 2)) chargedWeapon.set(weapon);
         }
         return attack;
     }
@@ -62,9 +61,10 @@ abstract class PlayerMixin {
                                                         @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon,
                                                         @Share("phaseSwapTarget") LocalRef<@Nullable LivingEntity> swapTarget) {
         Player player = (Player) (Object) this;
-        boolean canSwap = chargedWeapon.get() == null && target instanceof LivingEntity && PhaseSwapEnchantment.canSwapOnMelee(player, player.getWeaponItem());
+        LivingEntity victim = target instanceof LivingEntity living && chargedWeapon.get() == null &&
+                PhaseSwapEnchantment.canSwapOnMelee(player, player.getWeaponItem()) ? living : null;
         boolean landed = original.call(target, source, damage);
-        if (landed && canSwap && target instanceof LivingEntity living) swapTarget.set(living);
+        if (landed && victim != null) swapTarget.set(victim);
         return landed;
     }
 

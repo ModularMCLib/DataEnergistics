@@ -22,14 +22,15 @@ public final class SwordQiEnchantment {
     private SwordQiEnchantment() {}
 
     public static void onSwingInAir(Player player) {
+        if (!(player.level() instanceof ServerLevel level)) return;
         ItemStack weapon = player.getMainHandItem();
-        if (tryLaunch(player, weapon)) {
-            player.resetAttackStrengthTicker();
-            weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
-        } else if (player.level() instanceof ServerLevel && levelOn(player, weapon) > 0) {
-            // Vanilla resets the local attack ticker on every miss.
-            player.resetAttackStrengthTicker();
-        }
+        int enchantmentLevel = levelOn(player, weapon);
+        if (enchantmentLevel <= 0) return;
+
+        boolean launched = tryLaunch(player, level, weapon, enchantmentLevel, 1);
+        // Vanilla resets the local attack ticker on every miss.
+        player.resetAttackStrengthTicker();
+        if (launched) weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
     }
 
     public static int levelOn(Player player) {
@@ -38,19 +39,24 @@ public final class SwordQiEnchantment {
 
     private static int levelOn(Player player, ItemStack weapon) {
         if (!weapon.is(ItemTags.SWORDS) || !player.isAlive() || player.isSpectator() || player.isUsingItem()) return 0;
-        return player.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolder(KEY)
-                .map(weapon::getEnchantmentLevel).orElse(0);
+        return player.registryAccess().holder(KEY).map(weapon::getEnchantmentLevel).orElse(0);
     }
 
     public static boolean hasFullAttackCharge(Player player) {
         return player.getAttackStrengthScale(0.0F) >= 1.0F;
     }
 
-    public static boolean tryLaunch(Player player, ItemStack weapon) {
-        if (!(player.level() instanceof ServerLevel level) || !hasFullAttackCharge(player)) return false;
+    public static boolean tryLaunch(Player player, ItemStack weapon, int requiredDurability) {
+        if (!(player.level() instanceof ServerLevel level)) return false;
         int enchantmentLevel = levelOn(player, weapon);
+        return enchantmentLevel > 0 && tryLaunch(player, level, weapon, enchantmentLevel, requiredDurability);
+    }
+
+    private static boolean tryLaunch(Player player, ServerLevel level, ItemStack weapon, int enchantmentLevel, int requiredDurability) {
         long now = level.getGameTime();
-        if (enchantmentLevel <= 0 || player.getData(DEAttachments.LAST_SWORD_QI_TICK) == now || DurabilityConversion.preventsUse(weapon, player, 1)) return false;
+        if (!hasFullAttackCharge(player) || player.getData(DEAttachments.LAST_SWORD_QI_TICK) == now ||
+                DurabilityConversion.preventsUse(weapon, player, requiredDurability))
+            return false;
 
         // Read the actual enchantment level so that the digital anvil's higher levels still take effect.
         float damage = (float) (player.getAttributeValue(Attributes.ATTACK_DAMAGE) * enchantmentLevel / (enchantmentLevel + 1.0));

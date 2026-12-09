@@ -14,8 +14,8 @@ public final class IndependentProjectileDamageSource extends DamageSource {
     }
 
     public static boolean bypassesCooldown(DamageSource source) {
+        if (source instanceof IndependentProjectileDamageSource) return true;
         var projectile = source.getDirectEntity();
-        boolean splittingArrow = projectile instanceof AbstractArrow arrow && SplittingEnchantment.dealsIndependentDamage(arrow);
-        return source instanceof IndependentProjectileDamageSource || projectile instanceof SwordQiEntity || splittingArrow;
+        return projectile instanceof SwordQiEntity || projectile instanceof AbstractArrow arrow && SplittingEnchantment.dealsIndependentDamage(arrow);
     }
 }

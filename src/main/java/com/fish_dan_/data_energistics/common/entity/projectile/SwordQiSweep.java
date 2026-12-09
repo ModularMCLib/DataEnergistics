@@ -5,13 +5,14 @@ import com.fish_dan_.data_energistics.common.entity.projectile.SwordQiEntity.Ori
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.List;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 /** One tick of movement for the oriented sword qi box, anchored at its leading face. */
 final class SwordQiSweep {
 
-    private static final List<Vec3> WORLD_AXES = List.of(new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
+    private static final ObjectList<Vec3> WORLD_AXES = ObjectImmutableList.of(new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
     private static final double HALF_WIDTH = SwordQiEntity.WIDTH / 2;
     private static final double HALF_HEIGHT = SwordQiEntity.HEIGHT / 2;
     private static final double HALF_DEPTH = SwordQiEntity.DEPTH / 2;
@@ -23,7 +24,7 @@ final class SwordQiSweep {
     private final Vec3 halfWidth;
     private final Vec3 halfHeight;
     private final Vec3 halfDepth;
-    private final List<Vec3> axes;
+    private final ObjectList<Vec3> axes;
     private final AABB bounds;
 
     SwordQiSweep(Vec3 start, Vec3 movement, Orientation orientation) {
@@ -49,9 +50,9 @@ final class SwordQiSweep {
         return new Vec3(Math.abs(vector.x), Math.abs(vector.y), Math.abs(vector.z));
     }
 
-    private static List<Vec3> separatingAxes(Orientation orientation) {
-        var waveAxes = List.of(orientation.lateral(), orientation.up(), orientation.forward());
-        var axes = new ArrayList<Vec3>(15);
+    private static ObjectList<Vec3> separatingAxes(Orientation orientation) {
+        var waveAxes = ObjectImmutableList.of(orientation.lateral(), orientation.up(), orientation.forward());
+        var axes = new ObjectArrayList<Vec3>(15);
         axes.addAll(WORLD_AXES);
         axes.addAll(waveAxes);
         // Test the face normals and the axes perpendicular to pairs of edges.

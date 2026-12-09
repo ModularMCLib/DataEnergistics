@@ -21,8 +21,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidType;
 
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 
-import java.util.Set;
 import java.util.UUID;
 
 public final class SwordQiEntity extends Projectile {
@@ -34,7 +34,7 @@ public final class SwordQiEntity extends Projectile {
     private static final double SPEED = 1.0;
     private static final EntityDataAccessor<ItemStack> WEAPON = SynchedEntityData.defineId(SwordQiEntity.class, EntityDataSerializers.ITEM_STACK);
 
-    private final Set<UUID> pierced = new ObjectOpenHashSet<>();
+    private final ObjectSet<UUID> pierced = new ObjectOpenHashSet<>();
     // The leading face starts one depth ahead of the player's eyes.
     private double remainingRange = RANGE - DEPTH;
     private float damage;
@@ -65,7 +65,10 @@ public final class SwordQiEntity extends Projectile {
     public Orientation orientation() {
         Vec3 motion = getDeltaMovement();
         double speed = motion.length();
-        Vec3 forward = speed == 0 ? getLookAngle().normalize() : motion.scale(1 / speed);
+        return orientation(speed == 0 ? getLookAngle().normalize() : motion.scale(1 / speed));
+    }
+
+    private Orientation orientation(Vec3 forward) {
         // A vertical shot still needs the yaw at launch to establish the view's horizontal axis.
         Vec3 heading = forward.horizontalDistanceSqr() < 1.0E-14 ? calculateViewVector(0, getYRot()) : forward;
         double horizontalLength = heading.horizontalDistance();
@@ -121,7 +124,7 @@ public final class SwordQiEntity extends Projectile {
             return;
         }
         double distance = Math.min(speed, remainingRange);
-        SwordQiSweep sweep = new SwordQiSweep(from, motion.scale(distance / speed), orientation());
+        SwordQiSweep sweep = new SwordQiSweep(from, motion.scale(distance / speed), orientation(motion.scale(1 / speed)));
         double blockContact = firstBlockContact(level, sweep);
         if (blockContact > 0) {
             var source = damageSources().mobProjectile(this, owner);
@@ -132,10 +135,11 @@ public final class SwordQiEntity extends Projectile {
                         return contact < blockContact ? sweep.positionAt(contact) : null;
                     })) {
                 setPos(hit.position());
-                pierced.add(hit.target().getUUID());
-                if (hit.target().hurt(source, damage) && phaseSwapPending && hit.target() instanceof LivingEntity victim) {
+                LivingEntity target = hit.target();
+                pierced.add(target.getUUID());
+                if (target.hurt(source, damage) && phaseSwapPending) {
                     phaseSwapPending = false;
-                    PhaseSwapPositions.trySwap(owner, victim);
+                    PhaseSwapPositions.trySwap(owner, target);
                 }
             }
         }

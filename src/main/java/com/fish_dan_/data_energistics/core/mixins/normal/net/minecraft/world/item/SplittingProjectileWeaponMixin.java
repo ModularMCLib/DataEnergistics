@@ -27,12 +27,13 @@ public abstract class SplittingProjectileWeaponMixin {
 
     @WrapOperation(method = "shoot", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"))
     private boolean dataEnergistics$prepareProjectile(ServerLevel level, Entity projectile, Operation<Boolean> original,
+                                                      @Local Projectile shot,
                                                       @Local(argsOnly = true, ordinal = 0) LivingEntity shooter,
                                                       @Local(argsOnly = true) ItemStack weapon, @Local(argsOnly = true) boolean isCrit,
                                                       @Local(ordinal = 1) ItemStack ammo) {
-        if (projectile instanceof Projectile shot) PhaseSwapEnchantment.onProjectileFired(level, shot, weapon);
+        PhaseSwapEnchantment.onProjectileFired(level, shot, weapon);
         boolean spawned = original.call(level, projectile);
-        if (spawned && projectile instanceof AbstractArrow arrow) {
+        if (spawned && shot instanceof AbstractArrow arrow) {
             SplittingEnchantment.spawnCopies(level, shooter, weapon, arrow, ammo,
                     copyAmmo -> this.createProjectile(level, shooter, weapon, copyAmmo, isCrit));
         }

@@ -1,14 +1,17 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentMutation;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentProtection;
 
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -40,14 +43,22 @@ public abstract class ItemStackMixin {
     private <T> T dataEnergistics$contents(DataComponentType<T> type, @Nullable T value, Operation<T> original) {
         ItemStack stack = (ItemStack) (Object) this;
         if (EquipmentProtection.denyContents(stack, type, value)) return stack.get(type);
-        return original.call(type, value);
+        T previous = original.call(type, value);
+        if (type == DataComponents.ENCHANTMENTS && previous instanceof ItemEnchantments enchantments) {
+            DurabilityConversion.onEnchantmentsChanged(stack, enchantments);
+        }
+        return previous;
     }
 
     @WrapMethod(method = "remove")
     private <T> T dataEnergistics$removeContents(DataComponentType<T> type, Operation<T> original) {
         ItemStack stack = (ItemStack) (Object) this;
         if (EquipmentProtection.denyContents(stack, type, null)) return stack.get(type);
-        return original.call(type);
+        T previous = original.call(type);
+        if (type == DataComponents.ENCHANTMENTS && previous instanceof ItemEnchantments enchantments) {
+            DurabilityConversion.onEnchantmentsChanged(stack, enchantments);
+        }
+        return previous;
     }
 
     @WrapMethod(method = "hurtAndBreak(ILnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V")

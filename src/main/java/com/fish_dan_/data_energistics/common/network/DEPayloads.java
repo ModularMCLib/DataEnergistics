@@ -10,6 +10,7 @@ import com.fish_dan_.data_energistics.common.network.packets.action.DigitalStora
 import com.fish_dan_.data_energistics.common.network.packets.action.MatterConvergingCrossbowModePayload;
 import com.fish_dan_.data_energistics.common.network.packets.action.MeVacuumLaunchPayload;
 import com.fish_dan_.data_energistics.common.network.packets.action.RailChainPayload;
+import com.fish_dan_.data_energistics.common.network.packets.action.SwordQiSwingPayload;
 import com.fish_dan_.data_energistics.common.network.packets.anvil.DigitalAnvilActionPayload;
 import com.fish_dan_.data_energistics.common.network.packets.anvil.DigitalAnvilSnapshotPayload;
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.action.CraftingPlanTreeActionPayload;
@@ -80,6 +81,7 @@ public final class DEPayloads {
         registrar.playToClient(ResearchSnapshotPayload.TYPE, ResearchSnapshotPayload.STREAM_CODEC, ResearchSnapshotPayload::handle);
         registrar.playToClient(ResearchMaterialFavoritesPayload.TYPE, ResearchMaterialFavoritesPayload.STREAM_CODEC, ResearchMaterialFavoritesPayload::handle);
         registrar.playToServer(CannonChargePayload.TYPE, CannonChargePayload.STREAM_CODEC, CannonChargePayload::handle);
+        registrar.playToServer(SwordQiSwingPayload.TYPE, SwordQiSwingPayload.STREAM_CODEC, SwordQiSwingPayload::handle);
         registrar.playToClient(RailChainPayload.TYPE, RailChainPayload.STREAM_CODEC, RailChainPayload::handle);
         registrar.playToClient(ChromaticGlowPayload.TYPE, ChromaticGlowPayload.STREAM_CODEC, ChromaticGlowPayload::handle);
         registrar.playToClient(TrinityCraftingStatusPayload.TYPE, TrinityCraftingStatusPayload.STREAM_CODEC, TrinityCraftingStatusPayload::handle);

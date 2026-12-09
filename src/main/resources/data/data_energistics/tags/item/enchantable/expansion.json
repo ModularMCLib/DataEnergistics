@@ -1,0 +1,7 @@
+{
+	"replace": false,
+	"values": [
+		"#data_energistics:enchantable/ae_energy_cells",
+		"#data_energistics:enchantable/fe_storage_blocks"
+	]
+}

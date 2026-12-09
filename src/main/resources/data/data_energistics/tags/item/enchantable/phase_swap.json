@@ -1,0 +1,9 @@
+{
+	"values": [
+		"#minecraft:swords",
+		"#minecraft:enchantable/bow",
+		"#minecraft:enchantable/crossbow",
+		"#c:tools/bow",
+		"#c:tools/crossbow"
+	]
+}

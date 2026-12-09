@@ -16,7 +16,6 @@ public final class DELootModifiers {
             NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Data_Energistics.MOD_ID);
 
     static {
-        LOOT_MODIFIERS.register("archers_instinct_chest", () -> ChestEnchantmentLoot.ARCHERS_INSTINCT_CODEC);
         LOOT_MODIFIERS.register("chest_enchantment", () -> ChestEnchantmentLoot.CODEC);
     }
 

@@ -67,8 +67,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -146,14 +144,16 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
             return;
         }
         if (player.level().isClientSide || !isCannon(stack) || !player.isAlive() || player.isSpectator() || player.isUsingItem() || player.containerMenu != player.inventoryMenu || stack.has(DEDataComponents.CANNON_CHARGE.get())) return;
-        if (!this.isChargedAmmoSupported(stack)) return;
-        if (!isCharged(stack)) {
+        var charged = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+        if (charged.isEmpty()) {
             ItemStack ammo = this.peekAmmo(stack);
             if (ammo.isEmpty()) {
                 this.tryStoreAmmoFromPlayer(stack, player);
                 ammo = this.peekAmmo(stack);
             }
             if (ammo.isEmpty() || this.getAECurrentPower(stack) < this.getEnergyPerShot(stack, ammo)) return;
+        } else if (!supportsChargedAmmo(selectedMode, charged.getItems().getFirst())) {
+            return;
         }
         stack.set(DEDataComponents.CANNON_CHARGE.get(), new CannonCharge(player.level().getGameTime(), getChargeDuration(stack, player),
                 mode(stack), hand, player.getUUID(), player.level().dimension().location()));
@@ -177,20 +177,23 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
         if (fraction <= 0.0F || player.getCooldowns().isOnCooldown(this)) return;
         Vec3 muzzle = player.getEyePosition().add(muzzleOffset);
         if (level.clip(new ClipContext(player.getEyePosition(), muzzle, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) return;
-        if (!this.isChargedAmmoSupported(stack) || !isCharged(stack) && !this.tryLoadProjectile(player, stack)) return;
-        ChargedProjectiles loaded = this.takeChargedProjectiles(stack);
-        if (loaded.isEmpty()) return;
-        float projectileSpeed = this.getProjectileSpeed(stack);
-        for (ItemStack ammo : loaded.getItems()) {
-            CannonShot shot = new CannonShot(charge.mode(), fraction, projectileSpeed);
-            MatterConvergingBoltEntity projectile = this.createProjectile(level, player, stack, ammo, false);
-            projectile.configureCannonShot(shot);
-            Vec3 velocity = CannonBallistics.launchVelocity(charge.mode(), fraction, direction, projectileSpeed);
-            projectile.setPos(muzzle);
-            projectile.shoot(velocity.x, velocity.y, velocity.z, (float) velocity.length(), 0.0F);
-            projectile.setDeltaMovement(velocity);
-            level.addFreshEntity(projectile);
+        var charged = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+        if (charged.isEmpty()) {
+            if (!this.tryLoadProjectile(player, stack)) return;
+        } else if (!supportsChargedAmmo(selectedMode, charged.getItems().getFirst())) {
+            return;
         }
+        ItemStack ammo = this.takeChargedProjectile(stack);
+        if (ammo.isEmpty()) return;
+        float projectileSpeed = this.getProjectileSpeed(stack);
+        CannonShot shot = new CannonShot(charge.mode(), fraction, projectileSpeed);
+        MatterConvergingBoltEntity projectile = this.createProjectile(level, player, stack, ammo, false);
+        projectile.configureCannonShot(shot);
+        Vec3 velocity = CannonBallistics.launchVelocity(charge.mode(), fraction, direction, projectileSpeed);
+        projectile.setPos(muzzle);
+        projectile.shoot(velocity.x, velocity.y, velocity.z, (float) velocity.length(), 0.0F);
+        projectile.setDeltaMovement(velocity);
+        level.addFreshEntity(projectile);
         stack.set(DEDataComponents.CANNON_SHOT_SEQUENCE.get(), stack.getOrDefault(DEDataComponents.CANNON_SHOT_SEQUENCE.get(), 0) + 1);
         player.getCooldowns().addCooldown(this, 3);
         player.awardStat(Stats.ITEM_USED.get(this));
@@ -259,12 +262,13 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
-        if (!isModeUnlocked(stack, mode(stack))) return InteractionResultHolder.fail(stack);
-        if (isCannon(stack)) return InteractionResultHolder.pass(stack);
+        MatterConvergingCrossbowMode mode = mode(stack);
+        if (!isModeUnlocked(stack, mode)) return InteractionResultHolder.fail(stack);
+        if (mode != MatterConvergingCrossbowMode.CROSSBOW) return InteractionResultHolder.pass(stack);
         ChargedProjectiles charged = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
         if (!charged.isEmpty()) {
-            if (!this.isChargedAmmoSupported(stack)) return InteractionResultHolder.fail(stack);
-            this.performShooting(level, player, stack, 1.0F, null);
+            if (!supportsChargedAmmo(mode, charged.getItems().getFirst())) return InteractionResultHolder.fail(stack);
+            if (level instanceof ServerLevel serverLevel) this.shootLoadedCrossbow(serverLevel, player, stack, 1.0F, null);
             return InteractionResultHolder.consume(stack);
         }
 
@@ -289,16 +293,15 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
             return;
         }
         int usedTicks = this.getUseDuration(stack, entity) - timeLeft;
-        float progress = getPowerForTime(usedTicks, stack, entity);
-        if (progress >= 1.0F && !isCharged(stack)) this.tryLoadProjectile(entity, stack);
+        if (usedTicks >= CHARGE_DURATION_TICKS && !isCharged(stack)) this.tryLoadProjectile(entity, stack);
     }
 
     @Override
     public void onUseTick(Level level, LivingEntity livingEntity, ItemStack stack, int remainingUseTicks) {
         if (isCannon(stack) || !isModeUnlocked(stack, MatterConvergingCrossbowMode.CROSSBOW)) return;
         if (!level.isClientSide) {
-            float progress = (float) (stack.getUseDuration(livingEntity) - remainingUseTicks) / (float) getChargeDuration(stack, livingEntity);
-            if (this.hasMaxSpeedCards(stack) && progress >= 1.0F && !isCharged(stack) && this.tryLoadProjectile(livingEntity, stack)) {
+            int usedTicks = stack.getUseDuration(livingEntity) - remainingUseTicks;
+            if (this.hasMaxSpeedCards(stack) && usedTicks >= CHARGE_DURATION_TICKS && !isCharged(stack) && this.tryLoadProjectile(livingEntity, stack)) {
                 this.performShooting(level, livingEntity, stack, 1.0F, null);
                 livingEntity.stopUsingItem();
             }
@@ -312,11 +315,6 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
 
     public static int getChargeDuration(ItemStack stack, LivingEntity entity) {
         return CHARGE_DURATION_TICKS;
-    }
-
-    private static float getPowerForTime(int usedTicks, ItemStack stack, LivingEntity entity) {
-        float progress = (float) usedTicks / (float) getChargeDuration(stack, entity);
-        return Math.min(progress, 1.0F);
     }
 
     @Override
@@ -371,27 +369,29 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
             return;
         }
 
-        if (!this.isChargedAmmoSupported(stack)) return;
+        var charged = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+        if (!charged.isEmpty() && supportsChargedAmmo(mode(stack), charged.getItems().getFirst())) {
+            this.shootLoadedCrossbow(serverLevel, shooter, stack, inaccuracy, target);
+        }
+    }
 
+    private void shootLoadedCrossbow(ServerLevel level, LivingEntity shooter, ItemStack stack,
+                                     float inaccuracy, @Nullable LivingEntity target) {
         if (shooter instanceof Player player && EventHooks.onArrowLoose(stack, level, player, 1, true) < 0) {
             return;
         }
 
-        ChargedProjectiles charged = this.takeChargedProjectiles(stack);
-        if (charged.isEmpty()) return;
+        ItemStack ammo = this.takeChargedProjectile(stack);
+        if (ammo.isEmpty()) return;
 
         stack.set(DEDataComponents.CANNON_SHOT_SEQUENCE.get(), stack.getOrDefault(DEDataComponents.CANNON_SHOT_SEQUENCE.get(), 0) + 1);
 
         float projectileSpeed = this.getProjectileSpeed(stack);
-        List<ItemStack> ammunition = charged.getItems();
-        for (int index = 0; index < ammunition.size(); index++) {
-            MatterConvergingBoltEntity projectile = this.createProjectile(level, shooter, stack, ammunition.get(index), shooter instanceof Player);
-            var direction = BowShotPattern.direction(shooter, projectile, 0.0F, target);
-            projectile.shoot(direction.x, direction.y, direction.z, projectileSpeed, inaccuracy);
-            serverLevel.addFreshEntity(projectile);
-            float pitch = index == 0 ? 1 : 1 / (shooter.getRandom().nextFloat() * 0.5F + 1.8F) + ((index & 1) == 1 ? 0.63F : 0.43F);
-            level.playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), shotSound(mode(stack)), shooter.getSoundSource(), 1, pitch);
-        }
+        MatterConvergingBoltEntity projectile = this.createProjectile(level, shooter, stack, ammo, shooter instanceof Player);
+        var direction = BowShotPattern.direction(shooter, projectile, 0.0F, target);
+        projectile.shoot(direction.x, direction.y, direction.z, projectileSpeed, inaccuracy);
+        level.addFreshEntity(projectile);
+        level.playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), shotSound(mode(stack)), shooter.getSoundSource(), 1, 1);
         if (shooter instanceof Player player) {
             player.awardStat(Stats.ITEM_USED.get(this));
         }
@@ -433,20 +433,9 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
         return MountedAmmoCells.extractOne(weaponStack, mode(weaponStack), new PlayerSource(player));
     }
 
-    private ChargedProjectiles takeChargedProjectiles(ItemStack stack) {
-        ChargedProjectiles charged = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
-        stack.remove(DataComponents.CHARGED_PROJECTILES);
-
-        // Only the original round in an old Multishot load was consumed from the ammo cell.
-        List<ItemStack> ammunition = charged.getItems();
-        if (ammunition.size() < 2) return charged;
-        List<ItemStack> physicalRounds = new ObjectArrayList<>();
-        physicalRounds.add(ammunition.getFirst());
-        for (int index = 1; index < ammunition.size(); index++) {
-            ItemStack round = ammunition.get(index);
-            if (!round.has(DataComponents.INTANGIBLE_PROJECTILE)) physicalRounds.add(round);
-        }
-        return ChargedProjectiles.of(physicalRounds);
+    private ItemStack takeChargedProjectile(ItemStack stack) {
+        ChargedProjectiles charged = stack.remove(DataComponents.CHARGED_PROJECTILES);
+        return charged == null || charged.isEmpty() ? ItemStack.EMPTY : charged.getItems().getFirst();
     }
 
     private void tryStoreAmmoFromPlayer(ItemStack weaponStack, Player player) {
@@ -583,9 +572,9 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
         return ammoStack.is(DEItems.DATA_RESIDUAL_CRYSTAL.get());
     }
 
-    private boolean isChargedAmmoSupported(ItemStack weaponStack) {
-        return weaponStack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems()
-                .stream().allMatch(ammo -> supportsAmmo(mode(weaponStack), ammo) || ammo.is(AEItems.MATTER_BALL.asItem()) || ammo.is(AEItems.SINGULARITY.asItem()) || ammo.getItem() instanceof PaintBallItem);
+    private static boolean supportsChargedAmmo(MatterConvergingCrossbowMode mode, ItemStack ammo) {
+        return supportsAmmo(mode, ammo) || mode != MatterConvergingCrossbowMode.CROSSBOW &&
+                (ammo.is(AEItems.MATTER_BALL.asItem()) || ammo.is(AEItems.SINGULARITY.asItem()) || ammo.getItem() instanceof PaintBallItem);
     }
 
     /** Ammo filtering applies to a mode's installed disk without modifying its other stored contents. */
@@ -631,19 +620,10 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
             return;
         }
 
-        ObjectList<ItemStack> updatedProjectiles = new ObjectArrayList<>(charged.getItems().size());
-        boolean changed = false;
-        for (ItemStack projectile : charged.getItems()) {
-            ItemStack updatedProjectile = projectile.copy();
-            if (this.isDataDustAmmo(updatedProjectile)) {
-                this.applyDataDustShotData(stack, updatedProjectile);
-                changed = true;
-            }
-            updatedProjectiles.add(updatedProjectile);
-        }
-
-        if (changed) {
-            stack.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(updatedProjectiles));
+        ItemStack ammo = charged.getItems().getFirst();
+        if (this.isDataDustAmmo(ammo)) {
+            this.applyDataDustShotData(stack, ammo);
+            stack.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(ammo));
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.common.anvil.enchantment.DigitalAnvilCalculation;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -23,11 +22,6 @@ public final class ExpansionEnchantment {
     public static final String LEVEL_TAG = "data_energistics:expansion_level";
 
     private ExpansionEnchantment() {}
-
-    /** Bounds levels from block data to the range supported by the digital anvil and item enchantments. */
-    public static int normalizeLevel(int level) {
-        return Math.clamp(level, 0, DigitalAnvilCalculation.MAX_LEVEL);
-    }
 
     public static int level(ItemStack stack) {
         return stack.is(SUPPORTED_ITEMS) ? level(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)) : 0;

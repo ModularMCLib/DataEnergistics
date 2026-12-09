@@ -22,10 +22,11 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 public final class ChestEnchantmentLoot extends LootModifier {
 
-    public static final MapCodec<ChestEnchantmentLoot> CODEC = codec(ResourceKey.codec(Registries.ENCHANTMENT).fieldOf("enchantment"));
-
-    // The original Archer's Instinct serializer remains readable for existing datapacks.
-    public static final MapCodec<ChestEnchantmentLoot> ARCHERS_INSTINCT_CODEC = codec(MapCodec.unit(ArchersInstinctEnchantment.KEY));
+    public static final MapCodec<ChestEnchantmentLoot> CODEC = RecordCodecBuilder.mapCodec(instance -> codecStart(instance)
+            .and(ResourceKey.codec(Registries.ENCHANTMENT).fieldOf("enchantment").forGetter(loot -> loot.enchantment))
+            .and(Codec.intRange(0, 100).fieldOf("book_chance_percent").forGetter(loot -> loot.bookChance))
+            .and(Codec.intRange(0, 100).fieldOf("weapon_chance_percent").forGetter(loot -> loot.weaponChance))
+            .apply(instance, ChestEnchantmentLoot::new));
 
     private final ResourceKey<Enchantment> enchantment;
     private final int bookChance;
@@ -38,14 +39,6 @@ public final class ChestEnchantmentLoot extends LootModifier {
         this.weaponChance = weaponChance;
     }
 
-    private static MapCodec<ChestEnchantmentLoot> codec(MapCodec<ResourceKey<Enchantment>> enchantmentCodec) {
-        return RecordCodecBuilder.mapCodec(instance -> codecStart(instance)
-                .and(enchantmentCodec.forGetter(loot -> loot.enchantment))
-                .and(Codec.intRange(0, 100).fieldOf("book_chance_percent").forGetter(loot -> loot.bookChance))
-                .and(Codec.intRange(0, 100).fieldOf("weapon_chance_percent").forGetter(loot -> loot.weaponChance))
-                .apply(instance, ChestEnchantmentLoot::new));
-    }
-
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         var level = context.getLevel();
@@ -53,7 +46,7 @@ public final class ChestEnchantmentLoot extends LootModifier {
         var table = level.getServer().reloadableRegistries().getLootTable(tableKey);
         if (table.getParamSet() != LootContextParamSets.CHEST) return generatedLoot;
 
-        var registered = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolder(this.enchantment);
+        var registered = level.registryAccess().holder(this.enchantment);
         if (registered.isEmpty()) return generatedLoot;
 
         var enchantment = registered.get();
@@ -74,6 +67,6 @@ public final class ChestEnchantmentLoot extends LootModifier {
 
     @Override
     public MapCodec<ChestEnchantmentLoot> codec() {
-        return this.enchantment.equals(ArchersInstinctEnchantment.KEY) ? ARCHERS_INSTINCT_CODEC : CODEC;
+        return CODEC;
     }
 }

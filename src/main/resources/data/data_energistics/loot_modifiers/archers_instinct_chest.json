@@ -1,5 +1,6 @@
 {
-	"type": "data_energistics:archers_instinct_chest",
+	"type": "data_energistics:chest_enchantment",
+	"enchantment": "data_energistics:archers_instinct",
 	"conditions": [],
 	"book_chance_percent": 5,
 	"weapon_chance_percent": 17

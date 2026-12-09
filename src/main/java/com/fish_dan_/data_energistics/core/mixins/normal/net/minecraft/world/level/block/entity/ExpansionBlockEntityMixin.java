@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.PatchedDataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -34,10 +35,13 @@ public abstract class ExpansionBlockEntityMixin implements ExpansionLevel {
 
     @Override
     public void dataEnergistics$setExpansionLevel(int level) {
-        if (!(this instanceof ExpansionCapacity capacity)) return;
+        if (this instanceof ExpansionCapacity capacity) dataEnergistics$applyExpansionLevel(capacity, level);
+    }
 
+    @Unique
+    private void dataEnergistics$applyExpansionLevel(ExpansionCapacity capacity, int level) {
         var blockEntity = (BlockEntity) (Object) this;
-        int normalized = level > 0 && new ItemStack(blockEntity.getBlockState().getBlock()).is(ExpansionEnchantment.SUPPORTED_ITEMS) ? ExpansionEnchantment.normalizeLevel(level) : 0;
+        int normalized = level > 0 && new ItemStack(blockEntity.getBlockState().getBlock()).is(ExpansionEnchantment.SUPPORTED_ITEMS) ? Math.min(level, Enchantment.MAX_LEVEL) : 0;
         if (normalized == dataEnergistics$expansionLevel) return;
 
         dataEnergistics$expansionLevel = normalized;
@@ -46,19 +50,7 @@ public abstract class ExpansionBlockEntityMixin implements ExpansionLevel {
 
     @Inject(method = { "loadWithComponents", "loadCustomOnly" }, at = @At("HEAD"))
     private void dataEnergistics$restoreCapacity(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        if (this instanceof ExpansionCapacity) {
-            dataEnergistics$setExpansionLevel(tag.getInt(ExpansionEnchantment.LEVEL_TAG));
-        }
-    }
-
-    @Inject(method = "loadWithComponents", at = @At("RETURN"))
-    private void dataEnergistics$recoverLegacyExpansionLevel(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        // Older saves clipped the placed level to V but could retain the full enchantment in the item components.
-        if (dataEnergistics$expansionLevel != 5 || !tag.contains("components")) return;
-
-        var components = ((BlockEntity) (Object) this).components();
-        int originalLevel = ExpansionEnchantment.level(components.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
-        if (originalLevel > dataEnergistics$expansionLevel) dataEnergistics$setExpansionLevel(originalLevel);
+        dataEnergistics$setExpansionLevel(tag.getInt(ExpansionEnchantment.LEVEL_TAG));
     }
 
     @Inject(method = "saveWithoutMetadata", at = @At("RETURN"))
@@ -70,10 +62,10 @@ public abstract class ExpansionBlockEntityMixin implements ExpansionLevel {
 
     @Inject(method = "applyComponents", at = @At("HEAD"))
     private void dataEnergistics$applyItemLevel(DataComponentMap components, DataComponentPatch patch, CallbackInfo ci) {
-        if (!(this instanceof ExpansionCapacity)) return;
+        if (!(this instanceof ExpansionCapacity capacity)) return;
 
         var input = PatchedDataComponentMap.fromPatch(components, patch);
-        dataEnergistics$setExpansionLevel(ExpansionEnchantment.level(input.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)));
+        dataEnergistics$applyExpansionLevel(capacity, ExpansionEnchantment.level(input.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)));
     }
 
     @Inject(method = "collectComponents", at = @At("RETURN"), cancellable = true)

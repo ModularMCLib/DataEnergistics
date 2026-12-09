@@ -54,15 +54,16 @@ public final class DollUi {
 
         root.addChild(skins);
 
-        var backpack = SharedBackpackStyles.createInventory();
-        backpack.addClass("doll-backpack");
-        root.addChild(backpack);
-
         UIElement controls = panel("doll-controls");
         activate = button("doll-activate", text("activate"), () -> request(Action.ACTIVATION));
         lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
         controls.addChildren(slot(DollInventory.CARRIER), activate, lock);
         root.addChild(controls);
+
+        // LDLib2 registers slots in tree order. The carrier completes the seven doll slots.
+        var backpack = SharedBackpackStyles.createInventory();
+        backpack.addClass("doll-backpack");
+        root.addChild(backpack);
         refresh(previous);
         root.addEventListener(UIEvents.TICK, event -> {
             if (skinPanel == null) return;

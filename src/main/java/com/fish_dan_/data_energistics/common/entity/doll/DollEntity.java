@@ -19,12 +19,14 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -32,6 +34,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -47,10 +50,12 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     public static final int ACTIVITY_RADIUS = 8;
     public static final double WALK_SPEED = 0.24;
 
+    private static final int CRANK_RETRY_TICKS = 40;
     private static final String SAVE_KEY = "Doll";
     private static final EntityDataAccessor<Optional<UUID>> SKIN = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Boolean> SLIM = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ACTIVE = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> PUSHING = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
     private static final ObjectList<EntityDataAccessor<ItemStack>> DISPLAY = ObjectImmutableList.of(
             equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData());
 
@@ -58,6 +63,10 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     private Optional<UUID> owner = Optional.empty();
     private BlockPos home = BlockPos.ZERO;
     private boolean locked;
+    private @Nullable BlockPos crankPosition;
+    private Work crankWork = Work.ROAMING;
+    private int crankWorkers;
+    private int nextCrankSearch;
 
     public DollEntity(EntityType<? extends DollEntity> type, Level level) {
         super(type, level);
@@ -80,6 +89,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         builder.define(SKIN, Optional.empty());
         builder.define(SLIM, false);
         builder.define(ACTIVE, false);
+        builder.define(PUSHING, false);
         for (EntityDataAccessor<ItemStack> slot : DISPLAY) builder.define(slot, ItemStack.EMPTY);
     }
 
@@ -118,7 +128,67 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     }
 
     public boolean mayWander() {
-        return active() && isAlive();
+        return active() && isAlive() && crankPosition == null;
+    }
+
+    public boolean canApproachCrank() {
+        return mayWander() && tickCount >= nextCrankSearch && isWithinRestriction(blockPosition());
+    }
+
+    public void deferCrankSearch() {
+        nextCrankSearch = tickCount + CRANK_RETRY_TICKS;
+    }
+
+    public void joinCrank(BlockPos position) {
+        crankPosition = position.immutable();
+        getNavigation().stop();
+        setDeltaMovement(Vec3.ZERO);
+    }
+
+    public boolean isWorkingAtCrank(BlockPos position) {
+        return active() && isAlive() && position.equals(crankPosition);
+    }
+
+    public void leaveCrank(BlockPos position) {
+        if (position.equals(crankPosition)) clearCrank();
+    }
+
+    public double crankWalkingSpeed() {
+        return Math.min(WALK_SPEED, getAttributeValue(Attributes.MOVEMENT_SPEED));
+    }
+
+    public void walkAtCrank(Vec3 feet, Vec3 grip) {
+        move(MoverType.SELF, feet.subtract(position()));
+        Vec3 facing = grip.subtract(position());
+        float yaw = (float) (Mth.atan2(facing.z, facing.x) * Mth.RAD_TO_DEG) - 90;
+        setYRot(yaw);
+        setYBodyRot(yaw);
+        setYHeadRot(yaw);
+        setXRot(0);
+    }
+
+    public void showCrankWork(Work behavior, int workers) {
+        crankWork = behavior;
+        crankWorkers = workers;
+        entityData.set(PUSHING, behavior == Work.CRANKING || behavior == Work.BLOCKED);
+    }
+
+    public boolean pushingCrank() {
+        return entityData.get(PUSHING);
+    }
+
+    @Override
+    public void travel(Vec3 travel) {
+        if (crankPosition == null) {
+            super.travel(travel);
+        } else {
+            setDeltaMovement(Vec3.ZERO);
+        }
+    }
+
+    private void clearCrank() {
+        crankPosition = null;
+        showCrankWork(Work.ROAMING, 0);
     }
 
     public DollAppearance appearance() {
@@ -154,12 +224,16 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     @Override
     public View dollView() {
-        return new View(appearance(), getHealth(), active(), locked, active() ? Work.ROAMING : Work.IDLE, 0);
+        Work behavior = Work.IDLE;
+        if (crankPosition != null) behavior = crankWork;
+        else if (active() && !getNavigation().isDone()) behavior = Work.ROAMING;
+        return new View(appearance(), getHealth(), active(), locked, behavior, crankWorkers);
     }
 
     public void preview(View view, DollAppearance appearance, DollInventory inventory) {
         applyAppearance(appearance);
         entityData.set(ACTIVE, view.active());
+        entityData.set(PUSHING, view.work() == Work.CRANKING || view.work() == Work.BLOCKED);
         for (int slot = 0; slot < DISPLAY.size(); slot++) setDisplayItem(slot, inventory.getItem(slot));
     }
 
@@ -189,6 +263,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     public @Nullable String toggleActivation(ServerPlayer player) {
         if (active()) {
             entityData.set(ACTIVE, false);
+            clearCrank();
             getNavigation().stop();
         } else {
             if (!DollInventory.canActivate(dollInventory.getItem(DollInventory.CARRIER))) return "doll.data_energistics.carrier_required";
@@ -224,6 +299,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
+        clearCrank();
         for (int slot = 0; slot < DollInventory.SIZE; slot++) {
             ItemStack item = dollInventory.removeItemNoUpdate(slot);
             if (!item.isEmpty()) spawnAtLocation(item);

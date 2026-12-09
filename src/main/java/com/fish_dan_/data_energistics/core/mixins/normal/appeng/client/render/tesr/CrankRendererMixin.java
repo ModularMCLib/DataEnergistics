@@ -12,20 +12,26 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = CrankRenderer.class, remap = false)
 public abstract class CrankRendererMixin implements BlockEntityRenderer<CrankBlockEntity> {
+
+    @Unique
+    private static final String DE_CRANK_RENDER = "render(Lappeng/blockentity/misc/CrankBlockEntity;F" + "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II)V";
 
     @Shadow
     @Final
@@ -34,8 +40,16 @@ public abstract class CrankRendererMixin implements BlockEntityRenderer<CrankBlo
     @Final
     private ModelManager modelManager;
 
-    @Inject(method = "render(Lappeng/blockentity/misc/CrankBlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II)V",
-            at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"))
+    @ModifyExpressionValue(method = DE_CRANK_RENDER,
+                           at = @At(value = "INVOKE", target = "Lappeng/blockentity/misc/CrankBlockEntity;getVisibleRotation()F"))
+    private float de$renderWorkAngle(float nativeRotation, CrankBlockEntity crank, float frame) {
+        var access = (CrankRodAccess) crank;
+        float work = access.workAngle(frame);
+        if (access.rodCount() == 0 && work == 0) return nativeRotation;
+        return -Mth.RAD_TO_DEG * (access.nativeAngle(frame) + work);
+    }
+
+    @Inject(method = DE_CRANK_RENDER, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"))
     private void de$drawRods(CrankBlockEntity crank, float tick, PoseStack stack, MultiBufferSource buffers, int light,
                              int overlay, CallbackInfo ci) {
         int count = ((CrankRodAccess) crank).rodCount();

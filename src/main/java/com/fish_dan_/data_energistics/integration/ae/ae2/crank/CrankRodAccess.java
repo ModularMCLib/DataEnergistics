@@ -15,4 +15,13 @@ public interface CrankRodAccess {
 
     /** Whether AE2 is still advancing a manually started turn. */
     boolean nativeTurning();
+
+    /** Returns the native AE2 handle angle in radians, including a partial client frame. */
+    float nativeAngle(float frame);
+
+    /** Returns the retained doll turn progress, interpolated on the client. */
+    float workAngle(float frame);
+
+    /** A worker or a worker's saved reservation currently owns a position on the crank. */
+    boolean occupiedByDolls();
 }

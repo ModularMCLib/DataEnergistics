@@ -5,7 +5,6 @@ import appeng.api.orientation.RelativeSide;
 import appeng.blockentity.misc.CrankBlockEntity;
 
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -17,6 +16,7 @@ public final class CrankRodGeometry {
     public static final double OFFSET_Y = -2 / 16.0;
     public static final double OFFSET_Z = -2 / 16.0;
     private static final double HANDLE_END = 14 / 16.0;
+    private static final double STANCE_OFFSET = 0.36;
     private static final double AXIS_Y = 8 / 16.0;
     private static final double AXIS_Z = 6 / 16.0;
     private static final double HALF_WIDTH = 1 / 16.0;
@@ -35,8 +35,19 @@ public final class CrankRodGeometry {
         return BlockOrientation.get(crank).getSide(RelativeSide.FRONT).getAxis() == Direction.Axis.Y;
     }
 
-    public static float nativeAngle(CrankBlockEntity crank) {
-        return -Mth.DEG_TO_RAD * (crank.getVisibleRotation() % 360.0F);
+    public static float angle(CrankBlockEntity crank, float frame) {
+        var access = (CrankRodAccess) crank;
+        return access.nativeAngle(frame) + access.workAngle(frame);
+    }
+
+    public static double pathRadius(int segment) {
+        return Math.hypot(HANDLE_END + segment - 0.5, STANCE_OFFSET);
+    }
+
+    public Vec3 stand(int segment, double feetY) {
+        var feet = rotation.transform(new Vector3f((float) (HANDLE_END + segment - 0.5),
+                (float) (AXIS_Y - 0.5 - STANCE_OFFSET), (float) (AXIS_Z - 0.5)));
+        return new Vec3(center.x + feet.x(), feetY, center.z + feet.z());
     }
 
     public Vec3 grip(int segment) {

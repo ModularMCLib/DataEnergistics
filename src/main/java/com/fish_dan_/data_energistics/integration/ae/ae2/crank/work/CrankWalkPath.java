@@ -1,0 +1,76 @@
+package com.fish_dan_.data_energistics.integration.ae.ae2.crank.work;
+
+import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
+
+import appeng.blockentity.misc.CrankBlockEntity;
+
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+import org.jspecify.annotations.Nullable;
+
+/** Checks a horizontal circuit at one ground height and the swept box of each actual step. */
+record CrankWalkPath(int segment, double feetY) {
+
+    static @Nullable CrankWalkPath prepare(ServerLevel level, CrankBlockEntity crank, DollEntity doll,
+                                           int segment, float angle, CrankRodGeometry geometry) {
+        Vec3 grip = geometry.grip(segment);
+        Vec3 feet = geometry.stand(segment, grip.y);
+        if (!chunksLoaded(level, new AABB(feet, feet).inflate(1))) return null;
+
+        Vec3 from = new Vec3(feet.x, grip.y - 0.22, feet.z);
+        Vec3 to = new Vec3(feet.x, grip.y - doll.getBbHeight() - 0.12, feet.z);
+        var floor = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, doll));
+        if (floor.getType() != HitResult.Type.BLOCK || floor.getDirection() != Direction.UP) return null;
+        double height = floor.getLocation().y;
+        if (Math.abs(doll.getY() - height) > 0.4) return null;
+
+        var path = new CrankWalkPath(segment, height);
+        int samples = Mth.ceil(Mth.TWO_PI * CrankRodGeometry.pathRadius(segment) / 0.22);
+        var localBounds = doll.getBoundingBox().move(doll.position().reverse());
+        for (int sample = 0; sample < samples; sample++) {
+            var point = path.stand(new CrankRodGeometry(crank, angle + sample * Mth.TWO_PI / samples));
+            AABB box = localBounds.move(point);
+            if (!chunksLoaded(level, box) || !level.getWorldBorder().isWithinBounds(box) || level.getBlockCollisions(doll, box).iterator().hasNext() || !supported(level, doll, box)) return null;
+        }
+        return path;
+    }
+
+    Vec3 stand(CrankRodGeometry geometry) {
+        return geometry.stand(segment, feetY);
+    }
+
+    static boolean clearStep(ServerLevel level, DollEntity doll, Vec3 to) {
+        Vec3 change = to.subtract(doll.position());
+        AABB current = doll.getBoundingBox();
+        AABB swept = current.expandTowards(change);
+        return chunksLoaded(level, swept) && level.getWorldBorder().isWithinBounds(swept) && level.noCollision(doll, swept) && supported(level, doll, current.move(change));
+    }
+
+    private static boolean supported(ServerLevel level, DollEntity doll, AABB box) {
+        var sole = new AABB(box.minX + 0.02, box.minY - 0.09, box.minZ + 0.02,
+                box.maxX - 0.02, box.minY + 0.001, box.maxZ - 0.02);
+        return level.getBlockCollisions(doll, sole).iterator().hasNext();
+    }
+
+    private static boolean chunksLoaded(ServerLevel level, AABB box) {
+        int minX = SectionPos.blockToSectionCoord(Mth.floor(box.minX));
+        int maxX = SectionPos.blockToSectionCoord(Mth.floor(box.maxX));
+        int minZ = SectionPos.blockToSectionCoord(Mth.floor(box.minZ));
+        int maxZ = SectionPos.blockToSectionCoord(Mth.floor(box.maxZ));
+        var chunks = level.getChunkSource();
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!chunks.hasChunk(x, z)) return false;
+            }
+        }
+        return true;
+    }
+}

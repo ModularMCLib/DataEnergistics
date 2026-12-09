@@ -84,6 +84,12 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             } else {
                 body.y = 0;
                 head.y = 0;
+                if (doll.pushingCrank()) {
+                    rightArm.xRot = -1.25F;
+                    leftArm.xRot = -1.25F;
+                    rightArm.yRot = -0.12F;
+                    leftArm.yRot = 0.12F;
+                }
             }
 
             hat.copyFrom(head);

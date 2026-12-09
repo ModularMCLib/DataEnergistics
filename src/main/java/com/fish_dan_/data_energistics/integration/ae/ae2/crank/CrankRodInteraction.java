@@ -44,7 +44,7 @@ public final class CrankRodInteraction {
         if (!level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) || !player.mayInteract(level, pos) || !(level.getBlockEntity(pos) instanceof CrankBlockEntity crank)) return;
         var access = (CrankRodAccess) crank;
         if (!Double.isFinite(ray(player).distance(crank, attach))) return;
-        if (access.nativeTurning()) return;
+        if (access.nativeTurning() || access.occupiedByDolls()) return;
 
         int rods = access.rodCount();
         if (attach) {
@@ -70,7 +70,7 @@ public final class CrankRodInteraction {
             int rods = access.rodCount();
             if ((!attach && rods == 0) || !CrankRodGeometry.horizontal(crank)) return Double.POSITIVE_INFINITY;
 
-            var geometry = new CrankRodGeometry(crank, CrankRodGeometry.nativeAngle(crank));
+            var geometry = new CrankRodGeometry(crank, CrankRodGeometry.angle(crank, 0));
             double distance = geometry.hitDistance(eye, limit, rods);
             if (obstruction.getType() != HitResult.Type.MISS && !obstruction.getBlockPos().equals(crank.getBlockPos()) && obstructionDistance + 1e-6 < distance) return Double.POSITIVE_INFINITY;
             return distance;

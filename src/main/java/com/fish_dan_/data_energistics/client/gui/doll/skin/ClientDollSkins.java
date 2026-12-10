@@ -1,13 +1,14 @@
 package com.fish_dan_.data_energistics.client.gui.doll.skin;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinPng;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinRepository;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
-import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.BlockFetch;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Blob;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.BlockFetch;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Catalog;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Offer;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Result;
@@ -54,10 +55,11 @@ public final class ClientDollSkins {
     private static final ObjectOpenHashSet<UUID> QUEUED = new ObjectOpenHashSet<>();
     private static final Object2LongOpenHashMap<UUID> RETRY = new Object2LongOpenHashMap<>();
     private static final Gson JSON = new Gson();
+    private static final ObjectList<DollPresets.Group> BUILTIN_PRESETS = new ObjectImmutableList<>(DollPresetLibrary.groups());
 
     private static UUID library = DollSkinPackets.NONE;
     private static ObjectList<SkinEntry> entries = ObjectImmutableList.of();
-    private static ObjectList<DollPresets.Group> presets = ObjectImmutableList.of();
+    private static ObjectList<DollPresets.Group> presets = BUILTIN_PRESETS;
     private static @Nullable Wanted current;
     private static @Nullable ByteArrayOutputStream receiving;
     private static int length;
@@ -293,7 +295,6 @@ public final class ClientDollSkins {
         ResourceLocation location = Data_Energistics.id("doll_skin/" + hash);
         Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(image));
         TEXTURES.put(hash, location);
-        revision++;
     }
 
     private static void finish() {
@@ -322,7 +323,7 @@ public final class ClientDollSkins {
         QUEUED.clear();
         DOWNLOADS.clear();
         RETRY.clear();
-        presets = ObjectImmutableList.of();
+        presets = BUILTIN_PRESETS;
         response = null;
         current = null;
         receiving = null;

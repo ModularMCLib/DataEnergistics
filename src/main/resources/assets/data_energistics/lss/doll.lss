@@ -32,7 +32,8 @@
 .doll-behavior { top: 23px; height: 11px; }
 .doll-behavior-options { top: 35px; height: 21px; flex-direction: column; gap-all: 1px; }
 .doll-behavior-wander, .doll-behavior-crank { width: 64px; height: 10px; }
-.doll-variants { position: absolute; left: 3px; top: 2px; width: 163px; height: 24px; flex-direction: row; }
+.doll-variants { position: absolute; left: 3px; top: 3px; width: 163px; height: 51px; }
+.doll-variants.doll-variants-paged { width: 149px; }
 .doll-activate, .doll-lock { position: absolute; top: 54px; height: 18px; }
 .doll-activate { left: 23px; width: 25px; }
 .doll-lock { left: 50px; width: 26px; }
@@ -47,12 +48,22 @@
 .doll-button .__button_text__ { font-size: 6; text-shadow: false; text-color: #FF343548; text-wrap: hover_roll; }
 
 .doll-cards { gap-all: 2px; }
-.doll-card { width: 36px; height: 51px; flex-shrink: 0; }
+.doll-card { width: 36px; height: 51px; flex-grow: 1; flex-shrink: 0; }
 .doll-card-page { width: 10px; height: 51px; flex-shrink: 0; }
-.doll-variants { height: 34px; }
-.doll-variant { width: 49px; height: 28px; flex-shrink: 0; }
-.doll-skin-icon { position: absolute; top: 2px; left: 17px; width: 15px; height: 15px; }
-.doll-variant .__button_text__ { margin-top: 15px; }
+.doll-variant { width: 49px; height: 42px; flex-shrink: 0; }
+.doll-card .__button_text__, .doll-variant .__button_text__ {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: 2px;
+    height: 9px;
+    adaptive-width: false;
+    adaptive-height: false;
+    horizontal-align: center;
+    vertical-align: center;
+}
+.doll-card .__button_text__ { font-size: 4.8; }
+.doll-card-model { position: absolute; left: 2px; right: 2px; top: 11px; bottom: 2px; }
 .doll-upload, .doll-profile, .doll-arms, .doll-apply, .doll-visibility {
     position: absolute;
     width: 35px;

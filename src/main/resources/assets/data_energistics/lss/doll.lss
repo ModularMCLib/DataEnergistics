@@ -30,7 +30,6 @@
 .doll-state { top: 20px; }
 .doll-work { top: 36px; }
 .doll-variants { position: absolute; left: 3px; top: 2px; width: 163px; height: 24px; flex-direction: row; }
-.doll-apply { position: absolute; right: 3px; bottom: 3px; width: 40px; height: 16px; }
 .doll-activate, .doll-lock { position: absolute; top: 54px; height: 18px; }
 .doll-activate { left: 23px; width: 25px; }
 .doll-lock { left: 50px; width: 26px; }
@@ -51,17 +50,17 @@
 .doll-variant { width: 49px; height: 28px; flex-shrink: 0; }
 .doll-skin-icon { position: absolute; top: 2px; left: 17px; width: 15px; height: 15px; }
 .doll-variant .__button_text__ { margin-top: 15px; }
-.doll-apply { width: 27px; }
-.doll-arms, .doll-visibility, .doll-upload, .doll-profile, .doll-gallery-page {
+.doll-upload, .doll-profile, .doll-arms, .doll-apply, .doll-visibility {
     position: absolute;
-    bottom: 3px;
+    width: 35px;
     height: 16px;
 }
-.doll-upload { left: 3px; width: 32px; }
-.doll-profile { left: 37px; width: 30px; }
-.doll-visibility { left: 69px; width: 36px; }
-.doll-arms { left: 107px; width: 28px; }
-.doll-gallery-page { top: 4px; right: 3px; width: 11px; height: 26px; }
+.doll-upload { left: 3px; top: 2px; }
+.doll-profile { left: 41px; top: 2px; }
+.doll-arms { left: 3px; top: 19px; }
+.doll-apply { left: 41px; top: 19px; }
+.doll-visibility { left: 3px; top: 36px; width: 73px; }
+.doll-gallery-page { position: absolute; top: 4px; right: 3px; width: 11px; height: 26px; }
 .doll-dialog {
     width: 200px;
     height: 124px;

@@ -47,7 +47,7 @@ public final class DollSkinPanel {
     private int page;
     private int galleryPage;
 
-    public DollSkinPanel(DollMenu menu, UIElement parent, UIElement cards, UIElement skins) {
+    public DollSkinPanel(DollMenu menu, UIElement parent, UIElement cards, UIElement skins, UIElement controls) {
         this.menu = menu;
         this.parent = parent;
         this.cards = cards;
@@ -65,7 +65,8 @@ public final class DollSkinPanel {
             galleryPage++;
             rebuild();
         });
-        skins.addChildren(gallery, nextGallery, apply, arms, visibility, upload, profile);
+        skins.addChildren(gallery, nextGallery);
+        controls.addChildren(upload, profile, arms, apply, visibility);
         rebuild();
     }
 

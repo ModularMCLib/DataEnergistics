@@ -41,7 +41,8 @@ public final class DollUi {
         UIElement equipment = panel("doll-equipment");
         UIElement cards = panel("doll-cards");
         UIElement skins = panel("doll-skins");
-        var skinPanel = menu.clientSide() ? new DollSkinPanel(menu, root, cards, skins) : null;
+        UIElement controls = panel("doll-controls");
+        var skinPanel = menu.clientSide() ? new DollSkinPanel(menu, root, cards, skins, controls) : null;
         equipment.addChild((skinPanel == null ? new UIElement() : new DollPreview(menu, skinPanel::selection)).addClass("doll-preview"));
         for (int index = 0; index < DollInventory.CARRIER; index++) equipment.addChild(slot(index));
         root.addChild(equipment);
@@ -54,7 +55,6 @@ public final class DollUi {
 
         root.addChild(skins);
 
-        UIElement controls = panel("doll-controls");
         activate = button("doll-activate", text("activate"), () -> request(Action.ACTIVATION));
         lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
         controls.addChildren(slot(DollInventory.CARRIER), activate, lock);

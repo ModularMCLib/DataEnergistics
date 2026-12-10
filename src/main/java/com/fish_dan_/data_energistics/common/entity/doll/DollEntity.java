@@ -10,6 +10,7 @@ import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -310,6 +311,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     private ItemStack asItem(DollContents contents) {
         ItemStack item = new ItemStack(DEItems.DOLL.get());
         item.set(DEDataComponents.DOLL_CONTENTS.get(), contents);
+        item.set(DataComponents.CUSTOM_NAME, getCustomName());
         return item;
     }
 

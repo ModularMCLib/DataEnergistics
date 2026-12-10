@@ -1350,6 +1350,7 @@
 	"item.data_energistics.fish_dan_variant_4": "Fish_Dan_泳装 玩偶",
 	"item.data_energistics.fish_dan_variant_5": "Fish_Dan_初音 玩偶",
 	"entity.data_energistics.doll": "玩偶",
+	"block.data_energistics.doll": "玩偶",
 	"doll.data_energistics.health": "生命 %s / %s",
 	"doll.data_energistics.active": "已激活",
 	"doll.data_energistics.inactive": "已停用",

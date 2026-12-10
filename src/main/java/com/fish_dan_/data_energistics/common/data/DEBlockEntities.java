@@ -273,7 +273,8 @@ public final class DEBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DollBlockEntity>> FISH_DAN_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register(
             "fish_dan_",
-            () -> BlockEntityType.Builder.of(DollBlockEntity::new, DEBlocks.FISH_DAN.get(), DEBlocks.QIUYEQAQ2024.get(), DEBlocks.TED_XENON.get()).build(null));
+            () -> BlockEntityType.Builder.of(DollBlockEntity::new, DEBlocks.DOLL.get(), DEBlocks.FISH_DAN.get(),
+                    DEBlocks.QIUYEQAQ2024.get(), DEBlocks.TED_XENON.get()).build(null));
 
     private DEBlockEntities() {}
 

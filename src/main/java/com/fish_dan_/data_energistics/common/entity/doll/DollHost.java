@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.Player;
 
 import org.jspecify.annotations.Nullable;
 
-/** Server-side menu endpoint shared by a placed entity and a legacy doll block during migration. */
+/** Menu endpoint shared by doll blocks and entities. The server thread owns the live host. */
 public interface DollHost {
 
     /** Returns the authoritative inventory for this host's lifetime. */

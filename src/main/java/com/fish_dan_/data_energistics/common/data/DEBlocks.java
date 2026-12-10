@@ -493,6 +493,9 @@ public final class DEBlocks {
             BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
                     .requiresCorrectToolForDrops());
 
+    public static final DeferredBlock<DollBlock> DOLL = BLOCKS.registerBlock(
+            "doll", DollBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.WHITE_WOOL).noOcclusion().pushReaction(PushReaction.BLOCK));
     public static final DeferredBlock<Block> FISH_DAN = BLOCKS.registerBlock(
             "fish_dan_",
             properties -> new DollBlock(properties, true),

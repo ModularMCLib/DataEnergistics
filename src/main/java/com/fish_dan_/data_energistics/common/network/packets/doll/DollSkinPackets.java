@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinPng;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -32,6 +33,7 @@ public final class DollSkinPackets {
 
     public static void register(PayloadRegistrar registrar) {
         registrar.playToServer(Request.TYPE, Request.STREAM_CODEC, Request::handle);
+        registrar.playToServer(BlockFetch.TYPE, BlockFetch.STREAM_CODEC, BlockFetch::handle);
         registrar.playToServer(Upload.TYPE, Upload.STREAM_CODEC, Upload::handle);
         registrar.playToClient(Catalog.TYPE, Catalog.STREAM_CODEC, Catalog::handle);
         registrar.playToClient(Presets.TYPE, Presets.STREAM_CODEC, Presets::handle);
@@ -72,6 +74,26 @@ public final class DollSkinPackets {
 
         @Override
         public Type<Request> type() {
+            return TYPE;
+        }
+    }
+
+    public record BlockFetch(BlockPos pos, UUID id) implements CustomPacketPayload {
+
+        private static final Type<BlockFetch> TYPE = new Type<>(Data_Energistics.id("doll_block_skin_fetch"));
+        private static final StreamCodec<RegistryFriendlyByteBuf, BlockFetch> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, BlockFetch::pos,
+                UUIDUtil.STREAM_CODEC, BlockFetch::id,
+                BlockFetch::new);
+
+        private static void handle(BlockFetch packet, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                if (context.player() instanceof ServerPlayer player) DollSkinServer.fetchBlock(player, packet.pos(), packet.id());
+            });
+        }
+
+        @Override
+        public Type<BlockFetch> type() {
             return TYPE;
         }
     }

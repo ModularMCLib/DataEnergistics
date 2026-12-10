@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.block.decor;
 
 import com.fish_dan_.data_energistics.common.blockentity.decor.DollBlockEntity;
+import com.fish_dan_.data_energistics.common.data.DEBlocks;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.data.DEItems;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -35,6 +37,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -77,11 +80,16 @@ public class DollBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level.getBlockEntity(pos) instanceof DollBlockEntity blockEntity) {
-            blockEntity.setCustomName(stack.get(DataComponents.CUSTOM_NAME));
+            blockEntity.setPlacement(placer, stack.get(DataComponents.CUSTOM_NAME));
         }
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return state.is(DEBlocks.DOLL.get()) ? RenderShape.ENTITYBLOCK_ANIMATED : RenderShape.MODEL;
     }
 
     @Override
@@ -102,7 +110,7 @@ public class DollBlock extends Block implements EntityBlock {
                 ItemStack drop = drops.get(index);
                 if (!drop.is(asItem())) continue;
                 var result = new ObjectArrayList<>(drops);
-                ItemStack item = new ItemStack(DEItems.DOLL.get(), drop.getCount());
+                ItemStack item = drop.transmuteCopy(DEItems.DOLL.get());
                 item.set(DEDataComponents.DOLL_CONTENTS.get(), doll.contents());
                 result.set(index, item);
                 return result;

@@ -17,8 +17,7 @@ public final class DollPlacement {
 
     private DollPlacement() {}
 
-    public static @Nullable DollEntity spawn(ServerPlayer player, BlockPos position, Direction facing,
-                                             DollContents contents, boolean replacingDoll) {
+    public static @Nullable DollEntity activate(ServerPlayer player, BlockPos position, Direction facing, DollContents contents) {
         var level = player.serverLevel();
         if (!level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(position.getX()), SectionPos.blockToSectionCoord(position.getZ())) || !level.isInWorldBounds(position) || !player.mayInteract(level, position)) return null;
         DollEntity doll = DEEntities.DOLL.get().create(level);
@@ -27,12 +26,8 @@ public final class DollPlacement {
         doll.moveTo(center.x, center.y, center.z, facing.toYRot(), 0);
         doll.setYBodyRot(facing.toYRot());
         doll.setYHeadRot(facing.toYRot());
-        if (replacingDoll) {
-            // The doll fits inside this cell. Its legacy block is the only block collision in that cell.
-            if (!level.isUnobstructed(doll, Shapes.create(doll.getBoundingBox()))) return null;
-        } else if (!level.noCollision(doll)) {
-            return null;
-        }
+        // The doll fits inside the cell occupied by its block, which is removed after the spawn succeeds.
+        if (!level.isUnobstructed(doll, Shapes.create(doll.getBoundingBox()))) return null;
 
         doll.initialize(player.getUUID(), position, contents);
         return level.addFreshEntity(doll) ? doll : null;

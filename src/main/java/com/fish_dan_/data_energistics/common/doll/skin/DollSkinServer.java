@@ -1,6 +1,8 @@
 package com.fish_dan_.data_energistics.common.doll.skin;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.blockentity.decor.DollBlockEntity;
+import com.fish_dan_.data_energistics.common.data.DEBlocks;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
@@ -15,6 +17,7 @@ import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPacket
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Upload;
 
 import net.minecraft.Util;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -267,13 +270,34 @@ public final class DollSkinServer {
         }
     }
 
+    public static void fetchBlock(ServerPlayer player, BlockPos pos, UUID id) {
+        var level = player.serverLevel();
+        var skins = SERVERS.get(level.getServer());
+        if (skins == null || !skins.ready || !level.isInWorldBounds(pos)) return;
+        ChunkPos chunkPos = new ChunkPos(pos);
+        if (!level.getChunkSource().chunkMap.getPlayers(chunkPos, false).contains(player)) return;
+        var chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
+        if (chunk != null && chunk.getBlockEntity(pos) instanceof DollBlockEntity doll
+                && doll.getBlockState().is(DEBlocks.DOLL.get())
+                && doll.appearance().skin().filter(id::equals).isPresent()) {
+            skins.fetch(player, id);
+        }
+    }
+
     private void fetch(ServerPlayer player, Request request) {
         SkinEntry entry = catalog.get(request.id());
+        if ((entry != null && entry.selectableBy(player.getUUID())) || observes(player, request)) {
+            fetch(player, request.id());
+        }
+    }
+
+    private void fetch(ServerPlayer player, UUID id) {
+        SkinEntry entry = catalog.get(id);
         if (entry == null) {
-            if (observes(player, request)) resolvePreset(request.id());
+            resolvePreset(id);
             return;
         }
-        if ((!entry.selectableBy(player.getUUID()) && !observes(player, request)) || !fetching.add(player.getUUID())) return;
+        if (!fetching.add(player.getUUID())) return;
         onDisk(repository -> repository.read(entry), bytes -> {
             fetching.remove(player.getUUID());
             if (!connected(player)) return;

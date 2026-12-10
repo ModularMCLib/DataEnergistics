@@ -1350,6 +1350,7 @@
 	"item.data_energistics.fish_dan_variant_4": "Fish_Dan_Swimsuit Doll",
 	"item.data_energistics.fish_dan_variant_5": "Fish_Dan_Hatsune Doll",
 	"entity.data_energistics.doll": "Doll",
+	"block.data_energistics.doll": "Doll",
 	"doll.data_energistics.health": "Life %s / %s",
 	"doll.data_energistics.active": "Active",
 	"doll.data_energistics.inactive": "Inactive",

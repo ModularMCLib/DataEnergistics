@@ -54,7 +54,7 @@ public final class DollSkinPanel {
     private int page;
     private int galleryPage;
 
-    public DollSkinPanel(DollMenu menu, UIElement parent, UIElement cards, UIElement skins, UIElement controls) {
+    public DollSkinPanel(DollMenu menu, UIElement parent, UIElement cards, UIElement skins, UIElement controls, UIElement actions) {
         this.menu = menu;
         this.parent = parent;
         this.cards = cards;
@@ -72,7 +72,8 @@ public final class DollSkinPanel {
             page = Math.floorMod(page + (delta > 0 ? -1 : 1), pages);
             rebuild();
         });
-        apply = button("doll-apply", "apply", () -> menu.request(Action.APPEARANCE, selected));
+        apply = styled("doll-apply", Component.literal("✓"), () -> menu.request(Action.APPEARANCE, selected));
+        apply.style(style -> style.tooltips(DollSkinDialogs.text("apply")));
         arms = button("doll-arms", "skin_wide", () -> choose(new DollAppearance(selected.skin(), !selected.slim())));
         visibility = button("doll-visibility", "skin_private", this::switchVisibility);
         upload = button("doll-upload", "skin_upload", () -> DollSkinDialogs.upload(menu, parent));
@@ -82,10 +83,11 @@ public final class DollSkinPanel {
             rebuild();
         });
         UIElement imports = new UIElement().addClass("doll-import-tools").addChildren(upload, visibility);
-        UIElement appearance = new UIElement().addClass("doll-appearance-tools").addChildren(arms, apply);
+        UIElement appearance = new UIElement().addClass("doll-appearance-tools").addChild(arms);
         skins.addChild(gallery);
         addAccountSearch(controls);
         controls.addChildren(imports, appearance, nextGallery);
+        actions.addChild(apply);
         updateApplied(menu.view().appearance());
         rebuild();
     }
@@ -253,6 +255,9 @@ public final class DollSkinPanel {
         card.addEventListener(UIEvents.CLICK, event -> {
             if (event.button == 0) action.run();
         });
+        UIElement surface = new UIElement().addClass("doll-card-surface");
+        surface.setAllowHitTest(false);
+        card.addChild(surface);
         if (base) {
             Label label = new Label();
             label.addClass("doll-card-title");

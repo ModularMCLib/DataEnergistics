@@ -43,11 +43,17 @@ public final class DollUi {
 
     private DollUi(DollMenu menu) {
         this.menu = menu;
+        UIElement frame = panel("doll-frame");
+        frame.setAllowHitTest(false);
+        root.addChild(frame);
+
         UIElement equipment = panel("doll-equipment");
         UIElement cards = panel("doll-cards");
         UIElement skins = panel("doll-skins");
         UIElement controls = panel("doll-controls");
-        var skinPanel = menu.clientSide() ? new DollSkinPanel(menu, root, cards, skins, controls) : null;
+        UIElement actions = panel("doll-action-strip");
+        controls.addChild(actions);
+        var skinPanel = menu.clientSide() ? new DollSkinPanel(menu, root, cards, skins, controls, actions) : null;
         equipment.addChild((skinPanel == null ? new UIElement() : new DollPreview(menu, skinPanel::selection)).addClass("doll-preview"));
         for (int index = 0; index < DollInventory.CARRIER; index++) equipment.addChild(slot(index));
         root.addChild(equipment);
@@ -68,7 +74,8 @@ public final class DollUi {
 
         activate = button("doll-activate", Component.literal("▶"), () -> request(Action.ACTIVATION));
         lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
-        controls.addChildren(slot(DollInventory.CARRIER), activate, lock);
+        actions.addChildren(activate, lock);
+        controls.addChild(slot(DollInventory.CARRIER));
         root.addChild(controls);
 
         // LDLib2 registers slots in tree order. The carrier completes the seven doll slots.

@@ -9,7 +9,18 @@
     background: group(#FFAAADC0, border(-1, #FFF2F2F2));
 }
 .doll-equipment { left: 7px; top: 16px; width: 72px; height: 56px; }
-.doll-cards { left: 80px; top: 16px; width: 169px; height: 56px; flex-direction: row; padding-all: 2px; }
+.doll-cards {
+    left: 80px;
+    top: 16px;
+    width: 169px;
+    height: 56px;
+    flex-direction: row;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    padding-left: 5px;
+    padding-right: 5px;
+    gap-all: 5px;
+}
 .doll-status { left: 7px; top: 74px; width: 72px; height: 57px; }
 .doll-skins { left: 80px; top: 74px; width: 169px; height: 57px; }
 .doll-backpack { position: absolute; left: 7px; top: 134px; width: 162px; height: 76px; }
@@ -24,27 +35,46 @@
 .doll-slot-3 { left: 54px; top: 19px; }
 .doll-slot-4 { left: 54px; top: 37px; }
 .doll-slot-5 { left: 0px; top: 37px; }
-.doll-slot-6 { right: 43px; bottom: 2px; }
-.doll-text { position: absolute; left: 4px; width: 64px; height: 12px; font-size: 7; text-color: #FF343548; text-shadow: false; adaptive-width: false; adaptive-height: false; text-wrap: hover_roll; }
-.doll-health { top: 1px; }
-.doll-state { top: 12px; }
-.doll-work { top: 23px; }
-.doll-behavior, .doll-behavior-options { position: absolute; left: 3px; right: 3px; }
-.doll-behavior { top: 16px; height: 11px; }
+.doll-equipment .shared-backpack-standalone {
+    background: group(sprite(data_energistics:textures/guis/inventory_slot.png), border(-1, #FFF2F2F2));
+}
+.doll-slot-6 { right: 45px; bottom: 3px; }
+.doll-text {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    height: 10px;
+    font-size: 7;
+    text-color: #FF343548;
+    text-shadow: false;
+    adaptive-width: false;
+    adaptive-height: false;
+    horizontal-align: left;
+    vertical-align: center;
+    text-wrap: hover_roll;
+    overflow: hidden;
+}
+.doll-health { top: 4px; }
+.doll-state { top: 16px; }
+.doll-work { top: 28px; }
+.doll-behavior, .doll-behavior-options { position: absolute; left: 4px; right: 4px; }
+.doll-behavior { bottom: 4px; height: 13px; }
 .doll-behavior-options {
-    top: 28px;
-    height: 25px;
+    bottom: 19px;
+    height: 30px;
+    padding-all: 2px;
     flex-direction: column;
-    gap-all: 1px;
+    gap-all: 2px;
     z-index: 2;
-    background: #FFAAADC0;
+    background: group(#FFAAADC0, border(-1, #FFF2F2F2));
 }
 .doll-behavior-wander, .doll-behavior-crank { height: 12px; }
-.doll-variants { position: absolute; left: 3px; top: 2px; width: 163px; height: 53px; }
+.doll-variants { position: absolute; left: 5px; top: 3px; width: 159px; height: 51px; }
+.doll-variants .__scroller_view_view-container__ { flex-direction: row; gap-all: 5px; height: 51px; }
 .doll-account-input, .doll-account-search { position: absolute; top: 3px; height: 11px; }
 .doll-account-input {
     left: 3px;
-    width: 60px;
+    width: 59px;
     padding-all: 2px;
     font-size: 6;
     text-color: #FF343548;
@@ -53,25 +83,34 @@
     focus-overlay: #00000000;
 }
 .doll-account-input:focused { background: sprite(data_energistics:textures/guis/states/top_surface/text_box.png, 0, 0, 110, 16, 1, 1, 1, 1); }
-.doll-account-search { right: 3px; width: 11px; padding-all: 0px; }
-.doll-activate, .doll-lock { position: absolute; bottom: 2px; width: 18px; height: 18px; padding-all: 1px; }
-.doll-activate { right: 23px; }
+.doll-account-search { right: 3px; width: 11px; }
+.doll-activate, .doll-lock { position: absolute; bottom: 3px; width: 18px; height: 18px; }
+.doll-activate { right: 24px; }
 .doll-lock { right: 3px; }
+.doll-card, .doll-account-input, .doll-button, .doll-controls .shared-backpack-standalone {
+    overlay: border(-1, #FF413F54);
+}
 .doll-button {
     base-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/normal.png, 0, 0, 48, 20, 2, 2, 2, 2);
     hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/hovered.png, 0, 0, 48, 20, 2, 2, 2, 2);
     pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/pressed.png, 0, 0, 64, 28, 2, 2, 2, 2);
-    padding-all: 1px;
+    padding-all: 2px;
 }
 .doll-button.doll-selected { base-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/hovered.png, 0, 0, 48, 20, 2, 2, 2, 2); }
 .doll-button:disabled { base-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/disabled.png, 0, 0, 48, 20, 2, 2, 2, 2); }
 .doll-button .__button_text__ {
+    width: 100%;
+    height: 100%;
+    margin-all: 0px;
     font-size: 6;
     text-shadow: false;
     text-color: #FF343548;
     text-wrap: hover_roll;
+    adaptive-width: false;
+    adaptive-height: false;
     horizontal-align: center;
     vertical-align: center;
+    overflow: hidden;
 }
 .doll-button:disabled .__button_text__ { text-color: #FFE6E7F0; }
 .doll-account-search.doll-button, .doll-gallery-page.doll-button, .doll-activate.doll-button, .doll-lock.doll-button {
@@ -82,35 +121,35 @@
 .doll-account-search.doll-button:disabled, .doll-lock.doll-button:disabled {
     base-background: sprite(data_energistics:textures/guis/states/top_surface/button/action/disabled.png, 0, 0, 14, 14, 2, 2, 2, 2);
 }
-.doll-account-search .__button_text__ { font-size: 8; }
+.doll-account-search .__button_text__ { font-size: 7; }
 
-.doll-cards { gap-all: 2px; }
 .doll-card {
-    width: 39px;
+    width: 36px;
     flex-shrink: 0;
-    background: sprite(data_energistics:textures/guis/states/top_surface/selector/mode/button_background.png, 0, 0, 18, 20, 2, 2, 2, 2);
+    background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_entry.png, 0, 0, 67, 22, 1, 1, 1, 2);
 }
 .doll-card.doll-card-selected {
-    background: group(sprite(data_energistics:textures/guis/states/top_surface/selector/mode/button_background.png, 0, 0, 18, 20, 2, 2, 2, 2), border(-1, #FFF2F2F2));
+    background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_entry_selected.png, 0, 0, 67, 22, 1, 1, 1, 2);
 }
-.doll-base-card { height: 51px; }
-.doll-variant-card { height: 52px; }
+.doll-base-card { height: 50px; }
+.doll-variant-card { height: 51px; }
 .doll-card-title {
     position: absolute;
-    left: 1px;
-    right: 1px;
+    left: 2px;
+    right: 2px;
     top: 2px;
     height: 9px;
-    font-size: 4.8;
+    font-size: 5;
     text-shadow: false;
     text-color: #FF343548;
-    text-wrap: hover_roll;
+    text-wrap: none;
+    overflow: hidden;
     adaptive-width: false;
     adaptive-height: false;
     horizontal-align: center;
     vertical-align: center;
 }
-.doll-card-model { position: absolute; left: 2px; right: 2px; top: 11px; bottom: 2px; }
+.doll-card-model { position: absolute; left: 2px; right: 2px; top: 13px; bottom: 2px; }
 .doll-variant-card .doll-card-model { top: 2px; }
 .doll-import-tools, .doll-appearance-tools {
     position: absolute;
@@ -119,12 +158,12 @@
     height: 12px;
     flex-direction: row;
     justify-content: flex-end;
-    gap-all: 2px;
+    gap-all: 3px;
 }
-.doll-import-tools { bottom: 36px; }
-.doll-appearance-tools { bottom: 23px; }
+.doll-import-tools { bottom: 39px; }
+.doll-appearance-tools { bottom: 24px; }
 .doll-import-tools .doll-button, .doll-appearance-tools .doll-button { width: 35px; height: 12px; }
-.doll-gallery-page { position: absolute; left: 3px; bottom: 2px; width: 13px; height: 18px; }
+.doll-gallery-page { position: absolute; left: 3px; bottom: 3px; width: 10px; height: 18px; }
 .doll-dialog {
     width: 200px;
     height: 124px;

@@ -22,7 +22,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import dev.vfyjxf.taffy.style.FlexDirection;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
@@ -65,7 +64,6 @@ public final class DollSkinPanel {
                 .horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.NEVER)
                 .scrollerViewStyle(0).minScrollPixel(41).maxScrollPixel(41));
         gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
-        gallery.viewContainer(view -> view.layout(layout -> layout.flexDirection(FlexDirection.ROW).gapAll(2).height(52)));
         cards.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
             int pages = (ClientDollSkins.presets().size() + BASE_SKINS_PER_PAGE - 1) / BASE_SKINS_PER_PAGE;
             double delta = event.deltaX != 0 ? event.deltaX : event.deltaY;
@@ -260,6 +258,14 @@ public final class DollSkinPanel {
             label.addClass("doll-card-title");
             label.setText(title);
             label.setAllowHitTest(false);
+            label.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
+                var font = label.getFont();
+                int width = font.width(title);
+                float available = label.getContentWidth();
+                if (width > 0 && available > 0) {
+                    label.textStyle(style -> style.fontSize(Math.min(5.0F, available * font.lineHeight / width)));
+                }
+            });
             card.addChild(label);
         }
         if (skin != null) card.addChild(new DollSkinModel(model, card, skin));

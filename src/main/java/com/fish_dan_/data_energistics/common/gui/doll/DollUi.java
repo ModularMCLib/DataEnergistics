@@ -61,14 +61,14 @@ public final class DollUi {
         behaviorOptions.addChildren(wander, crank);
         behaviorOptions.setVisible(false);
         behaviorOptions.setDisplay(false);
-        status.addChildren(health, state, work);
+        status.addChildren(health, state, work, behavior, behaviorOptions);
         root.addChild(status);
 
         root.addChild(skins);
 
         activate = button("doll-activate", Component.literal("▶"), () -> request(Action.ACTIVATION));
         lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
-        controls.addChildren(behavior, behaviorOptions, slot(DollInventory.CARRIER), activate, lock);
+        controls.addChildren(slot(DollInventory.CARRIER), activate, lock);
         root.addChild(controls);
 
         // LDLib2 registers slots in tree order. The carrier completes the seven doll slots.

@@ -5,9 +5,6 @@ import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 
 import net.minecraft.resources.ResourceLocation;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import org.jspecify.annotations.Nullable;
-
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,14 +12,13 @@ import java.util.UUID;
 /** Stable references for the textures already present on old items and blocks. */
 public final class LegacyDollSkins {
 
-    private static final Object2ObjectOpenHashMap<UUID, ResourceLocation> TEXTURES = new Object2ObjectOpenHashMap<>();
     private static final DollAppearance[] FISH = new DollAppearance[6];
-    private static final DollAppearance QIUYE = register("qiuye_fumo", false);
-    private static final DollAppearance TED = register("tedxenon", true);
+    private static final DollAppearance QIUYE = legacy("qiuye_fumo", false);
+    private static final DollAppearance TED = legacy("tedxenon", true);
 
     static {
         for (int variant = 0; variant < FISH.length; variant++) {
-            FISH[variant] = register("fish_dan_" + variant, true);
+            FISH[variant] = legacy("fish_dan_" + variant, true);
         }
     }
 
@@ -38,14 +34,9 @@ public final class LegacyDollSkins {
         };
     }
 
-    public static @Nullable ResourceLocation texture(UUID id) {
-        return TEXTURES.get(id);
-    }
-
-    private static DollAppearance register(String path, boolean slim) {
+    private static DollAppearance legacy(String path, boolean slim) {
         ResourceLocation texture = Data_Energistics.id("textures/block/fufu/" + path + ".png");
         UUID id = UUID.nameUUIDFromBytes(texture.toString().getBytes(StandardCharsets.UTF_8));
-        TEXTURES.put(id, texture);
-        return new DollAppearance(Optional.of(id), slim);
+        return new DollAppearance(Optional.of(DollPresetLibrary.currentId(id)), slim);
     }
 }

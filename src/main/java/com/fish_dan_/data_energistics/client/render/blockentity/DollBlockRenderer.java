@@ -6,7 +6,7 @@ import com.fish_dan_.data_energistics.common.block.decor.DollBlock;
 import com.fish_dan_.data_energistics.common.blockentity.decor.DollBlockEntity;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
 import com.fish_dan_.data_energistics.common.data.DEEntities;
-import com.fish_dan_.data_energistics.common.doll.skin.LegacyDollSkins;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -37,7 +37,7 @@ public final class DollBlockRenderer implements BlockEntityRenderer<DollBlockEnt
 
         var view = doll.dollView();
         view.appearance().skin().ifPresent(id -> {
-            if (LegacyDollSkins.texture(id) == null) ClientDollSkins.blockTexture(id, doll.getBlockPos());
+            if (DollPresetLibrary.variant(id) == null) ClientDollSkins.blockTexture(id, doll.getBlockPos());
         });
         preview.preview(view, view.appearance(), doll.dollInventory());
         float yaw = state.getValue(DollBlock.FACING).toYRot();

@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.render.entity.doll;
 
 import com.fish_dan_.data_energistics.client.gui.doll.skin.ClientDollSkins;
-import com.fish_dan_.data_energistics.common.doll.skin.LegacyDollSkins;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 
 import net.minecraft.client.model.HumanoidModel;
@@ -44,7 +44,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
         var skin = appearance.skin();
         if (skin.isPresent()) {
             var id = skin.orElseThrow();
-            ResourceLocation texture = LegacyDollSkins.texture(id);
+            ResourceLocation texture = DollPresetLibrary.texture(id);
             if (texture != null) return texture;
             texture = ClientDollSkins.texture(id, doll.isAddedToLevel() ? doll.getId() : -1);
             if (texture != null) return texture;

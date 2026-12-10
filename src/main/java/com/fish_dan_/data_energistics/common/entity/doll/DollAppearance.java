@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.common.entity.doll;
 
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
+
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -18,7 +20,7 @@ public record DollAppearance(Optional<UUID> skin, boolean slim) {
     public static final Codec<DollAppearance> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UUIDUtil.CODEC.optionalFieldOf("skin").forGetter(DollAppearance::skin),
             Codec.BOOL.optionalFieldOf("slim", false).forGetter(DollAppearance::slim))
-            .apply(instance, DollAppearance::new));
+            .apply(instance, (skin, slim) -> new DollAppearance(skin.map(DollPresetLibrary::currentId), slim)));
     public static final StreamCodec<RegistryFriendlyByteBuf, DollAppearance> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), DollAppearance::skin,
             ByteBufCodecs.BOOL, DollAppearance::slim,

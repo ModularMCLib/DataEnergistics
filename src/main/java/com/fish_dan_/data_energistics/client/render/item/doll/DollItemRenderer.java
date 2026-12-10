@@ -4,7 +4,7 @@ import com.fish_dan_.data_energistics.client.gui.doll.skin.ClientDollSkins;
 import com.fish_dan_.data_energistics.client.render.entity.doll.DollRenderer;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.data.DEEntities;
-import com.fish_dan_.data_energistics.common.doll.skin.LegacyDollSkins;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 
@@ -42,7 +42,7 @@ public final class DollItemRenderer extends BlockEntityWithoutLevelRenderer {
         ResourceLocation texture = DollRenderer.defaultTexture(appearance.slim());
         if (appearance.skin().isPresent()) {
             var id = appearance.skin().orElseThrow();
-            var custom = LegacyDollSkins.texture(id);
+            var custom = DollPresetLibrary.texture(id);
             if (custom == null) custom = ClientDollSkins.itemTexture(id);
             if (custom != null) texture = custom;
         }

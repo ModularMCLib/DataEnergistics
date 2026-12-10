@@ -142,7 +142,7 @@ public final class DollSkinServer {
     }
 
     public static void appearanceChanged(DollEntity doll, UUID id) {
-        if (!(doll.level() instanceof ServerLevel level) || !doll.isAddedToLevel() || LegacyDollSkins.texture(id) != null) return;
+        if (!(doll.level() instanceof ServerLevel level) || !doll.isAddedToLevel() || DollPresetLibrary.variant(id) != null) return;
         var skins = SERVERS.get(level.getServer());
         if (skins == null || !skins.ready) return;
         var entry = skins.catalog.get(id);
@@ -152,8 +152,10 @@ public final class DollSkinServer {
 
     public static boolean selectable(ServerPlayer player, DollAppearance appearance) {
         if (appearance.skin().isEmpty()) return true;
+        UUID id = appearance.skin().orElseThrow();
+        if (DollPresetLibrary.variant(id) != null) return true;
         var skins = SERVERS.get(player.serverLevel().getServer());
-        var entry = skins == null ? null : skins.catalog.get(appearance.skin().orElseThrow());
+        var entry = skins == null ? null : skins.catalog.get(id);
         return entry != null && entry.selectableBy(player.getUUID());
     }
 
@@ -161,6 +163,9 @@ public final class DollSkinServer {
         var skins = SERVERS.get(level.getServer());
         UUID id = skins == null ? null : skins.presets.legacy().get(legacyId);
         if (id == null) return LegacyDollSkins.appearance(legacyId, variant);
+        id = DollPresetLibrary.currentId(id);
+        var builtin = DollPresetLibrary.variant(id);
+        if (builtin != null) return new DollAppearance(Optional.of(id), builtin.slim());
         var entry = skins.catalog.get(id);
         return new DollAppearance(Optional.of(id), entry != null && entry.slim());
     }
@@ -223,6 +228,7 @@ public final class DollSkinServer {
     }
 
     private void resolvePreset(UUID id) {
+        if (DollPresetLibrary.variant(id) != null) return;
         var cached = catalog.get(id);
         if (!ready || (cached != null && cached.profile().isEmpty()) || retryProfileAt.getLong(id) > server.getTickCount() || !resolving.add(id)) return;
         readProfile(id).whenComplete((skin, error) -> server.execute(() -> {
@@ -270,7 +276,7 @@ public final class DollSkinServer {
     }
 
     private void offer(ServerPlayer player, DollEntity doll, UUID id) {
-        if (LegacyDollSkins.texture(id) != null) return;
+        if (DollPresetLibrary.variant(id) != null) return;
         var entry = catalog.get(id);
         if (entry == null) {
             resolvePreset(id);
@@ -286,9 +292,7 @@ public final class DollSkinServer {
         ChunkPos chunkPos = new ChunkPos(pos);
         if (!level.getChunkSource().chunkMap.getPlayers(chunkPos, false).contains(player)) return;
         var chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
-        if (chunk != null && chunk.getBlockEntity(pos) instanceof DollBlockEntity doll
-                && doll.getBlockState().is(DEBlocks.DOLL.get())
-                && doll.appearance().skin().filter(id::equals).isPresent()) {
+        if (chunk != null && chunk.getBlockEntity(pos) instanceof DollBlockEntity doll && doll.getBlockState().is(DEBlocks.DOLL.get()) && doll.appearance().skin().filter(id::equals).isPresent()) {
             skins.fetch(player, id);
         }
     }
@@ -339,8 +343,7 @@ public final class DollSkinServer {
         var level = player.serverLevel();
         for (ServerPlayer holder : level.players()) {
             if (holder == player || holder.isInvisibleTo(player) || !holder.broadcastToPlayer(player)) continue;
-            if ((dollItemUsesSkin(holder.getMainHandItem(), id) || dollItemUsesSkin(holder.getOffhandItem(), id))
-                    && level.getChunkSource().chunkMap.getPlayers(holder.chunkPosition(), false).contains(player)) return true;
+            if ((dollItemUsesSkin(holder.getMainHandItem(), id) || dollItemUsesSkin(holder.getOffhandItem(), id)) && level.getChunkSource().chunkMap.getPlayers(holder.chunkPosition(), false).contains(player)) return true;
         }
         return false;
     }

@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.CraftingToolWear;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentMutation;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentProtection;
@@ -43,6 +44,9 @@ public abstract class ItemStackMixin {
     private <T> T dataEnergistics$contents(DataComponentType<T> type, @Nullable T value, Operation<T> original) {
         ItemStack stack = (ItemStack) (Object) this;
         if (EquipmentProtection.denyContents(stack, type, value)) return stack.get(type);
+        if (type == DataComponents.DAMAGE && value instanceof Integer damage) {
+            CraftingToolWear.recordDamage(stack, damage);
+        }
         T previous = original.call(type, value);
         if (type == DataComponents.ENCHANTMENTS && previous instanceof ItemEnchantments enchantments) {
             DurabilityConversion.onEnchantmentsChanged(stack, enchantments);

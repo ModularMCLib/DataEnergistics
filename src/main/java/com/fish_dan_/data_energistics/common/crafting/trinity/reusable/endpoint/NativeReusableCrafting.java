@@ -6,6 +6,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.Operation;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.ToolDelivery;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.session.ReusableInputSession.ToolOutcome;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.CraftingToolWear;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.trinity.pattern.RoutedCraftingPatternDetails;
 
 import appeng.api.crafting.IPatternDetails;
@@ -38,6 +40,7 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.function.Function;
 
 /** Materializes real per-slot escrow and executes one native batch with actual final grid remainders. */
 public final class NativeReusableCrafting {
@@ -170,13 +173,22 @@ public final class NativeReusableCrafting {
         if (output.isEmpty()) {
             return NativeResult.paused();
         }
+        Function<CraftingInput, NonNullList<ItemStack>> nativeRemainders = actualRecipe == null ? pattern::getRemainingItems : actualRecipe::getRemainingItems;
+        var evaluated = input.items().stream().anyMatch(DurabilityConversion::isActive) ? CraftingToolWear.evaluate(input, nativeRemainders,
+                index -> {
+                    var rule = rules.get(grid.toolOwners()[sparseIndex(positioned, index)]);
+                    return rule == null || rule.kind() == ReusableInputRule.Kind.FIXED_CHARGE;
+                }) : null;
+        if (evaluated != null && !evaluated.affordable()) {
+            return NativeResult.paused();
+        }
         TransientCraftingContainer container = new TransientCraftingContainer(new AutoCraftingMenu(), 3, 3);
         for (int slot = 0; slot < GRID_SIZE; slot++) {
             container.setItem(slot, grid.items().get(slot).copy());
         }
         output.onCraftedBySystem(level);
         CraftingEvent.fireAutoCraftingEvent(level, pattern, output, container);
-        NonNullList<ItemStack> remainders = actualRecipe == null ? pattern.getRemainingItems(input) : actualRecipe.getRemainingItems(input);
+        var remainders = evaluated == null ? nativeRemainders.apply(input) : evaluated.items();
         if (remainders.size() != input.size()) {
             throw new IllegalStateException("Native reusable recipe returned a remainder grid of the wrong size");
         }
@@ -193,7 +205,7 @@ public final class NativeReusableCrafting {
             if (remainder.isEmpty()) {
                 continue;
             }
-            int sparse = positioned.left() + index % input.width() + (positioned.top() + index / input.width()) * 3;
+            int sparse = sparseIndex(positioned, index);
             int owner = grid.toolOwners()[sparse];
             GenericStack actual = new GenericStack(AEItemKey.of(remainder), remainder.getCount());
             if (owner < 0) {
@@ -219,6 +231,11 @@ public final class NativeReusableCrafting {
             outcomes.add(new ToolOutcome(tool.slot(), successors.get(tool.slot()), byproducts.get(tool.slot())));
         }
         return new NativeResult(true, outcomes, new ObjectImmutableList<>(outputs), Optional.empty());
+    }
+
+    private static int sparseIndex(CraftingInput.Positioned positioned, int index) {
+        int width = positioned.input().width();
+        return positioned.left() + index % width + (positioned.top() + index / width) * GRID_SIZE;
     }
 
     private static Grid materialize(IMolecularAssemblerSupportedPattern pattern, Binding binding, Operation operation) {

@@ -366,12 +366,14 @@ public final class ReusableInputSession {
             long needed = contract.heldAmount();
             ObjectArrayList<GenericStack> taken = new ObjectArrayList<>();
             for (GenericStack stack : available) {
+                long uses = contract.rule().guaranteedUses((AEItemKey) stack.what());
+                if (uses == 0) continue;
                 long amount = Math.min(needed, stack.amount());
                 if (amount > 0) {
                     GenericStack selection = new GenericStack(stack.what(), amount);
                     selected.add(new ToolDelivery(contract.slot(), selection));
                     taken.add(selection);
-                    count = Math.min(count, contract.rule().guaranteedUses((AEItemKey) stack.what()));
+                    count = Math.min(count, uses);
                     if (contract.rule().kind() == ReusableInputRule.Kind.TRANSITIONS ||
                             contract.rule().kind() == ReusableInputRule.Kind.BOUNDED_DAMAGE ||
                             exact != null && contract.rule().kind() != ReusableInputRule.Kind.UNCHANGED)
@@ -831,6 +833,7 @@ public final class ReusableInputSession {
         long required = Math.multiplyExact(operations, contract.heldAmount());
         for (GenericStack stack : available) {
             long perTool = Math.min(operations, contract.rule().guaranteedUses((AEItemKey) stack.what()));
+            if (perTool == 0) continue;
             long neededTools = required / perTool + (required % perTool == 0 ? 0 : 1);
             if (stack.amount() >= neededTools) {
                 return true;

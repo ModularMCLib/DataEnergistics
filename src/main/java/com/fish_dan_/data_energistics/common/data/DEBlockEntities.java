@@ -14,6 +14,7 @@ import com.fish_dan_.data_energistics.common.blockentity.machine.DataMimeticFiel
 import com.fish_dan_.data_energistics.common.blockentity.machine.DataRipperReassemblerBlockEntity;
 import com.fish_dan_.data_energistics.common.blockentity.machine.DataSolarPanelBlockEntity;
 import com.fish_dan_.data_energistics.common.blockentity.machine.DataTeleportAnchorBlockEntity;
+import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
 import com.fish_dan_.data_energistics.common.blockentity.machine.anvil.MeDigitalAnvilBlockEntity;
 import com.fish_dan_.data_energistics.common.blockentity.orbital.OrbitalControlConsoleBlockEntity;
 import com.fish_dan_.data_energistics.common.blockentity.orbital.OrbitalUplinkBeaconBlockEntity;
@@ -62,6 +63,15 @@ public final class DEBlockEntities {
                 for (AreaPlaneBlock plane : planes) {
                     plane.setBlockEntity(AreaPlaneBlockEntity.class, type, null, (level, pos, state, host) -> host.serverTick());
                 }
+                return type;
+            });
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WoodenCrankBlockEntity>> WOODEN_CRANK = BLOCK_ENTITY_TYPES.register(
+            "wooden_crank", () -> {
+                var block = DEBlocks.WOODEN_CRANK.get();
+                var type = BlockEntityType.Builder.of(WoodenCrankBlockEntity::new, block).build(null);
+                block.setBlockEntity(WoodenCrankBlockEntity.class, type, (level, pos, state, crank) -> crank.clientTick(),
+                        (level, pos, state, crank) -> crank.serverTick());
                 return type;
             });
 

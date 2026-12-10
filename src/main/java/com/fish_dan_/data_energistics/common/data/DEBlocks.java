@@ -16,6 +16,7 @@ import com.fish_dan_.data_energistics.common.block.machine.DataMimeticFieldBlock
 import com.fish_dan_.data_energistics.common.block.machine.DataRipperReassemblerMainBlock;
 import com.fish_dan_.data_energistics.common.block.machine.DataSolarPanelBlock;
 import com.fish_dan_.data_energistics.common.block.machine.DataTeleportAnchorBlock;
+import com.fish_dan_.data_energistics.common.block.machine.WoodenCrankBlock;
 import com.fish_dan_.data_energistics.common.block.machine.anvil.MeDigitalAnvilBlock;
 import com.fish_dan_.data_energistics.common.block.multiblock.DataFrameworkBlock;
 import com.fish_dan_.data_energistics.common.block.orbital.OrbitalControlConsoleBlock;
@@ -492,6 +493,10 @@ public final class DEBlocks {
             properties -> new AmethystClusterBlock(7.0F, 3.0F, properties),
             BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
                     .requiresCorrectToolForDrops());
+
+    public static final DeferredBlock<WoodenCrankBlock> WOODEN_CRANK = BLOCKS.registerBlock(
+            "wooden_crank", WoodenCrankBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion().noCollission().pushReaction(PushReaction.BLOCK));
 
     public static final DeferredBlock<DollBlock> DOLL = BLOCKS.registerBlock(
             "doll", DollBlock::new,

@@ -377,6 +377,7 @@ public final class DEItems {
     public static final DeferredItem<DataRipperPartItem> DATA_RIPPER = ITEMS.register("data_ripper",
             () -> new DataRipperPartItem(new Item.Properties()));
     public static final DeferredItem<DollItem> DOLL = ITEMS.register("doll", () -> new DollItem(new Item.Properties()));
+    public static final DeferredItem<BlockItem> WOODEN_CRANK = ITEMS.registerSimpleBlockItem(DEBlocks.WOODEN_CRANK);
     public static final DeferredItem<Item> CRANK_ROD = ITEMS.registerSimpleItem("crank_rod");
 
     public static final DeferredItem<BlockItem> FISH_DAN = ITEMS.register(

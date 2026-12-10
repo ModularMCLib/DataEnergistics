@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.client.model;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.render.blockentity.DataSanctumRenderer;
+import com.fish_dan_.data_energistics.client.render.blockentity.WoodenCrankRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.FloatingGunProjectileRenderer;
 import com.fish_dan_.data_energistics.client.render.item.DataMeteoriteCompassBakedModel;
 import com.fish_dan_.data_energistics.client.render.item.MeVacuumBakedModel;
@@ -30,6 +31,8 @@ public final class ClientModelRegistrar {
 
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
         FloatingGunProjectileRenderer.registerModels(event);
+        event.register(WoodenCrankRenderer.BASE);
+        event.register(WoodenCrankRenderer.HANDLE);
         event.register(CRANK_ROD);
         event.register(DataTridentModel.GEOMETRY);
         StorageCellModels.models().values()

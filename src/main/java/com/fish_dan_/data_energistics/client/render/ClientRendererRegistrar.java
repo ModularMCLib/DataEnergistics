@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.client.render.blockentity.DataMimeticField
 import com.fish_dan_.data_energistics.client.render.blockentity.DataSanctumRenderer;
 import com.fish_dan_.data_energistics.client.render.blockentity.DataSanctumReturnPortalRenderer;
 import com.fish_dan_.data_energistics.client.render.blockentity.DollBlockRenderer;
+import com.fish_dan_.data_energistics.client.render.blockentity.WoodenCrankRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.DataNukeRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.DispersingDataRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.FloatingGunProjectileRenderer;
@@ -47,6 +48,7 @@ public final class ClientRendererRegistrar {
     }
 
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(DEBlockEntities.WOODEN_CRANK.get(), WoodenCrankRenderer::new);
         event.registerEntityRenderer(DEEntities.DOLL.get(), DollRenderer::new);
         event.registerBlockEntityRenderer(DEBlockEntities.FISH_DAN_BLOCK_ENTITY.get(), DollBlockRenderer::new);
         event.registerEntityRenderer(DEEntities.FLOATING_GUN_FLIGHT.get(), FloatingGunRenderer::new);

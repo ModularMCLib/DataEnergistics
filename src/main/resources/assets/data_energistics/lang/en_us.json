@@ -1356,6 +1356,7 @@
 	"doll.data_energistics.inactive": "Inactive",
 	"doll.data_energistics.behavior_wander": "Wander",
 	"doll.data_energistics.behavior_crank": "Find Nearby Crank",
+	"block.data_energistics.wooden_crank": "Wooden Crank",
 	"item.data_energistics.crank_rod": "Crank Rod",
 	"item.data_energistics.crank_rod.full": "This crank already has four rods.",
 	"doll.data_energistics.apply": "Apply",

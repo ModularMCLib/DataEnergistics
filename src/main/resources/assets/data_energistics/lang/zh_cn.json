@@ -1356,6 +1356,7 @@
 	"doll.data_energistics.inactive": "已停用",
 	"doll.data_energistics.behavior_wander": "闲逛",
 	"doll.data_energistics.behavior_crank": "选择附近曲柄工作",
+	"block.data_energistics.wooden_crank": "木质曲柄",
 	"item.data_energistics.crank_rod": "曲柄连杆",
 	"item.data_energistics.crank_rod.full": "这只曲柄已经装了四根连杆。",
 	"doll.data_energistics.apply": "应用",

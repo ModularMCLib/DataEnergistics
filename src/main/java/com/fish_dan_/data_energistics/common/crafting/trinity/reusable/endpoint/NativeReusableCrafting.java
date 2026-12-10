@@ -45,7 +45,8 @@ import java.util.function.Function;
 /** Materializes real per-slot escrow and executes one native batch with actual final grid remainders. */
 public final class NativeReusableCrafting {
 
-    private static final int GRID_SIZE = 9;
+    private static final int GRID_WIDTH = 3;
+    private static final int GRID_SIZE = GRID_WIDTH * GRID_WIDTH;
 
     private NativeReusableCrafting() {}
 
@@ -103,7 +104,7 @@ public final class NativeReusableCrafting {
         } catch (IllegalArgumentException unsupported) {
             return false;
         }
-        CraftingInput input = CraftingInput.ofPositioned(3, 3, grid.items()).input();
+        CraftingInput input = CraftingInput.ofPositioned(GRID_WIDTH, GRID_WIDTH, grid.items()).input();
         if (nativeValidation) {
             var holder = level.getRecipeManager().byKey(recipeId.orElseThrow()).orElse(null);
             return holder != null && holder.value() instanceof CraftingRecipe recipe && recipe.matches(input, level);
@@ -159,7 +160,7 @@ public final class NativeReusableCrafting {
             sample = new Operation(operation.id(), operation.appendSequence(), 1, binding.consumed(), lastTools);
         }
         Grid grid = materialize(pattern, binding, sample);
-        CraftingInput.Positioned positioned = CraftingInput.ofPositioned(3, 3, grid.items());
+        CraftingInput.Positioned positioned = CraftingInput.ofPositioned(GRID_WIDTH, GRID_WIDTH, grid.items());
         CraftingInput input = positioned.input();
         CraftingRecipe actualRecipe = null;
         if (pattern instanceof AECraftingPattern) {
@@ -182,7 +183,7 @@ public final class NativeReusableCrafting {
         if (evaluated != null && !evaluated.affordable()) {
             return NativeResult.paused();
         }
-        TransientCraftingContainer container = new TransientCraftingContainer(new AutoCraftingMenu(), 3, 3);
+        TransientCraftingContainer container = new TransientCraftingContainer(new AutoCraftingMenu(), GRID_WIDTH, GRID_WIDTH);
         for (int slot = 0; slot < GRID_SIZE; slot++) {
             container.setItem(slot, grid.items().get(slot).copy());
         }
@@ -235,7 +236,7 @@ public final class NativeReusableCrafting {
 
     private static int sparseIndex(CraftingInput.Positioned positioned, int index) {
         int width = positioned.input().width();
-        return positioned.left() + index % width + (positioned.top() + index / width) * GRID_SIZE;
+        return positioned.left() + index % width + (positioned.top() + index / width) * GRID_WIDTH;
     }
 
     private static Grid materialize(IMolecularAssemblerSupportedPattern pattern, Binding binding, Operation operation) {

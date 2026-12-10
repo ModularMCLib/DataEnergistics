@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.entity.doll.ai.DollWanderGoal;
 import com.fish_dan_.data_energistics.common.item.decor.DollPlacement;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.NearbyCrankSearch;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -35,6 +36,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 import com.mojang.serialization.Codec;
@@ -66,6 +68,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     private boolean locked;
     private Behavior behavior = Behavior.CRANK;
     private @Nullable BlockPos crankPosition;
+    private boolean navigatingToCrank;
     private Work crankWork = Work.ROAMING;
     private int crankWorkers;
     private int nextCrankSearch;
@@ -140,6 +143,14 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         return availableForCrank() && tickCount >= nextCrankSearch && isWithinRestriction(blockPosition());
     }
 
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (canApproachCrank() && level() instanceof ServerLevel server) {
+            if (!NearbyCrankSearch.assignNearest(server, this)) deferCrankSearch();
+        }
+    }
+
     /** Allows a crank to reconnect a saved worker without applying the new-recruit cooldown. */
     public boolean availableForCrank() {
         return behavior == Behavior.CRANK && mayWander();
@@ -157,9 +168,22 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         nextCrankSearch = tickCount + CRANK_RETRY_TICKS;
     }
 
-    public void joinCrank(BlockPos position) {
-        crankPosition = position.immutable();
+    public boolean joinCrank(BlockPos position, @Nullable Path approach) {
         getNavigation().stop();
+        if (approach != null && !getNavigation().moveTo(approach, 1.0)) return false;
+        crankPosition = position.immutable();
+        navigatingToCrank = approach != null;
+        setDeltaMovement(Vec3.ZERO);
+        return true;
+    }
+
+    public boolean navigatingToCrank() {
+        return navigatingToCrank;
+    }
+
+    public void finishCrankApproach() {
+        getNavigation().stop();
+        navigatingToCrank = false;
         setDeltaMovement(Vec3.ZERO);
     }
 
@@ -200,7 +224,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     @Override
     public void travel(Vec3 travel) {
-        if (crankPosition == null) {
+        if (crankPosition == null || navigatingToCrank) {
             super.travel(travel);
         } else {
             setDeltaMovement(Vec3.ZERO);
@@ -208,6 +232,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     }
 
     private void clearCrank() {
+        if (navigatingToCrank) finishCrankApproach();
         crankPosition = null;
         crankStepSpeed = 0;
         showCrankWork(Work.ROAMING, 0);
@@ -247,7 +272,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     @Override
     public View dollView() {
         float speed = walkAnimation.speed();
-        if (crankPosition != null) {
+        if (crankPosition != null && !navigatingToCrank) {
             speed = crankWork != Work.BLOCKED && level().getGameTime() - lastCrankStep <= 1 ? crankStepSpeed : 0;
         }
         int walkSpeed = active() ? Math.round(speed * View.WALK_SPEED_STEPS) : 0;

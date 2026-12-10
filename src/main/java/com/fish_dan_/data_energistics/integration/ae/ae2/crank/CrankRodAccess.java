@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.integration.ae.ae2.crank;
 
+import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
+
 /**
  * Rod state on AE2's wooden crank block entity. Mutation belongs to the logical
  * server and is saved and sent through the block entity's update stream.
@@ -24,4 +26,7 @@ public interface CrankRodAccess {
 
     /** A worker or a worker's saved reservation currently owns a position on the crank. */
     boolean occupiedByDolls();
+
+    /** On the server thread, reserves a free station if this doll can reach it and the crank can work. */
+    boolean tryAssignWorker(DollEntity doll);
 }

@@ -30,8 +30,6 @@ record CrankWalkPath(int segment, double feetY) {
         var floor = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, doll));
         if (floor.getType() != HitResult.Type.BLOCK || floor.getDirection() != Direction.UP) return null;
         double height = floor.getLocation().y;
-        if (Math.abs(doll.getY() - height) > 0.4) return null;
-
         var path = new CrankWalkPath(segment, height);
         int samples = Mth.ceil(Mth.TWO_PI * CrankRodGeometry.pathRadius(segment) / 0.22);
         var localBounds = doll.getBoundingBox().move(doll.position().reverse());

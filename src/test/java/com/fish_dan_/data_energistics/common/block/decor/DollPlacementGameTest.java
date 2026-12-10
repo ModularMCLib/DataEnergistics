@@ -13,6 +13,10 @@ import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Behavior;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Work;
 import com.fish_dan_.data_energistics.common.entity.doll.DollInventory;
 import com.fish_dan_.data_energistics.common.item.carrier.MobDataCarrierItemData;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodAccess;
+
+import appeng.blockentity.misc.CrankBlockEntity;
+import appeng.core.definitions.AEBlocks;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -169,7 +173,7 @@ public final class DollPlacementGameTest {
         entity.setHealth(12);
         entity.calculateEntityAnimation(false);
         helper.assertTrue(entity.dollView().walkAnimationSpeed() > 0, "A moving doll publishes a walking animation speed");
-        entity.joinCrank(stopAbsolute.north());
+        entity.joinCrank(stopAbsolute.north(), null);
         var start = entity.position();
         entity.walkAtCrank(start.add(0.25, 0, 0), Vec3.atCenterOf(stopAbsolute.north()));
         entity.showCrankWork(Work.CRANKING, 1);
@@ -202,6 +206,58 @@ public final class DollPlacementGameTest {
         helper.assertTrue(stopped.mayEdit(player) && stopped.dollView().locked(), "The stopped doll retains its owner and lock");
         helper.assertValueEqual(stopped.dollView().walkAnimationSpeed(), 0.0F, "A doll block has no walking animation");
         helper.succeed();
+    }
+
+    @TestHolder("doll_walks_to_nearest_reachable_crank")
+    @GameTest(template = "empty_50x32x50", timeoutTicks = 240)
+    public static void dollWalksToNearestReachableCrank(GameTestHelper helper) {
+        for (int x = 0; x < 17; x++) {
+            for (int z = 0; z < 17; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+        }
+        var start = new BlockPos(8, 2, 8);
+        var near = new BlockPos(13, 2, 8);
+        var far = new BlockPos(8, 2, 14);
+        var withoutRod = new BlockPos(6, 2, 8);
+        placeCrank(helper, far, 1);
+        placeCrank(helper, withoutRod, 0);
+        var nearest = placeCrank(helper, near, 1);
+        helper.setBlock(new BlockPos(10, 2, 8), Blocks.STONE);
+        helper.setBlock(new BlockPos(10, 3, 8), Blocks.STONE);
+
+        var level = helper.getLevel();
+        BlockPos home = helper.absolutePos(start);
+        var doll = DEEntities.DOLL.get().create(level);
+        helper.assertTrue(doll != null, "The doll entity can be created");
+        var carrier = new ItemStack(DEItems.MOB_DATA_CARRIER.get());
+        carrier.set(DEDataComponents.MOB_DATA_CARRIER.get(), new MobDataCarrierItemData(ResourceLocation.withDefaultNamespace("pig"), 1, 1));
+        var inventory = new DollInventory();
+        inventory.setItem(DollInventory.CARRIER, carrier);
+        var owner = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "crank-test"),
+                ClientInformation.createDefault());
+        doll.setPos(Vec3.atBottomCenterOf(home));
+        doll.initialize(owner.getUUID(), home, inventory.snapshot(DollAppearance.DEFAULT, DollContents.MAX_HEALTH, Behavior.WANDER));
+        helper.assertTrue(level.addFreshEntity(doll), "The doll can spawn on the test floor");
+        helper.assertTrue(doll.toggleActivation(owner) == null, "The doll can activate with a complete carrier");
+        doll.setBehavior(Behavior.CRANK);
+
+        var target = nearest.getBlockPos();
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(doll.navigatingToCrank(), "The doll starts a navigation route to a crank out of reach");
+            helper.assertTrue(doll.isWorkingAtCrank(target), "The nearest eligible crank reserves the doll's work station");
+        }).thenWaitUntil(() -> {
+            helper.assertValueEqual(doll.dollView().work(), Work.CRANKING, "The doll walks around the obstacle and starts turning the crank");
+            helper.assertTrue(doll.isWorkingAtCrank(target), "The doll reaches the nearest eligible crank");
+        }).thenSucceed();
+    }
+
+    private static CrankBlockEntity placeCrank(GameTestHelper helper, BlockPos pos, int rods) {
+        var charger = AEBlocks.CHARGER.block();
+        helper.setBlock(pos.below(), charger.getOrientationStrategy().setFacing(charger.defaultBlockState(), Direction.NORTH));
+        var block = AEBlocks.CRANK.block();
+        helper.setBlock(pos, block.getOrientationStrategy().setFacing(block.defaultBlockState(), Direction.UP));
+        CrankBlockEntity crank = helper.getBlockEntity(pos);
+        ((CrankRodAccess) crank).setRodCount(rods);
+        return crank;
     }
 
     private static void placeOnFloor(GameTestHelper helper, BlockPos position, ItemStack stack) {

@@ -11,7 +11,7 @@ import appeng.blockentity.misc.CrankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -25,8 +25,9 @@ public final class CrankCrew {
 
     private static final int SCAN_INTERVAL = 5;
     private static final int RECONNECT_TICKS = 100;
-    private static final int APPROACH_TICKS = 40;
+    private static final int APPROACH_TICKS = 160;
     private static final double REACH = 1.5;
+    private static final double ALIGN_DISTANCE = 1.0;
     private static final double DISLODGED_DISTANCE = 0.55;
     private static final double POSITION_EPSILON = 1e-6;
 
@@ -49,7 +50,9 @@ public final class CrankCrew {
         var occupied = new ObjectArrayList<CrankWorkSnapshot.Worker>();
         for (int index = 0; index < seats.length; index++) {
             Seat seat = seats[index];
-            if (seat != null) occupied.add(new CrankWorkSnapshot.Worker(index, seat.id()));
+            if (seat instanceof Reserved || seat instanceof Worker worker && worker.ready) {
+                occupied.add(new CrankWorkSnapshot.Worker(index, seat.id()));
+            }
         }
         return new CrankWorkSnapshot(angle, new ObjectImmutableList<>(occupied));
     }
@@ -75,6 +78,24 @@ public final class CrankCrew {
         }
     }
 
+    public boolean tryAssign(ServerLevel level, CrankBlockEntity crank, int rods, DollEntity doll) {
+        if (doll.level() != level || !doll.availableForCrank()) return false;
+        for (Seat seat : seats) {
+            if (seat != null && seat.id().equals(doll.getUUID())) return false;
+        }
+        var state = crank.getBlockState();
+        var machine = ((CrankBlock) state.getBlock()).getCrankable(state, level, crank.getBlockPos());
+        if (machine == null || !machine.canTurn()) return false;
+
+        var geometry = new CrankRodGeometry(crank, angle);
+        for (int slot = 0; slot < rods; slot++) {
+            if (seats[slot] != null || !assign(level, crank, geometry, slot, doll)) continue;
+            crank.markForUpdate();
+            return true;
+        }
+        return false;
+    }
+
     public void tick(ServerLevel level, CrankBlockEntity crank, int rods) {
         BlockPos pos = crank.getBlockPos();
         long clock = level.getGameTime() + pos.asLong();
@@ -91,23 +112,23 @@ public final class CrankCrew {
         var current = new CrankRodGeometry(crank, angle);
         updateAssignments(level, crank, rods, current, scan);
         boolean canTurn = machine != null && machine.canTurn();
-        if (canTurn && scan) {
-            recruit(level, crank, rods, current);
-        }
-
         int workers = 0;
         double slowest = DollEntity.WALK_SPEED;
         double outerRadius = 0;
-        boolean waitingForReserved = false;
+        boolean waitingForWorker = false;
         for (int slot = 0; slot < rods; slot++) {
-            if (seats[slot] instanceof Reserved) waitingForReserved = true;
-            if (!(seats[slot] instanceof Worker worker) || !worker.ready) continue;
+            Seat seat = seats[slot];
+            if (seat == null) continue;
+            if (!(seat instanceof Worker worker) || !worker.ready) {
+                waitingForWorker = true;
+                continue;
+            }
             workers++;
             slowest = Math.min(slowest, worker.doll.crankWalkingSpeed());
             outerRadius = Math.max(outerRadius, CrankRodGeometry.pathRadius(slot + 1));
         }
 
-        speed = workers == 0 || waitingForReserved || !canTurn ? 0 : (float) (slowest * workers / CrankRodAccess.MAX_RODS / outerRadius);
+        speed = workers == 0 || waitingForWorker || !canTurn ? 0 : (float) (slowest * workers / CrankRodAccess.MAX_RODS / outerRadius);
         boolean turned = false;
         if (speed > 0) {
             float next = angle + speed;
@@ -131,8 +152,9 @@ public final class CrankCrew {
             if (worker.ready) {
                 if (speed > 0) worker.doll.walkAtCrank(worker.target, grip);
                 worker.doll.showCrankWork(speed > 0 ? Work.CRANKING : Work.BLOCKED, workers);
-            } else if (!approach(level, worker, geometry, grip)) {
-                remove(slot, pos, worker);
+            } else {
+                if (!approach(level, worker, geometry, grip)) remove(slot, pos, worker);
+                else if (worker.ready) changes++;
             }
         }
 
@@ -157,6 +179,11 @@ public final class CrankCrew {
     private static boolean approach(ServerLevel level, Worker worker, CrankRodGeometry geometry, Vec3 grip) {
         DollEntity doll = worker.doll;
         Vec3 target = worker.path.stand(geometry);
+        if (++worker.approachTicks >= APPROACH_TICKS) return false;
+        if (doll.navigatingToCrank()) {
+            if (!canAlign(level, doll, target)) return !doll.getNavigation().isDone();
+            doll.finishCrankApproach();
+        }
         Vec3 delta = target.subtract(doll.position());
         double length = delta.length();
         double speed = doll.crankWalkingSpeed();
@@ -167,7 +194,7 @@ public final class CrankCrew {
                 worker.ready = true;
             }
         }
-        return ++worker.approachTicks < APPROACH_TICKS || worker.ready;
+        return true;
     }
 
     private void updateAssignments(ServerLevel level, CrankBlockEntity crank, int rods, CrankRodGeometry geometry, boolean scan) {
@@ -194,40 +221,29 @@ public final class CrankCrew {
         }
     }
 
-    private void recruit(ServerLevel level, CrankBlockEntity crank, int rods, CrankRodGeometry geometry) {
-        AABB area = null;
-        for (int slot = 0; slot < rods; slot++) {
-            if (seats[slot] != null) continue;
-            Vec3 grip = geometry.grip(slot + 1);
-            AABB point = new AABB(grip, grip).inflate(REACH, REACH + 1, REACH);
-            area = area == null ? point : area.minmax(point);
-        }
-        if (area == null) return;
-
-        var candidates = level.getEntitiesOfClass(DollEntity.class, area, DollEntity::canApproachCrank);
-        for (DollEntity doll : candidates) {
-            int nearest = -1;
-            double distance = REACH * REACH;
-            Vec3 arms = doll.position().add(0, doll.getBbHeight() * 0.65, 0);
-            for (int slot = 0; slot < rods; slot++) {
-                if (seats[slot] != null) continue;
-                double reach = arms.distanceToSqr(geometry.grip(slot + 1));
-                if (reach <= distance) {
-                    distance = reach;
-                    nearest = slot;
-                }
-            }
-            if (nearest >= 0 && !assign(level, crank, geometry, nearest, doll)) doll.deferCrankSearch();
-        }
-    }
-
     private boolean assign(ServerLevel level, CrankBlockEntity crank, CrankRodGeometry geometry, int slot, DollEntity doll) {
         var path = CrankWalkPath.prepare(level, crank, doll, slot + 1, angle, geometry);
         if (path == null) return false;
-        doll.joinCrank(crank.getBlockPos());
+        Vec3 target = path.stand(geometry);
+        BlockPos feet = BlockPos.containing(target);
+        if (!doll.isWithinRestriction(feet)) return false;
+        Path approach = null;
+        if (!canAlign(level, doll, target)) {
+            approach = doll.getNavigation().createPath(feet, 0);
+            if (approach == null || !approach.canReach() || !feet.equals(approach.getTarget())) return false;
+            for (int index = 0; index < approach.getNodeCount(); index++) {
+                if (!doll.isWithinRestriction(approach.getNodePos(index))) return false;
+            }
+        }
+        if (!doll.joinCrank(crank.getBlockPos(), approach)) return false;
         seats[slot] = new Worker(doll, path);
         changes++;
         return true;
+    }
+
+    private static boolean canAlign(ServerLevel level, DollEntity doll, Vec3 target) {
+        return doll.distanceToSqr(target) <= ALIGN_DISTANCE * ALIGN_DISTANCE
+                && CrankWalkPath.clearStep(level, doll, target);
     }
 
     private static boolean inReach(DollEntity doll, Vec3 grip) {

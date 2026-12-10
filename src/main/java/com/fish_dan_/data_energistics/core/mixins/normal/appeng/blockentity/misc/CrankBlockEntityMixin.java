@@ -2,7 +2,9 @@ package com.fish_dan_.data_energistics.core.mixins.normal.appeng.blockentity.mis
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodAccess;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.CrankCrew;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.CrankMotion;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.CrankWorkSnapshot;
@@ -95,6 +97,15 @@ public abstract class CrankBlockEntityMixin extends AEBaseBlockEntity implements
     @Override
     public boolean occupiedByDolls() {
         return de$crew != null && de$crew.occupied();
+    }
+
+    @Override
+    public boolean tryAssignWorker(DollEntity doll) {
+        if (de$rodCount == 0 || nativeTurning() || isRemoved() || !(level instanceof ServerLevel server)) return false;
+        var crank = (CrankBlockEntity) (Object) this;
+        if (!CrankRodGeometry.horizontal(crank)) return false;
+        if (de$crew == null) de$crew = new CrankCrew(CrankWorkSnapshot.EMPTY, de$rodCount);
+        return de$crew.tryAssign(server, crank, de$rodCount, doll);
     }
 
     @Inject(method = "power", at = @At("HEAD"), cancellable = true)

@@ -56,7 +56,8 @@ public final class DollWanderGoal extends Goal {
 
     @Override
     public void stop() {
-        doll.getNavigation().stop();
+        // Joining a crank replaces the wander route before this goal is stopped.
+        if (doll.mayWander()) doll.getNavigation().stop();
         path = null;
         nextSearch = doll.tickCount + 20 + doll.getRandom().nextInt(41);
     }

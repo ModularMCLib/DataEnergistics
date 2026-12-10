@@ -1,11 +1,10 @@
 package com.fish_dan_.data_energistics.client.input.crank;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
 import com.fish_dan_.data_energistics.common.network.packets.crank.CrankRodInteractPayload;
-import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodAccess;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodInteraction;
-
-import appeng.blockentity.misc.CrankBlockEntity;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.SectionPos;
@@ -37,9 +36,9 @@ public final class CrankRodInput {
 
         var ray = CrankRodInteraction.ray(player);
         double distance = minecraft.hitResult instanceof EntityHitResult hit ? ray.eye().distanceToSqr(hit.getLocation()) : Double.POSITIVE_INFINITY;
-        CrankBlockEntity closest = null;
+        WoodenCrankBlockEntity closest = null;
         var chunks = player.level().getChunkSource();
-        int radius = CrankRodAccess.MAX_RODS + 1;
+        int radius = CrankRodGeometry.MAX_BLOCK_EXTENSION;
         int minX = SectionPos.blockToSectionCoord(Mth.floor(Math.min(ray.eye().x, ray.limit().x) - radius));
         int maxX = SectionPos.blockToSectionCoord(Mth.floor(Math.max(ray.eye().x, ray.limit().x) + radius));
         int minZ = SectionPos.blockToSectionCoord(Mth.floor(Math.min(ray.eye().z, ray.limit().z) - radius));
@@ -49,11 +48,11 @@ public final class CrankRodInput {
             for (int z = minZ; z <= maxZ; z++) {
                 if (!(chunks.getChunk(x, z, ChunkStatus.FULL, false) instanceof LevelChunk chunk)) continue;
                 for (var candidate : chunk.getBlockEntities().values()) {
-                    if (!(candidate instanceof CrankBlockEntity crank)) continue;
-                    double hit = ray.distance(crank, attach);
-                    if (hit < distance) {
+                    if (!(candidate instanceof WoodenCrankBlockEntity crank)) continue;
+                    var hit = ray.hit(crank, attach);
+                    if (hit != null && hit.distance() < distance) {
                         closest = crank;
-                        distance = hit;
+                        distance = hit.distance();
                     }
                 }
             }

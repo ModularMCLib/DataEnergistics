@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.integration.ae.ae2.crank.work;
 
-import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodAccess;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
 
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.util.Mth;
@@ -19,7 +19,7 @@ public record CrankWorkSnapshot(float angle, ObjectList<Worker> workers) {
     public static final CrankWorkSnapshot EMPTY = new CrankWorkSnapshot(0, ObjectImmutableList.of());
     public static final Codec<CrankWorkSnapshot> CODEC = RecordCodecBuilder.<CrankWorkSnapshot>create(instance -> instance.group(
             Codec.floatRange(0, Mth.TWO_PI).fieldOf("angle").forGetter(CrankWorkSnapshot::angle),
-            Worker.CODEC.listOf(0, CrankRodAccess.MAX_RODS)
+            Worker.CODEC.listOf(0, CrankRodGeometry.ARM_COUNT)
                     .<ObjectList<Worker>>xmap(ObjectImmutableList::new, workers -> workers)
                     .optionalFieldOf("workers", ObjectImmutableList.of()).forGetter(CrankWorkSnapshot::workers))
             .apply(instance, CrankWorkSnapshot::new)).validate(CrankWorkSnapshot::validate);
@@ -41,7 +41,7 @@ public record CrankWorkSnapshot(float angle, ObjectList<Worker> workers) {
     public record Worker(int slot, UUID doll) {
 
         private static final Codec<Worker> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.intRange(0, CrankRodAccess.MAX_RODS - 1).fieldOf("slot").forGetter(Worker::slot),
+                Codec.intRange(0, CrankRodGeometry.ARM_COUNT - 1).fieldOf("slot").forGetter(Worker::slot),
                 UUIDUtil.CODEC.fieldOf("doll").forGetter(Worker::doll))
                 .apply(instance, Worker::new));
     }

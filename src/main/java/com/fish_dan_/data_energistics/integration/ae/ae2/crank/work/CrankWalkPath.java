@@ -1,9 +1,8 @@
 package com.fish_dan_.data_energistics.integration.ae.ae2.crank.work;
 
+import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
-
-import appeng.blockentity.misc.CrankBlockEntity;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -19,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 /** Checks a horizontal circuit at one ground height and the swept box of each actual step. */
 record CrankWalkPath(int segment, double feetY) {
 
-    static @Nullable CrankWalkPath prepare(ServerLevel level, CrankBlockEntity crank, DollEntity doll,
+    static @Nullable CrankWalkPath prepare(ServerLevel level, WoodenCrankBlockEntity crank, DollEntity doll,
                                            int segment, float angle, CrankRodGeometry geometry) {
         Vec3 grip = geometry.grip(segment);
         Vec3 feet = geometry.stand(segment, grip.y);
@@ -31,7 +30,7 @@ record CrankWalkPath(int segment, double feetY) {
         if (floor.getType() != HitResult.Type.BLOCK || floor.getDirection() != Direction.UP) return null;
         double height = floor.getLocation().y;
         var path = new CrankWalkPath(segment, height);
-        int samples = Mth.ceil(Mth.TWO_PI * CrankRodGeometry.pathRadius(segment) / 0.22);
+        int samples = Mth.ceil(Mth.TWO_PI * CrankRodGeometry.pathRadius() / 0.22);
         var localBounds = doll.getBoundingBox().move(doll.position().reverse());
         for (int sample = 0; sample < samples; sample++) {
             var point = path.stand(new CrankRodGeometry(crank, angle + sample * Mth.TWO_PI / samples));

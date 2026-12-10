@@ -1,8 +1,10 @@
 package com.fish_dan_.data_energistics.client.render.blockentity;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.client.model.ClientModelRegistrar;
 import com.fish_dan_.data_energistics.common.block.machine.WoodenCrankBlock;
 import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
 
 import appeng.api.orientation.BlockOrientation;
 
@@ -13,6 +15,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -41,7 +44,21 @@ public final class WoodenCrankRenderer implements BlockEntityRenderer<WoodenCran
         pose.mulPose(Axis.YP.rotation(crank.angle(frame)));
         pose.translate(-0.5, -0.5, -0.5);
         draw(crank, HANDLE, pose, buffers, random, overlay);
+        for (int rods = crank.rodMask(); rods != 0; rods &= rods - 1) {
+            int arm = Integer.numberOfTrailingZeros(rods);
+            pose.pushPose();
+            pose.translate(0.5, 0.5, 0.5);
+            pose.mulPose(Axis.YP.rotation(CrankRodGeometry.armAngle(arm)));
+            pose.translate(0.5, -0.5, -0.5);
+            draw(crank, ClientModelRegistrar.CRANK_ROD, pose, buffers, random, overlay);
+            pose.popPose();
+        }
         pose.popPose();
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(WoodenCrankBlockEntity crank) {
+        return new AABB(crank.getBlockPos()).inflate(crank.rodMask() == 0 ? 0 : CrankRodGeometry.MAX_BLOCK_EXTENSION);
     }
 
     private void draw(WoodenCrankBlockEntity crank, ModelResourceLocation id, PoseStack pose, MultiBufferSource buffers,

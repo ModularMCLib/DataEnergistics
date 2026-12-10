@@ -1,98 +1,116 @@
 package com.fish_dan_.data_energistics.integration.ae.ae2.crank;
 
+import com.fish_dan_.data_energistics.common.block.machine.WoodenCrankBlock;
+import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
+
 import appeng.api.orientation.BlockOrientation;
 import appeng.api.orientation.RelativeSide;
-import appeng.blockentity.misc.CrankBlockEntity;
 
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
+/** Shared model-space geometry for the four spinning arms, attachment rays and work positions. */
 public final class CrankRodGeometry {
 
-    public static final double OFFSET_Y = -2 / 16.0;
-    public static final double OFFSET_Z = -2 / 16.0;
-    private static final double HANDLE_END = 14 / 16.0;
-    private static final double STANCE_OFFSET = 0.36;
-    private static final double AXIS_Y = 8 / 16.0;
-    private static final double AXIS_Z = 6 / 16.0;
+    public static final int ARM_COUNT = 4;
+    public static final int ARM_MASK = (1 << ARM_COUNT) - 1;
+    public static final int MAX_BLOCK_EXTENSION = 1;
+    private static final float HANDLE_END = 6 / 16.0F;
+    private static final float GRIP_END = HANDLE_END + 1;
+    private static final float ARM_HEIGHT = 2 / 16.0F;
+    private static final float STANCE_OFFSET = 0.36F;
     private static final double HALF_WIDTH = 1 / 16.0;
-    private static final AABB AXLE = new AABB(7 / 16.0, 7 / 16.0, 7 / 16.0, 9 / 16.0, 9 / 16.0, 13 / 16.0);
-    private static final AABB HANDLE = shaftBox(9.125 / 16.0, HANDLE_END, HALF_WIDTH);
+
+    // Centered on the shaft and expressed in the frame of the +X arm.
+    private static final AABB MOUNT = new AABB(-2 * HALF_WIDTH, -0.5, -2 * HALF_WIDTH, 2 * HALF_WIDTH, -5 / 16.0, 2 * HALF_WIDTH);
+    private static final AABB SHAFT = new AABB(-HALF_WIDTH, -5 / 16.0, -HALF_WIDTH, HALF_WIDTH, ARM_HEIGHT + HALF_WIDTH, HALF_WIDTH);
+    private static final AABB HANDLE = armBox(HALF_WIDTH + 0.002, HANDLE_END, HALF_WIDTH);
+    private static final AABB ROD = armBox(HANDLE_END, GRIP_END, HALF_WIDTH);
+    private static final AABB COLLAR = armBox(HANDLE_END, HANDLE_END + 3 / 16.0, 2 * HALF_WIDTH);
 
     private final Vec3 center;
     private final Quaternionf rotation;
 
-    public CrankRodGeometry(CrankBlockEntity crank, float radians) {
-        this.center = crank.getBlockPos().getCenter();
-        this.rotation = new Quaternionf(BlockOrientation.get(crank).getQuaternion()).rotateZ(radians);
+    public CrankRodGeometry(WoodenCrankBlockEntity crank, float radians) {
+        center = crank.getBlockPos().getCenter();
+        rotation = WoodenCrankBlock.modelRotation(BlockOrientation.get(crank)).rotateY(radians);
     }
 
-    public static boolean horizontal(CrankBlockEntity crank) {
+    public static boolean horizontal(WoodenCrankBlockEntity crank) {
         return BlockOrientation.get(crank).getSide(RelativeSide.FRONT).getAxis() == Direction.Axis.Y;
     }
 
-    public static float angle(CrankBlockEntity crank, float frame) {
-        var access = (CrankRodAccess) crank;
-        return access.nativeAngle(frame) + access.workAngle(frame);
+    public static float armAngle(int arm) {
+        return arm * Mth.HALF_PI;
     }
 
-    public static double pathRadius(int segment) {
-        return Math.hypot(HANDLE_END + segment - 0.5, STANCE_OFFSET);
+    public static double pathRadius() {
+        return Math.hypot(GRIP_END, STANCE_OFFSET);
     }
 
-    public Vec3 stand(int segment, double feetY) {
-        var feet = rotation.transform(new Vector3f((float) (HANDLE_END + segment - 0.5),
-                (float) (AXIS_Y - 0.5 - STANCE_OFFSET), (float) (AXIS_Z - 0.5)));
-        return new Vec3(center.x + feet.x(), feetY, center.z + feet.z());
+    public Vec3 stand(int arm, double feetY) {
+        Vec3 foot = world(arm, STANCE_OFFSET);
+        return new Vec3(foot.x, feetY, foot.z);
     }
 
-    public Vec3 grip(int segment) {
-        var rotated = rotation.transform(new Vector3f((float) (HANDLE_END + segment - 0.5),
-                (float) (AXIS_Y - 0.5), (float) (AXIS_Z - 0.5)));
-        return center.add(rotated.x(), rotated.y(), rotated.z());
+    public Vec3 grip(int arm) {
+        return world(arm, 0);
     }
 
-    public double hitDistance(Vec3 start, Vec3 end, int rods) {
-        Vec3 from = local(start);
-        Vec3 to = local(end);
-        double tip = HANDLE_END + rods;
-        var target = rods == 0 ? HANDLE : shaftBox(tip - 3 / 16.0, tip + 0.01, HALF_WIDTH);
-        var hit = target.clip(from, to);
-        if (hit.isEmpty()) return Double.POSITIVE_INFINITY;
-
-        double distance = from.distanceToSqr(hit.get());
-        if (before(from, to, AXLE, distance)) return Double.POSITIVE_INFINITY;
-        // A click along the length of a rod must reach the terminal end first.
-        if (rods > 0) {
-            if (before(from, to, HANDLE, distance)) return Double.POSITIVE_INFINITY;
-            for (int segment = 1; segment <= rods; segment++) {
-                double joint = HANDLE_END + segment - 1;
-                double bodyEnd = Math.min(joint + 1, tip - 3 / 16.0);
-                if (before(from, to, shaftBox(joint, bodyEnd, HALF_WIDTH), distance) || before(from, to, shaftBox(joint, joint + 3 / 16.0, 2 * HALF_WIDTH), distance)) {
-                    return Double.POSITIVE_INFINITY;
-                }
+    public @Nullable Hit hit(Vec3 start, Vec3 end, int rods) {
+        Vec3 localStart = local(start);
+        Vec3 localEnd = local(end);
+        double nearest = Math.min(distance(MOUNT, localStart, localEnd), distance(SHAFT, localStart, localEnd));
+        Hit hit = null;
+        for (int arm = 0; arm < ARM_COUNT; arm++) {
+            Vec3 from = inArm(localStart, arm);
+            Vec3 to = inArm(localEnd, arm);
+            boolean attached = (rods & (1 << arm)) != 0;
+            double rodDistance = attached ? Math.min(distance(ROD, from, to), distance(COLLAR, from, to)) : Double.POSITIVE_INFINITY;
+            double handleDistance = distance(HANDLE, from, to);
+            double candidate = Math.min(rodDistance, handleDistance);
+            if (candidate < nearest) {
+                hit = new Hit(arm, candidate, rodDistance <= handleDistance);
+                nearest = candidate;
             }
         }
-        return distance;
+        return hit;
+    }
+
+    private Vec3 world(int arm, float offset) {
+        var point = new Vector3f(GRIP_END, ARM_HEIGHT, offset).rotateY(armAngle(arm)).rotate(rotation);
+        return center.add(point.x, point.y, point.z);
     }
 
     private Vec3 local(Vec3 point) {
-        var raw = point.subtract(center).toVector3f();
-        var result = rotation.transformInverse(raw);
-        return new Vec3(result.x() + 0.5, result.y() + 0.5, result.z() + 0.5);
+        var result = rotation.transformInverse(point.subtract(center).toVector3f());
+        return new Vec3(result.x, result.y, result.z);
     }
 
-    private static boolean before(Vec3 from, Vec3 to, AABB geometry, double distance) {
-        var hit = geometry.clip(from, to);
-        return hit.isPresent() && from.distanceToSqr(hit.get()) + 1e-6 < distance;
+    private static Vec3 inArm(Vec3 point, int arm) {
+        return switch (arm) {
+            case 0 -> point;
+            case 1 -> new Vec3(-point.z, point.y, point.x);
+            case 2 -> new Vec3(-point.x, point.y, -point.z);
+            case 3 -> new Vec3(point.z, point.y, -point.x);
+            default -> throw new IndexOutOfBoundsException(arm);
+        };
     }
 
-    private static AABB shaftBox(double start, double end, double halfWidth) {
-        return new AABB(start, AXIS_Y - halfWidth, AXIS_Z - halfWidth,
-                end, AXIS_Y + halfWidth, AXIS_Z + halfWidth);
+    private static double distance(AABB box, Vec3 from, Vec3 to) {
+        var hit = box.clip(from, to);
+        return hit.isPresent() ? from.distanceToSqr(hit.get()) : Double.POSITIVE_INFINITY;
     }
+
+    private static AABB armBox(double start, double end, double halfWidth) {
+        return new AABB(start, ARM_HEIGHT - halfWidth, -halfWidth, end, ARM_HEIGHT + halfWidth, halfWidth);
+    }
+
+    public record Hit(int arm, double distance, boolean rod) {}
 }

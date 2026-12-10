@@ -1,12 +1,9 @@
 package com.fish_dan_.data_energistics.integration.ae.ae2.crank.work;
 
+import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Work;
-import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodAccess;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
-
-import appeng.block.misc.CrankBlock;
-import appeng.blockentity.misc.CrankBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -31,16 +28,16 @@ public final class CrankCrew {
     private static final double DISLODGED_DISTANCE = 0.55;
     private static final double POSITION_EPSILON = 1e-6;
 
-    private final @Nullable Seat[] seats = new Seat[CrankRodAccess.MAX_RODS];
+    private final @Nullable Seat[] seats = new Seat[CrankRodGeometry.ARM_COUNT];
     private float angle;
     private float speed;
     private int recovering;
     private int changes;
 
-    public CrankCrew(CrankWorkSnapshot state, int rods) {
+    public CrankCrew(CrankWorkSnapshot state, int mask) {
         angle = state.angle();
         for (var member : state.workers()) {
-            if (member.slot() >= rods) continue;
+            if ((mask & (1 << member.slot())) == 0) continue;
             seats[member.slot()] = new Reserved(member.doll());
             recovering = RECONNECT_TICKS;
         }
@@ -78,17 +75,17 @@ public final class CrankCrew {
         }
     }
 
-    public boolean tryAssign(ServerLevel level, CrankBlockEntity crank, int rods, DollEntity doll) {
+    public boolean tryAssign(ServerLevel level, WoodenCrankBlockEntity crank, int mask, DollEntity doll) {
         if (doll.level() != level || !doll.availableForCrank()) return false;
         for (Seat seat : seats) {
             if (seat != null && seat.id().equals(doll.getUUID())) return false;
         }
-        var state = crank.getBlockState();
-        var machine = ((CrankBlock) state.getBlock()).getCrankable(state, level, crank.getBlockPos());
+        var machine = crank.crankable();
         if (machine == null || !machine.canTurn()) return false;
 
         var geometry = new CrankRodGeometry(crank, angle);
-        for (int slot = 0; slot < rods; slot++) {
+        for (int free = mask; free != 0; free &= free - 1) {
+            int slot = Integer.numberOfTrailingZeros(free);
             if (seats[slot] != null || !assign(level, crank, geometry, slot, doll)) continue;
             crank.markForUpdate();
             return true;
@@ -96,27 +93,25 @@ public final class CrankCrew {
         return false;
     }
 
-    public void tick(ServerLevel level, CrankBlockEntity crank, int rods) {
+    public void tick(ServerLevel level, WoodenCrankBlockEntity crank) {
         BlockPos pos = crank.getBlockPos();
         long clock = level.getGameTime() + pos.asLong();
         boolean scan = Math.floorMod(clock, SCAN_INTERVAL) == 0;
         if (!scan && !occupied()) return;
 
-        var state = crank.getBlockState();
-        var machine = ((CrankBlock) state.getBlock()).getCrankable(state, level, pos);
+        var machine = crank.crankable();
         int previousChanges = changes;
         float previousSpeed = speed;
         float previousAngle = angle;
 
         if (recovering > 0) recovering--;
         var current = new CrankRodGeometry(crank, angle);
-        updateAssignments(level, crank, rods, current, scan);
+        updateAssignments(level, crank, current, scan);
         boolean canTurn = machine != null && machine.canTurn();
         int workers = 0;
         double slowest = DollEntity.WALK_SPEED;
-        double outerRadius = 0;
         boolean waitingForWorker = false;
-        for (int slot = 0; slot < rods; slot++) {
+        for (int slot = 0; slot < seats.length; slot++) {
             Seat seat = seats[slot];
             if (seat == null) continue;
             if (!(seat instanceof Worker worker) || !worker.ready) {
@@ -125,10 +120,9 @@ public final class CrankCrew {
             }
             workers++;
             slowest = Math.min(slowest, worker.doll.crankWalkingSpeed());
-            outerRadius = Math.max(outerRadius, CrankRodGeometry.pathRadius(slot + 1));
         }
 
-        speed = workers == 0 || waitingForWorker || !canTurn ? 0 : (float) (slowest * workers / CrankRodAccess.MAX_RODS / outerRadius);
+        speed = workers == 0 || waitingForWorker || !canTurn ? 0 : (float) (slowest * workers / CrankRodGeometry.ARM_COUNT / CrankRodGeometry.pathRadius());
         boolean turned = false;
         if (speed > 0) {
             float next = angle + speed;
@@ -137,7 +131,7 @@ public final class CrankCrew {
                 turned = true;
             }
             var geometry = new CrankRodGeometry(crank, next);
-            if (prepareSteps(level, rods, geometry)) {
+            if (prepareSteps(level, geometry)) {
                 angle = next;
             } else {
                 speed = 0;
@@ -146,9 +140,9 @@ public final class CrankCrew {
         }
 
         var geometry = new CrankRodGeometry(crank, angle);
-        for (int slot = 0; slot < rods; slot++) {
+        for (int slot = 0; slot < seats.length; slot++) {
             if (!(seats[slot] instanceof Worker worker)) continue;
-            Vec3 grip = geometry.grip(slot + 1);
+            Vec3 grip = geometry.grip(slot);
             if (worker.ready) {
                 if (speed > 0) worker.doll.walkAtCrank(worker.target, grip);
                 worker.doll.showCrankWork(speed > 0 ? Work.CRANKING : Work.BLOCKED, workers);
@@ -163,11 +157,11 @@ public final class CrankCrew {
         if (assignmentsChanged || speed != previousSpeed || (speed > 0 && Math.floorMod(clock, CrankMotion.SYNC_INTERVAL) == 0)) {
             crank.markForUpdate();
         }
-        if (turned) machine.applyTurn();
+        if (turned) WoodenCrankBlockEntity.applyTurn(machine);
     }
 
-    private boolean prepareSteps(ServerLevel level, int rods, CrankRodGeometry geometry) {
-        for (int index = 0; index < rods; index++) {
+    private boolean prepareSteps(ServerLevel level, CrankRodGeometry geometry) {
+        for (int index = 0; index < seats.length; index++) {
             if (!(seats[index] instanceof Worker worker) || !worker.ready) continue;
             Vec3 target = worker.path.stand(geometry);
             if (!CrankWalkPath.clearStep(level, worker.doll, target)) return false;
@@ -197,9 +191,9 @@ public final class CrankCrew {
         return true;
     }
 
-    private void updateAssignments(ServerLevel level, CrankBlockEntity crank, int rods, CrankRodGeometry geometry, boolean scan) {
+    private void updateAssignments(ServerLevel level, WoodenCrankBlockEntity crank, CrankRodGeometry geometry, boolean scan) {
         BlockPos pos = crank.getBlockPos();
-        for (int slot = 0; slot < rods; slot++) {
+        for (int slot = 0; slot < seats.length; slot++) {
             switch (seats[slot]) {
                 case Worker worker -> {
                     if (!worker.doll.isWorkingAtCrank(pos) || worker.ready && worker.doll.distanceToSqr(worker.path.stand(geometry)) > DISLODGED_DISTANCE * DISLODGED_DISTANCE) {
@@ -207,8 +201,7 @@ public final class CrankCrew {
                     }
                 }
                 case Reserved reserved -> {
-                    if ((scan || recovering == 0) && level.getEntity(reserved.id()) instanceof DollEntity doll
-                            && doll.availableForCrank() && inReach(doll, geometry.grip(slot + 1))) {
+                    if ((scan || recovering == 0) && level.getEntity(reserved.id()) instanceof DollEntity doll && doll.availableForCrank() && inReach(doll, geometry.grip(slot))) {
                         if (assign(level, crank, geometry, slot, doll)) continue;
                     }
                     if (recovering == 0) {
@@ -221,8 +214,8 @@ public final class CrankCrew {
         }
     }
 
-    private boolean assign(ServerLevel level, CrankBlockEntity crank, CrankRodGeometry geometry, int slot, DollEntity doll) {
-        var path = CrankWalkPath.prepare(level, crank, doll, slot + 1, angle, geometry);
+    private boolean assign(ServerLevel level, WoodenCrankBlockEntity crank, CrankRodGeometry geometry, int slot, DollEntity doll) {
+        var path = CrankWalkPath.prepare(level, crank, doll, slot, angle, geometry);
         if (path == null) return false;
         Vec3 target = path.stand(geometry);
         BlockPos feet = BlockPos.containing(target);
@@ -242,8 +235,7 @@ public final class CrankCrew {
     }
 
     private static boolean canAlign(ServerLevel level, DollEntity doll, Vec3 target) {
-        return doll.distanceToSqr(target) <= ALIGN_DISTANCE * ALIGN_DISTANCE
-                && CrankWalkPath.clearStep(level, doll, target);
+        return doll.distanceToSqr(target) <= ALIGN_DISTANCE * ALIGN_DISTANCE && CrankWalkPath.clearStep(level, doll, target);
     }
 
     private static boolean inReach(DollEntity doll, Vec3 grip) {

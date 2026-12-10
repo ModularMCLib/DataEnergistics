@@ -1358,7 +1358,7 @@
 	"doll.data_energistics.behavior_crank": "Find Nearby Crank",
 	"block.data_energistics.wooden_crank": "Wooden Crank",
 	"item.data_energistics.crank_rod": "Crank Rod",
-	"item.data_energistics.crank_rod.full": "This crank already has four rods.",
+	"item.data_energistics.crank_rod.occupied": "This arm already has a crank rod.",
 	"doll.data_energistics.apply": "Apply",
 	"doll.data_energistics.skin_custom": "Custom",
 	"doll.data_energistics.skin_default": "Default",

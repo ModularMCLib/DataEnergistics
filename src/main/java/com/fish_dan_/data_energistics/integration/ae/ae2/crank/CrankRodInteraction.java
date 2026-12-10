@@ -1,8 +1,7 @@
 package com.fish_dan_.data_energistics.integration.ae.ae2.crank;
 
+import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
 import com.fish_dan_.data_energistics.common.data.DEItems;
-
-import appeng.blockentity.misc.CrankBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -15,6 +14,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
+import org.jspecify.annotations.Nullable;
 
 public final class CrankRodInteraction {
 
@@ -41,23 +42,22 @@ public final class CrankRodInteraction {
         if (!attach && !removingRod(player)) return;
 
         var level = player.serverLevel();
-        if (!level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) || !player.mayInteract(level, pos) || !(level.getBlockEntity(pos) instanceof CrankBlockEntity crank)) return;
-        var access = (CrankRodAccess) crank;
-        if (!Double.isFinite(ray(player).distance(crank, attach))) return;
-        if (access.nativeTurning() || access.occupiedByDolls()) return;
+        if (!level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) || !player.mayInteract(level, pos) || !(level.getBlockEntity(pos) instanceof WoodenCrankBlockEntity crank)) return;
+        var hit = ray(player).hit(crank, attach);
+        if (hit == null || crank.turningManually() || crank.occupiedByDolls()) return;
 
-        int rods = access.rodCount();
+        int arm = hit.arm();
         if (attach) {
-            if (rods >= CrankRodAccess.MAX_RODS) {
-                player.displayClientMessage(Component.translatable("item.data_energistics.crank_rod.full"), true);
+            if (crank.hasRod(arm)) {
+                player.displayClientMessage(Component.translatable("item.data_energistics.crank_rod.occupied"), true);
                 return;
             }
             ItemStack held = player.getItemInHand(hand);
             if (!player.mayUseItemAt(pos, player.getDirection(), held)) return;
-            access.setRodCount(rods + 1);
+            crank.setRod(arm, true);
             held.consume(1, player);
         } else {
-            access.setRodCount(rods - 1);
+            crank.setRod(arm, false);
             ItemStack rod = new ItemStack(DEItems.CRANK_ROD.get());
             if (!player.addItem(rod)) player.drop(rod, false);
         }
@@ -65,15 +65,14 @@ public final class CrankRodInteraction {
 
     public record Ray(Vec3 eye, Vec3 limit, BlockHitResult obstruction, double obstructionDistance) {
 
-        public double distance(CrankBlockEntity crank, boolean attach) {
-            var access = (CrankRodAccess) crank;
-            int rods = access.rodCount();
-            if ((!attach && rods == 0) || !CrankRodGeometry.horizontal(crank)) return Double.POSITIVE_INFINITY;
+        public CrankRodGeometry.@Nullable Hit hit(WoodenCrankBlockEntity crank, boolean attach) {
+            if (!attach && crank.rodMask() == 0) return null;
 
-            var geometry = new CrankRodGeometry(crank, CrankRodGeometry.angle(crank, 0));
-            double distance = geometry.hitDistance(eye, limit, rods);
-            if (obstruction.getType() != HitResult.Type.MISS && !obstruction.getBlockPos().equals(crank.getBlockPos()) && obstructionDistance + 1e-6 < distance) return Double.POSITIVE_INFINITY;
-            return distance;
+            var geometry = new CrankRodGeometry(crank, crank.angle(0));
+            var hit = geometry.hit(eye, limit, crank.rodMask());
+            if (hit == null || (!attach && !hit.rod())) return null;
+            if (obstruction.getType() != HitResult.Type.MISS && !obstruction.getBlockPos().equals(crank.getBlockPos()) && obstructionDistance + 1e-6 < hit.distance()) return null;
+            return hit;
         }
     }
 }

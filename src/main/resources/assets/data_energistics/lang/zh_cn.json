@@ -1358,7 +1358,7 @@
 	"doll.data_energistics.behavior_crank": "选择附近曲柄工作",
 	"block.data_energistics.wooden_crank": "木质曲柄",
 	"item.data_energistics.crank_rod": "曲柄连杆",
-	"item.data_energistics.crank_rod.full": "这只曲柄已经装了四根连杆。",
+	"item.data_energistics.crank_rod.occupied": "这一侧已经装有连杆。",
 	"doll.data_energistics.apply": "应用",
 	"doll.data_energistics.skin_custom": "自定义",
 	"doll.data_energistics.skin_default": "默认",

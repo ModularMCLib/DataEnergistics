@@ -24,7 +24,7 @@
 .doll-slot-3 { left: 54px; top: 19px; }
 .doll-slot-4 { left: 54px; top: 37px; }
 .doll-slot-5 { left: 0px; top: 37px; }
-.doll-slot-6 { left: 3px; top: 54px; }
+.doll-slot-6 { right: 43px; bottom: 2px; }
 .doll-text { position: absolute; left: 4px; width: 64px; height: 12px; font-size: 7; text-color: #FF343548; text-shadow: false; adaptive-width: false; adaptive-height: false; text-wrap: hover_roll; }
 .doll-health { top: 1px; }
 .doll-state { top: 12px; }
@@ -32,11 +32,20 @@
 .doll-behavior { top: 23px; height: 11px; }
 .doll-behavior-options { top: 35px; height: 21px; flex-direction: column; gap-all: 1px; }
 .doll-behavior-wander, .doll-behavior-crank { width: 64px; height: 10px; }
-.doll-variants { position: absolute; left: 3px; top: 3px; width: 163px; height: 51px; }
+.doll-variants { position: absolute; left: 3px; top: 2px; width: 163px; height: 42px; }
 .doll-variants.doll-variants-paged { width: 149px; }
-.doll-activate, .doll-lock { position: absolute; top: 54px; height: 18px; }
-.doll-activate { left: 23px; width: 25px; }
-.doll-lock { left: 50px; width: 26px; }
+.doll-account-input, .doll-account-search { position: absolute; top: 3px; height: 11px; }
+.doll-account-input {
+    left: 3px;
+    width: 60px;
+    padding-all: 1px;
+    font-size: 6;
+    background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/normal.png, 0, 0, 160, 20, 1, 1, 1, 1);
+}
+.doll-account-search { right: 3px; width: 11px; padding-all: 0px; }
+.doll-activate, .doll-lock { position: absolute; bottom: 2px; width: 18px; height: 18px; padding-all: 1px; }
+.doll-activate { right: 23px; }
+.doll-lock { right: 3px; }
 .doll-button {
     base-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/normal.png, 0, 0, 160, 20, 1, 1, 1, 1);
     hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/hovered.png, 0, 0, 160, 20, 1, 1, 1, 1);
@@ -50,7 +59,7 @@
 .doll-cards { gap-all: 2px; }
 .doll-card { width: 36px; height: 51px; flex-grow: 1; flex-shrink: 0; }
 .doll-card-page { width: 10px; height: 51px; flex-shrink: 0; }
-.doll-variant { width: 49px; height: 42px; flex-shrink: 0; }
+.doll-variant { width: 49px; height: 34px; flex-shrink: 0; }
 .doll-card .__button_text__, .doll-variant .__button_text__ {
     position: absolute;
     left: 1px;
@@ -64,23 +73,25 @@
 }
 .doll-card .__button_text__ { font-size: 4.8; }
 .doll-card-model { position: absolute; left: 2px; right: 2px; top: 11px; bottom: 2px; }
-.doll-upload, .doll-profile, .doll-arms, .doll-apply, .doll-visibility {
+.doll-skin-tools {
     position: absolute;
-    width: 35px;
-    height: 16px;
+    left: 3px;
+    right: 3px;
+    bottom: 2px;
+    height: 11px;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap-all: 2px;
 }
-.doll-upload { left: 3px; top: 2px; }
-.doll-profile { left: 41px; top: 2px; }
-.doll-arms { left: 3px; top: 19px; }
-.doll-apply { left: 41px; top: 19px; }
-.doll-visibility { left: 3px; top: 36px; width: 73px; }
-.doll-gallery-page { position: absolute; top: 4px; right: 3px; width: 11px; height: 26px; }
+.doll-skin-tools .doll-button { width: 38px; height: 11px; padding-all: 1px; }
+.doll-gallery-page { position: absolute; top: 2px; right: 3px; width: 11px; height: 34px; }
 .doll-dialog {
     width: 200px;
     height: 124px;
     background: sprite(data_energistics:textures/guis/digital_panel.png, 0, 0, 256, 256, 2, 2, 2, 2);
 }
-.doll-dialog-primary, .doll-dialog-arm, .doll-dialog-preview, .doll-dialog-input,
+.doll-dialog.doll-account-dialog { height: 51px; }
+.doll-dialog-primary, .doll-dialog-arm, .doll-dialog-preview,
 .doll-dialog-status, .doll-dialog-confirm, .doll-dialog-cancel, .doll-dialog-share {
     position: absolute;
 }
@@ -98,7 +109,6 @@
 }
 .doll-dialog-primary { left: 8px; top: 64px; width: 88px; height: 18px; }
 .doll-dialog-arm { left: 8px; top: 42px; width: 48px; height: 18px; }
-.doll-dialog-input { left: 8px; top: 37px; width: 184px; height: 18px; }
 .doll-dialog-preview { right: 10px; top: 28px; width: 67px; height: 67px; }
 .doll-dialog-share { left: 8px; bottom: 9px; width: 59px; height: 18px; }
 .doll-dialog-confirm { right: 52px; bottom: 9px; width: 60px; height: 18px; }

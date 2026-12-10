@@ -14,6 +14,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -23,6 +25,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -40,7 +43,6 @@ public final class DollSkinPanel {
     private final Button arms;
     private final Button visibility;
     private final Button upload;
-    private final Button profile;
     private final Button nextGallery;
     private DollAppearance selected;
     private DollAppearance observed;
@@ -59,25 +61,49 @@ public final class DollSkinPanel {
         gallery.scrollerStyle(style -> style.mode(ScrollerMode.HORIZONTAL)
                 .horizontalScrollDisplay(ScrollDisplay.AUTO).verticalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(0));
         gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)));
-        gallery.viewContainer(view -> view.layout(layout -> layout.flexDirection(FlexDirection.ROW).gapAll(2).height(42)));
+        gallery.viewContainer(view -> view.layout(layout -> layout.flexDirection(FlexDirection.ROW).gapAll(2).height(34)));
         apply = button("doll-apply", "apply", () -> menu.request(Action.APPEARANCE, selected));
         arms = button("doll-arms", "skin_wide", () -> choose(new DollAppearance(selected.skin(), !selected.slim())));
         visibility = button("doll-visibility", "skin_private", this::switchVisibility);
         upload = button("doll-upload", "skin_upload", () -> DollSkinDialogs.upload(menu, parent));
-        profile = button("doll-profile", "skin_profile", () -> DollSkinDialogs.account(menu, parent));
         nextGallery = styled("doll-gallery-page", Component.literal("›"), () -> {
             galleryPage++;
             gallery.horizontalScroller.setValue(0.0F);
             rebuild();
         });
-        skins.addChildren(gallery, nextGallery);
-        controls.addChildren(upload, profile, arms, apply, visibility);
+        UIElement toolbar = new UIElement().addClass("doll-skin-tools");
+        toolbar.addChildren(upload, visibility, arms, apply);
+        skins.addChildren(gallery, nextGallery, toolbar);
+        addAccountSearch(controls);
         updateApplied(menu.view().appearance());
         rebuild();
     }
 
     public DollAppearance selection() {
         return selected;
+    }
+
+    private void addAccountSearch(UIElement controls) {
+        TextField input = new TextField();
+        input.addClass("doll-account-input");
+        input.setAnyString();
+        input.setTextValidator(value -> value.length() <= 48);
+        input.textFieldStyle(style -> style.placeholder(DollSkinDialogs.text("skin_account_hint")));
+        Runnable submit = () -> {
+            String query = input.getText().strip();
+            if (!query.isEmpty()) DollSkinDialogs.account(menu, parent, query);
+        };
+        Button search = styled("doll-account-search", Component.literal("⌕"), submit);
+        search.style(style -> style.tooltips(DollSkinDialogs.text("skin_search")));
+        search.setActive(false);
+        input.setTextResponder(value -> search.setActive(!value.isBlank()));
+        input.addEventListener(UIEvents.KEY_DOWN, event -> {
+            if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                event.stopPropagation();
+                submit.run();
+            }
+        });
+        controls.addChildren(input, search);
     }
 
     public void refresh() {
@@ -175,10 +201,9 @@ public final class DollSkinPanel {
             gallery.addScrollViewChild(tile);
         }
         arms.setText(DollSkinDialogs.text(selected.slim() ? "skin_slim" : "skin_wide"));
-        upload.setVisible(group == null);
-        profile.setVisible(group == null);
+        upload.setDisplay(group == null);
         SkinEntry owned = ownedUpload();
-        visibility.setVisible(owned != null);
+        visibility.setDisplay(group == null && owned != null);
         if (owned != null) visibility.setText(DollSkinDialogs.text(owned.shared() ? "skin_public" : "skin_private"));
         apply.setActive(!selected.equals(menu.view().appearance()));
     }

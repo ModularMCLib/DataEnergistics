@@ -65,7 +65,7 @@ public final class DollUi {
 
         root.addChild(skins);
 
-        activate = button("doll-activate", text("activate"), () -> request(Action.ACTIVATION));
+        activate = button("doll-activate", Component.literal("▶"), () -> request(Action.ACTIVATION));
         lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
         controls.addChildren(slot(DollInventory.CARRIER), activate, lock);
         root.addChild(controls);
@@ -114,8 +114,10 @@ public final class DollUi {
             crank.addClass("doll-selected");
             wander.removeClass("doll-selected");
         }
-        activate.setText(text(view.active() ? "deactivate" : "activate"));
-        lock.setText(text(view.locked() ? "unlock" : "lock"));
+        activate.setText(Component.literal(view.active() ? "■" : "▶"));
+        activate.style(style -> style.tooltips(text(view.active() ? "deactivate" : "activate")));
+        lock.setText(text(view.locked() ? "unlock_short" : "lock"));
+        lock.style(style -> style.tooltips(text(view.locked() ? "unlock" : "lock")));
         lock.setActive(!view.active());
     }
 

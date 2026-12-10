@@ -11,7 +11,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -55,28 +54,17 @@ public final class DollSkinDialogs {
         modal.root.addChildren(choose, arm, modal.preview.addClass("doll-dialog-preview"));
     }
 
-    public static void account(DollMenu menu, UIElement parent) {
+    public static void account(DollMenu menu, UIElement parent, String query) {
         var modal = open(menu, parent, false);
-        TextField input = new TextField();
-        input.addClass("doll-dialog-input");
-        input.setAnyString();
-        input.textFieldStyle(style -> style.placeholder(text("skin_account_hint")));
-        input.setTextValidator(value -> value.length() <= 48);
-        Button search = button("doll-dialog-primary", "skin_search", () -> {
-            if (input.getText().isBlank()) return;
-            modal.profile = DollSkinPackets.NONE;
-            modal.working.setText(text("skin_loading"));
-            modal.confirm.setActive(false);
-            PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.SEARCH,
-                    menu.containerId, DollSkinPackets.NONE, input.getText(), false));
-        });
+        modal.working.setText(text("skin_loading"));
         modal.confirm.setOnClick(event -> {
             modal.working.setText(text("skin_loading"));
             modal.confirm.setActive(false);
             PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.IMPORT,
                     menu.containerId, modal.profile, "", false));
         });
-        modal.root.addChildren(input, search);
+        PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.SEARCH,
+                menu.containerId, DollSkinPackets.NONE, query, false));
     }
 
     private static SkinDialog open(DollMenu menu, UIElement parent, boolean upload) {
@@ -156,6 +144,7 @@ public final class DollSkinDialogs {
             confirm.setText(text(upload ? "skin_upload" : "skin_import"));
             confirm.setActive(false);
             root.addChildren(working, confirm, button("doll-dialog-cancel", "skin_close", dialog::close));
+            if (!upload) root.addClass("doll-account-dialog");
             if (upload) {
                 Button visibility = new Button();
                 visibility.addClass("doll-button").addClass("doll-dialog-share");

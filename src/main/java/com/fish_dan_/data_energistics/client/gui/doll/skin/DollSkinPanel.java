@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.doll.skin;
 
+import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchField;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
@@ -9,12 +10,13 @@ import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollActionPayload.Action;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
 
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.network.chat.Component;
@@ -33,6 +35,7 @@ import java.util.UUID;
 public final class DollSkinPanel {
 
     private static final int GALLERY_PAGE_SIZE = 24;
+    private static final int BASE_SKINS_PER_PAGE = 3;
 
     private final DollMenu menu;
     private final UIElement parent;
@@ -59,9 +62,18 @@ public final class DollSkinPanel {
         this.model = DollSkinModel.createPreview(menu.player().level());
         gallery.addClass("doll-variants");
         gallery.scrollerStyle(style -> style.mode(ScrollerMode.HORIZONTAL)
-                .horizontalScrollDisplay(ScrollDisplay.AUTO).verticalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(0));
-        gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)));
-        gallery.viewContainer(view -> view.layout(layout -> layout.flexDirection(FlexDirection.ROW).gapAll(2).height(34)));
+                .horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.NEVER)
+                .scrollerViewStyle(0).minScrollPixel(41).maxScrollPixel(41));
+        gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
+        gallery.viewContainer(view -> view.layout(layout -> layout.flexDirection(FlexDirection.ROW).gapAll(2).height(52)));
+        cards.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
+            int pages = (ClientDollSkins.presets().size() + BASE_SKINS_PER_PAGE - 1) / BASE_SKINS_PER_PAGE;
+            double delta = event.deltaX != 0 ? event.deltaX : event.deltaY;
+            if (pages < 2 || delta == 0) return;
+            event.stopPropagation();
+            page = Math.floorMod(page + (delta > 0 ? -1 : 1), pages);
+            rebuild();
+        });
         apply = button("doll-apply", "apply", () -> menu.request(Action.APPEARANCE, selected));
         arms = button("doll-arms", "skin_wide", () -> choose(new DollAppearance(selected.skin(), !selected.slim())));
         visibility = button("doll-visibility", "skin_private", this::switchVisibility);
@@ -71,10 +83,11 @@ public final class DollSkinPanel {
             gallery.horizontalScroller.setValue(0.0F);
             rebuild();
         });
-        UIElement toolbar = new UIElement().addClass("doll-skin-tools");
-        toolbar.addChildren(upload, visibility, arms, apply);
-        skins.addChildren(gallery, nextGallery, toolbar);
+        UIElement imports = new UIElement().addClass("doll-import-tools").addChildren(upload, visibility);
+        UIElement appearance = new UIElement().addClass("doll-appearance-tools").addChildren(arms, apply);
+        skins.addChild(gallery);
         addAccountSearch(controls);
+        controls.addChildren(imports, appearance, nextGallery);
         updateApplied(menu.view().appearance());
         rebuild();
     }
@@ -84,11 +97,12 @@ public final class DollSkinPanel {
     }
 
     private void addAccountSearch(UIElement controls) {
-        TextField input = new TextField();
+        var input = new TerminalSearchField();
         input.addClass("doll-account-input");
         input.setAnyString();
         input.setTextValidator(value -> value.length() <= 48);
-        input.textFieldStyle(style -> style.placeholder(DollSkinDialogs.text("skin_account_hint")));
+        var hint = DollSkinDialogs.text("skin_account_hint").copy().withStyle(style -> style.withColor(0x55576D));
+        input.textFieldStyle(style -> style.placeholder(hint));
         Runnable submit = () -> {
             String query = input.getText().strip();
             if (!query.isEmpty()) DollSkinDialogs.account(menu, parent, query);
@@ -143,7 +157,7 @@ public final class DollSkinPanel {
             var preset = presets.get(index);
             if (!preset.account().equals(id) && !preset.variants().contains(id)) continue;
             openGroup(preset.account());
-            page = index / 3;
+            page = index / BASE_SKINS_PER_PAGE;
             return;
         }
     }
@@ -156,48 +170,41 @@ public final class DollSkinPanel {
 
     private void rebuild() {
         var presets = ClientDollSkins.presets();
-        if (page * 3 >= presets.size()) page = 0;
+        if (page * BASE_SKINS_PER_PAGE >= presets.size()) page = 0;
         cards.clearAllChildren();
-        for (int index = page * 3; index < Math.min(presets.size(), page * 3 + 3); index++) {
+        int firstBase = page * BASE_SKINS_PER_PAGE;
+        for (int index = firstBase; index < Math.min(presets.size(), firstBase + BASE_SKINS_PER_PAGE); index++) {
             var preset = presets.get(index);
             UUID account = preset.account();
             var info = ClientDollSkins.entry(account);
             Component name = info == null ? DollSkinDialogs.text("skin_loading") : Component.literal(info.name());
             DollAppearance base = info == null ? null : appearance(info);
-            Button card = skinCard("doll-card", name, base, () -> {
+            UIElement card = skinCard(name, base, true, () -> {
                 openGroup(account);
                 if (base != null) selected = base;
                 rebuild();
             });
-            if (account.equals(group)) card.addClass("doll-selected");
+            if (account.equals(group)) card.addClass("doll-card-selected");
             cards.addChild(card);
         }
-        Button custom = skinCard("doll-card", DollSkinDialogs.text("skin_custom"), group == null ? selected : DollAppearance.DEFAULT, () -> {
+        UIElement custom = skinCard(DollSkinDialogs.text("skin_custom"), group == null ? selected : DollAppearance.DEFAULT, true, () -> {
             if (group != null) selected = DollAppearance.DEFAULT;
             openGroup(null);
             rebuild();
         });
-        if (group == null) custom.addClass("doll-selected");
+        if (group == null) custom.addClass("doll-card-selected");
         cards.addChild(custom);
-        if (presets.size() > 3) {
-            cards.addChild(styled("doll-card-page", Component.literal("›"), () -> {
-                page = (page + 1) % ((presets.size() + 2) / 3);
-                rebuild();
-            }));
-        }
 
         var entries = galleryEntries(presets);
         gallery.clearAllScrollViewChildren();
         int pages = Math.max(1, (entries.size() + GALLERY_PAGE_SIZE - 1) / GALLERY_PAGE_SIZE);
         galleryPage %= pages;
-        nextGallery.setVisible(pages > 1);
-        if (pages > 1) gallery.addClass("doll-variants-paged");
-        else gallery.removeClass("doll-variants-paged");
+        nextGallery.setDisplay(pages > 1);
         int start = galleryPage * GALLERY_PAGE_SIZE;
         for (int index = start; index < Math.min(start + GALLERY_PAGE_SIZE, entries.size()); index++) {
             var entry = entries.get(index);
-            Button tile = skinCard("doll-variant", entry.label(), entry.appearance(), () -> choose(entry.appearance()));
-            if (selected.skin().equals(entry.appearance().skin())) tile.addClass("doll-selected");
+            UIElement tile = skinCard(entry.label(), entry.appearance(), false, () -> choose(entry.appearance()));
+            if (selected.skin().equals(entry.appearance().skin())) tile.addClass("doll-card-selected");
             gallery.addScrollViewChild(tile);
         }
         arms.setText(DollSkinDialogs.text(selected.slim() ? "skin_slim" : "skin_wide"));
@@ -242,9 +249,19 @@ public final class DollSkinPanel {
         return new DollAppearance(Optional.of(entry.id()), entry.slim());
     }
 
-    private Button skinCard(String groupClass, Component title, @Nullable DollAppearance skin, Runnable action) {
-        Button card = styled(groupClass, title, action);
-        card.text.setAllowHitTest(false);
+    private UIElement skinCard(Component title, @Nullable DollAppearance skin, boolean base, Runnable action) {
+        UIElement card = new UIElement().addClass("doll-card").addClass(base ? "doll-base-card" : "doll-variant-card");
+        card.style(style -> style.tooltips(title));
+        card.addEventListener(UIEvents.CLICK, event -> {
+            if (event.button == 0) action.run();
+        });
+        if (base) {
+            Label label = new Label();
+            label.addClass("doll-card-title");
+            label.setText(title);
+            label.setAllowHitTest(false);
+            card.addChild(label);
+        }
         if (skin != null) card.addChild(new DollSkinModel(model, card, skin));
         return card;
     }

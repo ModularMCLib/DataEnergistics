@@ -31,6 +31,7 @@ public final class DollUi {
     private final UIElement root = panel("doll-window");
     private final Label health = label("doll-health");
     private final Label state = label("doll-state");
+    private final Label work = label("doll-work");
     private final UIElement behaviorOptions = panel("doll-behavior-options");
     private final Button behavior;
     private final Button wander;
@@ -60,14 +61,14 @@ public final class DollUi {
         behaviorOptions.addChildren(wander, crank);
         behaviorOptions.setVisible(false);
         behaviorOptions.setDisplay(false);
-        status.addChildren(health, state, behavior, behaviorOptions);
+        status.addChildren(health, state, work);
         root.addChild(status);
 
         root.addChild(skins);
 
         activate = button("doll-activate", Component.literal("▶"), () -> request(Action.ACTIVATION));
         lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
-        controls.addChildren(slot(DollInventory.CARRIER), activate, lock);
+        controls.addChildren(behavior, behaviorOptions, slot(DollInventory.CARRIER), activate, lock);
         root.addChild(controls);
 
         // LDLib2 registers slots in tree order. The carrier completes the seven doll slots.
@@ -106,6 +107,12 @@ public final class DollUi {
     private void refresh(DollHost.View view) {
         health.setText(text("health", Math.round(view.health() * 10) / 10.0F, DollContents.MAX_HEALTH));
         state.setText(text(view.active() ? "active" : "inactive"));
+        work.setText(text(switch (view.work()) {
+            case IDLE -> "work_idle";
+            case ROAMING -> "work_roaming";
+            case CRANKING -> "work_cranking";
+            case BLOCKED -> "work_blocked";
+        }));
         behavior.setText(text(view.behavior() == Behavior.WANDER ? "behavior_wander" : "behavior_crank"));
         if (view.behavior() == Behavior.WANDER) {
             wander.addClass("doll-selected");

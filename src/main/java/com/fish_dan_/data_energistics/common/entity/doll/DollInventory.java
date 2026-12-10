@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.entity.doll;
 
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Behavior;
 import com.fish_dan_.data_energistics.common.item.carrier.BiologyDataCarrierData;
 
 import net.minecraft.world.SimpleContainer;
@@ -49,10 +50,10 @@ public final class DollInventory extends SimpleContainer {
         return carrier.is(DEItems.MOB_DATA_CARRIER.get()) && BiologyDataCarrierData.isComplete(carrier);
     }
 
-    public DollContents snapshot(DollAppearance appearance, float health) {
+    public DollContents snapshot(DollAppearance appearance, float health, Behavior behavior) {
         ItemStack[] copies = new ItemStack[SIZE];
         for (int slot = 0; slot < SIZE; slot++) copies[slot] = getItem(slot).copy();
-        return new DollContents(appearance, health, new ObjectImmutableList<>(copies));
+        return new DollContents(appearance, health, new ObjectImmutableList<>(copies), behavior);
     }
 
     public void restore(ObjectList<ItemStack> slots) {

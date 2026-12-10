@@ -53,6 +53,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
     private float health = DollContents.MAX_HEALTH;
     private Optional<UUID> owner = Optional.empty();
     private boolean locked;
+    private Behavior behavior = Behavior.CRANK;
 
     @Nullable
     private Component customName;
@@ -148,11 +149,12 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
     private void restore(DollContents contents) {
         appearance = contents.appearance();
         health = contents.health();
+        behavior = contents.behavior();
         inventory.restore(contents.slots());
     }
 
     public void restoreFromEntity(ServerPlayer owner, DollEntity doll) {
-        restore(doll.dollInventory().snapshot(doll.appearance(), doll.getHealth()));
+        restore(doll.contents());
         locked = doll.dollView().locked();
         setPlacement(owner, doll.getCustomName());
     }
@@ -165,7 +167,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
     }
 
     public DollContents contents() {
-        return inventory.snapshot(appearance(), health);
+        return inventory.snapshot(appearance(), health, behavior);
     }
 
     public DollAppearance appearance() {
@@ -183,7 +185,14 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
 
     @Override
     public View dollView() {
-        return new View(appearance(), health, false, locked, Work.IDLE, 0, 0);
+        return new View(appearance(), health, false, locked, Work.IDLE, 0, 0, behavior);
+    }
+
+    @Override
+    public void setBehavior(Behavior behavior) {
+        if (this.behavior == behavior) return;
+        this.behavior = behavior;
+        setChanged();
     }
 
     @Override

@@ -24,11 +24,18 @@ public record DollActionPayload(int menuId, Action action, DollAppearance appear
 
         ACTIVATION,
         LOCK,
-        APPEARANCE;
+        APPEARANCE,
+        WANDER,
+        WORK_AT_CRANK;
 
         private static final Action[] VALUES = values();
         private static final StreamCodec<RegistryFriendlyByteBuf, Action> STREAM_CODEC = ByteBufCodecs.VAR_INT
-                .map(index -> VALUES[index], Action::ordinal).cast();
+                .map(Action::byIndex, Action::ordinal).cast();
+
+        private static Action byIndex(int index) {
+            if (index < 0 || index >= VALUES.length) throw new IllegalArgumentException("Invalid doll action: " + index);
+            return VALUES[index];
+        }
     }
 
     public static void handle(DollActionPayload payload, IPayloadContext context) {

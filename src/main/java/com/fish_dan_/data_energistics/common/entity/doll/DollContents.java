@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.common.entity.doll;
 
+import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Behavior;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -15,7 +17,7 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import java.util.Collections;
 
 /** Contents carried by an item or written by either kind of doll host. */
-public record DollContents(DollAppearance appearance, float health, ObjectList<ItemStack> slots) {
+public record DollContents(DollAppearance appearance, float health, ObjectList<ItemStack> slots, Behavior behavior) {
 
     public static final float MAX_HEALTH = 20.0F;
     private static final int SIZE = DollInventory.SIZE;
@@ -31,15 +33,17 @@ public record DollContents(DollAppearance appearance, float health, ObjectList<I
     public static final Codec<DollContents> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             DollAppearance.CODEC.fieldOf("appearance").forGetter(DollContents::appearance),
             Codec.floatRange(0, MAX_HEALTH).fieldOf("health").forGetter(DollContents::health),
-            SLOTS.fieldOf("slots").forGetter(DollContents::slots))
+            SLOTS.fieldOf("slots").forGetter(DollContents::slots),
+            Behavior.CODEC.optionalFieldOf("behavior", Behavior.CRANK).forGetter(DollContents::behavior))
             .apply(instance, DollContents::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, DollContents> STREAM_CODEC = StreamCodec.composite(
             DollAppearance.STREAM_CODEC, DollContents::appearance,
             ByteBufCodecs.FLOAT, DollContents::health,
             SLOT_STREAM, DollContents::slots,
+            Behavior.STREAM_CODEC, DollContents::behavior,
             DollContents::new);
 
-    public static DollContents empty(DollAppearance appearance) {
-        return new DollContents(appearance, MAX_HEALTH, new ObjectImmutableList<>(Collections.nCopies(SIZE, ItemStack.EMPTY)));
+    public static DollContents empty(DollAppearance appearance, Behavior behavior) {
+        return new DollContents(appearance, MAX_HEALTH, new ObjectImmutableList<>(Collections.nCopies(SIZE, ItemStack.EMPTY)), behavior);
     }
 }

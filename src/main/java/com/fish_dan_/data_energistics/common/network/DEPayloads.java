@@ -71,8 +71,9 @@ public final class DEPayloads {
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("26.12.10");
-        registrar.playToServer(DollActionPayload.TYPE, DollActionPayload.STREAM_CODEC, DollActionPayload::handle);
-        registrar.playToClient(DollViewPayload.TYPE, DollViewPayload.STREAM_CODEC, DollViewPayload::handle);
+        PayloadRegistrar dollRegistrar = registrar.versioned("26.12.10-doll-behavior");
+        dollRegistrar.playToServer(DollActionPayload.TYPE, DollActionPayload.STREAM_CODEC, DollActionPayload::handle);
+        dollRegistrar.playToClient(DollViewPayload.TYPE, DollViewPayload.STREAM_CODEC, DollViewPayload::handle);
         DollSkinPackets.register(registrar);
         registrar.playToServer(CrankRodInteractPayload.TYPE, CrankRodInteractPayload.STREAM_CODEC, CrankRodInteractPayload::handle);
         registrar.playToServer(KeyStatePayload.TYPE, KeyStatePayload.STREAM_CODEC, KeyStatePayload::handle);

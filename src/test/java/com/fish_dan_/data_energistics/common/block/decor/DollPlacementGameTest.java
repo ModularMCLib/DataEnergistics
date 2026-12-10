@@ -9,6 +9,7 @@ import com.fish_dan_.data_energistics.common.data.DEItems;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollContents;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
+import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Behavior;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Work;
 import com.fish_dan_.data_energistics.common.entity.doll.DollInventory;
 import com.fish_dan_.data_energistics.common.item.carrier.MobDataCarrierItemData;
@@ -61,7 +62,7 @@ public final class DollPlacementGameTest {
         var inventory = new DollInventory();
         inventory.setItem(0, new ItemStack(Items.IRON_HELMET));
         inventory.setItem(DollInventory.CARRIER, new ItemStack(DEItems.MOB_DATA_CARRIER.get()));
-        var contents = inventory.snapshot(appearance, 7);
+        var contents = inventory.snapshot(appearance, 7, Behavior.WANDER);
         var name = Component.literal("Test doll");
         ItemStack stack = new ItemStack(DEItems.DOLL.get());
         stack.set(DEDataComponents.DOLL_CONTENTS.get(), contents);
@@ -146,6 +147,7 @@ public final class DollPlacementGameTest {
         doll.dollInventory().setItem(0, new ItemStack(Items.IRON_HELMET));
         var name = Component.literal("Working doll");
         doll.setPlacement(player, name);
+        doll.setBehavior(Behavior.WANDER);
         var contents = doll.contents();
 
         helper.assertTrue(doll.toggleActivation(player) == null, "Activation succeeds with a completed carrier");
@@ -155,7 +157,10 @@ public final class DollPlacementGameTest {
         var entity = entities.getFirst();
         helper.assertTrue(entity.active(), "The replacement doll starts active");
         helper.assertTrue(entity.mayEdit(player), "The owner can still edit the replacement doll");
-        assertContents(helper, entity.dollInventory().snapshot(entity.appearance(), entity.getHealth()), contents);
+        assertContents(helper, entity.contents(), contents);
+        helper.assertTrue(entity.mayWander() && !entity.canApproachCrank(), "A doll set to wander cannot be recruited");
+        entity.setBehavior(Behavior.CRANK);
+        helper.assertTrue(entity.canApproachCrank(), "Selecting crank work allows a nearby crank to recruit the doll");
 
         BlockPos stopPosition = position.east();
         BlockPos stopAbsolute = helper.absolutePos(stopPosition);
@@ -172,14 +177,19 @@ public final class DollPlacementGameTest {
         helper.assertTrue(entity.dollView().walkAnimationSpeed() > 0, "A crank-driven step advances the preview");
         entity.showCrankWork(Work.BLOCKED, 1);
         helper.assertValueEqual(entity.dollView().walkAnimationSpeed(), 0.0F, "A blocked crank stops the walking animation");
-        var stoppedContents = entity.dollInventory().snapshot(entity.appearance(), entity.getHealth());
+        entity.setBehavior(Behavior.WANDER);
+        helper.assertTrue(!entity.isWorkingAtCrank(stopAbsolute.north()) && !entity.pushingCrank(),
+                "Selecting wander releases the crank and clears the pushing animation");
+        helper.assertTrue(entity.mayWander() && !entity.canApproachCrank(),
+                "The doll can wander without being recruited again");
+        var stoppedContents = entity.contents();
 
         helper.setBlock(stopPosition, Blocks.STONE);
         helper.assertValueEqual(entity.toggleActivation(player), "doll.data_energistics.blocked_deactivation",
                 "Deactivation cannot replace an occupied position");
         helper.assertBlockPresent(Blocks.STONE, stopPosition);
         helper.assertTrue(entity.active() && entity.isAlive(), "A failed conversion keeps the working doll");
-        assertContents(helper, entity.dollInventory().snapshot(entity.appearance(), entity.getHealth()), stoppedContents);
+        assertContents(helper, entity.contents(), stoppedContents);
 
         helper.setBlock(stopPosition, Blocks.AIR);
         helper.assertTrue(entity.toggleActivation(player) == null, "The doll can stop on a free cell");
@@ -210,6 +220,7 @@ public final class DollPlacementGameTest {
         helper.assertTrue(actual != null, "The doll retains its contents");
         helper.assertValueEqual(actual.appearance(), expected.appearance(), "The doll retains its appearance");
         helper.assertValueEqual(actual.health(), expected.health(), "The doll retains its health");
+        helper.assertValueEqual(actual.behavior(), expected.behavior(), "The doll retains its selected behavior");
         for (int slot = 0; slot < DollInventory.SIZE; slot++) {
             helper.assertTrue(ItemStack.matches(actual.slots().get(slot), expected.slots().get(slot)), "The doll retains slot " + slot);
         }

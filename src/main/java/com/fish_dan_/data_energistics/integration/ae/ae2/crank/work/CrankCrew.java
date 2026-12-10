@@ -180,7 +180,8 @@ public final class CrankCrew {
                     }
                 }
                 case Reserved reserved -> {
-                    if ((scan || recovering == 0) && level.getEntity(reserved.id()) instanceof DollEntity doll && doll.mayWander() && inReach(doll, geometry.grip(slot + 1))) {
+                    if ((scan || recovering == 0) && level.getEntity(reserved.id()) instanceof DollEntity doll
+                            && doll.availableForCrank() && inReach(doll, geometry.grip(slot + 1))) {
                         if (assign(level, crank, geometry, slot, doll)) continue;
                     }
                     if (recovering == 0) {

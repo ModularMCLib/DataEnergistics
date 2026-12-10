@@ -64,6 +64,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     private Optional<UUID> owner = Optional.empty();
     private BlockPos home = BlockPos.ZERO;
     private boolean locked;
+    private Behavior behavior = Behavior.CRANK;
     private @Nullable BlockPos crankPosition;
     private Work crankWork = Work.ROAMING;
     private int crankWorkers;
@@ -118,6 +119,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         this.home = home.immutable();
         restrictTo(this.home, ACTIVITY_RADIUS);
         applyAppearance(contents.appearance());
+        behavior = contents.behavior();
         setHealth(contents.health());
         dollInventory.restore(contents.slots());
     }
@@ -135,7 +137,20 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     }
 
     public boolean canApproachCrank() {
-        return mayWander() && tickCount >= nextCrankSearch && isWithinRestriction(blockPosition());
+        return availableForCrank() && tickCount >= nextCrankSearch && isWithinRestriction(blockPosition());
+    }
+
+    /** Allows a crank to reconnect a saved worker without applying the new-recruit cooldown. */
+    public boolean availableForCrank() {
+        return behavior == Behavior.CRANK && mayWander();
+    }
+
+    @Override
+    public void setBehavior(Behavior behavior) {
+        if (this.behavior == behavior) return;
+        this.behavior = behavior;
+        if (behavior == Behavior.WANDER) clearCrank();
+        else nextCrankSearch = tickCount;
     }
 
     public void deferCrankSearch() {
@@ -236,8 +251,8 @@ public final class DollEntity extends PathfinderMob implements DollHost {
             speed = crankWork != Work.BLOCKED && level().getGameTime() - lastCrankStep <= 1 ? crankStepSpeed : 0;
         }
         int walkSpeed = active() ? Math.round(speed * View.WALK_SPEED_STEPS) : 0;
-        Work behavior = crankPosition != null ? crankWork : walkSpeed > 0 ? Work.ROAMING : Work.IDLE;
-        return new View(appearance(), getHealth(), active(), locked, behavior, crankWorkers, walkSpeed);
+        Work work = crankPosition != null ? crankWork : walkSpeed > 0 ? Work.ROAMING : Work.IDLE;
+        return new View(appearance(), getHealth(), active(), locked, work, crankWorkers, walkSpeed, behavior);
     }
 
     private static float animationSpeed(double stepDistance) {
@@ -302,7 +317,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         if (!(player instanceof ServerPlayer serverPlayer) || !mayEdit(player)) return InteractionResult.PASS;
 
         if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
-            ItemStack packed = asItem(dollInventory.snapshot(appearance(), getHealth()));
+            ItemStack packed = asItem(contents());
             discard();
             if (!player.getInventory().add(packed)) player.drop(packed, false);
         } else {
@@ -320,7 +335,12 @@ public final class DollEntity extends PathfinderMob implements DollHost {
             ItemStack item = dollInventory.removeItemNoUpdate(slot);
             if (!item.isEmpty()) spawnAtLocation(item);
         }
-        spawnAtLocation(asItem(DollContents.empty(appearance())));
+        spawnAtLocation(asItem(DollContents.empty(appearance(), behavior)));
+    }
+
+    /** Snapshots the entity's portable state on the server thread. */
+    public DollContents contents() {
+        return dollInventory.snapshot(appearance(), getHealth(), behavior);
     }
 
     private ItemStack asItem(DollContents contents) {
@@ -333,7 +353,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        SavedDoll state = new SavedDoll(owner, home, dollInventory.snapshot(appearance(), getHealth()), active(), locked);
+        SavedDoll state = new SavedDoll(owner, home, contents(), active(), locked);
         tag.put(SAVE_KEY, SavedDoll.CODEC.encodeStart(registryAccess().createSerializationContext(NbtOps.INSTANCE), state).getOrThrow());
     }
 
@@ -353,6 +373,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
                     home = state.home();
                     restrictTo(home, ACTIVITY_RADIUS);
                     applyAppearance(state.contents().appearance());
+                    behavior = state.contents().behavior();
                     setHealth(state.contents().health());
                     dollInventory.restore(state.contents().slots());
                     entityData.set(ACTIVE, state.active() && DollInventory.canActivate(dollInventory.getItem(DollInventory.CARRIER)));

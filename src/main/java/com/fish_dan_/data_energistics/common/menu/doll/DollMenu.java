@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost;
+import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Behavior;
 import com.fish_dan_.data_energistics.common.entity.doll.DollInventory;
 import com.fish_dan_.data_energistics.common.gui.doll.DollUi;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollActionPayload;
@@ -114,6 +115,14 @@ public final class DollMenu extends AbstractContainerMenu {
         String error = switch (action) {
             case ACTIVATION -> host.toggleActivation(sender);
             case LOCK -> host.toggleLock();
+            case WANDER -> {
+                host.setBehavior(Behavior.WANDER);
+                yield null;
+            }
+            case WORK_AT_CRANK -> {
+                host.setBehavior(Behavior.CRANK);
+                yield null;
+            }
             case APPEARANCE -> {
                 if (!host.dollView().appearance().skin().equals(appearance.skin()) && !DollSkinServer.selectable(sender, appearance)) {
                     yield "doll.data_energistics.skin_unavailable";

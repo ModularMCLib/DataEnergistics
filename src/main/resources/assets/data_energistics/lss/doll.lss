@@ -26,9 +26,13 @@
 .doll-slot-5 { left: 0px; top: 37px; }
 .doll-slot-6 { left: 3px; top: 54px; }
 .doll-text { position: absolute; left: 4px; width: 64px; height: 12px; font-size: 7; text-color: #FF343548; text-shadow: false; adaptive-width: false; adaptive-height: false; text-wrap: hover_roll; }
-.doll-health { top: 4px; }
-.doll-state { top: 20px; }
-.doll-work { top: 36px; }
+.doll-health { top: 1px; }
+.doll-state { top: 12px; }
+.doll-work { top: 38px; }
+.doll-behavior, .doll-behavior-options { position: absolute; left: 4px; width: 64px; }
+.doll-behavior { top: 23px; height: 11px; }
+.doll-behavior-options { top: 35px; height: 21px; flex-direction: column; gap-all: 1px; }
+.doll-behavior-wander, .doll-behavior-crank { width: 64px; height: 10px; }
 .doll-variants { position: absolute; left: 3px; top: 2px; width: 163px; height: 24px; flex-direction: row; }
 .doll-activate, .doll-lock { position: absolute; top: 54px; height: 18px; }
 .doll-activate { left: 23px; width: 25px; }

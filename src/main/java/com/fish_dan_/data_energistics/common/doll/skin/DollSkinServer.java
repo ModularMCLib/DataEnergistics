@@ -3,6 +3,8 @@ package com.fish_dan_.data_energistics.common.doll.skin;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.blockentity.decor.DollBlockEntity;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
+import com.fish_dan_.data_energistics.common.data.DEDataComponents;
+import com.fish_dan_.data_energistics.common.data.DEItems;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
@@ -22,6 +24,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -171,11 +174,17 @@ public final class DollSkinServer {
     public static void request(ServerPlayer player, Request request) {
         var skins = SERVERS.get(player.serverLevel().getServer());
         if (skins == null || !skins.ready) {
-            if (request.action() != Action.FETCH) reply(player, request.contextId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_unavailable");
+            if (request.action() != Action.FETCH && request.action() != Action.FETCH_ITEM) {
+                reply(player, request.contextId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_unavailable");
+            }
             return;
         }
         if (request.action() == Action.FETCH) {
             skins.fetch(player, request);
+            return;
+        }
+        if (request.action() == Action.FETCH_ITEM) {
+            skins.fetchItem(player, request.id());
             return;
         }
         if (!validMenu(player, request.contextId())) return;
@@ -190,7 +199,7 @@ public final class DollSkinServer {
                             error -> skins.failure(player, request.contextId(), error));
                 }
             }
-            case FETCH -> throw new IllegalStateException("Fetch handled without a menu");
+            case FETCH, FETCH_ITEM -> throw new IllegalStateException("Fetch handled without a menu");
         }
     }
 
@@ -291,6 +300,12 @@ public final class DollSkinServer {
         }
     }
 
+    private void fetchItem(ServerPlayer player, UUID id) {
+        if (fetching.contains(player.getUUID())) return;
+        var entry = catalog.get(id);
+        if ((entry != null && entry.selectableBy(player.getUUID())) || seesDollItem(player, id)) fetch(player, id);
+    }
+
     private void fetch(ServerPlayer player, UUID id) {
         SkinEntry entry = catalog.get(id);
         if (entry == null) {
@@ -314,6 +329,26 @@ public final class DollSkinServer {
     private static boolean observes(ServerPlayer player, Request request) {
         var level = player.serverLevel();
         return level.getEntity(request.contextId()) instanceof DollEntity doll && doll.appearance().skin().filter(request.id()::equals).isPresent() && level.getChunkSource().chunkMap.getPlayers(new ChunkPos(doll.blockPosition()), false).contains(player);
+    }
+
+    private static boolean seesDollItem(ServerPlayer player, UUID id) {
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (dollItemUsesSkin(inventory.getItem(slot), id)) return true;
+        }
+        var level = player.serverLevel();
+        for (ServerPlayer holder : level.players()) {
+            if (holder == player || holder.isInvisibleTo(player) || !holder.broadcastToPlayer(player)) continue;
+            if ((dollItemUsesSkin(holder.getMainHandItem(), id) || dollItemUsesSkin(holder.getOffhandItem(), id))
+                    && level.getChunkSource().chunkMap.getPlayers(holder.chunkPosition(), false).contains(player)) return true;
+        }
+        return false;
+    }
+
+    private static boolean dollItemUsesSkin(ItemStack stack, UUID id) {
+        if (!stack.is(DEItems.DOLL.get())) return false;
+        var contents = stack.get(DEDataComponents.DOLL_CONTENTS.get());
+        return contents != null && contents.appearance().skin().filter(id::equals).isPresent();
     }
 
     private void search(ServerPlayer player, Request request) {

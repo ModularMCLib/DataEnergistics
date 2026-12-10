@@ -1390,6 +1390,7 @@
 	"doll.data_energistics.carrier_required": "This doll needs a complete Mob Data Carrier.",
 	"doll.data_energistics.stop_first": "Stop the doll before unlocking the carrier.",
 	"doll.data_energistics.blocked_placement": "The doll cannot stand here.",
+	"doll.data_energistics.blocked_deactivation": "The doll stays active because its block cannot be placed here.",
 	"item.data_energistics.fish_dan_variant_5.tooltip": "This cosplay is not quite accurate; they even forgot the contacts!",
 	"item.data_energistics.fluix_aggregate_crystal_processor": "Fluix Aggregate Electron Tube",
 	"item.data_energistics.me_beam_former_part": "ME Beam Former",

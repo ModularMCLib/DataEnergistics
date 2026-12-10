@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -24,6 +25,10 @@ public final class DollPreview extends UIElement {
         this.selection = selection;
         this.preview = Objects.requireNonNull(DEEntities.DOLL.get().create(menu.player().level()));
         setAllowHitTest(false);
+        addEventListener(UIEvents.TICK, event -> {
+            preview.tickCount++;
+            preview.walkAnimation.update(menu.view().walkAnimationSpeed(), 0.4F);
+        });
     }
 
     @Override

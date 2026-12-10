@@ -9,6 +9,7 @@ import com.fish_dan_.data_energistics.common.data.DEItems;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollContents;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
+import com.fish_dan_.data_energistics.common.entity.doll.DollHost.Work;
 import com.fish_dan_.data_energistics.common.entity.doll.DollInventory;
 import com.fish_dan_.data_energistics.common.item.carrier.MobDataCarrierItemData;
 
@@ -116,10 +117,10 @@ public final class DollPlacementGameTest {
         helper.succeed();
     }
 
-    @TestHolder("doll_block_activation_transfers_contents_to_entity")
+    @TestHolder("doll_activation_and_deactivation_preserve_contents")
     @EmptyTemplate("5")
     @GameTest(template = "empty_5x5")
-    public static void dollBlockActivationTransfersContentsToEntity(GameTestHelper helper) {
+    public static void dollActivationAndDeactivationPreserveContents(GameTestHelper helper) {
         BlockPos position = new BlockPos(1, 2, 1);
         var level = helper.getLevel();
         BlockPos absolute = helper.absolutePos(position);
@@ -143,6 +144,8 @@ public final class DollPlacementGameTest {
         carrier.set(DEDataComponents.MOB_DATA_CARRIER.get(), new MobDataCarrierItemData(ResourceLocation.withDefaultNamespace("pig"), 1, 1));
         doll.dollInventory().setItem(DollInventory.CARRIER, carrier);
         doll.dollInventory().setItem(0, new ItemStack(Items.IRON_HELMET));
+        var name = Component.literal("Working doll");
+        doll.setPlacement(player, name);
         var contents = doll.contents();
 
         helper.assertTrue(doll.toggleActivation(player) == null, "Activation succeeds with a completed carrier");
@@ -153,7 +156,41 @@ public final class DollPlacementGameTest {
         helper.assertTrue(entity.active(), "The replacement doll starts active");
         helper.assertTrue(entity.mayEdit(player), "The owner can still edit the replacement doll");
         assertContents(helper, entity.dollInventory().snapshot(entity.appearance(), entity.getHealth()), contents);
-        entity.discard();
+
+        BlockPos stopPosition = position.east();
+        BlockPos stopAbsolute = helper.absolutePos(stopPosition);
+        helper.setBlock(stopPosition.below(), Blocks.STONE);
+        entity.setPos(Vec3.atBottomCenterOf(stopAbsolute));
+        entity.setHealth(12);
+        entity.calculateEntityAnimation(false);
+        helper.assertTrue(entity.dollView().walkAnimationSpeed() > 0, "A moving doll publishes a walking animation speed");
+        entity.joinCrank(stopAbsolute.north());
+        var start = entity.position();
+        entity.walkAtCrank(start.add(0.25, 0, 0), Vec3.atCenterOf(stopAbsolute.north()));
+        entity.showCrankWork(Work.CRANKING, 1);
+        helper.assertValueEqual(entity.dollView().work(), Work.CRANKING, "A doll pushing a crank reports the pushing pose");
+        helper.assertTrue(entity.dollView().walkAnimationSpeed() > 0, "A crank-driven step advances the preview");
+        entity.showCrankWork(Work.BLOCKED, 1);
+        helper.assertValueEqual(entity.dollView().walkAnimationSpeed(), 0.0F, "A blocked crank stops the walking animation");
+        var stoppedContents = entity.dollInventory().snapshot(entity.appearance(), entity.getHealth());
+
+        helper.setBlock(stopPosition, Blocks.STONE);
+        helper.assertValueEqual(entity.toggleActivation(player), "doll.data_energistics.blocked_deactivation",
+                "Deactivation cannot replace an occupied position");
+        helper.assertBlockPresent(Blocks.STONE, stopPosition);
+        helper.assertTrue(entity.active() && entity.isAlive(), "A failed conversion keeps the working doll");
+        assertContents(helper, entity.dollInventory().snapshot(entity.appearance(), entity.getHealth()), stoppedContents);
+
+        helper.setBlock(stopPosition, Blocks.AIR);
+        helper.assertTrue(entity.toggleActivation(player) == null, "The doll can stop on a free cell");
+        helper.assertBlockPresent(DEBlocks.DOLL.get(), stopPosition);
+        helper.assertBlockPresent(Blocks.AIR, position);
+        helper.assertEntityNotPresent(DEEntities.DOLL.get());
+        DollBlockEntity stopped = helper.getBlockEntity(stopPosition);
+        assertContents(helper, stopped.contents(), stoppedContents);
+        helper.assertValueEqual(stopped.getCustomName(), name, "The stopped doll retains its custom name");
+        helper.assertTrue(stopped.mayEdit(player) && stopped.dollView().locked(), "The stopped doll retains its owner and lock");
+        helper.assertValueEqual(stopped.dollView().walkAnimationSpeed(), 0.0F, "A doll block has no walking animation");
         helper.succeed();
     }
 

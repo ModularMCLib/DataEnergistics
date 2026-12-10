@@ -47,14 +47,15 @@ public final class DollSkinPackets {
         SEARCH,
         IMPORT,
         SHARE,
-        FETCH;
+        FETCH,
+        FETCH_ITEM;
 
         private static final Action[] VALUES = values();
         private static final StreamCodec<RegistryFriendlyByteBuf, Action> STREAM_CODEC = ByteBufCodecs.VAR_INT
                 .map(index -> decodeEnum(VALUES, index), Action::ordinal).cast();
     }
 
-    /** FETCH carries the observed entity ID; menu operations carry the active container ID. */
+    /** FETCH carries the observed entity ID, and menu operations carry the active container ID. FETCH_ITEM is checked against visible stacks. */
     public record Request(Action action, int contextId, UUID id, String query, boolean shared) implements CustomPacketPayload {
 
         private static final Type<Request> TYPE = new Type<>(Data_Energistics.id("doll_skin_request"));

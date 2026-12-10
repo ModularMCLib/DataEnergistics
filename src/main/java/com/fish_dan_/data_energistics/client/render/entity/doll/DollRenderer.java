@@ -49,11 +49,19 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             texture = ClientDollSkins.texture(id, doll.isAddedToLevel() ? doll.getId() : -1);
             if (texture != null) return texture;
         }
-        return appearance.slim() ? ALEX : STEVE;
+        return defaultTexture(appearance.slim());
+    }
+
+    public static ResourceLocation defaultTexture(boolean slim) {
+        return slim ? ALEX : STEVE;
     }
 
     @Override
     public void render(DollEntity doll, float yaw, float tick, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (!doll.isAddedToLevel() && !doll.active()) {
+            renderPlaced(doll, yaw, tick, pose, buffers, light);
+            return;
+        }
         model = doll.appearance().slim() ? slim : wide;
         super.render(doll, yaw, tick, pose, buffers, light);
     }
@@ -65,6 +73,22 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             super.render(doll, yaw, tick, pose, buffers, light);
         } finally {
             model = previous;
+        }
+    }
+
+    public void renderItem(boolean slim, ResourceLocation texture, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        Model seated = slim ? placedSlim : placedWide;
+        seated.young = false;
+        seated.posePlacedDoll();
+        seated.copyOuterLayers();
+        pose.pushPose();
+        try {
+            pose.translate(0.5F, 0, 0.5F);
+            pose.scale(-0.5F, -0.5F, 0.5F);
+            pose.translate(0, -1.501F, 0);
+            seated.renderToBuffer(pose, buffers.getBuffer(seated.renderType(texture)), light, overlay);
+        } finally {
+            pose.popPose();
         }
     }
 
@@ -87,8 +111,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
         @Override
         public void setupAnim(DollEntity doll, float step, float movement, float age, float yaw, float pitch) {
             super.setupAnim(doll, step, movement, age, yaw, pitch);
-            float headScale = placed ? 1.825F : 1.45F;
-            head.xScale = head.yScale = head.zScale = headScale;
+            head.xScale = head.yScale = head.zScale = 1.45F;
             if (placed) {
                 posePlacedDoll();
             } else if (!doll.active()) {
@@ -114,6 +137,10 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
                 }
             }
 
+            copyOuterLayers();
+        }
+
+        private void copyOuterLayers() {
             hat.copyFrom(head);
             if (placed) {
                 // The reference model has a close-fitting outer head layer.
@@ -132,6 +159,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             // The player mesh's head and body share the pivot at the top of the seated torso.
             head.setPos(0, 12, 6);
             head.setRotation(0, 0, 0);
+            head.xScale = head.yScale = head.zScale = 1.825F;
             body.setPos(0, 12, 6);
             body.xScale = 1.2F;
             body.zScale = 1.4F;

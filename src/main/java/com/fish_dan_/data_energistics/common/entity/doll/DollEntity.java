@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.data.DEItems;
 import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.entity.doll.ai.DollWanderGoal;
+import com.fish_dan_.data_energistics.common.item.decor.DollPlacement;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 
 import net.minecraft.core.BlockPos;
@@ -67,6 +68,8 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     private Work crankWork = Work.ROAMING;
     private int crankWorkers;
     private int nextCrankSearch;
+    private long lastCrankStep;
+    private float crankStepSpeed;
 
     public DollEntity(EntityType<? extends DollEntity> type, Level level) {
         super(type, level);
@@ -158,7 +161,10 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     }
 
     public void walkAtCrank(Vec3 feet, Vec3 grip) {
-        move(MoverType.SELF, feet.subtract(position()));
+        Vec3 start = position();
+        move(MoverType.SELF, feet.subtract(start));
+        crankStepSpeed = animationSpeed(position().subtract(start).horizontalDistance());
+        lastCrankStep = level().getGameTime();
         Vec3 facing = grip.subtract(position());
         float yaw = (float) (Mth.atan2(facing.z, facing.x) * Mth.RAD_TO_DEG) - 90;
         setYRot(yaw);
@@ -188,6 +194,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     private void clearCrank() {
         crankPosition = null;
+        crankStepSpeed = 0;
         showCrankWork(Work.ROAMING, 0);
     }
 
@@ -224,10 +231,17 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     @Override
     public View dollView() {
-        Work behavior = Work.IDLE;
-        if (crankPosition != null) behavior = crankWork;
-        else if (active() && !getNavigation().isDone()) behavior = Work.ROAMING;
-        return new View(appearance(), getHealth(), active(), locked, behavior, crankWorkers);
+        float speed = walkAnimation.speed();
+        if (crankPosition != null) {
+            speed = crankWork != Work.BLOCKED && level().getGameTime() - lastCrankStep <= 1 ? crankStepSpeed : 0;
+        }
+        int walkSpeed = active() ? Math.round(speed * View.WALK_SPEED_STEPS) : 0;
+        Work behavior = crankPosition != null ? crankWork : walkSpeed > 0 ? Work.ROAMING : Work.IDLE;
+        return new View(appearance(), getHealth(), active(), locked, behavior, crankWorkers, walkSpeed);
+    }
+
+    private static float animationSpeed(double stepDistance) {
+        return (float) Math.min(stepDistance * 4.0, 1.0);
     }
 
     public void preview(View view, DollAppearance appearance, DollInventory inventory) {
@@ -262,9 +276,10 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     @Override
     public @Nullable String toggleActivation(ServerPlayer player) {
         if (active()) {
-            entityData.set(ACTIVE, false);
+            var block = DollPlacement.deactivate(player, this);
+            if (block == null) return "doll.data_energistics.blocked_deactivation";
             clearCrank();
-            getNavigation().stop();
+            DollMenu.open(player, block);
         } else {
             if (!DollInventory.canActivate(dollInventory.getItem(DollInventory.CARRIER))) return "doll.data_energistics.carrier_required";
             locked = true;

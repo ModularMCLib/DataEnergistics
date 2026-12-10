@@ -1390,6 +1390,7 @@
 	"doll.data_energistics.carrier_required": "需要装入已采集完成的生物数据载体。",
 	"doll.data_energistics.stop_first": "先停用玩偶，再解锁载体槽。",
 	"doll.data_energistics.blocked_placement": "这里没有可供玩偶站立的空间。",
+	"doll.data_energistics.blocked_deactivation": "当前位置无法放置玩偶方块，玩偶仍在活动。",
 	"item.data_energistics.fish_dan_variant_5.tooltip": "这个cos老师没那么还原啊，美瞳都忘带了！",
 	"item.data_energistics.fluix_aggregate_crystal_processor": "福鲁伊克斯集合电子管",
 	"item.data_energistics.me_beam_former_part": "ME 光束成型器",

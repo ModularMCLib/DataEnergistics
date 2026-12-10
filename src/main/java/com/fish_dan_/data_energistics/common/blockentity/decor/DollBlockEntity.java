@@ -9,6 +9,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.doll.skin.LegacyDollSkins;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollContents;
+import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.entity.doll.DollHost;
 import com.fish_dan_.data_energistics.common.entity.doll.DollInventory;
 import com.fish_dan_.data_energistics.common.item.decor.DollPlacement;
@@ -150,6 +151,12 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
         inventory.restore(contents.slots());
     }
 
+    public void restoreFromEntity(ServerPlayer owner, DollEntity doll) {
+        restore(doll.dollInventory().snapshot(doll.appearance(), doll.getHealth()));
+        locked = doll.dollView().locked();
+        setPlacement(owner, doll.getCustomName());
+    }
+
     private void updateDisplay() {
         if (level instanceof ServerLevel serverLevel && getBlockState().is(DEBlocks.DOLL.get())) {
             serverLevel.getChunkSource().blockChanged(worldPosition);
@@ -176,7 +183,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
 
     @Override
     public View dollView() {
-        return new View(appearance(), health, false, locked, Work.IDLE, 0);
+        return new View(appearance(), health, false, locked, Work.IDLE, 0, 0);
     }
 
     @Override

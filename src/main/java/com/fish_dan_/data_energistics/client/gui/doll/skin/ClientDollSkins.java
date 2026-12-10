@@ -116,7 +116,7 @@ public final class ClientDollSkins {
         for (SkinEntry entry : packet.entries()) {
             if (!SkinEntry.validHash(entry.hash())) continue;
             CATALOG.put(entry.id(), entry);
-            enqueue(new Wanted(entry.id(), entry.hash(), -1, null));
+            enqueue(new Wanted(entry.id(), entry.hash(), -1, null, false));
         }
         entries = new ObjectImmutableList<>(CATALOG.values());
         dirty = true;
@@ -125,34 +125,40 @@ public final class ClientDollSkins {
 
     public static void offer(Offer packet) {
         if (!SkinEntry.validHash(packet.hash())) return;
-        Wanted wanted = new Wanted(packet.id(), packet.hash(), packet.entityId(), null);
+        Wanted wanted = new Wanted(packet.id(), packet.hash(), packet.entityId(), null, false);
         OFFERS.put(wanted.id(), wanted);
         enqueue(wanted);
     }
 
     public static @Nullable ResourceLocation texture(UUID id, int entityId) {
-        return texture(id, entityId, null);
+        return texture(id, entityId, null, false);
     }
 
     public static @Nullable ResourceLocation blockTexture(UUID id, BlockPos pos) {
-        return texture(id, -1, pos);
+        return texture(id, -1, pos, false);
     }
 
-    private static @Nullable ResourceLocation texture(UUID id, int entityId, @Nullable BlockPos blockPos) {
+    public static @Nullable ResourceLocation itemTexture(UUID id) {
+        return texture(id, -1, null, true);
+    }
+
+    private static @Nullable ResourceLocation texture(UUID id, int entityId, @Nullable BlockPos blockPos, boolean item) {
         SkinEntry available = CATALOG.get(id);
         Wanted wanted = OFFERS.get(id);
         if (available != null) {
             ResourceLocation texture = TEXTURES.get(available.hash());
             if (texture != null) return texture;
-            if (wanted == null || !wanted.hash().equals(available.hash())) wanted = new Wanted(id, available.hash(), entityId, blockPos);
+            if (wanted == null || !wanted.hash().equals(available.hash())) wanted = new Wanted(id, available.hash(), entityId, blockPos, item);
         } else if (wanted != null) {
             ResourceLocation texture = TEXTURES.get(wanted.hash());
             if (texture != null) return texture;
-        } else if (entityId >= 0 || blockPos != null) {
-            wanted = new Wanted(id, "", entityId, blockPos);
+        } else if (entityId >= 0 || blockPos != null || item) {
+            wanted = new Wanted(id, "", entityId, blockPos, item);
         }
         if (wanted != null && blockPos != null && !blockPos.equals(wanted.blockPos())) {
-            wanted = new Wanted(id, wanted.hash(), -1, blockPos);
+            wanted = new Wanted(id, wanted.hash(), -1, blockPos, false);
+        } else if (wanted != null && item && !wanted.item()) {
+            wanted = new Wanted(id, wanted.hash(), -1, null, true);
         }
         if (wanted != null) enqueue(wanted);
         return null;
@@ -225,7 +231,8 @@ public final class ClientDollSkins {
         if (wanted.blockPos() != null) {
             PacketDistributor.sendToServer(new BlockFetch(wanted.blockPos(), wanted.id()));
         } else {
-            PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.FETCH, wanted.entityId(), wanted.id(), "", false));
+            var action = wanted.item() ? DollSkinPackets.Action.FETCH_ITEM : DollSkinPackets.Action.FETCH;
+            PacketDistributor.sendToServer(new DollSkinPackets.Request(action, wanted.entityId(), wanted.id(), "", false));
         }
     }
 
@@ -255,7 +262,7 @@ public final class ClientDollSkins {
                 return;
             }
             if (image != null) {
-                OFFERS.put(wanted.id(), new Wanted(wanted.id(), hash, wanted.entityId(), wanted.blockPos()));
+                OFFERS.put(wanted.id(), new Wanted(wanted.id(), hash, wanted.entityId(), wanted.blockPos(), wanted.item()));
                 register(hash, image);
             }
             finish();
@@ -324,5 +331,5 @@ public final class ClientDollSkins {
         revision++;
     }
 
-    private record Wanted(UUID id, String hash, int entityId, @Nullable BlockPos blockPos) {}
+    private record Wanted(UUID id, String hash, int entityId, @Nullable BlockPos blockPos, boolean item) {}
 }

@@ -70,7 +70,7 @@ public final class DEPayloads {
     private DEPayloads() {}
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("26.12.9");
+        PayloadRegistrar registrar = event.registrar("26.12.10");
         registrar.playToServer(DollActionPayload.TYPE, DollActionPayload.STREAM_CODEC, DollActionPayload::handle);
         registrar.playToClient(DollViewPayload.TYPE, DollViewPayload.STREAM_CODEC, DollViewPayload::handle);
         DollSkinPackets.register(registrar);

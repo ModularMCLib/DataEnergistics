@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.common.entity.doll;
 
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -51,16 +52,32 @@ public interface DollHost {
         }
     }
 
-    record View(DollAppearance appearance, float health, boolean active, boolean locked, Work work, int workers) {
+    record View(DollAppearance appearance, float health, boolean active, boolean locked, Work work, int workers, int walkSpeed) {
 
-        public static final View DEFAULT = new View(DollAppearance.DEFAULT, DollContents.MAX_HEALTH, false, false, Work.IDLE, 0);
-        public static final StreamCodec<RegistryFriendlyByteBuf, View> STREAM_CODEC = StreamCodec.composite(
-                DollAppearance.STREAM_CODEC, View::appearance,
-                ByteBufCodecs.FLOAT, View::health,
-                ByteBufCodecs.BOOL, View::active,
-                ByteBufCodecs.BOOL, View::locked,
-                Work.STREAM_CODEC, View::work,
-                ByteBufCodecs.VAR_INT, View::workers,
-                View::new);
+        public static final int WALK_SPEED_STEPS = 16;
+        public static final View DEFAULT = new View(DollAppearance.DEFAULT, DollContents.MAX_HEALTH, false, false, Work.IDLE, 0, 0);
+        public static final StreamCodec<RegistryFriendlyByteBuf, View> STREAM_CODEC = StreamCodec.of(
+                (buffer, view) -> {
+                    DollAppearance.STREAM_CODEC.encode(buffer, view.appearance);
+                    buffer.writeFloat(view.health);
+                    buffer.writeBoolean(view.active);
+                    buffer.writeBoolean(view.locked);
+                    Work.STREAM_CODEC.encode(buffer, view.work);
+                    buffer.writeVarInt(view.workers);
+                    buffer.writeByte(view.walkSpeed);
+                },
+                buffer -> new View(DollAppearance.STREAM_CODEC.decode(buffer), buffer.readFloat(),
+                        buffer.readBoolean(), buffer.readBoolean(), Work.STREAM_CODEC.decode(buffer),
+                        buffer.readVarInt(), readWalkSpeed(buffer)));
+
+        private static int readWalkSpeed(FriendlyByteBuf buffer) {
+            int speed = buffer.readUnsignedByte();
+            if (speed > WALK_SPEED_STEPS) throw new IllegalArgumentException("Invalid doll walking speed: " + speed);
+            return speed;
+        }
+
+        public float walkAnimationSpeed() {
+            return walkSpeed / (float) WALK_SPEED_STEPS;
+        }
     }
 }

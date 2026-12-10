@@ -20,10 +20,10 @@
 }
 .doll-slot-0 { left: 0px; top: 1px; }
 .doll-slot-1 { left: 0px; top: 19px; }
-.doll-slot-2 { left: 0px; top: 37px; }
-.doll-slot-3 { left: 54px; top: 1px; }
-.doll-slot-4 { left: 54px; top: 19px; }
-.doll-slot-5 { left: 54px; top: 37px; }
+.doll-slot-2 { left: 54px; top: 1px; }
+.doll-slot-3 { left: 54px; top: 19px; }
+.doll-slot-4 { left: 54px; top: 37px; }
+.doll-slot-5 { left: 0px; top: 37px; }
 .doll-slot-6 { left: 3px; top: 54px; }
 .doll-text { position: absolute; left: 4px; width: 64px; height: 12px; font-size: 7; text-color: #FF343548; text-shadow: false; adaptive-width: false; adaptive-height: false; text-wrap: hover_roll; }
 .doll-health { top: 4px; }

@@ -31,8 +31,8 @@ public final class DollUi {
     private final UIElement root = panel("doll-window");
     private final Label health = label("doll-health");
     private final Label state = label("doll-state");
-    private final Label work = label("doll-work");
     private final UIElement behaviorOptions = panel("doll-behavior-options");
+    private final Button behavior;
     private final Button wander;
     private final Button crank;
     private final Button activate;
@@ -54,13 +54,13 @@ public final class DollUi {
         root.addChild(cards);
 
         UIElement status = panel("doll-status");
-        Button behavior = button("doll-behavior", text("behavior"), this::toggleBehaviorOptions);
+        behavior = button("doll-behavior", text("behavior_crank"), this::toggleBehaviorOptions);
         wander = button("doll-behavior-wander", text("behavior_wander"), () -> chooseBehavior(Action.WANDER));
         crank = button("doll-behavior-crank", text("behavior_crank"), () -> chooseBehavior(Action.WORK_AT_CRANK));
         behaviorOptions.addChildren(wander, crank);
         behaviorOptions.setVisible(false);
         behaviorOptions.setDisplay(false);
-        status.addChildren(health, state, work, behavior, behaviorOptions);
+        status.addChildren(health, state, behavior, behaviorOptions);
         root.addChild(status);
 
         root.addChild(skins);
@@ -106,13 +106,7 @@ public final class DollUi {
     private void refresh(DollHost.View view) {
         health.setText(text("health", Math.round(view.health() * 10) / 10.0F, DollContents.MAX_HEALTH));
         state.setText(text(view.active() ? "active" : "inactive"));
-        String behavior = switch (view.work()) {
-            case IDLE -> "idle";
-            case ROAMING -> "roaming";
-            case CRANKING -> "cranking";
-            case BLOCKED -> "blocked";
-        };
-        work.setText(text(behavior, view.workers()));
+        behavior.setText(text(view.behavior() == Behavior.WANDER ? "behavior_wander" : "behavior_crank"));
         if (view.behavior() == Behavior.WANDER) {
             wander.addClass("doll-selected");
             crank.removeClass("doll-selected");
@@ -129,7 +123,6 @@ public final class DollUi {
         boolean expanded = !behaviorOptions.isVisible();
         behaviorOptions.setVisible(expanded);
         behaviorOptions.setDisplay(expanded);
-        work.setVisible(!expanded);
     }
 
     private void chooseBehavior(Action action) {

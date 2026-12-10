@@ -28,7 +28,6 @@
 .doll-text { position: absolute; left: 4px; width: 64px; height: 12px; font-size: 7; text-color: #FF343548; text-shadow: false; adaptive-width: false; adaptive-height: false; text-wrap: hover_roll; }
 .doll-health { top: 1px; }
 .doll-state { top: 12px; }
-.doll-work { top: 38px; }
 .doll-behavior, .doll-behavior-options { position: absolute; left: 4px; width: 64px; }
 .doll-behavior { top: 23px; height: 11px; }
 .doll-behavior-options { top: 35px; height: 21px; flex-direction: column; gap-all: 1px; }

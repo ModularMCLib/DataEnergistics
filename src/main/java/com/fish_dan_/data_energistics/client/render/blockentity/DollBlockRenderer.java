@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.render.blockentity;
 
 import com.fish_dan_.data_energistics.client.gui.doll.skin.ClientDollSkins;
+import com.fish_dan_.data_energistics.client.render.entity.doll.DollRenderer;
 import com.fish_dan_.data_energistics.common.block.decor.DollBlock;
 import com.fish_dan_.data_energistics.common.blockentity.decor.DollBlockEntity;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
@@ -32,6 +33,7 @@ public final class DollBlockRenderer implements BlockEntityRenderer<DollBlockEnt
         if (!state.is(DEBlocks.DOLL.get()) || level == null) return;
         if (preview == null || preview.level() != level) preview = DEEntities.DOLL.get().create(level);
         if (preview == null) return;
+        if (!(entityRenderer.getRenderer(preview) instanceof DollRenderer renderer)) return;
 
         var view = doll.dollView();
         view.appearance().skin().ifPresent(id -> {
@@ -44,7 +46,7 @@ public final class DollBlockRenderer implements BlockEntityRenderer<DollBlockEnt
 
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
-        entityRenderer.getRenderer(preview).render(preview, yaw, partialTick, pose, buffers, light);
+        renderer.renderPlaced(preview, yaw, partialTick, pose, buffers, light);
         pose.popPose();
     }
 }

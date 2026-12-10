@@ -24,11 +24,15 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
     private static final ResourceLocation ALEX = ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png");
     private final Model wide;
     private final Model slim;
+    private final Model placedWide;
+    private final Model placedSlim;
 
     public DollRenderer(EntityRendererProvider.Context context) {
-        super(context, new Model(context.bakeLayer(ModelLayers.PLAYER), false), 0.19F);
+        super(context, new Model(context.bakeLayer(ModelLayers.PLAYER), false, false), 0.19F);
         wide = model;
-        slim = new Model(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+        slim = new Model(context.bakeLayer(ModelLayers.PLAYER_SLIM), true, false);
+        placedWide = new Model(context.bakeLayer(ModelLayers.PLAYER), false, true);
+        placedSlim = new Model(context.bakeLayer(ModelLayers.PLAYER_SLIM), true, true);
         addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()));
         addLayer(new HumanoidArmorLayer<>(this, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
                 new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), context.getModelManager()));
@@ -54,22 +58,40 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
         super.render(doll, yaw, tick, pose, buffers, light);
     }
 
+    public void renderPlaced(DollEntity doll, float yaw, float tick, PoseStack pose, MultiBufferSource buffers, int light) {
+        Model previous = model;
+        model = doll.appearance().slim() ? placedSlim : placedWide;
+        try {
+            super.render(doll, yaw, tick, pose, buffers, light);
+        } finally {
+            model = previous;
+        }
+    }
+
     @Override
     protected void scale(DollEntity doll, PoseStack pose, float tick) {
-        pose.scale(0.48F, 0.48F, 0.48F);
+        float scale = model.placed ? 0.5F : 0.48F;
+        pose.scale(scale, scale, scale);
     }
 
     static final class Model extends PlayerModel<DollEntity> {
 
-        private Model(ModelPart root, boolean slim) {
+        private static final float LIMB_ANGLE = Mth.PI / 8;
+        private final boolean placed;
+
+        private Model(ModelPart root, boolean slim, boolean placed) {
             super(root, slim);
+            this.placed = placed;
         }
 
         @Override
         public void setupAnim(DollEntity doll, float step, float movement, float age, float yaw, float pitch) {
             super.setupAnim(doll, step, movement, age, yaw, pitch);
-            head.xScale = head.yScale = head.zScale = 1.45F;
-            if (!doll.active()) {
+            float headScale = placed ? 1.825F : 1.45F;
+            head.xScale = head.yScale = head.zScale = headScale;
+            if (placed) {
+                posePlacedDoll();
+            } else if (!doll.active()) {
                 float sit = -Mth.HALF_PI;
                 rightLeg.xRot = sit;
                 leftLeg.xRot = sit;
@@ -93,11 +115,36 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             }
 
             hat.copyFrom(head);
+            if (placed) {
+                // The reference model has a close-fitting outer head layer.
+                hat.xScale = hat.yScale = hat.zScale = 1.71F;
+                hat.y = 11.7F;
+            }
             jacket.copyFrom(body);
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
             rightPants.copyFrom(rightLeg);
             leftPants.copyFrom(leftLeg);
+        }
+
+        private void posePlacedDoll() {
+            // At half scale, the fish_dan_0 model places the torso and head over Z=11.
+            // The player mesh's head and body share the pivot at the top of the seated torso.
+            head.setPos(0, 12, 6);
+            head.setRotation(0, 0, 0);
+            body.setPos(0, 12, 6);
+            body.xScale = 1.2F;
+            body.zScale = 1.4F;
+
+            leftArm.setPos(4.8F, 14, 6);
+            rightArm.setPos(-4.8F, 14, 6);
+            leftArm.setRotation(0, 0, -LIMB_ANGLE);
+            rightArm.setRotation(0, 0, LIMB_ANGLE);
+
+            leftLeg.setPos(1.1F, 22, 4.2F);
+            rightLeg.setPos(-1.1F, 22, 4.2F);
+            leftLeg.setRotation(-Mth.HALF_PI, -LIMB_ANGLE, 0);
+            rightLeg.setRotation(-Mth.HALF_PI, LIMB_ANGLE, 0);
         }
 
         @Override

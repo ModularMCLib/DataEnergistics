@@ -80,6 +80,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
         Model seated = slim ? placedSlim : placedWide;
         seated.young = false;
         seated.posePlacedDoll();
+        seated.head.setRotation(0, 0, 0);
         seated.copyOuterLayers();
         pose.pushPose();
         try {
@@ -158,7 +159,6 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             // At half scale, the fish_dan_0 model places the torso and head over Z=11.
             // The player mesh's head and body share the pivot at the top of the seated torso.
             head.setPos(0, 12, 6);
-            head.setRotation(0, 0, 0);
             head.xScale = head.yScale = head.zScale = 1.825F;
             body.setPos(0, 12, 6);
             body.xScale = 1.2F;

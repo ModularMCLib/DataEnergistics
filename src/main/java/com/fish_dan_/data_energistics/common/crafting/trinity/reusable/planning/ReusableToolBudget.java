@@ -57,7 +57,7 @@ public final class ReusableToolBudget {
             var reserved = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>();
             for (var assignment : pattern.reusableBindings()) for (var binding : assignment) {
                 if (binding.lifetimeBudget()) {
-                    AEKey key = FixedToolIdentity.key((AEItemKey) binding.template().what());
+                    AEKey key = FixedToolIdentity.key(binding.reusableRule(), (AEItemKey) binding.template().what());
                     var amount = amounts.get(key);
                     if (amount != null) reserved.put(key, amount);
                 }
@@ -156,12 +156,12 @@ public final class ReusableToolBudget {
     private ObjectList<Stock> stock(ReusableInputRule rule, BigInteger usefulUnits) {
         var result = new ObjectArrayList<Stock>();
         inventory.finiteAmounts().forEach((key, amount) -> {
-            if (amount.signum() > 0 && key instanceof AEItemKey item && FixedToolIdentity.matches(rule, item)) {
+            if (amount.signum() > 0 && key instanceof AEItemKey item && usable(rule, item)) {
                 result.add(new Stock(item, amount));
             }
         });
         for (AEKey key : inventory.unlimitedKeys()) {
-            if (key instanceof AEItemKey item && FixedToolIdentity.matches(rule, item)) {
+            if (key instanceof AEItemKey item && usable(rule, item)) {
                 result.add(new Stock(item, usefulUnits));
             }
         }
@@ -175,7 +175,11 @@ public final class ReusableToolBudget {
 
     private AEKey planningKey(AEKey key) {
         ReusableInputRule rule = matchingRule(key);
-        return rule == null ? key : rule.initialKey();
+        return rule == null || rule.guaranteedUses((AEItemKey) key) == 0 ? key : rule.initialKey();
+    }
+
+    private static boolean usable(ReusableInputRule rule, AEItemKey item) {
+        return FixedToolIdentity.matches(rule, item) && rule.guaranteedUses(item) > 0;
     }
 
     private @Nullable ReusableInputRule matchingRule(AEKey key) {

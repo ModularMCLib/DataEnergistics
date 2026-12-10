@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.CraftingToolWear;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 
 import net.minecraft.core.component.DataComponents;
@@ -32,7 +33,18 @@ public abstract class DurabilityConversionItemStackMixin {
     @WrapOperation(method = "hurtAndBreak(ILnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V",
                    at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;processDurabilityChange(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;I)I"))
     private int dataEnergistics$spendEnergy(ServerLevel level, ItemStack stack, int wear, Operation<Integer> original) {
-        return DurabilityConversion.replaceWear(stack, original.call(level, stack, wear));
+        int actualWear = original.call(level, stack, wear);
+        return CraftingToolWear.isReadingWear(stack) ? actualWear : DurabilityConversion.replaceWear(stack, actualWear);
+    }
+
+    @Inject(method = "copy", at = @At("RETURN"))
+    private void dataEnergistics$trackCraftingCopy(CallbackInfoReturnable<ItemStack> cir) {
+        CraftingToolWear.copyToolTrace((ItemStack) (Object) this, cir.getReturnValue());
+    }
+
+    @Inject(method = "setDamageValue", at = @At("HEAD"))
+    private void dataEnergistics$trackCraftingDamage(int damage, CallbackInfo ci) {
+        CraftingToolWear.recordDamage((ItemStack) (Object) this, damage);
     }
 
     @Inject(method = "use", at = @At("HEAD"), cancellable = true)

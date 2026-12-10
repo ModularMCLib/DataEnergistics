@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.client.gui.doll.skin;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetTab;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinPng;
@@ -49,6 +50,7 @@ import java.util.concurrent.CompletableFuture;
 public final class ClientDollSkins {
 
     private static final Object2ObjectLinkedOpenHashMap<UUID, SkinEntry> CATALOG = new Object2ObjectLinkedOpenHashMap<>();
+    private static final Object2ObjectLinkedOpenHashMap<UUID, DollPresetTab> TABS = new Object2ObjectLinkedOpenHashMap<>();
     private static final Object2ObjectOpenHashMap<UUID, Wanted> OFFERS = new Object2ObjectOpenHashMap<>();
     private static final Object2ObjectOpenHashMap<String, ResourceLocation> TEXTURES = new Object2ObjectOpenHashMap<>();
     private static final ObjectArrayFIFOQueue<Wanted> DOWNLOADS = new ObjectArrayFIFOQueue<>();
@@ -60,6 +62,7 @@ public final class ClientDollSkins {
     private static UUID library = DollSkinPackets.NONE;
     private static ObjectList<SkinEntry> entries = ObjectImmutableList.of();
     private static ObjectList<DollPresets.Group> presets = BUILTIN_PRESETS;
+    private static ObjectList<DollPresetTab> tabs = ObjectImmutableList.of();
     private static @Nullable Wanted current;
     private static @Nullable ByteArrayOutputStream receiving;
     private static int length;
@@ -79,6 +82,20 @@ public final class ClientDollSkins {
 
     public static ObjectList<DollPresets.Group> presets() {
         return presets;
+    }
+
+    public static ObjectList<DollPresetTab> tabs() {
+        return tabs;
+    }
+
+    public static @Nullable DollPresetTab tab(@Nullable UUID id) {
+        return TABS.get(id);
+    }
+
+    public static void tabs(ObjectList<DollPresetTab> updates) {
+        for (var tab : updates) TABS.put(tab.id(), tab);
+        tabs = new ObjectImmutableList<>(TABS.values());
+        revision++;
     }
 
     public static long revision() {
@@ -324,6 +341,8 @@ public final class ClientDollSkins {
         DOWNLOADS.clear();
         RETRY.clear();
         presets = BUILTIN_PRESETS;
+        TABS.clear();
+        tabs = ObjectImmutableList.of();
         response = null;
         current = null;
         receiving = null;

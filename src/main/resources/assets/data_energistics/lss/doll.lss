@@ -202,6 +202,8 @@
     background: sprite(data_energistics:textures/guis/digital_panel.png, 0, 0, 256, 256, 2, 2, 2, 2);
 }
 .doll-dialog.doll-account-dialog { height: 51px; }
+.doll-dialog.doll-create-tab-dialog { height: 76px; }
+.doll-create-tab-dialog .doll-tab-name { left: 8px; top: 26px; width: 184px; height: 15px; font-size: 8; }
 .doll-dialog-primary, .doll-dialog-arm, .doll-dialog-preview,
 .doll-dialog-status, .doll-dialog-confirm, .doll-dialog-cancel, .doll-dialog-share {
     position: absolute;

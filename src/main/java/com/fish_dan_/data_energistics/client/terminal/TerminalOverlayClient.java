@@ -40,6 +40,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
@@ -357,6 +358,10 @@ public final class TerminalOverlayClient {
     public static @Nullable TerminalWorkspace encodingWorkspace(AbstractContainerMenu menu) {
         TerminalOverlayClient overlay = current;
         return overlay != null && overlay.menu == menu && overlay.valid() && overlay.composition != null ? overlay.composition.encodingWorkspace() : null;
+    }
+
+    public static boolean ownsInventoryRecipeTransfer(AbstractContainerMenu menu) {
+        return menu instanceof InventoryMenu && encodingWorkspace(menu) != null;
     }
 
     public static void transferRecipe(AbstractContainerMenu menu, CompoundTag data) {

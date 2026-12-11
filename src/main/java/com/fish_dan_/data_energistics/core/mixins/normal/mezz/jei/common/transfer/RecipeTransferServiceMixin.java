@@ -54,6 +54,9 @@ public abstract class RecipeTransferServiceMixin {
                                                                                                                        boolean maxTransfer,
                                                                                                                        boolean doTransfer,
                                                                                                                        Operation<Optional<IRecipeTransferError>> original) {
+        if (TerminalOverlayClient.ownsInventoryRecipeTransfer(screen.getMenu()))
+            return PlayerTerminalJeiRecipeTransfer.transfer(screen.getMenu(), recipeLayout, doTransfer);
+
         var hostHandler = recipeTransferManager.getRecipeTransferHandler(screen.getMenu(), recipeLayout.getRecipeCategory());
         if (TerminalOverlayClient.canSupplyRecipe(screen.getMenu()) && hostHandler.isPresent()) {
             var targets = PlayerTerminalJeiRecipeTransfer.prepareHost(screen.getMenu(), recipeLayout, hostHandler.get());

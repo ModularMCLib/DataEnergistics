@@ -94,6 +94,22 @@ public final class SkinRepository {
         }
     }
 
+    boolean deleteTab(UUID owner, UUID tabId) throws IOException {
+        var tabs = tabsByOwner.get(owner);
+        if (tabs == null || !tabs.containsKey(tabId)) return false;
+        var remaining = tabs.clone();
+        remaining.remove(tabId);
+        tabsByOwner.put(owner, remaining);
+        try {
+            save();
+        } catch (IOException | RuntimeException error) {
+            tabsByOwner.put(owner, tabs);
+            throw error;
+        }
+        if (remaining.isEmpty()) tabsByOwner.remove(owner);
+        return true;
+    }
+
     private DollPresetTab ownedTab(UUID owner, UUID tabId) throws IOException {
         var tabs = tabsByOwner.get(owner);
         var tab = tabs == null ? null : tabs.get(tabId);

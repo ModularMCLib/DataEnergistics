@@ -57,6 +57,7 @@ public final class DollSkinPanel {
     private final Button arms;
     private final Button visibility;
     private final Button upload;
+    private final Button delete;
     private final Button nextGallery;
     private final TerminalSearchField accountInput = new TerminalSearchField();
     private final Button search;
@@ -89,13 +90,17 @@ public final class DollSkinPanel {
         upload = button("doll-upload", "skin_upload", () -> {
             if (group != null) DollSkinDialogs.upload(menu, parent, group);
         });
+        delete = button("doll-tab-delete", "skin_tab_delete", () -> {
+            var tab = ClientDollSkins.tab(group);
+            if (tab != null) DollSkinDialogs.deleteTab(menu, parent, tab);
+        });
         nextGallery = styled("doll-gallery-page", Component.literal("›"), () -> {
             galleryPage++;
             gallery.horizontalScroller.setValue(0.0F);
             rebuild();
         });
         UIElement imports = new UIElement().addClass("doll-import-tools").addChildren(upload, visibility);
-        UIElement appearance = new UIElement().addClass("doll-appearance-tools").addChild(arms);
+        UIElement appearance = new UIElement().addClass("doll-appearance-tools").addChildren(delete, arms);
         skins.addChild(gallery);
         search = addAccountSearch(controls);
         controls.addChildren(imports, appearance, nextGallery);
@@ -157,7 +162,8 @@ public final class DollSkinPanel {
                 }
             }
         }
-        if (!applied.equals(observed)) {
+        boolean removedGroup = changed && group != null && ClientDollSkins.tab(group) == null && ClientDollSkins.presets().stream().noneMatch(preset -> preset.account().equals(group));
+        if (removedGroup || !applied.equals(observed)) {
             updateApplied(applied);
             changed = true;
         }
@@ -231,6 +237,7 @@ public final class DollSkinPanel {
         arms.setText(DollSkinDialogs.text(selected.slim() ? "skin_slim" : "skin_wide"));
         boolean canImport = personal != null;
         upload.setDisplay(canImport);
+        delete.setDisplay(canImport);
         accountInput.setActive(canImport);
         search.setActive(canImport && !accountInput.getText().isBlank());
         SkinEntry owned = ownedUpload();

@@ -103,6 +103,19 @@ public final class DollSkinDialogs {
         modal.root.addChild(input);
     }
 
+    public static void deleteTab(DollMenu menu, UIElement parent, DollPresetTab tab) {
+        var modal = open(menu, parent, Mode.DELETE, tab.id());
+        modal.working.setText(Component.translatable("doll.data_energistics.skin_tab_delete_confirm", tab.name()));
+        modal.canConfirm = () -> true;
+        modal.confirm.setActive(true);
+        modal.confirm.setOnClick(event -> {
+            modal.confirm.setActive(false);
+            modal.working.setText(text("skin_loading"));
+            PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.DELETE_TAB,
+                    menu.containerId, tab.id(), "", false));
+        });
+    }
+
     private static SkinDialog open(DollMenu menu, UIElement parent, Mode mode, UUID tabId) {
         if (window != null) window.dialog.close();
         var modal = new SkinDialog(menu, mode, tabId);
@@ -135,10 +148,13 @@ public final class DollSkinDialogs {
                 modal.confirm.setActive(true);
             }
             case SAVED -> {
-                if (modal.mode != Mode.CREATE && result.tabId().equals(modal.tabId)) modal.dialog.close();
+                if ((modal.mode == Mode.ACCOUNT || modal.mode == Mode.UPLOAD) && result.tabId().equals(modal.tabId)) modal.dialog.close();
             }
             case TAB_CREATED -> {
                 if (modal.mode == Mode.CREATE) modal.dialog.close();
+            }
+            case TAB_DELETED -> {
+                if (modal.mode == Mode.DELETE && result.id().equals(modal.tabId)) modal.dialog.close();
             }
         }
     }
@@ -166,7 +182,8 @@ public final class DollSkinDialogs {
     private enum Mode {
         UPLOAD,
         ACCOUNT,
-        CREATE
+        CREATE,
+        DELETE
     }
 
     private static final class SkinDialog {
@@ -200,10 +217,11 @@ public final class DollSkinDialogs {
                 case UPLOAD -> "skin_upload";
                 case ACCOUNT -> "skin_import";
                 case CREATE -> "skin_new";
+                case DELETE -> "skin_tab_delete";
             }));
             confirm.setActive(false);
             root.addChildren(working, confirm, button("doll-dialog-cancel", "skin_close", dialog::close));
-            if (mode == Mode.ACCOUNT) root.addClass("doll-account-dialog");
+            if (mode == Mode.ACCOUNT || mode == Mode.DELETE) root.addClass("doll-compact-dialog");
             if (mode == Mode.CREATE) root.addClass("doll-create-tab-dialog");
             if (upload) {
                 Button visibility = new Button();

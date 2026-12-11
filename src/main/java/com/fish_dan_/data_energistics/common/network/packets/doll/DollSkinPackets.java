@@ -52,7 +52,8 @@ public final class DollSkinPackets {
         IMPORT,
         SHARE,
         FETCH,
-        FETCH_ITEM;
+        FETCH_ITEM,
+        DELETE_TAB;
 
         private static final Action[] VALUES = values();
         private static final StreamCodec<RegistryFriendlyByteBuf, Action> STREAM_CODEC = ByteBufCodecs.VAR_INT
@@ -199,15 +200,22 @@ public final class DollSkinPackets {
         }
     }
 
-    public record Tabs(ObjectList<DollPresetTab> tabs) implements CustomPacketPayload {
+    public record Tabs(ObjectList<DollPresetTab> tabs, Optional<UUID> removed) implements CustomPacketPayload {
 
         private static final Type<Tabs> TYPE = new Type<>(Data_Energistics.id("doll_skin_tabs"));
-        private static final StreamCodec<RegistryFriendlyByteBuf, Tabs> STREAM_CODEC = DollPresetTab.STREAM_CODEC
-                .apply(ByteBufCodecs.list(DollPresetTab.MAX_TABS))
-                .map(tabs -> new Tabs(new ObjectImmutableList<>(tabs)), Tabs::tabs);
+        private static final StreamCodec<RegistryFriendlyByteBuf, ObjectList<DollPresetTab>> ENTRIES = DollPresetTab.STREAM_CODEC
+                .apply(ByteBufCodecs.list(DollPresetTab.MAX_TABS)).map(ObjectImmutableList::new, tabs -> tabs);
+        private static final StreamCodec<RegistryFriendlyByteBuf, Tabs> STREAM_CODEC = StreamCodec.composite(
+                ENTRIES, Tabs::tabs,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Tabs::removed,
+                Tabs::new);
+
+        public Tabs(ObjectList<DollPresetTab> tabs) {
+            this(tabs, Optional.empty());
+        }
 
         private static void handle(Tabs packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.tabs(packet.tabs()));
+            context.enqueueWork(() -> ClientDollSkins.tabs(packet));
         }
 
         @Override
@@ -262,7 +270,8 @@ public final class DollSkinPackets {
         ERROR,
         FOUND,
         SAVED,
-        TAB_CREATED;
+        TAB_CREATED,
+        TAB_DELETED;
 
         private static final Outcome[] VALUES = values();
         private static final StreamCodec<RegistryFriendlyByteBuf, Outcome> STREAM_CODEC = ByteBufCodecs.VAR_INT

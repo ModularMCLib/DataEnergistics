@@ -92,8 +92,9 @@ public final class ClientDollSkins {
         return TABS.get(id);
     }
 
-    public static void tabs(ObjectList<DollPresetTab> updates) {
-        for (var tab : updates) TABS.put(tab.id(), tab);
+    public static void tabs(DollSkinPackets.Tabs update) {
+        update.removed().ifPresent(TABS::remove);
+        for (var tab : update.tabs()) TABS.put(tab.id(), tab);
         tabs = new ObjectImmutableList<>(TABS.values());
         revision++;
     }

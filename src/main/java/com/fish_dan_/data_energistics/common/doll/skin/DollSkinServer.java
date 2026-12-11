@@ -198,6 +198,7 @@ public final class DollSkinServer {
         switch (request.action()) {
             case SEARCH -> skins.search(player, request);
             case IMPORT -> skins.importSkin(player, request);
+            case DELETE_TAB -> skins.deleteTab(player, request);
             case SHARE -> {
                 var entry = skins.catalog.get(request.id());
                 if (entry != null && entry.owner().equals(player.getUUID()) && entry.profile().isEmpty()) {
@@ -241,6 +242,31 @@ public final class DollSkinServer {
             skins.busy.remove(owner);
             Data_Energistics.LOGGER.warn("Unable to create doll preset for {}", owner, error);
             if (skins.connected(player)) reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_tab_failed");
+        });
+    }
+
+    private void deleteTab(ServerPlayer player, Request request) {
+        UUID owner = player.getUUID();
+        UUID tabId = request.id();
+        int menu = request.contextId();
+        if (!busy.add(owner)) {
+            reply(player, menu, Outcome.ERROR, tabId, "skin_tab_delete_failed");
+            return;
+        }
+        onDisk(repository -> repository.deleteTab(owner, tabId), removed -> {
+            busy.remove(owner);
+            if (removed) {
+                var recipient = server.getPlayerList().getPlayer(owner);
+                if (recipient != null) PacketDistributor.sendToPlayer(recipient, new Tabs(ObjectImmutableList.of(), Optional.of(tabId)));
+            }
+            if (connected(player)) {
+                if (removed) reply(player, menu, Outcome.TAB_DELETED, tabId, "");
+                else reply(player, menu, Outcome.ERROR, tabId, "skin_tab_delete_failed");
+            }
+        }, error -> {
+            busy.remove(owner);
+            Data_Energistics.LOGGER.warn("Unable to delete doll preset {} for {}", tabId, owner, error);
+            if (connected(player)) reply(player, menu, Outcome.ERROR, tabId, "skin_tab_delete_failed");
         });
     }
 

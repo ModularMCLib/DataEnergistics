@@ -56,6 +56,7 @@ public final class DataExtractorRulesConfiguration {
     private transient LoadedRules cachedRules;
     private transient int cachedFingerprint;
     private transient boolean hasCachedRules;
+    private transient MimeticCarrierEntry[] defaultCarriers;
     private transient boolean reportedInvalidRules;
     private transient int invalidRulesFingerprint;
 
@@ -63,13 +64,14 @@ public final class DataExtractorRulesConfiguration {
 
     /** Compiles the current typed record arrays; Configuration's Auto-Sync updates the source arrays directly. */
     public synchronized LoadedRules rules() {
-        int fingerprint = configurationFingerprint();
+        MimeticCarrierEntry[] carriers = effectiveCarriers();
+        int fingerprint = configurationFingerprint(carriers);
         if (this.hasCachedRules && this.cachedFingerprint == fingerprint) {
             return this.cachedRules;
         }
         try {
             LoadedRules compiled = DataExtractorRuleEntries.compile(
-                    this.carrierRules,
+                    carriers,
                     this.extractorOutputRules,
                     ConfigIO.getConfigFile(HOLDER).toPath());
             this.cachedRules = compiled;
@@ -94,10 +96,50 @@ public final class DataExtractorRulesConfiguration {
         }
     }
 
-    private int configurationFingerprint() {
+    /**
+     * Returns the carrier table that should actually be compiled.
+     *
+     * <p>
+     * A damaged rule file can keep its row count while losing every row value, leaving nothing but blank
+     * placeholder rows. Such a table compiles to zero rules and the Data Extractor then rejects every item,
+     * so the machine looks dead even though nothing crashes. When no row has a usable {@code inputIds} entry
+     * we fall back to the built-in defaults instead, and keep using them until the file contains at least one
+     * usable row again. An explicitly empty table ({@code length: 0}) is still respected.
+     * </p>
+     */
+    private MimeticCarrierEntry[] effectiveCarriers() {
+        MimeticCarrierEntry[] configured = this.carrierRules;
+        if (configured == null || configured.length == 0) {
+            return new MimeticCarrierEntry[0];
+        }
+        for (MimeticCarrierEntry entry : configured) {
+            if (hasInputId(entry)) {
+                return configured;
+            }
+        }
+        if (this.defaultCarriers == null) {
+            this.defaultCarriers = MimeticCarrierEntry.defaults(defaultRuleValues());
+            Data_Energistics.LOGGER.warn("Data Extractor carrier rules only contain blank placeholder rows; falling back to the {} built-in default rules", this.defaultCarriers.length);
+        }
+        return this.defaultCarriers;
+    }
+
+    private static boolean hasInputId(MimeticCarrierEntry entry) {
+        if (entry == null || entry.inputIds() == null) {
+            return false;
+        }
+        for (String inputId : entry.inputIds()) {
+            if (inputId != null && !inputId.isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int configurationFingerprint(MimeticCarrierEntry[] carriers) {
         var settings = DataEnergisticsConfiguration.INSTANCE.common.machines.dataExtractor;
         int result = Objects.hash(settings.mobRequiredDamage, settings.oreRequiredAmount, settings.cropRequiredAmount);
-        for (MimeticCarrierEntry entry : this.carrierRules) {
+        for (MimeticCarrierEntry entry : carriers) {
             result = 31 * result + hashMimeticCarrierEntry(entry);
         }
         for (ExtractorOutputEntry entry : this.extractorOutputRules) {

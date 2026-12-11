@@ -37,7 +37,7 @@ public final class DollSkinPackets {
         registrar.playToServer(Request.TYPE, Request.STREAM_CODEC, Request::handle);
         registrar.playToServer(BlockFetch.TYPE, BlockFetch.STREAM_CODEC, BlockFetch::handle);
         registrar.playToServer(Upload.TYPE, Upload.STREAM_CODEC, Upload::handle);
-        registrar.playToServer(CreateTab.TYPE, CreateTab.STREAM_CODEC, CreateTab::handle);
+        registrar.playToServer(SavePreset.TYPE, SavePreset.STREAM_CODEC, SavePreset::handle);
         registrar.playToClient(Catalog.TYPE, Catalog.STREAM_CODEC, Catalog::handle);
         registrar.playToClient(Presets.TYPE, Presets.STREAM_CODEC, Presets::handle);
         registrar.playToClient(Tabs.TYPE, Tabs.STREAM_CODEC, Tabs::handle);
@@ -49,7 +49,7 @@ public final class DollSkinPackets {
     public enum Action {
 
         SEARCH,
-        IMPORT,
+        PREVIEW,
         SHARE,
         FETCH,
         FETCH_ITEM,
@@ -64,7 +64,7 @@ public final class DollSkinPackets {
      * FETCH carries the observed entity ID, and menu operations carry the active container ID. FETCH_ITEM is checked
      * against visible stacks.
      */
-    public record Request(Action action, int contextId, UUID id, String query, boolean shared, UUID tabId) implements CustomPacketPayload {
+    public record Request(Action action, int contextId, UUID id, String query, boolean shared, UUID draftId) implements CustomPacketPayload {
 
         private static final Type<Request> TYPE = new Type<>(Data_Energistics.id("doll_skin_request"));
         private static final StreamCodec<RegistryFriendlyByteBuf, Request> STREAM_CODEC = StreamCodec.composite(
@@ -73,7 +73,7 @@ public final class DollSkinPackets {
                 UUIDUtil.STREAM_CODEC, Request::id,
                 ByteBufCodecs.stringUtf8(48), Request::query,
                 ByteBufCodecs.BOOL, Request::shared,
-                UUIDUtil.STREAM_CODEC, Request::tabId,
+                UUIDUtil.STREAM_CODEC, Request::draftId,
                 Request::new);
 
         public Request(Action action, int contextId, UUID id, String query, boolean shared) {
@@ -112,7 +112,7 @@ public final class DollSkinPackets {
         }
     }
 
-    public record Upload(int menuId, UUID transfer, UUID tabId, boolean shared, boolean slim, int length, int offset, byte[] data)
+    public record Upload(int menuId, UUID transfer, UUID draftId, boolean shared, boolean slim, int length, int offset, byte[] data)
             implements CustomPacketPayload {
 
         private static final Type<Upload> TYPE = new Type<>(Data_Energistics.id("doll_skin_upload"));
@@ -120,7 +120,7 @@ public final class DollSkinPackets {
                 (buffer, payload) -> {
                     buffer.writeVarInt(payload.menuId());
                     buffer.writeUUID(payload.transfer());
-                    buffer.writeUUID(payload.tabId());
+                    buffer.writeUUID(payload.draftId());
                     buffer.writeBoolean(payload.shared());
                     buffer.writeBoolean(payload.slim());
                     buffer.writeVarInt(payload.length());
@@ -142,23 +142,39 @@ public final class DollSkinPackets {
         }
     }
 
-    public record CreateTab(int menuId, String name, DollAppearance base) implements CustomPacketPayload {
+    public enum PresetEdit {
 
-        private static final Type<CreateTab> TYPE = new Type<>(Data_Energistics.id("doll_skin_create_tab"));
-        private static final StreamCodec<RegistryFriendlyByteBuf, CreateTab> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, CreateTab::menuId,
-                ByteBufCodecs.stringUtf8(DollPresetTab.MAX_NAME), CreateTab::name,
-                DollAppearance.STREAM_CODEC, CreateTab::base,
-                CreateTab::new);
+        CREATE,
+        BASE,
+        ADD_VARIANT,
+        VARIANT;
 
-        private static void handle(CreateTab packet, IPayloadContext context) {
+        private static final PresetEdit[] VALUES = values();
+        private static final StreamCodec<RegistryFriendlyByteBuf, PresetEdit> STREAM_CODEC = ByteBufCodecs.VAR_INT
+                .map(index -> decodeEnum(VALUES, index), PresetEdit::ordinal).cast();
+    }
+
+    public record SavePreset(int menuId, UUID draft, PresetEdit edit, UUID tabId, Optional<UUID> previous, DollAppearance appearance)
+            implements CustomPacketPayload {
+
+        private static final Type<SavePreset> TYPE = new Type<>(Data_Energistics.id("doll_skin_save_preset"));
+        private static final StreamCodec<RegistryFriendlyByteBuf, SavePreset> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SavePreset::menuId,
+                UUIDUtil.STREAM_CODEC, SavePreset::draft,
+                PresetEdit.STREAM_CODEC, SavePreset::edit,
+                UUIDUtil.STREAM_CODEC, SavePreset::tabId,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), SavePreset::previous,
+                DollAppearance.STREAM_CODEC, SavePreset::appearance,
+                SavePreset::new);
+
+        private static void handle(SavePreset packet, IPayloadContext context) {
             context.enqueueWork(() -> {
-                if (context.player() instanceof ServerPlayer player) DollSkinServer.createTab(player, packet);
+                if (context.player() instanceof ServerPlayer player) DollSkinServer.savePreset(player, packet);
             });
         }
 
         @Override
-        public Type<CreateTab> type() {
+        public Type<SavePreset> type() {
             return TYPE;
         }
     }
@@ -270,8 +286,9 @@ public final class DollSkinPackets {
         ERROR,
         FOUND,
         SAVED,
-        TAB_CREATED,
-        TAB_DELETED;
+        TAB_SAVED,
+        TAB_DELETED,
+        PREVIEW_READY;
 
         private static final Outcome[] VALUES = values();
         private static final StreamCodec<RegistryFriendlyByteBuf, Outcome> STREAM_CODEC = ByteBufCodecs.VAR_INT
@@ -283,7 +300,7 @@ public final class DollSkinPackets {
         return values[index];
     }
 
-    public record Result(int menuId, Outcome outcome, UUID id, String message, UUID tabId) implements CustomPacketPayload {
+    public record Result(int menuId, Outcome outcome, UUID id, String message, UUID draftId) implements CustomPacketPayload {
 
         private static final Type<Result> TYPE = new Type<>(Data_Energistics.id("doll_skin_result"));
         private static final StreamCodec<RegistryFriendlyByteBuf, Result> STREAM_CODEC = StreamCodec.composite(
@@ -291,12 +308,8 @@ public final class DollSkinPackets {
                 Outcome.STREAM_CODEC, Result::outcome,
                 UUIDUtil.STREAM_CODEC, Result::id,
                 ByteBufCodecs.stringUtf8(64), Result::message,
-                UUIDUtil.STREAM_CODEC, Result::tabId,
+                UUIDUtil.STREAM_CODEC, Result::draftId,
                 Result::new);
-
-        public Result(int menuId, Outcome outcome, UUID id, String message) {
-            this(menuId, outcome, id, message, NONE);
-        }
 
         private static void handle(Result packet, IPayloadContext context) {
             context.enqueueWork(() -> ClientDollSkins.result(packet));

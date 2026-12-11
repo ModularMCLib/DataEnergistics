@@ -12,11 +12,12 @@ import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPacket
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Action;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Blob;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Catalog;
-import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.CreateTab;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Offer;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Outcome;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.PresetEdit;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Request;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Result;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.SavePreset;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Tabs;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Upload;
 
@@ -182,7 +183,7 @@ public final class DollSkinServer {
         var skins = SERVERS.get(player.serverLevel().getServer());
         if (skins == null || !skins.ready) {
             if (request.action() != Action.FETCH && request.action() != Action.FETCH_ITEM) {
-                reply(player, request.contextId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_unavailable");
+                reply(player, request.contextId(), Outcome.ERROR, request.id(), "skin_unavailable", request.draftId());
             }
             return;
         }
@@ -197,7 +198,7 @@ public final class DollSkinServer {
         if (!validMenu(player, request.contextId())) return;
         switch (request.action()) {
             case SEARCH -> skins.search(player, request);
-            case IMPORT -> skins.importSkin(player, request);
+            case PREVIEW -> skins.previewSkin(player, request);
             case DELETE_TAB -> skins.deleteTab(player, request);
             case SHARE -> {
                 var entry = skins.catalog.get(request.id());
@@ -217,31 +218,36 @@ public final class DollSkinServer {
         skins.acceptUpload(player, packet);
     }
 
-    public static void createTab(ServerPlayer player, CreateTab request) {
+    public static void savePreset(ServerPlayer player, SavePreset request) {
         if (!validMenu(player, request.menuId())) return;
         var skins = SERVERS.get(player.serverLevel().getServer());
         if (skins == null || !skins.ready) {
-            reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_unavailable");
+            reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_unavailable", request.draft());
             return;
         }
-        String name = request.name().strip();
-        if (name.isEmpty() || name.chars().anyMatch(Character::isISOControl) || !selectable(player, request.base())) {
-            reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_tab_invalid");
+        DollAppearance appearance = request.appearance();
+        boolean accountBase = request.edit() != PresetEdit.CREATE || appearance.skin().map(skins.catalog::get).filter(entry -> entry.profile().isPresent()).isPresent();
+        if (!accountBase || (request.edit() != PresetEdit.BASE && appearance.skin().isEmpty()) || (request.edit() == PresetEdit.VARIANT) != request.previous().isPresent() || !selectable(player, appearance)) {
+            reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_tab_invalid", request.draft());
             return;
         }
         UUID owner = player.getUUID();
         if (!skins.busy.add(owner)) {
-            reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_tab_failed");
+            reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_busy", request.draft());
             return;
         }
-        skins.onDisk(repository -> repository.createTab(owner, name, request.base()), tab -> {
+        skins.onDisk(repository -> switch (request.edit()) {
+            case CREATE -> repository.createTab(owner, appearance);
+            case BASE -> repository.editTab(owner, request.tabId(), tab -> tab.withBase(appearance));
+            case ADD_VARIANT, VARIANT -> repository.editTab(owner, request.tabId(), tab -> tab.withVariant(appearance, request.previous()));
+        }, tab -> {
             skins.busy.remove(owner);
             skins.publishTab(tab);
-            if (skins.connected(player)) reply(player, request.menuId(), Outcome.TAB_CREATED, tab.id(), "");
+            if (skins.connected(player)) reply(player, request.menuId(), Outcome.TAB_SAVED, tab.id(), "", request.draft());
         }, error -> {
             skins.busy.remove(owner);
-            Data_Energistics.LOGGER.warn("Unable to create doll preset for {}", owner, error);
-            if (skins.connected(player)) reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_tab_failed");
+            Data_Energistics.LOGGER.warn("Unable to save doll preset for {}", owner, error);
+            if (skins.connected(player)) reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_tab_failed", request.draft());
         });
     }
 
@@ -419,7 +425,10 @@ public final class DollSkinServer {
     }
 
     private void search(ServerPlayer player, Request request) {
-        if (!busy.add(player.getUUID())) return;
+        if (!busy.add(player.getUUID())) {
+            reply(player, request.contextId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_busy", request.draftId());
+            return;
+        }
         selections.remove(player.getUUID());
         CompletableFuture.supplyAsync(() -> {
             try {
@@ -431,29 +440,31 @@ public final class DollSkinServer {
             busy.remove(player.getUUID());
             if (!validMenu(player, request.contextId()) || !connected(player)) return;
             if (error != null) {
-                reply(player, request.contextId(), Outcome.ERROR, DollSkinPackets.NONE, "profile_missing");
+                reply(player, request.contextId(), Outcome.ERROR, DollSkinPackets.NONE, "profile_missing", request.draftId());
                 return;
             }
-            selections.put(player.getUUID(), new SearchResult(request.contextId(), profile));
-            reply(player, request.contextId(), Outcome.FOUND, profile.getId(), profile.getName());
+            selections.put(player.getUUID(), new SearchResult(request.contextId(), request.draftId(), profile));
+            reply(player, request.contextId(), Outcome.FOUND, profile.getId(), profile.getName(), request.draftId());
         }));
     }
 
-    private void importSkin(ServerPlayer player, Request request) {
+    private void previewSkin(ServerPlayer player, Request request) {
         var selected = selections.get(player.getUUID());
-        if (selected == null || selected.menuId() != request.contextId() || !selected.profile().getId().equals(request.id()) || !busy.add(player.getUUID())) return;
+        if (selected == null || selected.menuId() != request.contextId() || !selected.draft().equals(request.draftId()) || !selected.profile().getId().equals(request.id()) || !busy.add(player.getUUID())) {
+            reply(player, request.contextId(), Outcome.ERROR, request.id(), "skin_profile_failed", request.draftId());
+            return;
+        }
         readProfile(request.id()).whenComplete((skin, error) -> server.execute(() -> {
             if (error != null) {
                 busy.remove(player.getUUID());
                 Data_Energistics.LOGGER.debug("Unable to fetch Minecraft skin {}", request.id(), error);
-                if (connected(player)) reply(player, request.contextId(), Outcome.ERROR, request.id(), "skin_profile_failed");
+                if (connected(player)) reply(player, request.contextId(), Outcome.ERROR, request.id(), "skin_profile_failed", request.draftId());
                 return;
             }
-            onDisk(repository -> repository.importVariant(player.getUUID(), request.tabId(), skin), variant -> {
+            onDisk(repository -> repository.official(skin), entry -> {
                 selections.remove(player.getUUID(), selected);
-                savedVariant(player, request.contextId(), variant);
-            },
-                    cause -> failure(player, request.contextId(), cause));
+                readyPreview(player, request.contextId(), request.draftId(), entry);
+            }, cause -> failure(player, request.contextId(), request.draftId(), cause));
         }));
     }
 
@@ -470,36 +481,41 @@ public final class DollSkinServer {
     private void acceptUpload(ServerPlayer player, Upload packet) {
         UUID owner = player.getUUID();
         if (packet.offset() == 0) {
-            if (!validMenu(player, packet.menuId()) || busy.contains(owner) || packet.length() < 1 || packet.length() > SkinPng.MAX_BYTES) return;
-            uploads.put(owner, new PendingUpload(packet.transfer(), packet.tabId(), packet.menuId(), packet.shared(), packet.slim(),
+            if (!validMenu(player, packet.menuId())) return;
+            if (busy.contains(owner) || packet.length() < 1 || packet.length() > SkinPng.MAX_BYTES) {
+                reply(player, packet.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_upload_failed", packet.draftId());
+                return;
+            }
+            uploads.put(owner, new PendingUpload(packet.transfer(), packet.draftId(), packet.menuId(), packet.shared(), packet.slim(),
                     packet.length(), server.getTickCount() + 200, new ByteArrayOutputStream(packet.length())));
         }
 
         var pending = uploads.get(owner);
         if (pending == null) return;
-        if (!pending.id().equals(packet.transfer()) || pending.menuId() != packet.menuId() || server.getTickCount() > pending.expires() || pending.bytes().size() != packet.offset() || packet.data().length == 0 || packet.data().length > pending.length() - packet.offset()) {
+        if (!pending.id().equals(packet.transfer()) || !pending.draftId().equals(packet.draftId()) || pending.menuId() != packet.menuId() || server.getTickCount() > pending.expires() || pending.bytes().size() != packet.offset() || packet.data().length == 0 || packet.data().length > pending.length() - packet.offset()) {
             uploads.remove(owner);
-            reply(player, packet.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_upload_failed");
+            reply(player, pending.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_upload_failed", pending.draftId());
             return;
         }
         pending.bytes().writeBytes(packet.data());
         if (pending.bytes().size() != pending.length()) return;
         uploads.remove(owner);
-        if (!validMenu(player, pending.menuId()) || !busy.add(owner)) return;
+        if (!validMenu(player, pending.menuId())) return;
+        if (!busy.add(owner)) {
+            reply(player, pending.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_busy", pending.draftId());
+            return;
+        }
         byte[] received = pending.bytes().toByteArray();
         String name = player.getGameProfile().getName();
-        onDisk(repository -> repository.add(owner, pending.tabId(), name, SkinPng.decode(received),
-                pending.shared(), pending.slim()), variant -> savedVariant(player, pending.menuId(), variant),
-                error -> failure(player, packet.menuId(), error));
+        onDisk(repository -> repository.add(owner, name, SkinPng.decode(received), pending.shared(), pending.slim()),
+                entry -> readyPreview(player, pending.menuId(), pending.draftId(), entry),
+                error -> failure(player, pending.menuId(), pending.draftId(), error));
     }
 
-    private void savedVariant(ServerPlayer player, int menu, SkinRepository.SavedVariant variant) {
+    private void readyPreview(ServerPlayer player, int menu, UUID draft, SkinEntry entry) {
         busy.remove(player.getUUID());
-        publish(variant.entry());
-        publishTab(variant.tab());
-        if (connected(player)) {
-            PacketDistributor.sendToPlayer(player, new Result(menu, Outcome.SAVED, variant.entry().id(), "", variant.tab().id()));
-        }
+        publish(entry);
+        if (connected(player)) reply(player, menu, Outcome.PREVIEW_READY, entry.id(), entry.name(), draft);
     }
 
     private void saved(ServerPlayer player, int menu, SkinEntry entry) {
@@ -509,9 +525,13 @@ public final class DollSkinServer {
     }
 
     private void failure(ServerPlayer player, int menu, Throwable error) {
+        failure(player, menu, DollSkinPackets.NONE, error);
+    }
+
+    private void failure(ServerPlayer player, int menu, UUID draft, Throwable error) {
         busy.remove(player.getUUID());
         Data_Energistics.LOGGER.warn("Unable to import doll skin for {}", player.getUUID(), error);
-        if (connected(player)) reply(player, menu, Outcome.ERROR, DollSkinPackets.NONE, "skin_upload_failed");
+        if (connected(player)) reply(player, menu, Outcome.ERROR, DollSkinPackets.NONE, "skin_upload_failed", draft);
     }
 
     private boolean connected(ServerPlayer player) {
@@ -523,7 +543,11 @@ public final class DollSkinServer {
     }
 
     private static void reply(ServerPlayer player, int menu, Outcome result, UUID id, String message) {
-        PacketDistributor.sendToPlayer(player, new Result(menu, result, id, message));
+        reply(player, menu, result, id, message, DollSkinPackets.NONE);
+    }
+
+    private static void reply(ServerPlayer player, int menu, Outcome result, UUID id, String message, UUID draft) {
+        PacketDistributor.sendToPlayer(player, new Result(menu, result, id, message, draft));
     }
 
     private <T> void onDisk(DiskAction<T> action, Consumer<T> success, Consumer<Throwable> failure) {
@@ -548,7 +572,7 @@ public final class DollSkinServer {
 
     private record Loaded(SkinRepository repository, DollPresets presets) {}
 
-    private record SearchResult(int menuId, GameProfile profile) {}
+    private record SearchResult(int menuId, UUID draft, GameProfile profile) {}
 
-    private record PendingUpload(UUID id, UUID tabId, int menuId, boolean shared, boolean slim, int length, int expires, ByteArrayOutputStream bytes) {}
+    private record PendingUpload(UUID id, UUID draftId, int menuId, boolean shared, boolean slim, int length, int expires, ByteArrayOutputStream bytes) {}
 }

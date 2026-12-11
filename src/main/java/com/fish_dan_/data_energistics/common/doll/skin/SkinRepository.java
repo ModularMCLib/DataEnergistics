@@ -14,7 +14,6 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +24,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /** The server's resource index and immutable PNG blobs. Access on the library's I/O executor. */
 public final class SkinRepository {
@@ -80,10 +80,10 @@ public final class SkinRepository {
         return tabs == null ? ObjectImmutableList.of() : new ObjectImmutableList<>(tabs.values());
     }
 
-    DollPresetTab createTab(UUID owner, String name, DollAppearance base) throws IOException {
+    DollPresetTab createTab(UUID owner, DollAppearance base) throws IOException {
         var tabs = tabsByOwner.computeIfAbsent(owner, id -> new Object2ObjectLinkedOpenHashMap<>());
         if (tabs.size() >= DollPresetTab.MAX_TABS) throw new IOException("Doll preset tab capacity reached");
-        var tab = new DollPresetTab(UUID.randomUUID(), owner, name, base, ObjectImmutableList.of());
+        var tab = new DollPresetTab(UUID.randomUUID(), owner, "", base, ObjectImmutableList.of());
         tabs.put(tab.id(), tab);
         try {
             save();
@@ -110,50 +110,49 @@ public final class SkinRepository {
         return true;
     }
 
-    private DollPresetTab ownedTab(UUID owner, UUID tabId) throws IOException {
+    DollPresetTab editTab(UUID owner, UUID tabId, UnaryOperator<DollPresetTab> edit) throws IOException {
         var tabs = tabsByOwner.get(owner);
         var tab = tabs == null ? null : tabs.get(tabId);
         if (tab == null) throw new IOException("Doll preset tab unavailable: " + tabId);
-        return tab;
+        var updated = edit.apply(tab);
+        if (updated.equals(tab)) return tab;
+        tabs.put(tabId, updated);
+        try {
+            save();
+            return updated;
+        } catch (IOException | RuntimeException error) {
+            tabs.put(tabId, tab);
+            throw error;
+        }
     }
 
-    SavedVariant add(UUID owner, UUID tabId, String name, SkinPng png, boolean shared, boolean slim) throws IOException {
-        var tab = ownedTab(owner, tabId);
+    SkinEntry add(UUID owner, String name, SkinPng png, boolean shared, boolean slim) throws IOException {
         int owned = 0;
         for (SkinEntry entry : skins.values()) {
             if (!entry.owner().equals(owner)) continue;
             if (entry.hash().equals(png.hash()) && entry.name().equals(name) && entry.slim() == slim && entry.profile().isEmpty()) {
-                return saveVariant(entry.withVisibility(shared), tab);
+                return put(entry.withVisibility(shared));
             }
             owned++;
         }
         if (skins.size() >= MAX_ENTRIES || owned >= MAX_PER_PLAYER) throw new IOException("Skin library capacity reached");
         Path texture = texture(png.hash());
         if (!Files.exists(texture)) writeAtomic(texture, png.bytes());
-        return saveVariant(new SkinEntry(UUID.randomUUID(), owner, name, png.hash(), shared, slim, Optional.empty()), tab);
+        return put(new SkinEntry(UUID.randomUUID(), owner, name, png.hash(), shared, slim, Optional.empty()));
     }
 
     SkinEntry official(MinecraftSkinProfiles.ProfileSkin imported) throws IOException {
-        return put(officialEntry(imported), null);
-    }
-
-    SavedVariant importVariant(UUID owner, UUID tabId, MinecraftSkinProfiles.ProfileSkin imported) throws IOException {
-        var tab = ownedTab(owner, tabId);
-        return saveVariant(officialEntry(imported), tab);
-    }
-
-    private SkinEntry officialEntry(MinecraftSkinProfiles.ProfileSkin imported) throws IOException {
         UUID id = imported.profile().getId();
         SkinPng png = imported.png();
         Path texture = texture(png.hash());
         if (!Files.exists(texture)) writeAtomic(texture, png.bytes());
-        return new SkinEntry(id, id, imported.profile().getName(), png.hash(), true, imported.slim(), Optional.of(id));
+        return put(new SkinEntry(id, id, imported.profile().getName(), png.hash(), true, imported.slim(), Optional.of(id)));
     }
 
     SkinEntry share(UUID id, UUID owner, boolean shared) throws IOException {
         SkinEntry entry = skins.get(id);
         if (entry == null || !entry.owner().equals(owner)) throw new IOException("Skin sharing permission changed");
-        return put(entry.withVisibility(shared), null);
+        return put(entry.withVisibility(shared));
     }
 
     byte[] read(SkinEntry entry) throws IOException {
@@ -170,24 +169,15 @@ public final class SkinRepository {
         return directory.resolve("skin").resolve(hash + ".png");
     }
 
-    private SavedVariant saveVariant(SkinEntry entry, DollPresetTab tab) throws IOException {
-        var updated = tab.withVariant(entry.id());
-        put(entry, updated);
-        return new SavedVariant(entry, updated);
-    }
-
-    private SkinEntry put(SkinEntry entry, @Nullable DollPresetTab tab) throws IOException {
+    private SkinEntry put(SkinEntry entry) throws IOException {
         var previous = skins.put(entry.id(), entry);
-        var tabs = tab == null ? null : tabsByOwner.get(tab.owner());
-        var previousTab = tabs == null ? null : tabs.put(tab.id(), tab);
-        if (entry.equals(previous) && tab == previousTab) return entry;
+        if (entry.equals(previous)) return entry;
         try {
             save();
             return entry;
         } catch (IOException | RuntimeException error) {
             if (previous == null) skins.remove(entry.id());
             else skins.put(entry.id(), previous);
-            if (previousTab != null) tabs.put(previousTab.id(), previousTab);
             throw error;
         }
     }
@@ -214,8 +204,6 @@ public final class SkinRepository {
             Files.deleteIfExists(temporary);
         }
     }
-
-    record SavedVariant(SkinEntry entry, DollPresetTab tab) {}
 
     public record Index(UUID library, List<SkinEntry> skin, List<DollPresetTab> presetTabs) {
 

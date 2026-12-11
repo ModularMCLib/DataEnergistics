@@ -98,6 +98,21 @@
 }
 .doll-account-input:focused { background: sprite(data_energistics:textures/guis/states/top_surface/text_box.png, 0, 0, 110, 16, 1, 3, 1, 1); }
 .doll-account-search { right: 1px; width: 11px; }
+.doll-preset-result {
+    position: absolute;
+    top: 16px;
+    left: 3px;
+    width: 49px;
+    height: 10px;
+    font-size: 6;
+    text-shadow: false;
+    text-color: #FF343548;
+    adaptive-width: false;
+    adaptive-height: false;
+    text-wrap: hover_roll;
+    overflow: hidden;
+}
+.doll-preset-confirm { position: absolute; top: 15px; right: 3px; width: 22px; height: 11px; }
 .doll-action-strip {
     position: absolute;
     left: 18px;
@@ -195,16 +210,15 @@
 .doll-import-tools { bottom: 36px; }
 .doll-appearance-tools { bottom: 21px; }
 .doll-import-tools .doll-button, .doll-appearance-tools .doll-button { width: 35px; height: 12px; }
-.doll-appearance-tools .doll-tab-delete { width: 22px; }
-.doll-gallery-page { position: absolute; left: 3px; bottom: 21px; width: 10px; height: 12px; }
+.doll-appearance-tools .doll-tab-delete, .doll-appearance-tools .doll-preset-edit-action { width: 22px; }
+.doll-appearance-tools .doll-arms { width: 23px; }
+.doll-gallery-page { position: absolute; left: 3px; top: 16px; width: 10px; height: 11px; }
 .doll-dialog {
     width: 200px;
     height: 124px;
     background: sprite(data_energistics:textures/guis/digital_panel.png, 0, 0, 256, 256, 2, 2, 2, 2);
 }
 .doll-dialog.doll-compact-dialog { height: 51px; }
-.doll-dialog.doll-create-tab-dialog { height: 76px; }
-.doll-create-tab-dialog .doll-tab-name { left: 8px; top: 26px; width: 184px; height: 15px; font-size: 8; }
 .doll-dialog-primary, .doll-dialog-arm, .doll-dialog-preview,
 .doll-dialog-status, .doll-dialog-confirm, .doll-dialog-cancel, .doll-dialog-share {
     position: absolute;

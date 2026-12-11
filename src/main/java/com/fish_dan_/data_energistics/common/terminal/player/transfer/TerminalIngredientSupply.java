@@ -7,6 +7,8 @@ import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalNet
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
 import appeng.api.storage.StorageHelper;
 import appeng.helpers.ICraftingGridMenu;
 
@@ -38,25 +40,27 @@ public final class TerminalIngredientSupply {
     private final ObjectList<Target> targets;
     private final boolean usePlayerInventory;
     private final @Nullable BooleanSupplier machineCurrent;
+    private final @Nullable TerminalCapabilityMachine capability;
     private final ObjectList<ItemStack> targetBefore = new ObjectArrayList<>();
     private final ObjectList<Slot> inventorySlots = new ObjectArrayList<>();
     private final ObjectList<ItemStack> inventoryBefore = new ObjectArrayList<>();
     private final IntArrayList inventoryTaken = new IntArrayList();
     private final ObjectList<Removal> removals = new ObjectArrayList<>();
-    private final Object2LongMap<AEItemKey> demand = new Object2LongLinkedOpenHashMap<>();
+    private final Object2LongMap<AEKey> demand = new Object2LongLinkedOpenHashMap<>();
     private final Object2LongMap<AEItemKey> displaced = new Object2LongLinkedOpenHashMap<>();
-    private final Object2LongMap<AEItemKey> network = new Object2LongLinkedOpenHashMap<>();
+    private final Object2LongMap<AEKey> network = new Object2LongLinkedOpenHashMap<>();
     private final Object2LongMap<AEItemKey> held = new Object2LongLinkedOpenHashMap<>();
 
     private TerminalIngredientSupply(ServerPlayer player, TerminalPlayerState state,
                                      @Nullable TerminalConnection connection, ObjectList<Target> targets, boolean usePlayerInventory,
-                                     @Nullable BooleanSupplier machineCurrent) {
+                                     @Nullable BooleanSupplier machineCurrent, @Nullable TerminalCapabilityMachine capability) {
         this.player = player;
         this.state = state;
         this.connection = connection;
         this.targets = new ObjectArrayList<>(targets);
         this.usePlayerInventory = usePlayerInventory;
         this.machineCurrent = machineCurrent;
+        this.capability = capability;
     }
 
     /**
@@ -66,10 +70,9 @@ public final class TerminalIngredientSupply {
     public record Target(Slot slot, @Nullable AEItemKey key, int amount) {}
 
     /**
-     * Empty message means success. Missing entries aggregate counts by resource, represented by their
-     * slot-list lengths for AE's crafting request menu; their individual slot indices are unused.
+     * Empty message means success. Missing entries keep exact amounts in AE's native resource units.
      */
-    public record Result(String message, ObjectList<ICraftingGridMenu.AutoCraftEntry> missing) {}
+    public record Result(String message, ObjectList<GenericStack> missing) {}
 
     /**
      * Runs on the server thread with a freshly validated optional network connection.
@@ -79,19 +82,19 @@ public final class TerminalIngredientSupply {
      */
     public static Result supply(ServerPlayer player, TerminalPlayerState state,
                                 @Nullable TerminalConnection connection, ObjectList<Target> targets) {
-        return new TerminalIngredientSupply(player, state, connection, targets, true, null).run();
+        return new TerminalIngredientSupply(player, state, connection, targets, true, null, null).run();
     }
 
     public static Result supplyMachine(ServerPlayer player, TerminalPlayerState state, TerminalConnection connection,
                                        TerminalViewerTransfer.Machine machine) {
         return new TerminalIngredientSupply(player, state, connection, machine.targets(), true,
-                () -> player.containerMenu == machine.menu() && !player.isSpectator() && machine.isCurrent(player)).run();
+                () -> player.containerMenu == machine.menu() && !player.isSpectator() && machine.isCurrent(player), machine.capability()).run();
     }
 
     /** Small recipe areas consume their physical inputs first and draw any missing ingredients directly from ME. */
     public static Result supplyFromNetwork(ServerPlayer player, TerminalPlayerState state,
                                            @Nullable TerminalConnection connection, ObjectList<Target> targets) {
-        return new TerminalIngredientSupply(player, state, connection, targets, false, null).run();
+        return new TerminalIngredientSupply(player, state, connection, targets, false, null, null).run();
     }
 
     private Result run() {
@@ -124,6 +127,11 @@ public final class TerminalIngredientSupply {
     }
 
     private String prepareTargets() {
+        if (capability != null) {
+            var activeConnection = requireCapabilityConnection();
+            for (var input : capability.inputs()) demand.mergeLong(input.what(), input.amount(), Math::addExact);
+            return capability.prepare(player.serverLevel(), activeConnection.source(), demand) ? "" : "machine_face_unavailable";
+        }
         for (int index = 0; index < targets.size(); index++) {
             Target target = targets.get(index);
             Slot slot = target.slot();
@@ -223,15 +231,15 @@ public final class TerminalIngredientSupply {
     private Result preflightNetwork() {
         if (network.isEmpty()) return result("");
         if (connection == null) return result("offline");
-        ObjectList<ICraftingGridMenu.AutoCraftEntry> missing = new ObjectArrayList<>();
+        ObjectList<GenericStack> missing = new ObjectArrayList<>();
         double requiredEnergy = 0;
         boolean powered = true;
         for (var entry : network.object2LongEntrySet()) {
-            AEItemKey key = entry.getKey();
+            AEKey key = entry.getKey();
             long amount = entry.getLongValue();
             long available = connection.storage().extract(key, amount, Actionable.SIMULATE, connection.source());
             TerminalNetworkStorage.checkAmount(available, amount);
-            if (available < amount) missing.add(missing(key, amount - available));
+            if (available < amount) missing.add(new GenericStack(key, amount - available));
             powered &= StorageHelper.poweredExtraction(connection.grid().getEnergyService(), connection.storage(),
                     key, amount, connection.source(), Actionable.SIMULATE) == amount;
             requiredEnergy += amount / Math.max(1.0, key.getAmountPerOperation());
@@ -251,14 +259,12 @@ public final class TerminalIngredientSupply {
                 TerminalNetworkStorage.checkAmount(amount, entry.getLongValue());
                 if (amount > 0) state.returns().extracted(connection.frequency(), entry.getKey(), amount);
                 if (amount != entry.getLongValue()) {
-                    ObjectList<ICraftingGridMenu.AutoCraftEntry> missing = new ObjectArrayList<>();
-                    missing.add(missing(entry.getKey(), entry.getLongValue() - amount));
-                    return new Result("missing_inputs", missing);
+                    return new Result("missing_inputs", ObjectList.of(new GenericStack(entry.getKey(), entry.getLongValue() - amount)));
                 }
             }
         }
         // Storage callbacks may have changed inventories after preflight.
-        if (!network.isEmpty() && machineCurrent != null && !machineCurrent.getAsBoolean()) return result("unsupported_container");
+        if (capability == null && !network.isEmpty() && machineCurrent != null && !machineCurrent.getAsBoolean()) return result("unsupported_container");
         for (int index = 0; index < targets.size(); index++) {
             if (!ItemStack.matches(targetBefore.get(index), targets.get(index).slot().getItem()))
                 return result("container_full");
@@ -271,6 +277,7 @@ public final class TerminalIngredientSupply {
             if (take(removal.slot(), removal.key(), removal.amount()) != removal.amount())
                 return result(removal.playerInventory() ? "inventory_full" : "container_full");
         }
+        if (capability != null) return deliverCapability(capability);
         for (Target target : targets) {
             AEItemKey key = target.key();
             Slot slot = target.slot();
@@ -291,16 +298,49 @@ public final class TerminalIngredientSupply {
             } finally {
                 if (inserted < 0) inserted = count(slot, key) - before;
                 TerminalNetworkStorage.checkAmount(inserted, needed);
-                long local = Math.min(inserted, held.getLong(key));
-                subtract(held, key, local);
-                if (inserted > local && connection != null) {
-                    state.returns().delivered(connection.frequency(), key, inserted - local);
-                    subtract(network, key, inserted - local);
-                }
+                delivered(key, inserted);
             }
             if (inserted != needed) return result("container_full");
         }
         return result("");
+    }
+
+    private Result deliverCapability(TerminalCapabilityMachine destination) {
+        // Player-slot removal and ME extraction call external inventories. Resolve the original face after those
+        // callbacks.
+        if (machineCurrent == null || !machineCurrent.getAsBoolean()) return result("unsupported_container");
+        var activeConnection = requireCapabilityConnection();
+        var source = activeConnection.source();
+        var level = player.serverLevel();
+        if (!destination.inputsUnchanged(level)) return result("machine_face_unavailable");
+        boolean deliveredAny = false;
+        for (var route : destination.routes()) {
+            if (deliveredAny && !machineCurrent.getAsBoolean()) return result("machine_partially_transferred");
+            var input = route.input();
+            long inserted = destination.insert(level, source, route, amount -> delivered(input.what(), amount));
+            if (inserted != input.amount())
+                return result(deliveredAny || inserted > 0 ? "machine_partially_transferred" : "machine_face_unavailable");
+            deliveredAny = true;
+        }
+        return result("");
+    }
+
+    private TerminalConnection requireCapabilityConnection() {
+        if (connection == null) throw new IllegalStateException("A capability transfer requires an active terminal connection");
+        return connection;
+    }
+
+    private void delivered(AEKey key, long inserted) {
+        long fromNetwork = inserted;
+        if (key instanceof AEItemKey item) {
+            long local = Math.min(inserted, held.getLong(item));
+            subtract(held, item, local);
+            fromNetwork -= local;
+        }
+        if (fromNetwork > 0 && connection != null) {
+            state.returns().delivered(connection.frequency(), key, fromNetwork);
+            subtract(network, key, fromNetwork);
+        }
     }
 
     private int take(Slot slot, AEItemKey key, int amount) {
@@ -379,18 +419,12 @@ public final class TerminalIngredientSupply {
         return key.matches(stack) ? stack.getCount() : 0;
     }
 
-    private static void subtract(Object2LongMap<AEItemKey> amounts, AEItemKey key, long amount) {
+    private static <K extends AEKey> void subtract(Object2LongMap<K> amounts, K key, long amount) {
         if (amount == 0) return;
         long remaining = amounts.getLong(key) - amount;
         if (remaining < 0) throw new IllegalStateException("Ingredient reservation exceeds available resources");
         if (remaining == 0) amounts.removeLong(key);
         else amounts.put(key, remaining);
-    }
-
-    private static ICraftingGridMenu.AutoCraftEntry missing(AEItemKey key, long amount) {
-        IntArrayList slots = new IntArrayList(Math.toIntExact(amount));
-        for (long index = 0; index < amount; index++) slots.add(-1);
-        return new ICraftingGridMenu.AutoCraftEntry(key, slots);
     }
 
     private static Result result(String message) {

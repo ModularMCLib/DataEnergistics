@@ -1,7 +1,10 @@
 package com.fish_dan_.data_energistics.common.terminal.player.transfer;
 
+import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
+
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
+import appeng.core.definitions.AEItems;
 import appeng.menu.slot.FakeSlot;
 
 import net.minecraft.nbt.CompoundTag;
@@ -53,11 +56,27 @@ public final class TerminalViewerTransfer {
     }
 
     public static @Nullable Machine machine(ServerPlayer player, CompoundTag data) {
-        AbstractContainerMenu menu = player.containerMenu;
         ResourceLocation id = ResourceLocation.tryParse(data.getString("recipe"));
         if (id == null) return null;
         var recipe = player.serverLevel().getRecipeManager().byKey(id).orElse(null);
         if (recipe == null || !TerminalMachineRecipe.isMachine(recipe.value())) return null;
+        AbstractContainerMenu menu = player.containerMenu;
+        if (data.getBoolean("capability")) {
+            if (data.contains("targets")) return null;
+            var machine = ((TerminalMachineMenu) menu).dataEnergistics$machine();
+            var entries = data.getList("capability_inputs", Tag.TAG_COMPOUND);
+            if (machine == null || entries.isEmpty() || entries.size() > 256 ||
+                    !TerminalMachineRecipe.usesMachine(recipe.value(), machine.getBlockState()))
+                return null;
+            var inputs = new ObjectArrayList<GenericStack>(entries.size());
+            for (int index = 0; index < entries.size(); index++) {
+                var input = GenericStack.readTag(player.registryAccess(), entries.getCompound(index));
+                if (input == null || input.amount() <= 0 || AEItems.MISSING_CONTENT.is(input.what())) return null;
+                inputs.add(input);
+            }
+            if (!TerminalCapabilityRecipes.accepts(player.serverLevel(), recipe, inputs)) return null;
+            return new Machine(menu, machine, recipe, ObjectList.of(), new TerminalCapabilityMachine(machine, inputs));
+        }
         var ingredients = recipe.value().getIngredients();
         var targets = targets(player, data);
         if (ingredients.size() != targets.size() || !(targets.getFirst().slot().container instanceof BlockEntity blockEntity)) return null;
@@ -68,15 +87,17 @@ public final class TerminalViewerTransfer {
                     target.key() == null || !TerminalMachineRecipe.accepts(ingredients.get(index), target.key(), target.amount()))
                 return null;
         }
-        return new Machine(menu, blockEntity, recipe, new ObjectImmutableList<>(targets));
+        return new Machine(menu, blockEntity, recipe, new ObjectImmutableList<>(targets), null);
     }
 
     /** Keeps the validated menu, its physical inventory and the recipe instance from this datapack reload. */
     public record Machine(AbstractContainerMenu menu, BlockEntity blockEntity, RecipeHolder<?> recipe,
-                          ObjectList<TerminalIngredientSupply.Target> targets) {
+                          ObjectList<TerminalIngredientSupply.Target> targets, @Nullable TerminalCapabilityMachine capability) {
 
         public boolean sameTarget(Machine other) {
             if (menu != other.menu || blockEntity != other.blockEntity || recipe != other.recipe) return false;
+            if (capability != null || other.capability != null)
+                return capability != null && other.capability != null && capability.inputs().equals(other.capability.inputs());
             for (int index = 0; index < targets.size(); index++) {
                 if (targets.get(index).slot() != other.targets.get(index).slot()) return false;
             }
@@ -87,7 +108,17 @@ public final class TerminalViewerTransfer {
             var level = player.serverLevel();
             var position = blockEntity.getBlockPos();
             return !blockEntity.isRemoved() && blockEntity.getLevel() == level && level.getChunkSource().hasChunk(position.getX() >> 4, position.getZ() >> 4) &&
-                    level.getBlockEntity(position) == blockEntity && level.getRecipeManager().byKey(recipe.id()).orElse(null) == recipe;
+                    level.getBlockEntity(position) == blockEntity && level.getRecipeManager().byKey(recipe.id()).orElse(null) == recipe &&
+                    (capability == null || capability.canAccess(player));
+        }
+
+        public boolean canSubmit(ServerPlayer player, TerminalConnection connection) {
+            return !player.isSpectator() && menu.stillValid(player) && isCurrent(player) &&
+                    (capability == null || capability.stillFits(player.serverLevel(), connection.source()));
+        }
+
+        public boolean usesCapability() {
+            return capability != null;
         }
     }
 }

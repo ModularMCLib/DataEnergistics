@@ -45,6 +45,7 @@ import appeng.core.network.clientbound.CraftConfirmPlanPacket;
 import appeng.crafting.execution.CraftingSubmitResult;
 import appeng.helpers.ICraftingGridMenu.AutoCraftEntry;
 import appeng.menu.AEBaseMenu;
+import appeng.menu.ISubMenu;
 import appeng.menu.guisync.GuiSync;
 import appeng.menu.locator.MenuHostLocator;
 import appeng.menu.me.crafting.CraftConfirmMenu;
@@ -479,6 +480,12 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
             amountMenu.data_energistics$setQuantityMode(data_energistics$quantityMode());
             amountMenu.data_energistics$setInitialAmount(this.dataEnergistics$requestedAmount);
         }
+    }
+
+    @WrapOperation(method = "startJob", at = @At(value = "INVOKE", target = "Lappeng/api/storage/ISubMenuHost;returnToMainMenu(Lnet/minecraft/world/entity/player/Player;Lappeng/menu/ISubMenu;)V"), remap = false)
+    private void dataEnergistics$advanceMachineCrafting(ISubMenuHost host, Player player, ISubMenu menu, Operation<Void> original) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !TerminalAeNavigation.advanceMachineCrafting(serverPlayer, (CraftConfirmMenu) menu))
+            original.call(host, player, menu);
     }
 
     @Inject(

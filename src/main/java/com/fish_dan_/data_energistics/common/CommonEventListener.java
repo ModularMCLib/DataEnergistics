@@ -23,6 +23,7 @@ import com.fish_dan_.data_energistics.common.recipe.charger.DataIntegratedCharge
 import com.fish_dan_.data_energistics.common.recipe.containmentsphere.RadixContainmentSphereRightClickRecipeLogic;
 import com.fish_dan_.data_energistics.common.recipe.timeshift.TimeShiftTransformLogic;
 import com.fish_dan_.data_energistics.common.research.lifecycle.ResearchEvents;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalCapabilityRecipes;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunImpactEffects;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainEvents;
 import com.fish_dan_.data_energistics.common.weapon.platform.retention.PlatformInventoryRetention;
@@ -67,6 +68,7 @@ public final class CommonEventListener {
     public static void registerReloadListeners(AddReloadListenerEvent event) {
         event.addListener(new JsonMultiBlockReloadListener(DEVerticalMultiBlocks.JSON_MULTI_BLOCKS));
         ResearchEvents.addReloadListener(event);
+        TerminalCapabilityRecipes.register(event);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

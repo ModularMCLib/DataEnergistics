@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRec
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineRecipe;
 import com.fish_dan_.data_energistics.core.mixins.normal.mezz.jei.library.transfer.BasicRecipeTransferHandlerAccessor;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.DataResourceJeiIngredient;
+import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.JeiGenericStackIngredientResolver;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternRecipeTransfer;
 
 import appeng.api.stacks.GenericStack;
@@ -37,6 +38,23 @@ import java.util.Optional;
 public final class PlayerTerminalJeiRecipeTransfer {
 
     private PlayerTerminalJeiRecipeTransfer() {}
+
+    public static @Nullable CompoundTag prepareCapability(AbstractContainerMenu menu, IRecipeLayoutDrawable<?> layout) {
+        var recipe = TerminalViewerRecipeTransfer.capabilityRecipe(menu, JeiPatternTransferContextBridge.resolveRecipeId(layout));
+        if (recipe == null) return null;
+        var inputs = new ObjectArrayList<GenericStack>();
+        for (var slot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)) {
+            var alternatives = new ObjectArrayList<GenericStack>();
+            slot.getAllIngredients().forEach(ingredient -> {
+                var stack = JeiGenericStackIngredientResolver.toGenericStack(ingredient);
+                if (stack != null && stack.amount() > 0) alternatives.add(stack);
+            });
+            var input = TerminalViewerRecipeTransfer.chooseCapabilityInput(menu, alternatives);
+            if (input == null) return TerminalViewerRecipeTransfer.capabilityRequest(recipe, ObjectList.of());
+            inputs.add(input);
+        }
+        return TerminalViewerRecipeTransfer.capabilityRequest(recipe, inputs);
+    }
 
     public static boolean recipeScreen(@Nullable Screen screen) {
         return screen instanceof RecipesGui;

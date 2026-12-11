@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.terminal.player.session;
 
 import com.fish_dan_.data_energistics.api.research.ResearchAccess;
+import com.fish_dan_.data_energistics.common.menu.crafting.TrinityCraftConfirmMenuState;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.CraftingPlanTreeMenu;
 import com.fish_dan_.data_energistics.common.menu.patternprovider.PatternProviderMenuOpenHelper;
 import com.fish_dan_.data_energistics.common.menu.terminal.TerminalAeMenuLocator;
@@ -10,8 +11,10 @@ import com.fish_dan_.data_energistics.data.research.PlayerTerminalResearch;
 
 import appeng.api.implementations.menuobjects.ItemMenuHost;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.crafting.CalculationStrategy;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.IActionSource;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.helpers.ICraftingGridMenu;
@@ -32,11 +35,14 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -59,9 +65,46 @@ public final class TerminalAeNavigation {
     }
 
     static void openCraftingList(ServerPlayer player, TerminalSession session, TerminalConnection connection,
-                                 ObjectList<ICraftingGridMenu.AutoCraftEntry> missing) {
+                                 ObjectList<GenericStack> missing) {
+        var queue = new ObjectArrayList<ICraftingGridMenu.AutoCraftEntry>(missing.size());
+        for (var stack : missing) {
+            int amount = Math.toIntExact(stack.amount());
+            var slots = new IntArrayList(amount);
+            for (int index = 0; index < amount; index++) slots.add(-1);
+            queue.add(new ICraftingGridMenu.AutoCraftEntry((AEItemKey) stack.what(), slots));
+        }
         begin(player, session, connection, locator -> CraftConfirmMenu.openWithCraftingList(
-                locator.locate(player, IActionHost.class), player, locator, missing));
+                locator.locate(player, IActionHost.class), player, locator, queue));
+    }
+
+    static void openMachineCrafting(ServerPlayer player, TerminalSession session, TerminalConnection connection,
+                                    ObjectList<GenericStack> missing) {
+        begin(player, session, connection, locator -> {
+            var visit = VISITS.get(player.getUUID());
+            visit.machineOrders = List.copyOf(missing);
+            openMachineOrder(visit, locator);
+        });
+    }
+
+    /** Continues only after AE reported the successful submission of the current machine input. */
+    public static boolean advanceMachineCrafting(ServerPlayer player, CraftConfirmMenu confirm) {
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null || visit.machineOrders.isEmpty() || player.containerMenu != confirm ||
+                !TerminalAeMenuLocator.matches(confirm, visit.session.id()))
+            return false;
+        var current = visit.machineOrders.get(visit.machineOrder);
+        if (!visit.session.submittedMachineInput(current.what()) || visit.machineOrder + 1 == visit.machineOrders.size()) return false;
+        visit.machineOrder++;
+        openMachineOrder(visit, new TerminalAeMenuLocator(visit.session.id(), visit.connection.frequency()));
+        return true;
+    }
+
+    private static void openMachineOrder(Visit visit, TerminalAeMenuLocator locator) {
+        var stack = visit.machineOrders.get(visit.machineOrder);
+        MenuOpener.open(CraftConfirmMenu.TYPE, visit.player, locator);
+        if (visit.player.containerMenu instanceof CraftConfirmMenu confirm &&
+                !((TrinityCraftConfirmMenuState) confirm).data_energistics$planJob(stack.what(), stack.amount(), CalculationStrategy.REPORT_MISSING_ITEMS))
+            confirm.setValidMenu(false);
     }
 
     /** Checks a suspended machine before the confirm menu submits its next order. */
@@ -237,6 +280,8 @@ public final class TerminalAeNavigation {
         private final AbstractContainerMenu parent;
         private final TerminalConnection connection;
         private final boolean provider;
+        private List<GenericStack> machineOrders = List.of();
+        private int machineOrder;
         private @Nullable MenuHostLocator providerLocator;
         private @Nullable AbstractContainerMenu nativeMenu;
 

@@ -33,16 +33,44 @@ public final class TerminalViewerRecipeTransfer {
     private TerminalViewerRecipeTransfer() {}
 
     public static @Nullable GenericStack choose(AbstractContainerMenu menu, ObjectList<GenericStack> alternatives, long amount) {
+        return choose(menu, alternatives, amount, false);
+    }
+
+    public static @Nullable GenericStack chooseCapabilityInput(AbstractContainerMenu menu, ObjectList<GenericStack> alternatives) {
+        return choose(menu, alternatives, -1, true);
+    }
+
+    private static @Nullable GenericStack choose(AbstractContainerMenu menu, ObjectList<GenericStack> alternatives, long amount, boolean genericAvailability) {
         GenericStack selected = null;
         long best = -1;
         for (var stack : alternatives) {
-            long rank = stack.what() instanceof AEItemKey key ? TerminalOverlayClient.ingredientRank(menu, key) : 0;
+            long rank = genericAvailability || stack.what() instanceof AEItemKey ? TerminalOverlayClient.ingredientRank(menu, stack.what()) : 0;
             if (rank > best) {
                 selected = new GenericStack(stack.what(), amount > 0 ? amount : stack.amount());
                 best = rank;
             }
         }
         return selected;
+    }
+
+    public static @Nullable RecipeHolder<?> capabilityRecipe(AbstractContainerMenu menu, @Nullable ResourceLocation id) {
+        var pos = TerminalOverlayClient.recipeMachinePosition(menu);
+        var level = Minecraft.getInstance().level;
+        if (id == null || pos == null || level == null) return null;
+        var recipe = level.getRecipeManager().byKey(id).orElse(null);
+        return recipe != null && TerminalMachineRecipe.isMachine(recipe.value()) &&
+                TerminalMachineRecipe.usesMachine(recipe.value(), level.getBlockState(pos)) ? recipe : null;
+    }
+
+    public static CompoundTag capabilityRequest(RecipeHolder<?> recipe, ObjectList<GenericStack> inputs) {
+        var data = new CompoundTag();
+        data.putString("recipe", recipe.id().toString());
+        data.putBoolean("capability", true);
+        var entries = new ListTag();
+        var registries = Minecraft.getInstance().player.registryAccess();
+        for (var input : inputs) entries.add(GenericStack.writeTag(registries, input));
+        data.put("capability_inputs", entries);
+        return data;
     }
 
     /** The viewer's own handler supplies slot order; only physical item inputs are eligible for network refill. */

@@ -95,7 +95,9 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
 
     private @Nullable CompoundTag hostTargets(EmiRecipe recipe, EmiCraftContext<T> context) {
         var menu = context.getScreenHandler();
-        if (!TerminalOverlayClient.canSupplyRecipe(menu) || !(host instanceof StandardRecipeHandler<T> standard)) return null;
+        if (!TerminalOverlayClient.canSupplyRecipe(menu)) return null;
+        if (host == null) return capabilityTargets(recipe, menu);
+        if (!(host instanceof StandardRecipeHandler<T> standard)) return null;
         var holder = recipe.getBackingRecipe();
         var slots = new ObjectArrayList<>(standard.getCraftingSlots(recipe, menu));
         if (holder == null) {
@@ -119,6 +121,23 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
             return TerminalViewerRecipeTransfer.machineTargets(menu, holder, slots, inputs);
         }
         return TerminalViewerRecipeTransfer.hostTargets(menu, holder.value(), slots, inputs(recipe, menu));
+    }
+
+    private @Nullable CompoundTag capabilityTargets(EmiRecipe recipe, T menu) {
+        var target = TerminalViewerRecipeTransfer.capabilityRecipe(menu, EmiPatternTransferContextBridge.resolveRecipeId(recipe.getBackingRecipe(), recipe));
+        if (target == null) return null;
+        var inputs = new ObjectArrayList<GenericStack>();
+        for (var ingredient : recipe.getInputs()) {
+            var alternatives = new ObjectArrayList<GenericStack>();
+            for (var stack : ingredient.getEmiStacks()) {
+                var input = EmiStackHelper.toGenericStack(stack);
+                if (input != null && input.amount() > 0) alternatives.add(input);
+            }
+            var input = TerminalViewerRecipeTransfer.chooseCapabilityInput(menu, alternatives);
+            if (input == null) return TerminalViewerRecipeTransfer.capabilityRequest(target, ObjectList.of());
+            inputs.add(input);
+        }
+        return TerminalViewerRecipeTransfer.capabilityRequest(target, inputs);
     }
 
     private @Nullable CompoundTag prepare(EmiRecipe recipe, EmiCraftContext<T> context) {

@@ -6,12 +6,11 @@ import com.fish_dan_.data_energistics.common.terminal.player.persistence.Termina
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
-import appeng.helpers.ICraftingGridMenu;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
-import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -38,8 +37,8 @@ public final class TerminalRecipeRefill {
     }
 
     public TerminalRecipeRefill(TerminalConnection connection, TerminalViewerTransfer.Machine machine,
-                                ObjectList<ICraftingGridMenu.AutoCraftEntry> missing) {
-        this(connection.frequency(), new MachineOrders(connection.grid(), machine, missing));
+                                ObjectList<GenericStack> missing) {
+        this(connection.frequency(), new MachineOrders(connection, machine, missing));
     }
 
     private TerminalRecipeRefill(long frequency, MachineOrders orders) {
@@ -64,7 +63,8 @@ public final class TerminalRecipeRefill {
     }
 
     public boolean canSubmit(ServerPlayer player) {
-        return orders == null || orders.requested.isEmpty() || orders.machine.menu().stillValid(player) && orders.machine.isCurrent(player) && inputsUnchanged();
+        return orders == null || !orders.cancelled &&
+                (orders.requested.isEmpty() || orders.machine.canSubmit(player, orders.connection) && inputsUnchanged());
     }
 
     private boolean inputsUnchanged() {
@@ -85,11 +85,20 @@ public final class TerminalRecipeRefill {
         return orders != null && !orders.requested.isEmpty();
     }
 
+    public boolean awaiting(AEKey key) {
+        return orders != null && orders.requested.containsKey(key);
+    }
+
+    public boolean retries(String message) {
+        if (orders != null && orders.machine.usesCapability()) return message.equals("missing_inputs") || message.equals("offline");
+        return !message.equals("unsupported_container");
+    }
+
     public void submitted(GenericStack output, UUID jobId) {
         if (orders == null) return;
-        int requested = orders.requested.getInt(output.what());
+        long requested = orders.requested.getLong(output.what());
         if (requested > 0 && output.amount() >= requested) {
-            orders.requested.removeInt(output.what());
+            orders.requested.removeLong(output.what());
             orders.active.add(jobId);
         }
     }
@@ -106,16 +115,18 @@ public final class TerminalRecipeRefill {
 
     private static final class MachineOrders {
 
+        private final TerminalConnection connection;
         private final IGrid grid;
         private final TerminalViewerTransfer.Machine machine;
-        private final Object2IntOpenHashMap<AEKey> requested = new Object2IntOpenHashMap<>();
+        private final Object2LongOpenHashMap<AEKey> requested = new Object2LongOpenHashMap<>();
         private final ObjectOpenHashSet<UUID> active = new ObjectOpenHashSet<>();
         private boolean cancelled;
 
-        private MachineOrders(IGrid grid, TerminalViewerTransfer.Machine machine, ObjectList<ICraftingGridMenu.AutoCraftEntry> missing) {
-            this.grid = grid;
+        private MachineOrders(TerminalConnection connection, TerminalViewerTransfer.Machine machine, ObjectList<GenericStack> missing) {
+            this.connection = connection;
+            this.grid = connection.grid();
             this.machine = machine;
-            for (var entry : missing) requested.put(entry.what(), entry.slots().size());
+            for (var entry : missing) requested.put(entry.what(), entry.amount());
         }
     }
 }

@@ -744,6 +744,8 @@
 	"gui.data_energistics.player_terminal.message.amount_overflow": "Amount exceeds the supported range",
 	"gui.data_energistics.player_terminal.message.calculation_failed": "Crafting calculation failed",
 	"gui.data_energistics.player_terminal.message.container_full": "The destination container has insufficient space",
+	"gui.data_energistics.player_terminal.message.machine_face_unavailable": "The machine input changed or no enabled face can accept the full ingredient",
+	"gui.data_energistics.player_terminal.message.machine_partially_transferred": "The machine accepted part of the recipe. Remaining ingredients were returned",
 	"gui.data_energistics.player_terminal.message.craft_failed": "The network could not submit the crafting task",
 	"gui.data_energistics.player_terminal.message.empty_processing": "No processing recipe configured",
 	"gui.data_energistics.player_terminal.message.encoded": "Pattern encoded",

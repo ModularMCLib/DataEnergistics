@@ -19,6 +19,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.StackWithBounds;
 import appeng.client.gui.me.crafting.CraftConfirmScreen;
@@ -34,6 +35,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -377,17 +379,24 @@ public final class TerminalOverlayClient {
         return overlay != null && overlay.menu == menu && overlay.valid() && overlay.composition != null && overlay.lastSnapshot.getBoolean("connected");
     }
 
+    public static @Nullable BlockPos recipeMachinePosition(AbstractContainerMenu menu) {
+        TerminalOverlayClient overlay = current;
+        return overlay != null && overlay.menu == menu && overlay.lastSnapshot.contains("machine_position", Tag.TAG_LONG) ?
+                BlockPos.of(overlay.lastSnapshot.getLong("machine_position")) : null;
+    }
+
     public static void supplyRecipe(AbstractContainerMenu menu, CompoundTag data) {
         TerminalOverlayClient overlay = current;
         if (overlay != null && overlay.menu == menu && overlay.valid() && overlay.lastSnapshot.getBoolean("connected"))
             overlay.send("container_recipe", data);
     }
 
-    public static long ingredientRank(AbstractContainerMenu menu, AEItemKey key) {
+    public static long ingredientRank(AbstractContainerMenu menu, AEKey key) {
         TerminalOverlayClient overlay = current;
         long amount = 0;
-        for (var stack : Minecraft.getInstance().player.getInventory().items)
-            if (key.matches(stack)) amount += stack.getCount();
+        if (key instanceof AEItemKey item)
+            for (var stack : Minecraft.getInstance().player.getInventory().items)
+                if (item.matches(stack)) amount += stack.getCount();
         return amount + (overlay != null && overlay.menu == menu && overlay.composition != null ? overlay.composition.ingredientRank(key) : 0);
     }
 

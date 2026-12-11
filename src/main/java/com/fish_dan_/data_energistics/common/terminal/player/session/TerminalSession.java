@@ -18,6 +18,7 @@ import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalSto
 import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalStorageView;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalContainerTransfer;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineMenu;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalRecipeRefill;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalViewerTransfer;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalInputDistribution;
@@ -106,6 +107,10 @@ public final class TerminalSession {
 
     void craftingFinished(UUID jobId, boolean completed) {
         if (refill != null) refill.finished(jobId, completed);
+    }
+
+    boolean submittedMachineInput(AEKey key) {
+        return refill != null && !refill.awaiting(key);
     }
 
     boolean canSubmitMachineCraft(ServerPlayer player) {
@@ -364,7 +369,8 @@ public final class TerminalSession {
         message = result.message().isEmpty() ? "transferred" : result.message();
         if (!result.missing().isEmpty()) {
             refill = new TerminalRecipeRefill(connection, machine, result.missing());
-            TerminalAeNavigation.openCraftingList(player, this, connection, result.missing());
+            if (machine.usesCapability()) TerminalAeNavigation.openMachineCrafting(player, this, connection, result.missing());
+            else TerminalAeNavigation.openCraftingList(player, this, connection, result.missing());
         }
     }
 
@@ -398,14 +404,22 @@ public final class TerminalSession {
             return;
         }
         if (connection == null || !refill.ready(connection)) return;
-        var result = refill.supply(player, runtime.state(), connection);
+        TerminalIngredientSupply.Result result;
+        try {
+            result = refill.supply(player, runtime.state(), connection);
+        } catch (RuntimeException failure) {
+            refill = null;
+            throw failure;
+        }
         if (result.message().isEmpty()) {
             refill = null;
             message = "transferred";
             lastAction = "refill";
             menu.broadcastChanges();
-        } else if (result.message().equals("unsupported_container")) {
+        } else if (!refill.retries(result.message())) {
             refill = null;
+            message = result.message();
+            lastAction = "refill";
         }
     }
 
@@ -464,6 +478,10 @@ public final class TerminalSession {
         CompoundTag snapshot = new CompoundTag();
         snapshot.putBoolean("enabled", true);
         snapshot.putBoolean("connected", connection != null);
+        if (connection != null) {
+            var machine = ((TerminalMachineMenu) menu).dataEnergistics$machine();
+            if (machine != null) snapshot.putLong("machine_position", machine.getBlockPos().asLong());
+        }
         snapshot.putString("reason", connection == null ? "offline" : "online");
         snapshot.putString("message", message);
         snapshot.putString("action", lastAction);

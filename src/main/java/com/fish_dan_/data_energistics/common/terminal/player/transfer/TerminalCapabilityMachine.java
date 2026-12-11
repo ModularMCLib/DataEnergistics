@@ -1,0 +1,140 @@
+package com.fish_dan_.data_energistics.common.terminal.player.transfer;
+
+import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalNetworkStorage;
+
+import appeng.api.AECapabilities;
+import appeng.api.config.Actionable;
+import appeng.api.networking.security.IActionSource;
+import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
+import appeng.api.stacks.KeyCounter;
+import appeng.api.storage.MEStorage;
+import appeng.parts.automation.StackWorldBehaviors;
+
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+import java.util.function.LongConsumer;
+
+/** Fixed sided destinations for a verified recipe, with no assumptions about slot layout or face aliasing. */
+@NullMarked
+final class TerminalCapabilityMachine {
+
+    private final BlockEntity machine;
+    private final List<GenericStack> inputs;
+    private List<Route> routes = List.of();
+
+    TerminalCapabilityMachine(BlockEntity machine, List<GenericStack> inputs) {
+        this.machine = machine;
+        this.inputs = List.copyOf(inputs);
+    }
+
+    List<GenericStack> inputs() {
+        return inputs;
+    }
+
+    boolean canAccess(ServerPlayer player) {
+        var pos = machine.getBlockPos();
+        return player.canInteractWithBlock(pos, 0) && player.serverLevel().mayInteract(player, pos);
+    }
+
+    boolean prepare(ServerLevel level, IActionSource source, Object2LongMap<AEKey> demand) {
+        if (!routes.isEmpty()) return stillFits(level, source);
+        var selected = new ObjectArrayList<Route>(demand.size());
+        for (var entry : demand.object2LongEntrySet()) {
+            var route = findRoute(level, source, new GenericStack(entry.getKey(), entry.getLongValue()));
+            if (route == null) return false;
+            selected.add(route);
+        }
+        routes = List.copyOf(selected);
+        return true;
+    }
+
+    private @Nullable Route findRoute(ServerLevel level, IActionSource source, GenericStack input) {
+        for (Direction face : Direction.values()) {
+            var storage = storage(level, face, input.what());
+            if (storage != null && fits(storage, source, input))
+                return new Route(input, face, storage.getAvailableStacks());
+        }
+        return null;
+    }
+
+    List<Route> routes() {
+        return routes;
+    }
+
+    boolean stillFits(ServerLevel level, IActionSource source) {
+        for (var route : routes) {
+            var storage = storage(level, route.face(), route.input().what());
+            if (storage == null || !unchanged(storage.getAvailableStacks(), route.contents()) ||
+                    !fits(storage, source, route.input()))
+                return false;
+        }
+        return true;
+    }
+
+    boolean inputsUnchanged(ServerLevel level) {
+        for (var route : routes) {
+            var storage = storage(level, route.face(), route.input().what());
+            if (storage == null || !unchanged(storage.getAvailableStacks(), route.contents())) return false;
+        }
+        return true;
+    }
+
+    private static boolean unchanged(KeyCounter current, KeyCounter expected) {
+        if (current.size() != expected.size()) return false;
+        for (var entry : expected) {
+            if (current.get(entry.getKey()) != entry.getLongValue()) return false;
+        }
+        return true;
+    }
+
+    long insert(ServerLevel level, IActionSource source, Route route, LongConsumer delivered) {
+        var input = route.input();
+        var storage = storage(level, route.face(), input.what());
+        // Earlier resources can consume capacity through aliased faces.
+        if (storage == null || !fits(storage, source, input)) return 0;
+        long before = storage.getAvailableStacks().get(input.what());
+        long inserted;
+        try {
+            inserted = storage.insert(input.what(), input.amount(), Actionable.MODULATE, source);
+            TerminalNetworkStorage.checkAmount(inserted, input.amount());
+        } catch (RuntimeException failure) {
+            // Some handlers can throw after mutating. Account for any insertion still visible to the wrapper.
+            try {
+                long observed = storage.getAvailableStacks().get(input.what()) - before;
+                if (observed > 0 && observed <= input.amount()) delivered.accept(observed);
+            } catch (RuntimeException accountingFailure) {
+                failure.addSuppressed(accountingFailure);
+            }
+            throw failure;
+        }
+        delivered.accept(inserted);
+        return inserted;
+    }
+
+    private static boolean fits(MEStorage storage, IActionSource source, GenericStack input) {
+        long simulated = storage.insert(input.what(), input.amount(), Actionable.SIMULATE, source);
+        TerminalNetworkStorage.checkAmount(simulated, input.amount());
+        return simulated == input.amount();
+    }
+
+    private @Nullable MEStorage storage(ServerLevel level, Direction face, AEKey key) {
+        var pos = machine.getBlockPos();
+        var storage = level.getCapability(AECapabilities.ME_STORAGE, pos, machine.getBlockState(), machine, face);
+        if (storage != null) return storage;
+        // Use the same sided registry as AE2's Pattern Provider, including strategies registered by addons.
+        var strategy = StackWorldBehaviors.createExternalStorageStrategies(level, pos, face).get(key.getType());
+        return strategy == null ? null : strategy.createWrapper(false, () -> {});
+    }
+
+    record Route(GenericStack input, Direction face, KeyCounter contents) {}
+}

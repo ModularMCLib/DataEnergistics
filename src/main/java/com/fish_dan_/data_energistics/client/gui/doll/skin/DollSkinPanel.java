@@ -18,6 +18,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.network.chat.Component;
@@ -36,11 +37,20 @@ import java.util.UUID;
 public final class DollSkinPanel {
 
     private static final int GALLERY_PAGE_SIZE = 24;
-    private static final int VISIBLE_PRESETS = 3;
+    private static final int PRESET_SCROLL_PIXELS = 24;
 
     private final DollMenu menu;
     private final UIElement parent;
-    private final UIElement cards;
+    private final ScrollerView presetsView = new ScrollerView() {
+
+        @Override
+        protected void onScrollWheel(UIEvent event) {
+            double delta = event.deltaX != 0 ? event.deltaX : event.deltaY;
+            float overflow = getContainerWidth() - viewPort.getContentWidth();
+            if (delta == 0 || overflow <= 0) return;
+            horizontalScroller.setValue(horizontalScroller.getValue() - (float) (delta * PRESET_SCROLL_PIXELS / overflow));
+        }
+    };
     private final DollEntity model;
     private final ScrollerView gallery = new ScrollerView();
     private final Button apply;
@@ -55,29 +65,23 @@ public final class DollSkinPanel {
     private @Nullable UUID group;
     private DollSkinPackets.@Nullable Result lastResult;
     private long revision = -1;
-    private int firstPreset;
+    private @Nullable UUID revealPreset;
     private int galleryPage;
 
     public DollSkinPanel(DollMenu menu, UIElement parent, UIElement cards, UIElement skins, UIElement controls, UIElement actions) {
         this.menu = menu;
         this.parent = parent;
-        this.cards = cards;
         this.model = DollSkinModel.createPreview(menu.player().level());
+        presetsView.addClass("doll-presets-scroll");
+        presetsView.scrollerStyle(style -> style.mode(ScrollerMode.HORIZONTAL)
+                .horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.NEVER));
+        presetsView.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
+        cards.addChild(presetsView);
         gallery.addClass("doll-variants");
         gallery.scrollerStyle(style -> style.mode(ScrollerMode.HORIZONTAL)
                 .horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.NEVER)
                 .scrollerViewStyle(0).minScrollPixel(41).maxScrollPixel(41));
         gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
-        cards.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-            int lastStart = ClientDollSkins.presets().size() + ClientDollSkins.tabs().size() + 1 - VISIBLE_PRESETS;
-            double delta = event.deltaX != 0 ? event.deltaX : event.deltaY;
-            if (lastStart <= 0 || delta == 0) return;
-            event.stopPropagation();
-            int next = Math.clamp(firstPreset + (delta > 0 ? -1 : 1), 0, lastStart);
-            if (next == firstPreset) return;
-            firstPreset = next;
-            rebuild();
-        });
         apply = styled("doll-apply", Component.literal("✓"), () -> menu.request(Action.APPEARANCE, selected));
         apply.style(style -> style.tooltips(DollSkinDialogs.text("apply")));
         arms = button("doll-arms", "skin_wide", () -> choose(new DollAppearance(selected.skin(), !selected.slim())));
@@ -171,65 +175,44 @@ public final class DollSkinPanel {
         if (appearance.skin().isEmpty()) return;
         UUID id = appearance.skin().orElseThrow();
         var presets = ClientDollSkins.presets();
-        for (int index = 0; index < presets.size(); index++) {
-            var preset = presets.get(index);
+        for (var preset : presets) {
             if (!preset.account().equals(id) && !preset.variants().contains(id)) continue;
-            openGroup(preset.account());
-            reveal(index);
+            focusTab(preset.account());
             return;
         }
-        var tabs = ClientDollSkins.tabs();
-        for (int index = 0; index < tabs.size(); index++) {
-            tab = tabs.get(index);
-            if (!tab.variants().contains(id) && !tab.base().skin().filter(id::equals).isPresent()) continue;
-            openGroup(tab.id());
-            reveal(presets.size() + index);
+        for (var personal : ClientDollSkins.tabs()) {
+            if (!personal.variants().contains(id) && !personal.base().skin().filter(id::equals).isPresent()) continue;
+            focusTab(personal.id());
             return;
         }
     }
 
     private void focusTab(UUID id) {
         openGroup(id);
-        var tabs = ClientDollSkins.tabs();
-        for (int index = 0; index < tabs.size(); index++) {
-            if (!tabs.get(index).id().equals(id)) continue;
-            reveal(ClientDollSkins.presets().size() + index);
-            return;
-        }
-    }
-
-    private void reveal(int index) {
-        firstPreset = Math.clamp(firstPreset, Math.max(0, index - VISIBLE_PRESETS + 1), index);
+        revealPreset = id;
     }
 
     private void openGroup(@Nullable UUID preset) {
         group = preset;
+        revealPreset = null;
         galleryPage = 0;
         gallery.horizontalScroller.setValue(0.0F);
     }
 
     private void rebuild() {
         var presets = ClientDollSkins.presets();
-        var tabs = ClientDollSkins.tabs();
-        int libraryIndex = presets.size() + tabs.size();
-        int cardCount = libraryIndex + 1;
-        firstPreset = Math.min(firstPreset, Math.max(0, cardCount - VISIBLE_PRESETS));
-        cards.clearAllChildren();
-        int end = Math.min(cardCount, firstPreset + VISIBLE_PRESETS);
-        for (int index = firstPreset; index < end; index++) {
-            if (index < presets.size()) {
-                UUID account = presets.get(index).account();
-                var info = ClientDollSkins.entry(account);
-                Component name = info == null ? DollSkinDialogs.text("skin_loading") : Component.literal(info.name());
-                addPresetCard(account, name, info == null ? null : appearance(info));
-            } else if (index < libraryIndex) {
-                var tab = tabs.get(index - presets.size());
-                addPresetCard(tab.id(), Component.literal(tab.name()), tab.base());
-            } else {
-                addPresetCard(null, DollSkinDialogs.text("skin_library"), DollAppearance.DEFAULT);
-            }
+        presetsView.clearAllScrollViewChildren();
+        for (var preset : presets) {
+            UUID account = preset.account();
+            var info = ClientDollSkins.entry(account);
+            Component name = info == null ? DollSkinDialogs.text("skin_loading") : Component.literal(info.name());
+            addPresetCard(account, name, info == null ? null : appearance(info));
         }
-        cards.addChild(skinCard(DollSkinDialogs.text("skin_new"), DollAppearance.DEFAULT, true,
+        for (var tab : ClientDollSkins.tabs()) {
+            addPresetCard(tab.id(), Component.literal(tab.name()), tab.base());
+        }
+        addPresetCard(null, DollSkinDialogs.text("skin_library"), DollAppearance.DEFAULT);
+        presetsView.addScrollViewChild(skinCard(DollSkinDialogs.text("skin_new"), DollAppearance.DEFAULT, true,
                 () -> DollSkinDialogs.createTab(menu, parent, selected)));
 
         var personal = ClientDollSkins.tab(group);
@@ -263,7 +246,15 @@ public final class DollSkinPanel {
             rebuild();
         });
         if (Objects.equals(id, group)) card.addClass("doll-card-selected");
-        cards.addChild(card);
+        if (revealPreset != null && revealPreset.equals(id)) {
+            card.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
+                if (presetsView.scrollToChild(card)) {
+                    revealPreset = null;
+                    card.removeEventListener(UIEvents.LAYOUT_CHANGED, event.currentListener);
+                }
+            });
+        }
+        presetsView.addScrollViewChild(card);
     }
 
     private ObjectList<SkinCard> galleryEntries(ObjectList<DollPresets.Group> presets, @Nullable DollPresetTab personal) {

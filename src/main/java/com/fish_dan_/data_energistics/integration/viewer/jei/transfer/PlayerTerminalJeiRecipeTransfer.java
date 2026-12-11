@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.integration.viewer.jei.transfer;
 import com.fish_dan_.data_energistics.client.gui.OrderPackageGhostIngredient;
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRecipeTransfer;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineRecipe;
 import com.fish_dan_.data_energistics.core.mixins.normal.mezz.jei.library.transfer.BasicRecipeTransferHandlerAccessor;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.DataResourceJeiIngredient;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternRecipeTransfer;
@@ -13,11 +14,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
@@ -70,10 +73,32 @@ public final class PlayerTerminalJeiRecipeTransfer {
         if (!(handler instanceof BasicRecipeTransferHandlerAccessor<?, ?>)) return null;
         var info = ((BasicRecipeTransferHandlerAccessor<C, R>) handler).dataEnergistics$getTransferInfo();
         if (!info.canHandle(menu, layout.getRecipe())) return null;
-        Recipe<?> recipe = layout.getRecipe() instanceof RecipeHolder<?> holder ? holder.value() :
-                layout.getRecipe() instanceof Recipe<?> value ? value : null;
-        return TerminalViewerRecipeTransfer.hostTargets(menu, recipe, new ObjectArrayList<>(info.getRecipeSlots(menu, layout.getRecipe())),
-                stacks(menu, layout, RecipeIngredientRole.INPUT));
+        var category = layout.getRecipeCategory().getRecipeType();
+        var slots = new ObjectArrayList<>(info.getRecipeSlots(menu, layout.getRecipe()));
+        if (category.equals(RecipeTypes.CRAFTING) || category.equals(RecipeTypes.SMITHING) || category.equals(RecipeTypes.STONECUTTING)) {
+            Recipe<?> recipe = layout.getRecipe() instanceof RecipeHolder<?> holder ? holder.value() :
+                    layout.getRecipe() instanceof Recipe<?> value ? value : null;
+            return TerminalViewerRecipeTransfer.hostTargets(menu, recipe, slots, stacks(menu, layout, RecipeIngredientRole.INPUT));
+        }
+        var id = JeiPatternTransferContextBridge.resolveRecipeId(layout);
+        var level = Minecraft.getInstance().level;
+        if (id == null || level == null) return null;
+        var recipe = level.getRecipeManager().byKey(id).orElse(null);
+        if (recipe == null) return null;
+        if (TerminalMachineRecipe.isMachine(recipe.value())) {
+            var inputs = new ObjectArrayList<ObjectList<GenericStack>>();
+            for (var slot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)) {
+                var alternatives = new ObjectArrayList<GenericStack>();
+                for (var ingredient : slot.getAllIngredients().toList()) {
+                    if (!(ingredient.getIngredient() instanceof ItemStack item) || item.isEmpty()) return null;
+                    var stack = GenericStack.fromItemStack(item);
+                    if (stack != null) alternatives.add(stack);
+                }
+                inputs.add(alternatives);
+            }
+            return TerminalViewerRecipeTransfer.machineTargets(menu, recipe, slots, inputs);
+        }
+        return TerminalViewerRecipeTransfer.hostTargets(menu, recipe.value(), slots, stacks(menu, layout, RecipeIngredientRole.INPUT));
     }
 
     private static ObjectList<@Nullable GenericStack> stacks(AbstractContainerMenu menu, IRecipeLayoutDrawable<?> layout, RecipeIngredientRole role) {

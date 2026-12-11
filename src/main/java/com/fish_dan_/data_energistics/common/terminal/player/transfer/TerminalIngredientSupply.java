@@ -22,6 +22,8 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Server-thread ingredient transfer shared by physical workspaces and validated host input slots.
  * The caller owns host validation and must exclude output, player and configuration slots.
@@ -35,6 +37,7 @@ public final class TerminalIngredientSupply {
     private final @Nullable TerminalConnection connection;
     private final ObjectList<Target> targets;
     private final boolean usePlayerInventory;
+    private final @Nullable BooleanSupplier machineCurrent;
     private final ObjectList<ItemStack> targetBefore = new ObjectArrayList<>();
     private final ObjectList<Slot> inventorySlots = new ObjectArrayList<>();
     private final ObjectList<ItemStack> inventoryBefore = new ObjectArrayList<>();
@@ -46,12 +49,14 @@ public final class TerminalIngredientSupply {
     private final Object2LongMap<AEItemKey> held = new Object2LongLinkedOpenHashMap<>();
 
     private TerminalIngredientSupply(ServerPlayer player, TerminalPlayerState state,
-                                     @Nullable TerminalConnection connection, ObjectList<Target> targets, boolean usePlayerInventory) {
+                                     @Nullable TerminalConnection connection, ObjectList<Target> targets, boolean usePlayerInventory,
+                                     @Nullable BooleanSupplier machineCurrent) {
         this.player = player;
         this.state = state;
         this.connection = connection;
         this.targets = new ObjectArrayList<>(targets);
         this.usePlayerInventory = usePlayerInventory;
+        this.machineCurrent = machineCurrent;
     }
 
     /**
@@ -74,16 +79,23 @@ public final class TerminalIngredientSupply {
      */
     public static Result supply(ServerPlayer player, TerminalPlayerState state,
                                 @Nullable TerminalConnection connection, ObjectList<Target> targets) {
-        return new TerminalIngredientSupply(player, state, connection, targets, true).run();
+        return new TerminalIngredientSupply(player, state, connection, targets, true, null).run();
+    }
+
+    public static Result supplyMachine(ServerPlayer player, TerminalPlayerState state, TerminalConnection connection,
+                                       TerminalViewerTransfer.Machine machine) {
+        return new TerminalIngredientSupply(player, state, connection, machine.targets(), true,
+                () -> player.containerMenu == machine.menu() && !player.isSpectator() && machine.isCurrent(player)).run();
     }
 
     /** Small recipe areas consume their physical inputs first and draw any missing ingredients directly from ME. */
     public static Result supplyFromNetwork(ServerPlayer player, TerminalPlayerState state,
                                            @Nullable TerminalConnection connection, ObjectList<Target> targets) {
-        return new TerminalIngredientSupply(player, state, connection, targets, false).run();
+        return new TerminalIngredientSupply(player, state, connection, targets, false, null).run();
     }
 
     private Result run() {
+        if (machineCurrent != null && !machineCurrent.getAsBoolean()) return result("unsupported_container");
         String preflight = prepareTargets();
         if (!preflight.isEmpty()) return result(preflight);
         prepareInventory();
@@ -116,12 +128,14 @@ public final class TerminalIngredientSupply {
             Target target = targets.get(index);
             Slot slot = target.slot();
             AEItemKey key = target.key();
-            if (key == null ? target.amount() != 0 : target.amount() <= 0)
-                throw new IllegalArgumentException("Invalid terminal ingredient amount");
-            for (int previous = 0; previous < index; previous++) {
-                Slot other = targets.get(previous).slot();
-                if (slot.container == other.container && slot.getContainerSlot() == other.getContainerSlot())
-                    throw new IllegalArgumentException("Duplicate terminal ingredient slot");
+            if (machineCurrent == null) {
+                if (key == null ? target.amount() != 0 : target.amount() <= 0)
+                    throw new IllegalArgumentException("Invalid terminal ingredient amount");
+                for (int previous = 0; previous < index; previous++) {
+                    Slot other = targets.get(previous).slot();
+                    if (slot.container == other.container && slot.getContainerSlot() == other.getContainerSlot())
+                        throw new IllegalArgumentException("Duplicate terminal ingredient slot");
+                }
             }
             if (!slot.isActive()) return "container_full";
             ItemStack existing = slot.getItem().copy();
@@ -129,7 +143,7 @@ public final class TerminalIngredientSupply {
             boolean matches = key != null && key.matches(existing);
             AEItemKey existingKey = AEItemKey.of(existing);
             if (existingKey != null && !matches) {
-                if (!slot.mayPickup(player)) return "container_full";
+                if (machineCurrent != null || !slot.mayPickup(player)) return "container_full";
                 displaced.mergeLong(existingKey, existing.getCount(), Math::addExact);
                 removals.add(new Removal(slot, existingKey, existing.getCount(), false));
             }
@@ -244,6 +258,7 @@ public final class TerminalIngredientSupply {
             }
         }
         // Storage callbacks may have changed inventories after preflight.
+        if (!network.isEmpty() && machineCurrent != null && !machineCurrent.getAsBoolean()) return result("unsupported_container");
         for (int index = 0; index < targets.size(); index++) {
             if (!ItemStack.matches(targetBefore.get(index), targets.get(index).slot().getItem()))
                 return result("container_full");

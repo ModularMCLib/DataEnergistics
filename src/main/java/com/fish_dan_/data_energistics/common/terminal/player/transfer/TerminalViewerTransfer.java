@@ -6,13 +6,19 @@ import appeng.menu.slot.FakeSlot;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ResultSlot;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /** Resolves viewer-declared input positions against the server's current host menu and slot rules. */
 @NullMarked
@@ -31,7 +37,7 @@ public final class TerminalViewerTransfer {
             if (index < 0 || index >= player.containerMenu.slots.size() || !seen.add(index))
                 throw new IllegalArgumentException("Invalid terminal recipe target slot");
             var slot = player.containerMenu.getSlot(index);
-            if (slot.container == player.getInventory() || slot instanceof FakeSlot || slot instanceof ResultSlot || !slot.isActive())
+            if (slot.container == player.getInventory() || slot instanceof FakeSlot || slot instanceof ResultSlot)
                 throw new IllegalArgumentException("Terminal recipe target is not a host input");
             GenericStack stack = GenericStack.readTag(player.registryAccess(), tag.getCompound("stack"));
             if (stack == null) {
@@ -44,5 +50,44 @@ public final class TerminalViewerTransfer {
             }
         }
         return result;
+    }
+
+    public static @Nullable Machine machine(ServerPlayer player, CompoundTag data) {
+        AbstractContainerMenu menu = player.containerMenu;
+        ResourceLocation id = ResourceLocation.tryParse(data.getString("recipe"));
+        if (id == null) return null;
+        var recipe = player.serverLevel().getRecipeManager().byKey(id).orElse(null);
+        if (recipe == null || !TerminalMachineRecipe.isMachine(recipe.value())) return null;
+        var ingredients = recipe.value().getIngredients();
+        var targets = targets(player, data);
+        if (ingredients.size() != targets.size() || !(targets.getFirst().slot().container instanceof BlockEntity blockEntity)) return null;
+        var physicalSlots = new IntOpenHashSet();
+        for (int index = 0; index < targets.size(); index++) {
+            var target = targets.get(index);
+            if (target.slot().container != blockEntity || !physicalSlots.add(target.slot().getContainerSlot()) ||
+                    target.key() == null || !TerminalMachineRecipe.accepts(ingredients.get(index), target.key(), target.amount()))
+                return null;
+        }
+        return new Machine(menu, blockEntity, recipe, new ObjectImmutableList<>(targets));
+    }
+
+    /** Keeps the validated menu, its physical inventory and the recipe instance from this datapack reload. */
+    public record Machine(AbstractContainerMenu menu, BlockEntity blockEntity, RecipeHolder<?> recipe,
+                          ObjectList<TerminalIngredientSupply.Target> targets) {
+
+        public boolean sameTarget(Machine other) {
+            if (menu != other.menu || blockEntity != other.blockEntity || recipe != other.recipe) return false;
+            for (int index = 0; index < targets.size(); index++) {
+                if (targets.get(index).slot() != other.targets.get(index).slot()) return false;
+            }
+            return true;
+        }
+
+        public boolean isCurrent(ServerPlayer player) {
+            var level = player.serverLevel();
+            var position = blockEntity.getBlockPos();
+            return !blockEntity.isRemoved() && blockEntity.getLevel() == level && level.getChunkSource().hasChunk(position.getX() >> 4, position.getZ() >> 4) &&
+                    level.getBlockEntity(position) == blockEntity && level.getRecipeManager().byKey(recipe.id()).orElse(null) == recipe;
+        }
     }
 }

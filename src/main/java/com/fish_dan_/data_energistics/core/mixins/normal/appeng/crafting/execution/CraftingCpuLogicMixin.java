@@ -5,16 +5,25 @@ import com.fish_dan_.data_energistics.api.crafting.dispatch.VirtualCraftingCompl
 import com.fish_dan_.data_energistics.api.crafting.dispatch.VirtualCraftingCompletionMode;
 import com.fish_dan_.data_energistics.common.crafting.virtual.VirtualCraftingOutputAdapters;
 import com.fish_dan_.data_energistics.common.crafting.virtual.VirtualCraftingOutputProjection;
+import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalAeNavigation;
+import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalSessions;
 
 import appeng.api.config.Actionable;
 import appeng.api.crafting.IPatternDetails;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.crafting.ICraftingProvider;
+import appeng.api.networking.crafting.ICraftingRequester;
+import appeng.api.networking.crafting.ICraftingSubmitResult;
 import appeng.api.networking.energy.IEnergyService;
+import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
+import appeng.core.network.clientbound.CraftingJobStatusPacket;
 import appeng.crafting.CraftingLink;
 import appeng.crafting.execution.CraftingCpuLogic;
+import appeng.crafting.execution.ExecutingCraftingJob;
 import appeng.crafting.inv.ListCraftingInventory;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.me.service.CraftingService;
@@ -23,12 +32,15 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -39,6 +51,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Applies persisted virtual results to an AE2 crafting CPU only after its provider accepted the physical dispatch.
@@ -72,6 +85,21 @@ public abstract class CraftingCpuLogicMixin {
 
     @Unique
     private boolean dataEnergistics$virtualAccountingFailed;
+
+    @Inject(method = "trySubmitJob", at = @At("RETURN"))
+    private void dataEnergistics$trackTerminalRecipeOrder(IGrid grid, ICraftingPlan plan, IActionSource source,
+                                                          @Nullable ICraftingRequester requester, CallbackInfoReturnable<ICraftingSubmitResult> cir) {
+        if (requester == null && cir.getReturnValue().successful()) {
+            var link = ((CraftingCpuLogic) (Object) this).getLastLink();
+            TerminalAeNavigation.craftingSubmitted(grid, source, plan.finalOutput(), link.getCraftingID());
+        }
+    }
+
+    @Inject(method = "notifyJobOwner", at = @At(value = "NEW", target = "appeng/core/network/clientbound/CraftingJobStatusPacket"))
+    private void dataEnergistics$finishTerminalRecipeOrder(ExecutingCraftingJob job, CraftingJobStatusPacket.Status status, CallbackInfo ci,
+                                                           @Local ServerPlayer player, @Local UUID jobId) {
+        TerminalSessions.craftingStatus(player, jobId, status);
+    }
 
     @WrapOperation(
                    method = "executeCrafting",

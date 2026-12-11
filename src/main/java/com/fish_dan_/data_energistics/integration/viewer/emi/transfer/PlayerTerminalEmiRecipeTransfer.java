@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.integration.viewer.emi.transfer;
 
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRecipeTransfer;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternRecipeTransfer;
 
 import appeng.api.stacks.GenericStack;
@@ -15,6 +16,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.recipe.EmiRecipe;
+import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import dev.emi.emi.api.recipe.handler.EmiCraftContext;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
 import dev.emi.emi.api.recipe.handler.StandardRecipeHandler;
@@ -63,13 +65,16 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
 
     @Override
     public boolean craft(EmiRecipe recipe, EmiCraftContext<T> context) {
-        CompoundTag data = prepare(recipe, context);
         CompoundTag targets = hostTargets(recipe, context);
         if (targets != null) {
-            if (data != null) TerminalOverlayClient.transferRecipe(context.getScreenHandler(), data);
+            if (!targets.contains("recipe")) {
+                CompoundTag data = prepare(recipe, context);
+                if (data != null) TerminalOverlayClient.transferRecipe(context.getScreenHandler(), data);
+            }
             TerminalOverlayClient.supplyRecipe(context.getScreenHandler(), targets);
             return true;
         }
+        CompoundTag data = prepare(recipe, context);
         boolean transferred = host != null && host.canCraft(recipe, context) && host.craft(recipe, context);
         if (data != null) TerminalOverlayClient.transferRecipe(context.getScreenHandler(), data);
         return transferred || data != null;
@@ -89,10 +94,31 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
     }
 
     private @Nullable CompoundTag hostTargets(EmiRecipe recipe, EmiCraftContext<T> context) {
-        if (!TerminalOverlayClient.canSupplyRecipe(context.getScreenHandler()) || !(host instanceof StandardRecipeHandler<T> standard)) return null;
+        var menu = context.getScreenHandler();
+        if (!TerminalOverlayClient.canSupplyRecipe(menu) || !(host instanceof StandardRecipeHandler<T> standard)) return null;
         var holder = recipe.getBackingRecipe();
-        return TerminalViewerRecipeTransfer.hostTargets(context.getScreenHandler(), holder == null ? null : holder.value(),
-                new ObjectArrayList<>(standard.getCraftingSlots(recipe, context.getScreenHandler())), inputs(recipe, context.getScreenHandler()));
+        var slots = new ObjectArrayList<>(standard.getCraftingSlots(recipe, menu));
+        if (holder == null) {
+            var category = recipe.getCategory();
+            if (category == VanillaEmiRecipeCategories.CRAFTING || category == VanillaEmiRecipeCategories.SMITHING || category == VanillaEmiRecipeCategories.STONECUTTING)
+                return TerminalViewerRecipeTransfer.hostTargets(menu, null, slots, inputs(recipe, menu));
+            return null;
+        }
+        if (TerminalMachineRecipe.isMachine(holder.value())) {
+            var inputs = new ObjectArrayList<ObjectList<GenericStack>>();
+            for (var ingredient : recipe.getInputs()) {
+                var alternatives = new ObjectArrayList<GenericStack>();
+                for (var stack : ingredient.getEmiStacks()) {
+                    var item = stack.getItemStack();
+                    if (item.isEmpty()) return null;
+                    var input = GenericStack.fromItemStack(item);
+                    if (input != null) alternatives.add(new GenericStack(input.what(), ingredient.getAmount()));
+                }
+                inputs.add(alternatives);
+            }
+            return TerminalViewerRecipeTransfer.machineTargets(menu, holder, slots, inputs);
+        }
+        return TerminalViewerRecipeTransfer.hostTargets(menu, holder.value(), slots, inputs(recipe, menu));
     }
 
     private @Nullable CompoundTag prepare(EmiRecipe recipe, EmiCraftContext<T> context) {

@@ -15,6 +15,7 @@ import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalNet
 import com.fish_dan_.data_energistics.data.research.PlayerTerminalResearch;
 
 import appeng.api.stacks.AEItemKey;
+import appeng.core.network.clientbound.CraftingJobStatusPacket;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,6 +57,13 @@ public final class TerminalSessions {
 
     private static TerminalPlayerRuntime runtime(ServerPlayer player) {
         return PLAYERS.computeIfAbsent(player.getUUID(), unused -> new TerminalPlayerRuntime(player, TerminalSavedData.get(player.server).player(player.getUUID())));
+    }
+
+    public static void craftingStatus(ServerPlayer player, UUID jobId, CraftingJobStatusPacket.Status status) {
+        if (status == CraftingJobStatusPacket.Status.STARTED) return;
+        var runtime = PLAYERS.get(player.getUUID());
+        var session = runtime == null ? null : runtime.session();
+        if (session != null) session.craftingFinished(jobId, status == CraftingJobStatusPacket.Status.FINISHED);
     }
 
     /** Captures real use inputs only for enabled survival terminals; inventory/menu moves never enter this scope. */

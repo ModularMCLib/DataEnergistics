@@ -30,6 +30,7 @@ import com.fish_dan_.data_energistics.common.network.packets.trinity.crafting.pr
 import com.fish_dan_.data_energistics.common.network.packets.trinity.crafting.protocol.TrinityCraftConfirmCyclePayload;
 import com.fish_dan_.data_energistics.common.part.terminal.UniversalTerminalPart;
 import com.fish_dan_.data_energistics.common.terminal.UniversalTerminalHostAccessor;
+import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalAeNavigation;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
 
 import appeng.api.networking.IGrid;
@@ -410,6 +411,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
             return;
         }
         if (this.result != null && (this.dataEnergistics$planReady || self.isAutoStart())) {
+            if (!TerminalAeNavigation.canSubmitCrafting((ServerPlayer) getPlayer())) ci.cancel();
             return;
         }
         Data_Energistics.LOGGER.debug(

@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.client.terminal.encoding;
 
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalPatternContext;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineRecipe;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalWorkspace;
 
 import appeng.api.stacks.AEItemKey;
@@ -16,6 +17,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 
@@ -73,6 +75,40 @@ public final class TerminalViewerRecipeTransfer {
         }
         if (targets.isEmpty()) return null;
         CompoundTag data = new CompoundTag();
+        data.put("targets", targets);
+        return data;
+    }
+
+    /** Machine positions come from the viewer's registered handler, in the order of the displayed inputs. */
+    public static @Nullable CompoundTag machineTargets(AbstractContainerMenu menu, RecipeHolder<?> recipe,
+                                                       ObjectList<@Nullable Slot> slots, ObjectList<ObjectList<GenericStack>> inputs) {
+        var ingredients = recipe.value().getIngredients();
+        if (inputs.isEmpty() || inputs.size() != ingredients.size() || inputs.size() != slots.size()) return null;
+        var player = Minecraft.getInstance().player;
+        ListTag targets = new ListTag();
+        for (int index = 0; index < slots.size(); index++) {
+            Slot slot = slots.get(index);
+            if (slot == null || slot.index < 0 || slot.index >= menu.slots.size() || menu.getSlot(slot.index) != slot ||
+                    slot.container == player.getInventory() || slot instanceof FakeSlot || slot instanceof ResultSlot || !slot.isActive())
+                return null;
+            var existing = slot.getItem();
+            var ingredient = ingredients.get(index);
+            var allowed = new ObjectArrayList<GenericStack>();
+            for (var option : inputs.get(index)) {
+                if (option.what() instanceof AEItemKey key && TerminalMachineRecipe.accepts(ingredient, key, option.amount()) &&
+                        (existing.isEmpty() || key.matches(existing)) && slot.mayPlace(key.toStack((int) option.amount())) &&
+                        option.amount() <= slot.getMaxStackSize(key.toStack(1)))
+                    allowed.add(option);
+            }
+            var input = choose(menu, allowed, -1);
+            if (input == null) return null;
+            CompoundTag target = new CompoundTag();
+            target.putInt("slot", slot.index);
+            target.put("stack", GenericStack.writeTag(player.registryAccess(), input));
+            targets.add(target);
+        }
+        CompoundTag data = new CompoundTag();
+        data.putString("recipe", recipe.id().toString());
         data.put("targets", targets);
         return data;
     }

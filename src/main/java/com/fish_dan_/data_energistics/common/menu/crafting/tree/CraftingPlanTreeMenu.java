@@ -18,6 +18,7 @@ import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.proto
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.protocol.CraftingPlanGraphReceiver;
 import com.fish_dan_.data_energistics.common.part.terminal.UniversalTerminalPart;
 import com.fish_dan_.data_energistics.common.terminal.UniversalTerminalHostAccessor;
+import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalAeNavigation;
 
 import appeng.api.networking.IGrid;
 import appeng.api.networking.crafting.CalculationStrategy;
@@ -264,7 +265,7 @@ public final class CraftingPlanTreeMenu extends AEBaseMenu implements ISubMenu, 
 
     private void start(CraftingPlanTreeSession session, IGrid grid) {
         CraftingPlanTreeResult result = refreshCpuSelection(session, grid);
-        if (result == null) return;
+        if (result == null || !TerminalAeNavigation.canSubmitCrafting((ServerPlayer) getPlayer())) return;
         var submitted = grid.getCraftingService().submitJob(result.plan(), null, this.cpuSelection.selected(), true, actionSource());
         this.submitError = new SyncableSubmitResult(submitted);
         if (submitted.successful()) finishOrQueue(session);

@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.terminal.player.session;
 
 import com.fish_dan_.data_energistics.api.research.ResearchAccess;
+import com.fish_dan_.data_energistics.common.menu.crafting.tree.CraftingPlanTreeMenu;
 import com.fish_dan_.data_energistics.common.menu.patternprovider.PatternProviderMenuOpenHelper;
 import com.fish_dan_.data_energistics.common.menu.terminal.TerminalAeMenuLocator;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalNavigationPayload;
@@ -8,8 +9,11 @@ import com.fish_dan_.data_energistics.common.terminal.player.connection.Terminal
 import com.fish_dan_.data_energistics.data.research.PlayerTerminalResearch;
 
 import appeng.api.implementations.menuobjects.ItemMenuHost;
+import appeng.api.networking.IGrid;
 import appeng.api.networking.security.IActionHost;
+import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
 import appeng.helpers.ICraftingGridMenu;
 import appeng.helpers.patternprovider.PatternContainer;
 import appeng.menu.AEBaseMenu;
@@ -58,6 +62,26 @@ public final class TerminalAeNavigation {
                                  ObjectList<ICraftingGridMenu.AutoCraftEntry> missing) {
         begin(player, session, connection, locator -> CraftConfirmMenu.openWithCraftingList(
                 locator.locate(player, IActionHost.class), player, locator, missing));
+    }
+
+    /** Checks a suspended machine before the confirm menu submits its next order. */
+    public static boolean canSubmitCrafting(ServerPlayer player) {
+        Visit visit = VISITS.get(player.getUUID());
+        if (visit == null || !TerminalAeMenuLocator.matches(player.containerMenu, visit.session.id()) || visit.session.canSubmitMachineCraft(player))
+            return true;
+        resume(player);
+        return false;
+    }
+
+    /** Associates a standalone job with the player's active terminal confirmation visit on the server thread. */
+    public static void craftingSubmitted(IGrid grid, IActionSource source, GenericStack output, UUID jobId) {
+        if (!(source.player().orElse(null) instanceof ServerPlayer player)) return;
+        Visit visit = VISITS.get(player.getUUID());
+        if (visit == null || visit.connection.grid() != grid ||
+                !(player.containerMenu instanceof CraftConfirmMenu || player.containerMenu instanceof CraftingPlanTreeMenu) ||
+                !TerminalAeMenuLocator.matches(player.containerMenu, visit.session.id()))
+            return;
+        visit.session.craftingSubmitted(output, jobId);
     }
 
     private static void begin(ServerPlayer player, TerminalSession session, TerminalConnection connection, Consumer<TerminalAeMenuLocator> open) {

@@ -96,7 +96,23 @@ public final class TerminalSession {
     }
 
     void nativeReturned(ServerPlayer player) {
+        if (refill != null && refill.awaitingSubmission()) refill = null;
         lastRequest = player.server.getTickCount();
+    }
+
+    void craftingSubmitted(GenericStack output, UUID jobId) {
+        if (refill != null) refill.submitted(output, jobId);
+    }
+
+    void craftingFinished(UUID jobId, boolean completed) {
+        if (refill != null) refill.finished(jobId, completed);
+    }
+
+    boolean canSubmitMachineCraft(ServerPlayer player) {
+        if (refill == null || refill.canSubmit(player)) return true;
+        refill = null;
+        message = "unsupported_container";
+        return false;
     }
 
     public boolean valid(ServerPlayer player) {
@@ -312,6 +328,10 @@ public final class TerminalSession {
                     message = TerminalContainerTransfer.transfer(player, connection, runtime.state());
             }
             case "container_recipe" -> {
+                if (data.contains("recipe", Tag.TAG_STRING)) {
+                    transferMachine(player, runtime, connection, data);
+                    return;
+                }
                 var targets = TerminalViewerTransfer.targets(player, data);
                 refill = null;
                 var result = TerminalIngredientSupply.supply(player, runtime.state(), connection, targets);
@@ -328,6 +348,23 @@ public final class TerminalSession {
             }
             case "upload_refresh", "upload_pattern", "upload_rename", "upload_history" -> message = upload.action(player, runtime.state(), connection, action, data);
             default -> throw new IllegalArgumentException("Unknown player terminal action " + action);
+        }
+    }
+
+    private void transferMachine(ServerPlayer player, TerminalPlayerRuntime runtime, TerminalConnection connection, CompoundTag data) {
+        var machine = TerminalViewerTransfer.machine(player, data);
+        if (machine == null) {
+            refill = null;
+            message = "unsupported_container";
+            return;
+        }
+        if (refill != null && refill.matches(connection, machine)) return;
+        refill = null;
+        var result = TerminalIngredientSupply.supplyMachine(player, runtime.state(), connection, machine);
+        message = result.message().isEmpty() ? "transferred" : result.message();
+        if (!result.missing().isEmpty()) {
+            refill = new TerminalRecipeRefill(connection, machine, result.missing());
+            TerminalAeNavigation.openCraftingList(player, this, connection, result.missing());
         }
     }
 
@@ -355,19 +392,20 @@ public final class TerminalSession {
     }
 
     public void tick(ServerPlayer player, TerminalPlayerRuntime runtime, @Nullable TerminalConnection connection) {
-        if (refill == null || TerminalAeNavigation.suspended(player, this) || player.containerMenu != menu) return;
-        if (!refill.valid()) {
+        if (refill == null || player.containerMenu != menu || player.tickCount % 5 != 0) return;
+        if (!refill.valid(connection)) {
             refill = null;
             return;
         }
-        if (connection == null || connection.frequency() != refill.frequency() || player.tickCount % 5 != 0) return;
-        var result = refill.networkOnly() ? TerminalIngredientSupply.supplyFromNetwork(player, runtime.state(), connection, refill.targets()) :
-                TerminalIngredientSupply.supply(player, runtime.state(), connection, refill.targets());
+        if (connection == null || !refill.ready(connection)) return;
+        var result = refill.supply(player, runtime.state(), connection);
         if (result.message().isEmpty()) {
             refill = null;
             message = "transferred";
             lastAction = "refill";
             menu.broadcastChanges();
+        } else if (result.message().equals("unsupported_container")) {
+            refill = null;
         }
     }
 

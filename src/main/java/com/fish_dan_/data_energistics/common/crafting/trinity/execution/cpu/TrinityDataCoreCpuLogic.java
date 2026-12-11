@@ -87,6 +87,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityReus
 import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityReusableStatus.Phase;
 import com.fish_dan_.data_energistics.common.crafting.virtual.VirtualCraftingOutputAdapters;
 import com.fish_dan_.data_energistics.common.crafting.virtual.VirtualCraftingOutputProjection;
+import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalAeNavigation;
+import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalSessions;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration.TrinityCraftingSchema;
@@ -290,6 +292,7 @@ final class TrinityDataCoreCpuLogic {
             craftingService.addLink(linkRequester);
             return CraftingSubmitResult.successful(linkRequester);
         }
+        TerminalAeNavigation.craftingSubmitted(grid, source, plan.finalOutput(), craftId);
         return CraftingSubmitResult.successful(null);
     }
 
@@ -4358,8 +4361,10 @@ final class TrinityDataCoreCpuLogic {
         }
         ServerPlayer connectedPlayer = IPlayerRegistry.getConnected(level.getServer(), playerId);
         if (connectedPlayer != null) {
+            var jobId = job.link.getCraftingID();
+            TerminalSessions.craftingStatus(connectedPlayer, jobId, status);
             ClientboundPacket message = new CraftingJobStatusPacket(
-                    job.link.getCraftingID(),
+                    jobId,
                     job.finalOutput.what(),
                     job.finalOutput.amount(),
                     TrinityAe2AmountProjection.toAe2Amount(job.remainingAmount),

@@ -62,7 +62,7 @@ public abstract class RecipeTransferServiceMixin {
             var targets = PlayerTerminalJeiRecipeTransfer.prepareHost(screen.getMenu(), recipeLayout, hostHandler.get());
             if (targets != null) {
                 if (doTransfer) {
-                    if (TerminalOverlayClient.encodingWorkspace(screen.getMenu()) != null)
+                    if (!targets.contains("recipe") && TerminalOverlayClient.encodingWorkspace(screen.getMenu()) != null)
                         PlayerTerminalJeiRecipeTransfer.transfer(screen.getMenu(), recipeLayout, true);
                     TerminalOverlayClient.supplyRecipe(screen.getMenu(), targets);
                 }

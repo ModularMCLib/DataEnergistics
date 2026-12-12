@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.terminal.player.transfer;
 
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.common.terminal.player.persistence.TerminalPlayerState;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply.SupplyStatus;
 
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEKey;
@@ -89,9 +90,12 @@ public final class TerminalRecipeRefill {
         return orders != null && orders.requested.containsKey(key);
     }
 
-    public boolean retries(String message) {
-        if (orders != null && orders.machine.usesCapability()) return message.equals("missing_inputs") || message.equals("offline");
-        return !message.equals("unsupported_container");
+    public boolean retries(SupplyStatus status) {
+        return switch (status) {
+            case MISSING_INPUTS, OFFLINE -> true;
+            case CONTAINER_FULL, INVENTORY_FULL -> orders == null || !orders.machine.usesCapability();
+            default -> false;
+        };
     }
 
     public void submitted(GenericStack output, UUID jobId) {

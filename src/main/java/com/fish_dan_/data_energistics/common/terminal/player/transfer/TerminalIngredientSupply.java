@@ -70,10 +70,28 @@ public final class TerminalIngredientSupply {
      */
     public record Target(Slot slot, @Nullable AEItemKey key, int amount) {}
 
-    /**
-     * Empty message means success. Missing entries keep exact amounts in AE's native resource units.
-     */
-    public record Result(String message, ObjectList<GenericStack> missing) {}
+    public enum SupplyStatus {
+        SUCCESS,
+        MISSING_INPUTS,
+        OFFLINE,
+        UNSUPPORTED_CONTAINER,
+        CONTAINER_FULL,
+        INVENTORY_FULL,
+        MACHINE_FACE_UNAVAILABLE,
+        MACHINE_PARTIALLY_TRANSFERRED,
+        INVALID_RECIPE,
+        INSUFFICIENT,
+        REFUND_PENDING,
+        CRAFTED
+    }
+
+    /** Only MISSING_INPUTS carries a batch, with exact amounts in AE's native resource units. */
+    public record Result(SupplyStatus status, ObjectList<GenericStack> missing) {
+
+        public Result(SupplyStatus status) {
+            this(status, ObjectList.of());
+        }
+    }
 
     /**
      * Runs on the server thread with a freshly validated optional network connection.
@@ -99,13 +117,13 @@ public final class TerminalIngredientSupply {
     }
 
     private Result run() {
-        if (machineCurrent != null && !machineCurrent.getAsBoolean()) return result("unsupported_container");
-        String preflight = prepareTargets();
-        if (!preflight.isEmpty()) return result(preflight);
+        if (machineCurrent != null && !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
+        var preflight = prepareTargets();
+        if (preflight != SupplyStatus.SUCCESS) return new Result(preflight);
         prepareInventory();
-        if (!returnCapacity()) return result("inventory_full");
+        if (!returnCapacity()) return new Result(SupplyStatus.INVENTORY_FULL);
         Result available = preflightNetwork();
-        if (!available.message().isEmpty()) return available;
+        if (available.status() != SupplyStatus.SUCCESS) return available;
 
         Result outcome;
         boolean returned;
@@ -124,16 +142,16 @@ public final class TerminalIngredientSupply {
                 }
             }
         }
-        return returned ? outcome : result("inventory_full");
+        return returned ? outcome : new Result(SupplyStatus.INVENTORY_FULL);
     }
 
-    private String prepareTargets() {
+    private SupplyStatus prepareTargets() {
         if (capability != null) {
             var activeConnection = requireCapabilityConnection();
             routes = capability.resolve(player.serverLevel(), activeConnection.source());
-            if (routes.isEmpty()) return "machine_face_unavailable";
+            if (routes.isEmpty()) return SupplyStatus.MACHINE_FACE_UNAVAILABLE;
             for (var input : capability.inputs()) demand.put(input.what(), input.amount());
-            return "";
+            return SupplyStatus.SUCCESS;
         }
         for (int index = 0; index < targets.size(); index++) {
             Target target = targets.get(index);
@@ -148,13 +166,13 @@ public final class TerminalIngredientSupply {
                         throw new IllegalArgumentException("Duplicate terminal ingredient slot");
                 }
             }
-            if (!slot.isActive()) return "container_full";
+            if (!slot.isActive()) return SupplyStatus.CONTAINER_FULL;
             ItemStack existing = slot.getItem().copy();
             targetBefore.add(existing);
             boolean matches = key != null && key.matches(existing);
             AEItemKey existingKey = AEItemKey.of(existing);
             if (existingKey != null && !matches) {
-                if (machineCurrent != null || !slot.mayPickup(player)) return "container_full";
+                if (machineCurrent != null || !slot.mayPickup(player)) return SupplyStatus.CONTAINER_FULL;
                 displaced.mergeLong(existingKey, existing.getCount(), Math::addExact);
                 removals.add(new Removal(slot, existingKey, existing.getCount(), false));
             }
@@ -163,11 +181,11 @@ public final class TerminalIngredientSupply {
                 ItemStack sample = key.toStack(1);
                 if (!slot.mayPlace(sample) ||
                         target.amount() > Math.min(slot.getMaxStackSize(sample), sample.getMaxStackSize()))
-                    return "container_full";
+                    return SupplyStatus.CONTAINER_FULL;
                 demand.mergeLong(key, needed, Math::addExact);
             }
         }
-        return "";
+        return SupplyStatus.SUCCESS;
     }
 
     private void prepareInventory() {
@@ -232,8 +250,8 @@ public final class TerminalIngredientSupply {
     }
 
     private Result preflightNetwork() {
-        if (network.isEmpty()) return result("");
-        if (connection == null) return result("offline");
+        if (network.isEmpty()) return new Result(SupplyStatus.SUCCESS);
+        if (connection == null) return new Result(SupplyStatus.OFFLINE);
         ObjectList<GenericStack> missing = new ObjectArrayList<>();
         double requiredEnergy = 0;
         boolean powered = true;
@@ -247,11 +265,11 @@ public final class TerminalIngredientSupply {
                     key, amount, connection.source(), Actionable.SIMULATE) == amount;
             requiredEnergy += amount / Math.max(1.0, key.getAmountPerOperation());
         }
-        if (!missing.isEmpty()) return new Result("missing_inputs", missing);
+        if (!missing.isEmpty()) return new Result(SupplyStatus.MISSING_INPUTS, missing);
         if (!powered || connection.grid().getEnergyService()
                 .extractAEPower(requiredEnergy, Actionable.SIMULATE, PowerMultiplier.CONFIG) + 0.000001 < requiredEnergy)
-            return result("offline");
-        return result("");
+            return new Result(SupplyStatus.OFFLINE);
+        return new Result(SupplyStatus.SUCCESS);
     }
 
     private Result commit() {
@@ -262,30 +280,30 @@ public final class TerminalIngredientSupply {
                 TerminalNetworkStorage.checkAmount(amount, entry.getLongValue());
                 if (amount > 0) state.returns().extracted(connection.frequency(), entry.getKey(), amount);
                 if (amount != entry.getLongValue()) {
-                    return new Result("missing_inputs", ObjectList.of(new GenericStack(entry.getKey(), entry.getLongValue() - amount)));
+                    return new Result(SupplyStatus.MISSING_INPUTS, ObjectList.of(new GenericStack(entry.getKey(), entry.getLongValue() - amount)));
                 }
             }
         }
         // Storage callbacks may have changed inventories after preflight.
-        if (capability == null && !network.isEmpty() && machineCurrent != null && !machineCurrent.getAsBoolean()) return result("unsupported_container");
+        if (capability == null && !network.isEmpty() && machineCurrent != null && !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
         for (int index = 0; index < targets.size(); index++) {
             if (!ItemStack.matches(targetBefore.get(index), targets.get(index).slot().getItem()))
-                return result("container_full");
+                return new Result(SupplyStatus.CONTAINER_FULL);
         }
         for (int index = 0; index < inventorySlots.size(); index++) {
             if (!ItemStack.matches(inventoryBefore.get(index), inventorySlots.get(index).getItem()))
-                return result("inventory_full");
+                return new Result(SupplyStatus.INVENTORY_FULL);
         }
         for (Removal removal : removals) {
             if (take(removal.slot(), removal.key(), removal.amount()) != removal.amount())
-                return result(removal.playerInventory() ? "inventory_full" : "container_full");
+                return new Result(removal.playerInventory() ? SupplyStatus.INVENTORY_FULL : SupplyStatus.CONTAINER_FULL);
         }
         if (capability != null) return deliverCapability(capability);
         for (Target target : targets) {
             AEItemKey key = target.key();
             Slot slot = target.slot();
             if (key == null) {
-                if (!slot.getItem().isEmpty()) return result("container_full");
+                if (!slot.getItem().isEmpty()) return new Result(SupplyStatus.CONTAINER_FULL);
                 continue;
             }
             int before = count(slot, key);
@@ -293,8 +311,8 @@ public final class TerminalIngredientSupply {
             if (needed == 0) continue;
             if (!slot.isActive() || !slot.mayPlace(key.toStack(1)) ||
                     !slot.getItem().isEmpty() && !key.matches(slot.getItem()))
-                return result("container_full");
-            if (needed > held.getLong(key) + network.getLong(key)) return result("container_full");
+                return new Result(SupplyStatus.CONTAINER_FULL);
+            if (needed > held.getLong(key) + network.getLong(key)) return new Result(SupplyStatus.CONTAINER_FULL);
             int inserted = -1;
             try {
                 inserted = needed - slot.safeInsert(key.toStack(needed)).getCount();
@@ -303,28 +321,28 @@ public final class TerminalIngredientSupply {
                 TerminalNetworkStorage.checkAmount(inserted, needed);
                 delivered(key, inserted);
             }
-            if (inserted != needed) return result("container_full");
+            if (inserted != needed) return new Result(SupplyStatus.CONTAINER_FULL);
         }
-        return result("");
+        return new Result(SupplyStatus.SUCCESS);
     }
 
     private Result deliverCapability(TerminalCapabilityMachine destination) {
         // Inventory and ME callbacks can change the faces chosen during this attempt.
-        if (machineCurrent == null || !machineCurrent.getAsBoolean()) return result("unsupported_container");
+        if (machineCurrent == null || !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
         var activeConnection = requireCapabilityConnection();
         var source = activeConnection.source();
         var level = player.serverLevel();
-        if (!destination.inputsUnchanged(level, routes)) return result("machine_face_unavailable");
+        if (!destination.inputsUnchanged(level, routes)) return new Result(SupplyStatus.MACHINE_FACE_UNAVAILABLE);
         boolean deliveredAny = false;
         for (var route : routes) {
-            if (deliveredAny && !machineCurrent.getAsBoolean()) return result("machine_partially_transferred");
+            if (deliveredAny && !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.MACHINE_PARTIALLY_TRANSFERRED);
             var input = route.input();
             long inserted = destination.insert(level, source, route, amount -> delivered(input.what(), amount));
             if (inserted != input.amount())
-                return result(deliveredAny || inserted > 0 ? "machine_partially_transferred" : "machine_face_unavailable");
+                return new Result(deliveredAny || inserted > 0 ? SupplyStatus.MACHINE_PARTIALLY_TRANSFERRED : SupplyStatus.MACHINE_FACE_UNAVAILABLE);
             deliveredAny = true;
         }
-        return result("");
+        return new Result(SupplyStatus.SUCCESS);
     }
 
     private TerminalConnection requireCapabilityConnection() {
@@ -427,10 +445,6 @@ public final class TerminalIngredientSupply {
         if (remaining < 0) throw new IllegalStateException("Ingredient reservation exceeds available resources");
         if (remaining == 0) amounts.removeLong(key);
         else amounts.put(key, remaining);
-    }
-
-    private static Result result(String message) {
-        return new Result(message, new ObjectArrayList<>());
     }
 
     private record Removal(Slot slot, AEItemKey key, int amount, boolean playerInventory) {}

@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.menu.crafting.tree.CraftingPlanTree
 import com.fish_dan_.data_energistics.common.menu.patternprovider.PatternProviderMenuOpenHelper;
 import com.fish_dan_.data_energistics.common.menu.terminal.TerminalAeMenuLocator;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalNavigationPayload;
+import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalNavigationPayload.Phase;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.data.research.PlayerTerminalResearch;
 
@@ -141,7 +142,7 @@ public final class TerminalAeNavigation {
         Visit visit = new Visit(player, session, connection, provider);
         VISITS.put(player.getUUID(), visit);
         session.nativeVisitStarted();
-        send(visit, provider ? "suspend_provider" : "suspend");
+        send(visit, provider ? Phase.SUSPEND_PROVIDER : Phase.SUSPEND);
         // ServerPlayer.openMenu normally removes the previous menu. The parent is retained for the return trip.
         player.containerMenu = player.inventoryMenu;
         try {
@@ -164,7 +165,7 @@ public final class TerminalAeNavigation {
             if (player.containerMenu != player.inventoryMenu) player.containerMenu.removed(player);
             player.containerMenu = visit.parent;
             session.nativeReturned(player);
-            send(visit, "resume");
+            send(visit, Phase.RESUME);
             visit.parent.sendAllDataToRemote();
             throw failure;
         }
@@ -229,7 +230,7 @@ public final class TerminalAeNavigation {
     private static void restoreParent(Visit visit) {
         visit.player.containerMenu = visit.parent;
         visit.session.nativeReturned(visit.player);
-        send(visit, "resume");
+        send(visit, Phase.RESUME);
         visit.parent.sendAllDataToRemote();
     }
 
@@ -241,7 +242,7 @@ public final class TerminalAeNavigation {
         if (matches(visit, visit.player.containerMenu)) visit.player.closeContainer();
         visit.parent.removed(visit.player);
         NeoForge.EVENT_BUS.post(new PlayerContainerEvent.Close(visit.player, visit.parent));
-        send(visit, "abort");
+        send(visit, Phase.ABORT);
     }
 
     private static boolean parentValid(Visit visit) {
@@ -269,7 +270,7 @@ public final class TerminalAeNavigation {
                 Objects.equals(visit.providerLocator, aeMenu.getLocator()) : TerminalAeMenuLocator.matches(menu, visit.session.id());
     }
 
-    private static void send(Visit visit, String phase) {
+    private static void send(Visit visit, Phase phase) {
         PacketDistributor.sendToPlayer(visit.player, new TerminalNavigationPayload(visit.parent.containerId, visit.session.id(), phase));
     }
 

@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.client.gui.terminal.TerminalResourceCell;
 import com.fish_dan_.data_energistics.client.gui.terminal.encoding.TerminalBlankPatternCell;
 import com.fish_dan_.data_energistics.client.terminal.storage.TerminalStowInput;
 import com.fish_dan_.data_energistics.common.menu.terminal.TerminalAeMenuLocator;
+import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalNavigationPayload.Phase;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalRequestPayload;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalSnapshotPayload;
 import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalCursorActions;
@@ -112,21 +113,21 @@ public final class TerminalOverlayClient {
     /**
      * Applies only authenticated native-menu navigation phases; server confirmation alone restores the saved host.
      */
-    public static void navigation(int hostContainerId, UUID sessionId, String phase) {
+    public static void navigation(int hostContainerId, UUID sessionId, Phase phase) {
         TerminalOverlayClient overlay = current;
         if (overlay == null || overlay.menu.containerId != hostContainerId || !overlay.session.equals(sessionId))
             return;
         switch (phase) {
-            case "suspend", "suspend_provider" -> {
+            case SUSPEND, SUSPEND_PROVIDER -> {
                 if (overlay.suspended || !overlay.valid()) return;
                 overlay.clearInputCapture();
                 overlay.suspended = true;
-                overlay.providerVisit = phase.equals("suspend_provider");
+                overlay.providerVisit = phase == Phase.SUSPEND_PROVIDER;
                 overlay.returnRequested = false;
                 overlay.nativeMenu = null;
                 overlay.nativeScreen = null;
             }
-            case "resume" -> {
+            case RESUME -> {
                 if (!overlay.suspended) return;
                 Minecraft minecraft = Minecraft.getInstance();
                 if (!overlay.suspendedHostValid()) {
@@ -160,10 +161,9 @@ public final class TerminalOverlayClient {
                     overlay.restoring = false;
                 }
             }
-            case "abort" -> {
+            case ABORT -> {
                 if (overlay.suspended) clear();
             }
-            default -> throw new IllegalArgumentException("Unknown terminal navigation phase: " + phase);
         }
     }
 

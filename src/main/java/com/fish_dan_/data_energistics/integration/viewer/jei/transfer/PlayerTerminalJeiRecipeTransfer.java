@@ -15,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -84,15 +85,20 @@ public final class PlayerTerminalJeiRecipeTransfer {
                 false, type, id);
     }
 
-    /** The cast restores the same C/R parameters that JEI used to register the basic handler. */
-    @SuppressWarnings("unchecked")
-    public static <C extends AbstractContainerMenu, R> @Nullable CompoundTag prepareHost(
-                                                                                         C menu, IRecipeLayoutDrawable<R> layout, IRecipeTransferHandler<C, R> handler) {
+    /** Client-side lookup only. Return null when JEI supplies no applicable basic slot mapping. */
+    @SuppressWarnings("unchecked") // The accessor exposes the same C/R parameters JEI registered on this handler.
+    public static <C extends AbstractContainerMenu, R> @Nullable ObjectList<Slot> recipeSlots(
+                                                                                              C menu, R recipe, IRecipeTransferHandler<C, R> handler) {
         if (!(handler instanceof BasicRecipeTransferHandlerAccessor<?, ?>)) return null;
         var info = ((BasicRecipeTransferHandlerAccessor<C, R>) handler).dataEnergistics$getTransferInfo();
-        if (!info.canHandle(menu, layout.getRecipe())) return null;
+        return info.canHandle(menu, recipe) ? new ObjectArrayList<>(info.getRecipeSlots(menu, recipe)) : null;
+    }
+
+    public static <C extends AbstractContainerMenu, R> @Nullable CompoundTag prepareHost(
+                                                                                         C menu, IRecipeLayoutDrawable<R> layout, IRecipeTransferHandler<C, R> handler) {
+        var slots = recipeSlots(menu, layout.getRecipe(), handler);
+        if (slots == null) return null;
         var category = layout.getRecipeCategory().getRecipeType();
-        var slots = new ObjectArrayList<>(info.getRecipeSlots(menu, layout.getRecipe()));
         if (category.equals(RecipeTypes.CRAFTING) || category.equals(RecipeTypes.SMITHING) || category.equals(RecipeTypes.STONECUTTING)) {
             Recipe<?> recipe = layout.getRecipe() instanceof RecipeHolder<?> holder ? holder.value() :
                     layout.getRecipe() instanceof Recipe<?> value ? value : null;
@@ -108,7 +114,8 @@ public final class PlayerTerminalJeiRecipeTransfer {
             for (var slot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)) {
                 var alternatives = new ObjectArrayList<GenericStack>();
                 for (var ingredient : slot.getAllIngredients().toList()) {
-                    if (!(ingredient.getIngredient() instanceof ItemStack item) || item.isEmpty()) return null;
+                    if (!(ingredient.getIngredient() instanceof ItemStack item)) return null;
+                    if (item.isEmpty()) continue;
                     var stack = GenericStack.fromItemStack(item);
                     if (stack != null) alternatives.add(stack);
                 }

@@ -14,6 +14,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.crafting.Recipe;
@@ -112,19 +113,37 @@ public final class TerminalViewerRecipeTransfer {
     /** Machine positions come from the viewer's registered handler, in the order of the displayed inputs. */
     public static @Nullable CompoundTag machineTargets(AbstractContainerMenu menu, RecipeHolder<?> recipe,
                                                        ObjectList<@Nullable Slot> slots, ObjectList<ObjectList<GenericStack>> inputs) {
-        var ingredients = recipe.value().getIngredients();
-        if (inputs.isEmpty() || inputs.size() != ingredients.size() || inputs.size() != slots.size()) return null;
+        if (slots.isEmpty() || slots.size() > 256) return null;
+        var first = slots.getFirst();
+        if (first == null) return null;
+        var container = first.container;
         var player = Minecraft.getInstance().player;
+        if (container == player.getInventory()) return null;
+        var ingredients = TerminalMachineRecipe.mappedInputs(recipe.value(), container, slots.size());
+        if (ingredients == null) return null;
+        boolean grid = container instanceof CraftingContainer;
+        // Viewers may pad a smaller recipe or omit blank cells. Only the native recipe determines the gaps.
+        var displayed = grid ? inputs.stream().filter(options -> !options.isEmpty()).toList() : inputs;
+        int source = 0;
         ListTag targets = new ListTag();
         for (int index = 0; index < slots.size(); index++) {
             Slot slot = slots.get(index);
             if (slot == null || slot.index < 0 || slot.index >= menu.slots.size() || menu.getSlot(slot.index) != slot ||
-                    slot.container == player.getInventory() || slot instanceof FakeSlot || slot instanceof ResultSlot || !slot.isActive())
+                    slot.container != container || slot instanceof FakeSlot || slot instanceof ResultSlot ||
+                    !slot.isActive() || grid && slot.getContainerSlot() != index)
                 return null;
             var existing = slot.getItem();
             var ingredient = ingredients.get(index);
+            CompoundTag target = new CompoundTag();
+            target.putInt("slot", slot.index);
+            targets.add(target);
+            if (grid && ingredient.isEmpty()) {
+                if (!existing.isEmpty()) return null;
+                continue;
+            }
+            if (source >= displayed.size()) return null;
             var allowed = new ObjectArrayList<GenericStack>();
-            for (var option : inputs.get(index)) {
+            for (var option : displayed.get(source++)) {
                 if (option.what() instanceof AEItemKey key && TerminalMachineRecipe.accepts(ingredient, key, option.amount()) &&
                         (existing.isEmpty() || key.matches(existing)) && slot.mayPlace(key.toStack((int) option.amount())) &&
                         option.amount() <= slot.getMaxStackSize(key.toStack(1)))
@@ -132,11 +151,9 @@ public final class TerminalViewerRecipeTransfer {
             }
             var input = choose(menu, allowed, -1);
             if (input == null) return null;
-            CompoundTag target = new CompoundTag();
-            target.putInt("slot", slot.index);
             target.put("stack", GenericStack.writeTag(player.registryAccess(), input));
-            targets.add(target);
         }
+        if (source == 0 || source != displayed.size()) return null;
         CompoundTag data = new CompoundTag();
         data.putString("recipe", recipe.id().toString());
         data.put("targets", targets);

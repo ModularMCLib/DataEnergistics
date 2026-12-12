@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.integration.viewer.emi.transfer;
 
+import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.terminal.encoding.TerminalViewerRecipeTransfer;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineRecipe;
@@ -97,9 +98,10 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
         var menu = context.getScreenHandler();
         if (!TerminalOverlayClient.canSupplyRecipe(menu)) return null;
         if (host == null) return capabilityTargets(recipe, menu);
-        if (!(host instanceof StandardRecipeHandler<T> standard)) return null;
+        var slots = host instanceof StandardRecipeHandler<T> standard ? new ObjectArrayList<>(standard.getCraftingSlots(recipe, menu)) :
+                MOD.JEI.isLoaded() ? JemiTerminalTransfer.slots(menu, recipe, host) : null;
+        if (slots == null) return null;
         var holder = recipe.getBackingRecipe();
-        var slots = new ObjectArrayList<>(standard.getCraftingSlots(recipe, menu));
         if (holder == null) {
             var category = recipe.getCategory();
             if (category == VanillaEmiRecipeCategories.CRAFTING || category == VanillaEmiRecipeCategories.SMITHING || category == VanillaEmiRecipeCategories.STONECUTTING)
@@ -110,6 +112,10 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
             var inputs = new ObjectArrayList<ObjectList<GenericStack>>();
             for (var ingredient : recipe.getInputs()) {
                 var alternatives = new ObjectArrayList<GenericStack>();
+                if (ingredient.isEmpty()) {
+                    inputs.add(alternatives);
+                    continue;
+                }
                 for (var stack : ingredient.getEmiStacks()) {
                     var item = stack.getItemStack();
                     if (item.isEmpty()) return null;

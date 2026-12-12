@@ -12,6 +12,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -77,16 +78,30 @@ public final class TerminalViewerTransfer {
             if (!TerminalCapabilityRecipes.accepts(player.serverLevel(), recipe, inputs)) return null;
             return new Machine(menu, machine, recipe, ObjectList.of(), new TerminalCapabilityMachine(machine, inputs));
         }
-        var ingredients = recipe.value().getIngredients();
         var targets = targets(player, data);
-        if (ingredients.size() != targets.size() || !(targets.getFirst().slot().container instanceof BlockEntity blockEntity)) return null;
+        var container = targets.getFirst().slot().container;
+        boolean grid = container instanceof CraftingContainer;
+        // A menu-backed grid is a wrapper, not the block entity that opened the server menu.
+        var blockEntity = grid ? ((TerminalMachineMenu) menu).dataEnergistics$machine() :
+                container instanceof BlockEntity owner ? owner : null;
+        if (blockEntity == null) return null;
+        var ingredients = TerminalMachineRecipe.mappedInputs(recipe.value(), container, targets.size());
+        if (ingredients == null) return null;
         var physicalSlots = new IntOpenHashSet();
+        boolean hasInput = false;
         for (int index = 0; index < targets.size(); index++) {
             var target = targets.get(index);
-            if (target.slot().container != blockEntity || !physicalSlots.add(target.slot().getContainerSlot()) ||
-                    target.key() == null || !TerminalMachineRecipe.accepts(ingredients.get(index), target.key(), target.amount()))
-                return null;
+            var slot = target.slot();
+            if (slot.container != container || (grid ? slot.getContainerSlot() != index : !physicalSlots.add(slot.getContainerSlot()))) return null;
+            var ingredient = ingredients.get(index);
+            if (grid && ingredient.isEmpty()) {
+                if (target.key() != null) return null;
+                continue;
+            }
+            if (target.key() == null || !TerminalMachineRecipe.accepts(ingredient, target.key(), target.amount())) return null;
+            hasInput = true;
         }
+        if (!hasInput) return null;
         return new Machine(menu, blockEntity, recipe, new ObjectImmutableList<>(targets), null);
     }
 

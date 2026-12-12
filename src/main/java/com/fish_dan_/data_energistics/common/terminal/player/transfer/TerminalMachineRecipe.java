@@ -4,9 +4,12 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 
 import appeng.api.stacks.AEItemKey;
 
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.Container;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -19,6 +22,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 /** Native item inputs that can be checked on both sides of a machine transfer. */
 @NullMarked
@@ -29,6 +35,39 @@ public final class TerminalMachineRecipe {
     public static boolean isMachine(Recipe<?> recipe) {
         var type = recipe.getType();
         return type != RecipeType.CRAFTING && type != RecipeType.SMITHING && type != RecipeType.STONECUTTING;
+    }
+
+    /**
+     * A registered transfer may address a real crafting grid backed by the machine's inventory.
+     * Use its declared dimensions, never the number of slots in the menu (which may include the output).
+     * Ordinary machine inputs retain their one-to-one mapping. A null result rejects an incompatible layout.
+     */
+    public static @Nullable List<Ingredient> mappedInputs(Recipe<?> recipe, Container container, int slots) {
+        var inputs = recipe.getIngredients();
+        if (!(container instanceof CraftingContainer grid)) return inputs.size() == slots ? inputs : null;
+        int width = grid.getWidth();
+        int height = grid.getHeight();
+        int size = inputs.size();
+        if (width <= 0 || height <= 0 || (long) width * height != slots || size == 0 || size > slots ||
+                !recipe.canCraftInDimensions(width, height))
+            return null;
+        if (size == slots) return inputs;
+
+        // A linear list is safe to wrap only if the recipe permits both a single row and a single column.
+        // Otherwise find the exact rectangle accepted by the native recipe, preserving internal gaps.
+        int stride = width;
+        if (!recipe.canCraftInDimensions(size, 1) || !recipe.canCraftInDimensions(1, size)) {
+            stride = 0;
+            for (int w = Math.min(width, size); w > 0 && size <= w * height; w--) {
+                if (size % w != 0 || !recipe.canCraftInDimensions(w, size / w)) continue;
+                if (stride != 0) return null;
+                stride = w;
+            }
+            if (stride == 0) return null;
+        }
+        var expanded = NonNullList.withSize(slots, Ingredient.EMPTY);
+        for (int i = 0; i < size; i++) expanded.set(i / stride * width + i % stride, inputs.get(i));
+        return expanded;
     }
 
     public static boolean accepts(Ingredient ingredient, AEItemKey key, long amount) {

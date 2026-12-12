@@ -130,16 +130,17 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
     }
 
     private @Nullable CompoundTag capabilityTargets(EmiRecipe recipe, T menu) {
-        var target = TerminalViewerRecipeTransfer.capabilityRecipe(menu, EmiPatternTransferContextBridge.resolveRecipeId(recipe.getBackingRecipe(), recipe));
+        var target = TerminalViewerRecipeTransfer.capabilityRecipe(menu, EmiPatternTransferContextBridge.resolveRecipeId(recipe.getBackingRecipe(), recipe),
+                recipe.getCategory().getId());
         if (target == null) return null;
         var inputs = new ObjectArrayList<GenericStack>();
         // EMI can normalize each candidate to one and keep the required amount on the ingredient.
         for (var alternatives : EmiStackHelper.ofInputs(recipe)) {
             var input = TerminalViewerRecipeTransfer.chooseCapabilityInput(menu, alternatives);
-            if (input == null) return TerminalViewerRecipeTransfer.capabilityRequest(target, ObjectList.of());
+            if (input == null) return target.request(ObjectList.of());
             inputs.add(input);
         }
-        return TerminalViewerRecipeTransfer.capabilityRequest(target, inputs);
+        return target.request(inputs);
     }
 
     private @Nullable CompoundTag prepare(EmiRecipe recipe, EmiCraftContext<T> context) {

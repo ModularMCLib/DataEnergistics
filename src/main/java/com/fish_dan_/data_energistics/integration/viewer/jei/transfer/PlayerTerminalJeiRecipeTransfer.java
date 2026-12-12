@@ -41,7 +41,8 @@ public final class PlayerTerminalJeiRecipeTransfer {
     private PlayerTerminalJeiRecipeTransfer() {}
 
     public static @Nullable CompoundTag prepareCapability(AbstractContainerMenu menu, IRecipeLayoutDrawable<?> layout) {
-        var recipe = TerminalViewerRecipeTransfer.capabilityRecipe(menu, JeiPatternTransferContextBridge.resolveRecipeId(layout));
+        var recipe = TerminalViewerRecipeTransfer.capabilityRecipe(menu, JeiPatternTransferContextBridge.resolveRecipeId(layout),
+                layout.getRecipeCategory().getRecipeType().getUid());
         if (recipe == null) return null;
         var inputs = new ObjectArrayList<GenericStack>();
         for (var slot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)) {
@@ -51,10 +52,10 @@ public final class PlayerTerminalJeiRecipeTransfer {
                 if (stack != null && stack.amount() > 0) alternatives.add(stack);
             });
             var input = TerminalViewerRecipeTransfer.chooseCapabilityInput(menu, alternatives);
-            if (input == null) return TerminalViewerRecipeTransfer.capabilityRequest(recipe, ObjectList.of());
+            if (input == null) return recipe.request(ObjectList.of());
             inputs.add(input);
         }
-        return TerminalViewerRecipeTransfer.capabilityRequest(recipe, inputs);
+        return recipe.request(inputs);
     }
 
     public static boolean recipeScreen(@Nullable Screen screen) {

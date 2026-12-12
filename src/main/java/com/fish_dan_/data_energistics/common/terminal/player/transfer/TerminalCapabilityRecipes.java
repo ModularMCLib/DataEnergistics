@@ -46,13 +46,30 @@ public final class TerminalCapabilityRecipes extends SimpleJsonResourceReloadLis
         event.addListener(new TerminalCapabilityRecipes(event));
     }
 
-    static boolean accepts(ServerLevel level, RecipeHolder<?> recipe, List<GenericStack> inputs) {
+    static boolean accepts(ServerLevel level, RecipeHolder<?> recipe, List<GenericStack> inputs, boolean viewerInputs) {
         var declarations = BY_RECIPE_MANAGER.get(level.getRecipeManager());
         var options = declarations == null ? null : declarations.get(recipe.id());
         if (options != null) return options.contains(inputs);
-        if (inputs.size() != 1) return false;
-        var input = inputs.getFirst();
-        return input.what() instanceof AEItemKey item && TerminalMachineRecipe.acceptsSingleItem(recipe.value(), item, input.amount(), level);
+        if (inputs.size() == 1 && inputs.getFirst().what() instanceof AEItemKey item)
+            return TerminalMachineRecipe.acceptsSingleItem(recipe.value(), item, inputs.getFirst().amount(), level, viewerInputs);
+        if (!viewerInputs) return false;
+
+        // Recipe#getIngredients can expose only the item portion of a mixed recipe. Verify what is available
+        // here and leave opaque resource types in the viewer's original units for AE2's sided simulation.
+        var ingredients = recipe.value().getIngredients();
+        if (ingredients.isEmpty()) return true;
+        int index = 0;
+        for (var ingredient : ingredients) {
+            if (ingredient.isEmpty()) continue;
+            while (index < inputs.size() && !(inputs.get(index).what() instanceof AEItemKey)) index++;
+            if (index == inputs.size()) return false;
+            var input = inputs.get(index++);
+            if (!TerminalMachineRecipe.accepts(ingredient, (AEItemKey) input.what(), input.amount())) return false;
+        }
+        for (; index < inputs.size(); index++) {
+            if (inputs.get(index).what() instanceof AEItemKey) return false;
+        }
+        return true;
     }
 
     @Override

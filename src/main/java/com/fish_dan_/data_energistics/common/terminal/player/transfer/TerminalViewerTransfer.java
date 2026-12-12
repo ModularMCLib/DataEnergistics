@@ -7,6 +7,7 @@ import appeng.api.stacks.GenericStack;
 import appeng.core.definitions.AEItems;
 import appeng.menu.slot.FakeSlot;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -66,16 +67,19 @@ public final class TerminalViewerTransfer {
             if (data.contains("targets")) return null;
             var machine = ((TerminalMachineMenu) menu).dataEnergistics$machine();
             var entries = data.getList("capability_inputs", Tag.TAG_COMPOUND);
-            if (machine == null || entries.isEmpty() || entries.size() > 256 ||
-                    !TerminalMachineRecipe.usesMachine(recipe.value(), machine.getBlockState()))
+            if (machine == null || entries.isEmpty() || entries.size() > 256) return null;
+            var state = machine.getBlockState();
+            boolean viewerInputs = data.contains("workstation", Tag.TAG_STRING);
+            if (viewerInputs && !BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(ResourceLocation.tryParse(data.getString("workstation"))))
                 return null;
+            if (!TerminalMachineRecipe.usesMachine(recipe.value(), state, () -> viewerInputs)) return null;
             var inputs = new ObjectArrayList<GenericStack>(entries.size());
             for (int index = 0; index < entries.size(); index++) {
                 var input = GenericStack.readTag(player.registryAccess(), entries.getCompound(index));
                 if (input == null || input.amount() <= 0 || AEItems.MISSING_CONTENT.is(input.what())) return null;
                 inputs.add(input);
             }
-            if (!TerminalCapabilityRecipes.accepts(player.serverLevel(), recipe, inputs)) return null;
+            if (!TerminalCapabilityRecipes.accepts(player.serverLevel(), recipe, inputs, viewerInputs)) return null;
             return new Machine(menu, machine, recipe, ObjectList.of(), new TerminalCapabilityMachine(machine, inputs));
         }
         var targets = targets(player, data);

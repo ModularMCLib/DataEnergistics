@@ -25,6 +25,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /** Native item inputs that can be checked on both sides of a machine transfer. */
 @NullMarked
@@ -80,16 +81,20 @@ public final class TerminalMachineRecipe {
         return false;
     }
 
-    public static boolean usesMachine(Recipe<?> recipe, BlockState state) {
+    /** Explicit block tags take precedence over the toast block and viewer-supplied workstation variants. */
+    public static boolean usesMachine(Recipe<?> recipe, BlockState state, BooleanSupplier viewerMatch) {
+        var type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+        if (type == null) return false;
+        var machines = TagKey.create(Registries.BLOCK,
+                Data_Energistics.id("terminal_recipe_inputs/" + type.getNamespace() + "/" + type.getPath()));
+        if (BuiltInRegistries.BLOCK.getTag(machines).isPresent()) return state.is(machines);
         if (recipe.getToastSymbol().getItem() instanceof BlockItem symbol &&
                 symbol.getBlock() != Blocks.CRAFTING_TABLE && state.is(symbol.getBlock()))
             return true;
-        var type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
-        return type != null && state.is(TagKey.create(Registries.BLOCK,
-                Data_Energistics.id("terminal_recipe_inputs/" + type.getNamespace() + "/" + type.getPath())));
+        return viewerMatch.getAsBoolean();
     }
 
-    public static boolean acceptsSingleItem(Recipe<?> recipe, AEItemKey key, long amount, Level level) {
+    static boolean acceptsSingleItem(Recipe<?> recipe, AEItemKey key, long amount, Level level, boolean viewerInputs) {
         var ingredients = recipe.getIngredients();
         if (amount > key.getMaxStackSize() || ingredients.size() > 1 ||
                 ingredients.size() == 1 && !accepts(ingredients.getFirst(), key, amount))
@@ -98,8 +103,8 @@ public final class TerminalMachineRecipe {
             return matchesSingleItem(recipe, key.toStack((int) amount), level) &&
                     (amount == 1 || !ingredients.isEmpty() || !matchesSingleItem(recipe, key.toStack((int) amount - 1), level));
         } catch (ClassCastException incompatibleInputType) {
-            // Recipes with a different native RecipeInput cannot be verified through SingleRecipeInput.
-            return false;
+            // A custom RecipeInput has no SingleRecipeInput bridge. Only a complete viewer request can supply it.
+            return viewerInputs;
         }
     }
 

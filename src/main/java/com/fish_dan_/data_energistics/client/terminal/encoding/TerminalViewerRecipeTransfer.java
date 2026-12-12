@@ -4,12 +4,14 @@ import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalPatternContext;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineRecipe;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalWorkspace;
+import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderViewerWorkstations;
 
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.menu.slot.FakeSlot;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
@@ -17,6 +19,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -56,24 +59,34 @@ public final class TerminalViewerRecipeTransfer {
         return selected;
     }
 
-    public static @Nullable RecipeHolder<?> capabilityRecipe(AbstractContainerMenu menu, @Nullable ResourceLocation id) {
+    public static @Nullable CapabilityRecipe capabilityRecipe(AbstractContainerMenu menu, @Nullable ResourceLocation id, ResourceLocation category) {
         var pos = TerminalOverlayClient.recipeMachinePosition(menu);
         var level = Minecraft.getInstance().level;
         if (id == null || pos == null || level == null) return null;
         var recipe = level.getRecipeManager().byKey(id).orElse(null);
-        return recipe != null && TerminalMachineRecipe.isMachine(recipe.value()) &&
-                TerminalMachineRecipe.usesMachine(recipe.value(), level.getBlockState(pos)) ? recipe : null;
+        if (recipe == null || !TerminalMachineRecipe.isMachine(recipe.value())) return null;
+        var state = level.getBlockState(pos);
+        var item = state.getBlock().asItem();
+        if (!TerminalMachineRecipe.usesMachine(recipe.value(), state, () -> item != Items.AIR &&
+                PatternProviderViewerWorkstations.resolve(category).contains(BuiltInRegistries.ITEM.getKey(item))))
+            return null;
+        return new CapabilityRecipe(id, BuiltInRegistries.BLOCK.getKey(state.getBlock()));
     }
 
-    public static CompoundTag capabilityRequest(RecipeHolder<?> recipe, ObjectList<GenericStack> inputs) {
-        var data = new CompoundTag();
-        data.putString("recipe", recipe.id().toString());
-        data.putBoolean("capability", true);
-        var entries = new ListTag();
-        var registries = Minecraft.getInstance().player.registryAccess();
-        for (var input : inputs) entries.add(GenericStack.writeTag(registries, input));
-        data.put("capability_inputs", entries);
-        return data;
+    /** A viewer identifies the workstation, while the server owns the bound position and resolves all six faces. */
+    public record CapabilityRecipe(ResourceLocation id, ResourceLocation workstation) {
+
+        public CompoundTag request(ObjectList<GenericStack> inputs) {
+            var data = new CompoundTag();
+            data.putString("recipe", id.toString());
+            data.putString("workstation", workstation.toString());
+            data.putBoolean("capability", true);
+            var entries = new ListTag();
+            var registries = Minecraft.getInstance().player.registryAccess();
+            for (var input : inputs) entries.add(GenericStack.writeTag(registries, input));
+            data.put("capability_inputs", entries);
+            return data;
+        }
     }
 
     /** The viewer's own handler supplies slot order; only physical item inputs are eligible for network refill. */

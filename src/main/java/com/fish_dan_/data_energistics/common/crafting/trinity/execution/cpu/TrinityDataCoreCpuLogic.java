@@ -4260,7 +4260,11 @@ final class TrinityDataCoreCpuLogic {
     void wakeReusableTool(AEKey key) {
         if (this.job != null && this.job.isTrinityPlan()) {
             this.job.trinityExecution().wake(key);
-            if (key instanceof AEItemKey item && item.isDamaged()) this.job.trinityExecution().wake(FixedToolIdentity.key(item));
+            if (key instanceof AEItemKey item) {
+                if (item.isDamaged()) this.job.trinityExecution().wake(FixedToolIdentity.key(item));
+                var chargeKey = FixedToolIdentity.chargeKey(item);
+                if (!chargeKey.equals(item)) this.job.trinityExecution().wake(chargeKey);
+            }
         }
         postChange(key);
     }

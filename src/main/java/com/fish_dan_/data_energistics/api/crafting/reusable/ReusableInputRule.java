@@ -1,5 +1,8 @@
 package com.fish_dan_.data_energistics.api.crafting.reusable;
 
+import com.fish_dan_.data_energistics.common.data.DEDataComponents;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
+
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
@@ -29,8 +32,8 @@ import org.jspecify.annotations.Nullable;
  * @param revision             non-negative rule revision, changed when the source contract changes
  * @param kind                 explicit behavior kind; a large use count alone never proves unchanged behavior
  * @param initialKey           actual initial tool with all components
- * @param damagePerUse         fixed or maximum damage increment, or zero for a non-damage rule
- * @param breakAtDamage        exclusive surviving damage bound, or zero for a non-damage rule
+ * @param damagePerUse         fixed or maximum wear in durability points, or zero for rules without wear
+ * @param breakAtDamage        native exclusive surviving damage bound for a wear rule, otherwise zero
  * @param exhaustionByproducts outputs from the final fixed-damage use, empty for other kinds
  * @param transitions          complete finite state table, empty outside TRANSITIONS
  */
@@ -54,14 +57,17 @@ public record ReusableInputRule(ResourceLocation id, long revision, Kind kind, A
         }
         exhaustionByproducts = checkedOutputs(exhaustionByproducts);
         transitions = new ObjectImmutableList<>(transitions);
-        if (kind == Kind.FIXED_DAMAGE || kind == Kind.BOUNDED_DAMAGE) {
+        if (kind == Kind.FIXED_DAMAGE || kind == Kind.BOUNDED_DAMAGE || kind == Kind.FIXED_CHARGE) {
             int initialDamage = initialKey.toStack().getDamageValue();
             if (damagePerUse <= 0 || initialDamage < 0 || initialDamage >= breakAtDamage ||
                     breakAtDamage > (long) initialKey.toStack().getMaxDamage() + 1L || !transitions.isEmpty()) {
                 throw new IllegalArgumentException("Invalid durability tool contract");
             }
-            if (kind == Kind.BOUNDED_DAMAGE && !exhaustionByproducts.isEmpty()) {
-                throw new IllegalArgumentException("A maximum wear bound cannot predict exhaustion byproducts");
+            if (kind != Kind.FIXED_DAMAGE && !exhaustionByproducts.isEmpty()) {
+                throw new IllegalArgumentException("Only fixed damage can predict exhaustion byproducts");
+            }
+            if (kind == Kind.FIXED_CHARGE && !DurabilityConversion.isActive(initialKey.getReadOnlyStack())) {
+                throw new IllegalArgumentException("A charge contract requires an active Durability Conversion enchantment");
             }
         } else if (damagePerUse != 0 || breakAtDamage != 0 || !exhaustionByproducts.isEmpty()) {
             throw new IllegalArgumentException("Only durability contracts carry damage parameters");
@@ -91,7 +97,8 @@ public record ReusableInputRule(ResourceLocation id, long revision, Kind kind, A
         UNCHANGED,
         FIXED_DAMAGE,
         TRANSITIONS,
-        BOUNDED_DAMAGE
+        BOUNDED_DAMAGE,
+        FIXED_CHARGE
     }
 
     /**
@@ -152,7 +159,7 @@ public record ReusableInputRule(ResourceLocation id, long revision, Kind kind, A
         return new ReusableInputRule(id, revision, Kind.TRANSITIONS, initialKey, 0, 0, ObjectList.of(), transitions);
     }
 
-    /** @return whether durability alone determines a safe number of uses without promised exhaustion outputs */
+    /** @return whether a wear budget determines a safe number of uses without promised exhaustion outputs */
     public boolean hasLifetimeBudget() {
         return damagePerUse > 0 && exhaustionByproducts.isEmpty();
     }
@@ -162,12 +169,15 @@ public record ReusableInputRule(ResourceLocation id, long revision, Kind kind, A
      * deterministic graph or unchanged rule, not proof of unchanged components. Unknown states throw.
      *
      * @param state exact physical state at the start of the proposed continuation
-     * @return positive guaranteed number of uses, including the last use that consumes the tool
+     * @return guaranteed uses including a tool-breaking use, or zero for a discharged tool
      */
     public long guaranteedUses(AEItemKey state) {
         if (kind == Kind.UNCHANGED) {
             requireInitial(state);
             return Long.MAX_VALUE;
+        }
+        if (kind == Kind.FIXED_CHARGE) {
+            return (long) checkedCharge(state) / (long) DurabilityConversion.chargeCost(damagePerUse);
         }
         if (damagePerUse > 0) {
             int damage = checkedDamage(state);
@@ -205,6 +215,12 @@ public record ReusableInputRule(ResourceLocation id, long revision, Kind kind, A
         }
         if (uses == 0L || kind == Kind.UNCHANGED) {
             return new Result(state, ObjectList.of());
+        }
+        if (kind == Kind.FIXED_CHARGE) {
+            ItemStack successor = state.toStack();
+            double remaining = DurabilityConversion.storedCharge(successor) - DurabilityConversion.chargeCost(uses * damagePerUse);
+            successor.set(DEDataComponents.DURABILITY_CONVERSION_CHARGE.get(), remaining);
+            return new Result(AEItemKey.of(successor), ObjectList.of());
         }
         if (damagePerUse > 0) {
             if (uses == guaranteed) {
@@ -267,6 +283,16 @@ public record ReusableInputRule(ResourceLocation id, long revision, Kind kind, A
         if (!initialKey.equals(state)) {
             throw new IllegalArgumentException("State does not match the unchanged tool contract");
         }
+    }
+
+    private double checkedCharge(AEItemKey state) {
+        var component = DEDataComponents.DURABILITY_CONVERSION_CHARGE.get();
+        var comparable = state.toStack();
+        comparable.set(component, initialKey.getReadOnlyStack().get(component));
+        if (!initialKey.equals(AEItemKey.of(comparable))) {
+            throw new IllegalArgumentException("Tool differs outside the declared charge transition");
+        }
+        return DurabilityConversion.storedCharge(state.getReadOnlyStack());
     }
 
     private Object2ObjectMap<AEItemKey, Transition> transitionTable() {

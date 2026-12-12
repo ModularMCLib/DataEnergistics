@@ -71,14 +71,31 @@ public final class DurabilityConversion {
         stack.set(DEDataComponents.DURABILITY_CONVERSION_CHARGE.get(), charge);
     }
 
+    /** Current usable charge, including stacks that predate the explicit charge component. */
+    public static double storedCharge(ItemStack stack) {
+        int rate = conversionRate(stack);
+        return rate == 0 ? 0 : charge(stack, rate);
+    }
+
+    /** Capacity of the physical stack at its current enchantment level. */
+    public static double chargeCapacity(ItemStack stack) {
+        int rate = conversionRate(stack);
+        return rate == 0 ? 0 : (double) stack.getMaxDamage() * rate;
+    }
+
+    /** Energy cost of the declared durability loss, in AE. */
+    public static double chargeCost(long wear) {
+        return (double) wear * AE_PER_WEAR;
+    }
+
     public static boolean preventsUse(ItemStack stack, @Nullable LivingEntity user, int durability) {
         int rate = requiredChargeRate(stack, user);
-        return rate != 0 && charge(stack, rate) < (double) durability * AE_PER_WEAR;
+        return rate != 0 && charge(stack, rate) < chargeCost(durability);
     }
 
     public static boolean preventsUse(ItemStack stack, @Nullable LivingEntity user, IntSupplier durability) {
         int rate = requiredChargeRate(stack, user);
-        return rate != 0 && charge(stack, rate) < (double) durability.getAsInt() * AE_PER_WEAR;
+        return rate != 0 && charge(stack, rate) < chargeCost(durability.getAsInt());
     }
 
     private static int requiredChargeRate(ItemStack stack, @Nullable LivingEntity user) {
@@ -96,7 +113,7 @@ public final class DurabilityConversion {
     public static int replaceWear(ItemStack stack, int wear) {
         int rate = conversionRate(stack);
         if (rate == 0) return wear;
-        if (wear > 0) setCharge(stack, Math.max(0, charge(stack, rate) - (double) wear * AE_PER_WEAR));
+        if (wear > 0) setCharge(stack, Math.max(0, charge(stack, rate) - chargeCost(wear)));
         return 0;
     }
 

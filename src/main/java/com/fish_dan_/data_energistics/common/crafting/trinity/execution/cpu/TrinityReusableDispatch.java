@@ -514,7 +514,7 @@ final class TrinityReusableDispatch {
                     !old.reusableRule().id().equals(next.reusableRule().id()) || old.reusableRule().revision() != next.reusableRule().revision() ||
                     old.reusableRule().kind() != next.reusableRule().kind() ||
                     old.lifetimeBudget() != next.lifetimeBudget() ||
-                    old.lifetimeBudget() && !FixedToolIdentity.key(old.reusableRule().initialKey()).equals(FixedToolIdentity.key(next.reusableRule().initialKey())) ||
+                    old.lifetimeBudget() && !FixedToolIdentity.matches(old.reusableRule(), next.reusableRule().initialKey()) ||
                     old.reusableRule().damagePerUse() != next.reusableRule().damagePerUse() ||
                     old.reusableRule().breakAtDamage() != next.reusableRule().breakAtDamage() ||
                     !old.reusableRule().transitionsFast().equals(next.reusableRule().transitionsFast()) ||

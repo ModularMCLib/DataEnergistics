@@ -74,6 +74,7 @@ public final class TerminalSession {
     private @Nullable SupplyStatus supplyStatus;
     private @Nullable CompoundTag previousSnapshot;
     private @Nullable TerminalRecipeRefill refill;
+    private long preparedHandler;
     private int maintenanceDeleteSelection = -1;
 
     public TerminalSession(ServerPlayer player, UUID id) {
@@ -363,7 +364,7 @@ public final class TerminalSession {
     }
 
     private void transferMachine(ServerPlayer player, TerminalPlayerRuntime runtime, TerminalConnection connection, CompoundTag data) {
-        var machine = TerminalViewerTransfer.machine(player, data);
+        var machine = TerminalViewerTransfer.machine(player, data, sequence);
         if (machine == null) {
             refill = null;
             supplyStatus = SupplyStatus.UNSUPPORTED_CONTAINER;
@@ -372,12 +373,17 @@ public final class TerminalSession {
         if (refill != null && refill.matches(connection, machine)) return;
         refill = null;
         var result = TerminalIngredientSupply.supplyMachine(player, runtime.state(), connection, machine);
-        supplyStatus = result.status();
+        recordSupply(result.status(), machine.handlerSequence());
         if (supplyStatus == SupplyStatus.MISSING_INPUTS) {
             refill = new TerminalRecipeRefill(connection, machine, result.missing());
             if (machine.usesCapability()) TerminalAeNavigation.openMachineCrafting(player, this, connection, result.missing());
             else TerminalAeNavigation.openCraftingList(player, this, connection, result.missing());
         }
+    }
+
+    private void recordSupply(SupplyStatus status, long handlerSequence) {
+        preparedHandler = status == SupplyStatus.SUCCESS ? handlerSequence : 0;
+        supplyStatus = preparedHandler == 0 ? status : SupplyStatus.HANDLER_READY;
     }
 
     private void takeResult(ServerPlayer player, TerminalPlayerRuntime runtime, boolean shift) {
@@ -418,8 +424,8 @@ public final class TerminalSession {
         }
         var status = result.status();
         if (refill.retries(status)) return;
+        recordSupply(status, refill.handlerSequence());
         refill = null;
-        supplyStatus = status;
         lastAction = "refill";
     }
 
@@ -489,6 +495,13 @@ public final class TerminalSession {
         snapshot.putString("reason", connection == null ? "offline" : "online");
         snapshot.putString("message", supplyStatus == null ? message : supplyMessage(supplyStatus));
         snapshot.putString("action", lastAction);
+        if (preparedHandler != 0) {
+            snapshot.putLong("handler_ready", preparedHandler);
+            preparedHandler = 0;
+        } else if (refill != null) {
+            long pending = refill.handlerSequence();
+            if (pending != 0) snapshot.putLong("handler_pending", pending);
+        }
         if (TerminalCursorActions.usesCursor(lastAction))
             snapshot.put("carried", menu.getCarried().saveOptional(player.registryAccess()));
         snapshot.putString("workspace", state.workspace().id());

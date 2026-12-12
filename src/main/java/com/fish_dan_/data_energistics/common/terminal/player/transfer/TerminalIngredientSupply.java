@@ -72,6 +72,7 @@ public final class TerminalIngredientSupply {
 
     public enum SupplyStatus {
         SUCCESS,
+        HANDLER_READY,
         MISSING_INPUTS,
         OFFLINE,
         UNSUPPORTED_CONTAINER,
@@ -109,8 +110,10 @@ public final class TerminalIngredientSupply {
         BooleanSupplier current = () -> player.containerMenu == machine.menu() && !player.isSpectator() && machine.isCurrent(player);
         if (!current.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
         var destination = machine.capability();
-        if (destination == null)
-            return new TerminalIngredientSupply(player, state, connection, machine.targets(), true, current, null).run();
+        if (destination == null) {
+            if (machine.targets().isEmpty()) return new Result(SupplyStatus.INVENTORY_FULL);
+            return new TerminalIngredientSupply(player, state, connection, machine.targets(), machine.handler() == null, current, null).run();
+        }
 
         var source = connection.source();
         var routes = destination.resolve(player.serverLevel(), source);
@@ -195,6 +198,8 @@ public final class TerminalIngredientSupply {
 
     private void prepareInventory() {
         network.putAll(demand);
+        // A network-only top-up already tracks its target slots and needs no inventory-wide reservation.
+        if (!usePlayerInventory && displaced.isEmpty()) return;
         for (var entry : displaced.object2LongEntrySet()) {
             long consumed = Math.min(entry.getLongValue(), network.getLong(entry.getKey()));
             subtract(network, entry.getKey(), consumed);

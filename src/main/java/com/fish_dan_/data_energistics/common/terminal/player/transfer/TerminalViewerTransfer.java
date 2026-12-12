@@ -57,12 +57,17 @@ public final class TerminalViewerTransfer {
         return result;
     }
 
-    public static @Nullable Machine machine(ServerPlayer player, CompoundTag data) {
+    public static @Nullable Machine machine(ServerPlayer player, CompoundTag data, long sequence) {
         ResourceLocation id = ResourceLocation.tryParse(data.getString("recipe"));
         if (id == null) return null;
         var recipe = player.serverLevel().getRecipeManager().byKey(id).orElse(null);
         if (recipe == null || !TerminalMachineRecipe.isMachine(recipe.value())) return null;
         AbstractContainerMenu menu = player.containerMenu;
+        if (data.contains("handler_inputs")) {
+            var machine = ((TerminalMachineMenu) menu).dataEnergistics$machine();
+            if (machine == null || data.contains("targets") || data.contains("capability") || data.contains("capability_inputs")) return null;
+            return TerminalHandlerSupply.resolve(player, machine, recipe, data.getList("handler_inputs", Tag.TAG_COMPOUND), sequence);
+        }
         if (data.getBoolean("capability")) {
             if (data.contains("targets")) return null;
             var machine = ((TerminalMachineMenu) menu).dataEnergistics$machine();
@@ -80,7 +85,7 @@ public final class TerminalViewerTransfer {
                 inputs.add(input);
             }
             if (!TerminalCapabilityRecipes.accepts(player.serverLevel(), recipe, inputs, viewerInputs)) return null;
-            return new Machine(menu, machine, recipe, ObjectList.of(), new TerminalCapabilityMachine(machine, inputs));
+            return new Machine(menu, machine, recipe, ObjectList.of(), new TerminalCapabilityMachine(machine, inputs), null);
         }
         var targets = targets(player, data);
         var container = targets.getFirst().slot().container;
@@ -106,21 +111,19 @@ public final class TerminalViewerTransfer {
             hasInput = true;
         }
         if (!hasInput) return null;
-        return new Machine(menu, blockEntity, recipe, new ObjectImmutableList<>(targets), null);
+        return new Machine(menu, blockEntity, recipe, new ObjectImmutableList<>(targets), null, null);
     }
 
     /** Keeps the validated menu, its physical inventory and the recipe instance from this datapack reload. */
     public record Machine(AbstractContainerMenu menu, BlockEntity blockEntity, RecipeHolder<?> recipe,
-                          ObjectList<TerminalIngredientSupply.Target> targets, @Nullable TerminalCapabilityMachine capability) {
+                          ObjectList<TerminalIngredientSupply.Target> targets, @Nullable TerminalCapabilityMachine capability,
+                          @Nullable TerminalHandlerSupply handler) {
 
         public boolean sameTarget(Machine other) {
             if (menu != other.menu || blockEntity != other.blockEntity || recipe != other.recipe) return false;
             if (capability != null || other.capability != null)
                 return capability != null && other.capability != null && capability.inputs().equals(other.capability.inputs());
-            for (int index = 0; index < targets.size(); index++) {
-                if (targets.get(index).slot() != other.targets.get(index).slot()) return false;
-            }
-            return true;
+            return (handler == null) == (other.handler == null) && targets.equals(other.targets);
         }
 
         public boolean isCurrent(ServerPlayer player) {
@@ -128,7 +131,8 @@ public final class TerminalViewerTransfer {
             var position = blockEntity.getBlockPos();
             return !blockEntity.isRemoved() && blockEntity.getLevel() == level && level.getChunkSource().hasChunk(position.getX() >> 4, position.getZ() >> 4) &&
                     level.getBlockEntity(position) == blockEntity && level.getRecipeManager().byKey(recipe.id()).orElse(null) == recipe &&
-                    (capability == null || capability.canAccess(player));
+                    player.canInteractWithBlock(position, 0) && level.mayInteract(player, position) &&
+                    (handler == null || handler.accepts(level, position, recipe.id()));
         }
 
         public boolean canSubmit(ServerPlayer player, TerminalConnection connection) {
@@ -138,6 +142,10 @@ public final class TerminalViewerTransfer {
 
         public boolean usesCapability() {
             return capability != null;
+        }
+
+        public long handlerSequence() {
+            return handler == null ? 0 : handler.sequence();
         }
     }
 }

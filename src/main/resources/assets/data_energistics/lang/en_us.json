@@ -750,6 +750,8 @@
 	"gui.data_energistics.player_terminal.message.crafted": "Crafting complete",
 	"gui.data_energistics.player_terminal.message.empty_processing": "No processing recipe configured",
 	"gui.data_energistics.player_terminal.message.encoded": "Pattern encoded",
+	"gui.data_energistics.player_terminal.message.handler_ready": "Ingredients ready in your inventory for the recipe viewer to transfer",
+	"gui.data_energistics.player_terminal.message.handler_rejected": "The recipe viewer could not complete the transfer. Check the machine and your inventory.",
 	"gui.data_energistics.player_terminal.message.insufficient": "Insufficient network energy or resources",
 	"gui.data_energistics.player_terminal.message.invalid_amount": "The total ingredient amount exceeds the supported range",
 	"gui.data_energistics.player_terminal.message.invalid_plan": "The crafting plan is no longer available",

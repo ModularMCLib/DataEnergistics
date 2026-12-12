@@ -86,6 +86,10 @@ public final class TerminalRecipeRefill {
         return orders != null && !orders.requested.isEmpty();
     }
 
+    public long handlerSequence() {
+        return orders == null ? 0 : orders.machine.handlerSequence();
+    }
+
     public boolean awaiting(AEKey key) {
         return orders != null && orders.requested.containsKey(key);
     }

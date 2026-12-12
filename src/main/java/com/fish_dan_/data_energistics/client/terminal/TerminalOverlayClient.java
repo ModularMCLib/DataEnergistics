@@ -83,6 +83,7 @@ public final class TerminalOverlayClient {
     private long sequence;
     private long appliedSequence = -1;
     private long lastStorageRequest;
+    private @Nullable PendingTransfer pendingTransfer;
     private int ticks;
     private int lastRequestTick;
     private long lastGeometryPublication;
@@ -208,6 +209,12 @@ public final class TerminalOverlayClient {
             overlay.composition.apply(snapshot);
         }
         overlay.lastSnapshot = snapshot.copy();
+        var pending = overlay.pendingTransfer;
+        if (pending != null && payload.sequence() >= pending.sequence() && snapshot.getLong("handler_pending") != pending.sequence()) {
+            overlay.pendingTransfer = null;
+            if (snapshot.getLong("handler_ready") == pending.sequence() && Minecraft.getInstance().screen == overlay.screen)
+                pending.transfer().run();
+        }
     }
 
     public static void tick() {
@@ -386,10 +393,19 @@ public final class TerminalOverlayClient {
     }
 
     public static void supplyRecipe(AbstractContainerMenu menu, CompoundTag data) {
-        TerminalOverlayClient overlay = current;
-        if (overlay != null && overlay.menu == menu && overlay.valid() && overlay.lastSnapshot.getBoolean("connected"))
-            overlay.send("container_recipe", data);
+        supplyRecipe(menu, data, null);
     }
+
+    /** The viewer callback runs once on the client, after the same server menu has synchronized the requested items. */
+    public static void supplyRecipe(AbstractContainerMenu menu, CompoundTag data, @Nullable Runnable transfer) {
+        TerminalOverlayClient overlay = current;
+        if (overlay == null || overlay.menu != menu) return;
+        if (overlay.pendingTransfer != null && overlay.pendingTransfer.request().equals(data)) return;
+        overlay.send("container_recipe", data);
+        overlay.pendingTransfer = transfer == null ? null : new PendingTransfer(overlay.sequence, data, transfer);
+    }
+
+    private record PendingTransfer(long sequence, CompoundTag request, Runnable transfer) {}
 
     public static long ingredientRank(AbstractContainerMenu menu, AEKey key) {
         TerminalOverlayClient overlay = current;
@@ -463,6 +479,7 @@ public final class TerminalOverlayClient {
     }
 
     private void releaseUi() {
+        pendingTransfer = null;
         clearInputCapture();
         if (composition != null) composition.removed();
         if (modularUi != null) modularUi.onRemoved();

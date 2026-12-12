@@ -14,6 +14,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.neoforged.neoforge.common.util.TriState;
 
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.recipe.EmiRecipe;
@@ -61,24 +63,48 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
 
     @Override
     public boolean canCraft(EmiRecipe recipe, EmiCraftContext<T> context) {
-        return hostTargets(recipe, context) != null || host != null && host.canCraft(recipe, context) || prepare(recipe, context) != null;
+        var result = supply(recipe, context, false);
+        if (result != TriState.DEFAULT) return result == TriState.TRUE;
+        return host != null && host.canCraft(recipe, context) || prepare(recipe, context) != null;
     }
 
     @Override
     public boolean craft(EmiRecipe recipe, EmiCraftContext<T> context) {
-        CompoundTag targets = hostTargets(recipe, context);
-        if (targets != null) {
-            if (!targets.contains("recipe")) {
-                CompoundTag data = prepare(recipe, context);
-                if (data != null) TerminalOverlayClient.transferRecipe(context.getScreenHandler(), data);
-            }
-            TerminalOverlayClient.supplyRecipe(context.getScreenHandler(), targets);
-            return true;
-        }
+        var result = supply(recipe, context, true);
+        if (result != TriState.DEFAULT) return result == TriState.TRUE;
         CompoundTag data = prepare(recipe, context);
         boolean transferred = host != null && host.canCraft(recipe, context) && host.craft(recipe, context);
         if (data != null) TerminalOverlayClient.transferRecipe(context.getScreenHandler(), data);
         return transferred || data != null;
+    }
+
+    private TriState supply(EmiRecipe recipe, EmiCraftContext<T> context, boolean submit) {
+        var menu = context.getScreenHandler();
+        if (!TerminalOverlayClient.canSupplyRecipe(menu)) return TriState.DEFAULT;
+        if (host == null) {
+            var targets = capabilityTargets(recipe, menu);
+            if (targets == null) return TriState.DEFAULT;
+            if (submit) TerminalOverlayClient.supplyRecipe(menu, targets);
+            return TriState.TRUE;
+        }
+        if (host instanceof StandardRecipeHandler<T> standard)
+            return supplySlots(recipe, context, new ObjectArrayList<>(standard.getCraftingSlots(recipe, menu)), submit);
+        if (!MOD.JEI.isLoaded()) return TriState.DEFAULT;
+        return JemiTerminalTransfer.offer(context, recipe, host, submit, slots -> supplySlots(recipe, context, slots, submit));
+    }
+
+    private TriState supplySlots(EmiRecipe recipe, EmiCraftContext<T> context, ObjectList<@Nullable Slot> slots, boolean submit) {
+        var menu = context.getScreenHandler();
+        var targets = hostTargets(recipe, menu, slots);
+        if (targets == null) return TriState.DEFAULT;
+        if (submit) {
+            if (!targets.contains("recipe")) {
+                CompoundTag data = prepare(recipe, context);
+                if (data != null) TerminalOverlayClient.transferRecipe(menu, data);
+            }
+            TerminalOverlayClient.supplyRecipe(menu, targets);
+        }
+        return TriState.TRUE;
     }
 
     private ObjectList<@Nullable GenericStack> inputs(EmiRecipe recipe, T menu) {
@@ -94,13 +120,7 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
         return inputs;
     }
 
-    private @Nullable CompoundTag hostTargets(EmiRecipe recipe, EmiCraftContext<T> context) {
-        var menu = context.getScreenHandler();
-        if (!TerminalOverlayClient.canSupplyRecipe(menu)) return null;
-        if (host == null) return capabilityTargets(recipe, menu);
-        var slots = host instanceof StandardRecipeHandler<T> standard ? new ObjectArrayList<>(standard.getCraftingSlots(recipe, menu)) :
-                MOD.JEI.isLoaded() ? JemiTerminalTransfer.slots(menu, recipe, host) : null;
-        if (slots == null) return null;
+    private @Nullable CompoundTag hostTargets(EmiRecipe recipe, T menu, ObjectList<@Nullable Slot> slots) {
         var holder = recipe.getBackingRecipe();
         if (holder == null) {
             var category = recipe.getCategory();

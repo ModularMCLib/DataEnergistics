@@ -14,7 +14,6 @@ import appeng.parts.automation.StackWorldBehaviors;
 
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
@@ -46,11 +45,6 @@ final class TerminalCapabilityMachine {
 
     List<GenericStack> inputs() {
         return inputs;
-    }
-
-    boolean canAccess(ServerPlayer player) {
-        var pos = machine.getBlockPos();
-        return player.canInteractWithBlock(pos, 0) && player.serverLevel().mayInteract(player, pos);
     }
 
     /** An empty result rejects the whole batch before any material is taken. */

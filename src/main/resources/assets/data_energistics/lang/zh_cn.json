@@ -750,6 +750,8 @@
 	"gui.data_energistics.player_terminal.message.crafted": "合成完成",
 	"gui.data_energistics.player_terminal.message.empty_processing": "尚未设置处理配方",
 	"gui.data_energistics.player_terminal.message.encoded": "样板编码完成",
+	"gui.data_energistics.player_terminal.message.handler_ready": "背包配料已备齐，等待配方查看器填充",
+	"gui.data_energistics.player_terminal.message.handler_rejected": "配方查看器未能完成填充，请检查机器和背包中的配料",
 	"gui.data_energistics.player_terminal.message.insufficient": "网络能量或资源不足",
 	"gui.data_energistics.player_terminal.message.invalid_amount": "输入清单总数量超出支持范围",
 	"gui.data_energistics.player_terminal.message.invalid_plan": "合成计划已失效",

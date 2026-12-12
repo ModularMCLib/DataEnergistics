@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalNet
 
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
+import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
@@ -39,9 +40,8 @@ public final class TerminalIngredientSupply {
     private final @Nullable TerminalConnection connection;
     private final ObjectList<Target> targets;
     private final boolean usePlayerInventory;
-    private final @Nullable BooleanSupplier machineCurrent;
-    private final @Nullable TerminalCapabilityMachine capability;
-    private ObjectList<TerminalCapabilityMachine.Route> routes = ObjectList.of();
+    private final @Nullable BooleanSupplier slotMachineCurrent;
+    private final @Nullable CapabilityDelivery capability;
     private final ObjectList<ItemStack> targetBefore = new ObjectArrayList<>();
     private final ObjectList<Slot> inventorySlots = new ObjectArrayList<>();
     private final ObjectList<ItemStack> inventoryBefore = new ObjectArrayList<>();
@@ -54,13 +54,13 @@ public final class TerminalIngredientSupply {
 
     private TerminalIngredientSupply(ServerPlayer player, TerminalPlayerState state,
                                      @Nullable TerminalConnection connection, ObjectList<Target> targets, boolean usePlayerInventory,
-                                     @Nullable BooleanSupplier machineCurrent, @Nullable TerminalCapabilityMachine capability) {
+                                     @Nullable BooleanSupplier slotMachineCurrent, @Nullable CapabilityDelivery capability) {
         this.player = player;
         this.state = state;
         this.connection = connection;
         this.targets = new ObjectArrayList<>(targets);
         this.usePlayerInventory = usePlayerInventory;
-        this.machineCurrent = machineCurrent;
+        this.slotMachineCurrent = slotMachineCurrent;
         this.capability = capability;
     }
 
@@ -106,8 +106,17 @@ public final class TerminalIngredientSupply {
 
     public static Result supplyMachine(ServerPlayer player, TerminalPlayerState state, TerminalConnection connection,
                                        TerminalViewerTransfer.Machine machine) {
-        return new TerminalIngredientSupply(player, state, connection, machine.targets(), true,
-                () -> player.containerMenu == machine.menu() && !player.isSpectator() && machine.isCurrent(player), machine.capability()).run();
+        BooleanSupplier current = () -> player.containerMenu == machine.menu() && !player.isSpectator() && machine.isCurrent(player);
+        if (!current.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
+        var destination = machine.capability();
+        if (destination == null)
+            return new TerminalIngredientSupply(player, state, connection, machine.targets(), true, current, null).run();
+
+        var source = connection.source();
+        var routes = destination.resolve(player.serverLevel(), source);
+        if (routes.isEmpty()) return new Result(SupplyStatus.MACHINE_FACE_UNAVAILABLE);
+        var delivery = new CapabilityDelivery(destination, source, current, routes);
+        return new TerminalIngredientSupply(player, state, connection, machine.targets(), true, null, delivery).run();
     }
 
     /** Small recipe areas consume their physical inputs first and draw any missing ingredients directly from ME. */
@@ -117,7 +126,6 @@ public final class TerminalIngredientSupply {
     }
 
     private Result run() {
-        if (machineCurrent != null && !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
         var preflight = prepareTargets();
         if (preflight != SupplyStatus.SUCCESS) return new Result(preflight);
         prepareInventory();
@@ -147,17 +155,14 @@ public final class TerminalIngredientSupply {
 
     private SupplyStatus prepareTargets() {
         if (capability != null) {
-            var activeConnection = requireCapabilityConnection();
-            routes = capability.resolve(player.serverLevel(), activeConnection.source());
-            if (routes.isEmpty()) return SupplyStatus.MACHINE_FACE_UNAVAILABLE;
-            for (var input : capability.inputs()) demand.put(input.what(), input.amount());
+            for (var input : capability.destination().inputs()) demand.put(input.what(), input.amount());
             return SupplyStatus.SUCCESS;
         }
         for (int index = 0; index < targets.size(); index++) {
             Target target = targets.get(index);
             Slot slot = target.slot();
             AEItemKey key = target.key();
-            if (machineCurrent == null) {
+            if (slotMachineCurrent == null) {
                 if (key == null ? target.amount() != 0 : target.amount() <= 0)
                     throw new IllegalArgumentException("Invalid terminal ingredient amount");
                 for (int previous = 0; previous < index; previous++) {
@@ -172,7 +177,7 @@ public final class TerminalIngredientSupply {
             boolean matches = key != null && key.matches(existing);
             AEItemKey existingKey = AEItemKey.of(existing);
             if (existingKey != null && !matches) {
-                if (machineCurrent != null || !slot.mayPickup(player)) return SupplyStatus.CONTAINER_FULL;
+                if (slotMachineCurrent != null || !slot.mayPickup(player)) return SupplyStatus.CONTAINER_FULL;
                 displaced.mergeLong(existingKey, existing.getCount(), Math::addExact);
                 removals.add(new Removal(slot, existingKey, existing.getCount(), false));
             }
@@ -285,7 +290,7 @@ public final class TerminalIngredientSupply {
             }
         }
         // Storage callbacks may have changed inventories after preflight.
-        if (capability == null && !network.isEmpty() && machineCurrent != null && !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
+        if (slotMachineCurrent != null && !network.isEmpty() && !slotMachineCurrent.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
         for (int index = 0; index < targets.size(); index++) {
             if (!ItemStack.matches(targetBefore.get(index), targets.get(index).slot().getItem()))
                 return new Result(SupplyStatus.CONTAINER_FULL);
@@ -326,28 +331,22 @@ public final class TerminalIngredientSupply {
         return new Result(SupplyStatus.SUCCESS);
     }
 
-    private Result deliverCapability(TerminalCapabilityMachine destination) {
+    private Result deliverCapability(CapabilityDelivery delivery) {
         // Inventory and ME callbacks can change the faces chosen during this attempt.
-        if (machineCurrent == null || !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
-        var activeConnection = requireCapabilityConnection();
-        var source = activeConnection.source();
+        if (!delivery.current().getAsBoolean()) return new Result(SupplyStatus.UNSUPPORTED_CONTAINER);
         var level = player.serverLevel();
-        if (!destination.inputsUnchanged(level, routes)) return new Result(SupplyStatus.MACHINE_FACE_UNAVAILABLE);
+        var destination = delivery.destination();
+        if (!destination.inputsUnchanged(level, delivery.routes())) return new Result(SupplyStatus.MACHINE_FACE_UNAVAILABLE);
         boolean deliveredAny = false;
-        for (var route : routes) {
-            if (deliveredAny && !machineCurrent.getAsBoolean()) return new Result(SupplyStatus.MACHINE_PARTIALLY_TRANSFERRED);
+        for (var route : delivery.routes()) {
+            if (deliveredAny && !delivery.current().getAsBoolean()) return new Result(SupplyStatus.MACHINE_PARTIALLY_TRANSFERRED);
             var input = route.input();
-            long inserted = destination.insert(level, source, route, amount -> delivered(input.what(), amount));
+            long inserted = destination.insert(level, delivery.source(), route, amount -> delivered(input.what(), amount));
             if (inserted != input.amount())
                 return new Result(deliveredAny || inserted > 0 ? SupplyStatus.MACHINE_PARTIALLY_TRANSFERRED : SupplyStatus.MACHINE_FACE_UNAVAILABLE);
             deliveredAny = true;
         }
         return new Result(SupplyStatus.SUCCESS);
-    }
-
-    private TerminalConnection requireCapabilityConnection() {
-        if (connection == null) throw new IllegalStateException("A capability transfer requires an active terminal connection");
-        return connection;
     }
 
     private void delivered(AEKey key, long inserted) {
@@ -446,6 +445,9 @@ public final class TerminalIngredientSupply {
         if (remaining == 0) amounts.removeLong(key);
         else amounts.put(key, remaining);
     }
+
+    private record CapabilityDelivery(TerminalCapabilityMachine destination, IActionSource source, BooleanSupplier current,
+                                      ObjectList<TerminalCapabilityMachine.Route> routes) {}
 
     private record Removal(Slot slot, AEItemKey key, int amount, boolean playerInventory) {}
 }

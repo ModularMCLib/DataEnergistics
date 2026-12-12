@@ -1,0 +1,60 @@
+{
+	"presets": [
+		{
+			"account": "4287764e-5943-45b1-9723-f8b30551cc8d",
+			"variants": [
+				"b4530666-6680-3f85-a736-3d7cc3384ac1",
+				"d77e7aba-50c1-35c6-9fdc-e53b5fbde3a5",
+				"3f5ee8c7-9f2c-3db6-8d21-4f1533be2f6a",
+				"33c7f949-fccd-3db3-aeda-991b3ca5f82e",
+				"386e6dbf-d32f-3f22-a3ea-d78d826829a9",
+				"88f5f7b6-8297-306e-91ba-5840f166084a"
+			]
+		},
+		{
+			"account": "ea5a2fbd-fbca-487c-a35f-081757c374d7"
+		},
+		{
+			"account": "82af1b07-f745-4c9e-8a1f-8836e084980f"
+		},
+		{
+			"account": "1ec69af3-c0c6-4f4e-a055-24f9cfb2142f"
+		}
+	],
+	"variants": {
+		"b4530666-6680-3f85-a736-3d7cc3384ac1": {
+			"texture": "data_energistics:textures/block/fufu/fish_dan_0.png",
+			"label": "item.data_energistics.fish_dan_",
+			"slim": true
+		},
+		"d77e7aba-50c1-35c6-9fdc-e53b5fbde3a5": {
+			"texture": "data_energistics:textures/block/fufu/fish_dan_1.png",
+			"label": "item.data_energistics.fish_dan_variant_1",
+			"slim": true
+		},
+		"3f5ee8c7-9f2c-3db6-8d21-4f1533be2f6a": {
+			"texture": "data_energistics:textures/block/fufu/fish_dan_2.png",
+			"label": "item.data_energistics.fish_dan_variant_2",
+			"slim": true
+		},
+		"33c7f949-fccd-3db3-aeda-991b3ca5f82e": {
+			"texture": "data_energistics:textures/block/fufu/fish_dan_3.png",
+			"label": "item.data_energistics.fish_dan_variant_3",
+			"slim": true
+		},
+		"386e6dbf-d32f-3f22-a3ea-d78d826829a9": {
+			"texture": "data_energistics:textures/block/fufu/fish_dan_4.png",
+			"label": "item.data_energistics.fish_dan_variant_4",
+			"slim": true
+		},
+		"88f5f7b6-8297-306e-91ba-5840f166084a": {
+			"texture": "data_energistics:textures/block/fufu/fish_dan_5.png",
+			"label": "item.data_energistics.fish_dan_variant_5",
+			"slim": true
+		}
+	},
+	"replaced": {
+		"409d4a37-83ce-3023-9317-d2da0e3ab77d": "ea5a2fbd-fbca-487c-a35f-081757c374d7",
+		"acd7961e-be27-3aab-9951-6e9c3768c8f8": "82af1b07-f745-4c9e-8a1f-8836e084980f"
+	}
+}

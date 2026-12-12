@@ -7,6 +7,8 @@ import com.fish_dan_.data_energistics.client.render.blockentity.DataExtractorRen
 import com.fish_dan_.data_energistics.client.render.blockentity.DataMimeticFieldRenderer;
 import com.fish_dan_.data_energistics.client.render.blockentity.DataSanctumRenderer;
 import com.fish_dan_.data_energistics.client.render.blockentity.DataSanctumReturnPortalRenderer;
+import com.fish_dan_.data_energistics.client.render.blockentity.DollBlockRenderer;
+import com.fish_dan_.data_energistics.client.render.blockentity.WoodenCrankRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.DataNukeRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.DispersingDataRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.FloatingGunProjectileRenderer;
@@ -14,6 +16,7 @@ import com.fish_dan_.data_energistics.client.render.entity.MatterConvergingBoltR
 import com.fish_dan_.data_energistics.client.render.entity.OrbitalAnnihilatorRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.SwordQiRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.ThrownLightSaberRenderer;
+import com.fish_dan_.data_energistics.client.render.entity.doll.DollRenderer;
 import com.fish_dan_.data_energistics.client.render.item.lightsaber.OrbitingLightSaberRenderer;
 import com.fish_dan_.data_energistics.client.render.item.sanctifier.SanctifierBladeRenderer;
 import com.fish_dan_.data_energistics.client.render.item.sanctifier.SanctifierHandLayer;
@@ -45,6 +48,9 @@ public final class ClientRendererRegistrar {
     }
 
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(DEBlockEntities.WOODEN_CRANK.get(), WoodenCrankRenderer::new);
+        event.registerEntityRenderer(DEEntities.DOLL.get(), DollRenderer::new);
+        event.registerBlockEntityRenderer(DEBlockEntities.FISH_DAN_BLOCK_ENTITY.get(), DollBlockRenderer::new);
         event.registerEntityRenderer(DEEntities.FLOATING_GUN_FLIGHT.get(), FloatingGunRenderer::new);
         event.registerEntityRenderer(DEEntities.FLOATING_GUN_PROJECTILE.get(), FloatingGunProjectileRenderer::new);
         event.registerBlockEntityRenderer(DEBlockEntities.RESEARCH_STATION.get(), ResearchStationRenderer::new);

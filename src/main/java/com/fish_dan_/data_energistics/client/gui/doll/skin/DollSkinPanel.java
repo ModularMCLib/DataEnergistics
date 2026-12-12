@@ -1,0 +1,383 @@
+package com.fish_dan_.data_energistics.client.gui.doll.skin;
+
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetTab;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
+import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
+import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
+import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
+import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollActionPayload.Action;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.PresetEdit;
+
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class DollSkinPanel {
+
+    private static final int GALLERY_PAGE_SIZE = 24;
+    private static final int PRESET_SCROLL_PIXELS = 24;
+
+    private final DollMenu menu;
+    private final ScrollerView presetsView = new ScrollerView() {
+
+        @Override
+        protected void onScrollWheel(UIEvent event) {
+            double delta = event.deltaX != 0 ? event.deltaX : event.deltaY;
+            float overflow = getContainerWidth() - viewPort.getContentWidth();
+            if (delta == 0 || overflow <= 0) return;
+            horizontalScroller.setValue(horizontalScroller.getValue() - (float) (delta * PRESET_SCROLL_PIXELS / overflow));
+        }
+    };
+    private final DollEntity model;
+    private final ScrollerView gallery = new ScrollerView();
+    private final Button apply;
+    private final Button arms;
+    private final Button visibility;
+    private final Button delete;
+    private final Button edit;
+    private final Button nextGallery;
+    private final DollPresetEditor editor;
+    private DollAppearance selected;
+    private DollAppearance observed;
+    private @Nullable UUID group;
+    private @Nullable UUID variant;
+    private DollSkinPackets.@Nullable Result lastResult;
+    private long revision = -1;
+    private @Nullable UUID revealPreset;
+    private int galleryPage;
+
+    public DollSkinPanel(DollMenu menu, UIElement parent, UIElement cards, UIElement skins, UIElement controls, UIElement actions) {
+        this.menu = menu;
+        this.model = DollSkinModel.createPreview(menu.player().level());
+        presetsView.addClass("doll-presets-scroll");
+        presetsView.scrollerStyle(style -> style.mode(ScrollerMode.HORIZONTAL)
+                .horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.NEVER));
+        presetsView.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
+        cards.addChild(presetsView);
+        gallery.addClass("doll-variants");
+        gallery.scrollerStyle(style -> style.mode(ScrollerMode.HORIZONTAL)
+                .horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.NEVER)
+                .scrollerViewStyle(0).minScrollPixel(41).maxScrollPixel(41));
+        gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
+        apply = styled("doll-apply", Component.literal("✓"), () -> menu.request(Action.APPEARANCE, selected));
+        apply.style(style -> style.tooltips(DollSkinDialogs.text("apply")));
+        arms = button("doll-arms", "skin_wide", this::toggleArms);
+        visibility = button("doll-visibility", "skin_private", this::switchVisibility);
+        delete = button("doll-tab-delete", "skin_tab_delete", () -> {
+            var tab = ClientDollSkins.tab(group);
+            if (tab != null) DollSkinDialogs.deleteTab(menu, parent, tab.id(), tabTitle(tab));
+        });
+        delete.style(style -> style.tooltips(DollSkinDialogs.text("skin_tab_delete_hint")));
+        edit = button("doll-preset-edit-action", "skin_tab_edit", this::editSelection);
+        nextGallery = styled("doll-gallery-page", Component.literal("›"), () -> {
+            galleryPage++;
+            gallery.horizontalScroller.setValue(0.0F);
+            rebuild();
+        });
+        UIElement imports = new UIElement().addClass("doll-import-tools");
+        UIElement appearance = new UIElement().addClass("doll-appearance-tools").addChildren(delete, edit);
+        editor = new DollPresetEditor(menu, parent, controls, imports, appearance, this::rebuild);
+        imports.addChild(visibility);
+        appearance.addChild(arms);
+        skins.addChild(gallery);
+        controls.addChildren(imports, appearance, nextGallery);
+        actions.addChild(apply);
+        updateApplied(menu.view().appearance());
+        rebuild();
+    }
+
+    public DollAppearance selection() {
+        var preview = editor.preview();
+        return preview == null ? selected : preview;
+    }
+
+    private void toggleArms() {
+        if (editor.editing()) editor.toggleArms();
+        else selected = new DollAppearance(selected.skin(), !selected.slim());
+        rebuild();
+    }
+
+    private void editSelection() {
+        var tab = ClientDollSkins.tab(group);
+        if (tab == null) return;
+        var previous = Optional.ofNullable(variant);
+        editor.begin(previous.isPresent() ? PresetEdit.VARIANT : PresetEdit.BASE, tab.id(), previous, selected);
+        rebuild();
+    }
+
+    public void refresh() {
+        var applied = menu.view().appearance();
+        var reply = ClientDollSkins.response();
+        long currentRevision = ClientDollSkins.revision();
+        boolean changed = revision != currentRevision;
+        if (reply != null && reply != lastResult && reply.menuId() == menu.containerId) {
+            lastResult = reply;
+            DollSkinDialogs.receive(menu, reply);
+            var saved = editor.receive(reply);
+            if (saved != null) {
+                if (saved.edit() != PresetEdit.VARIANT || !saved.tabId().equals(group)) focusTab(saved.tabId());
+                selected = saved.appearance();
+                if (saved.edit() == PresetEdit.ADD_VARIANT || saved.edit() == PresetEdit.VARIANT) {
+                    variant = selected.skin().orElseThrow();
+                }
+            }
+        }
+        editor.tick();
+        boolean removedGroup = changed && group != null && ClientDollSkins.tab(group) == null && ClientDollSkins.presets().stream().noneMatch(preset -> preset.account().equals(group));
+        if (removedGroup) editor.close();
+        if (removedGroup || !applied.equals(observed)) {
+            updateApplied(applied);
+            changed = true;
+        }
+        if (changed) {
+            revision = currentRevision;
+            rebuild();
+        }
+    }
+
+    private void updateApplied(DollAppearance appearance) {
+        observed = selected = appearance;
+        var tab = ClientDollSkins.tab(group);
+        if (tab != null && (tab.base().skin().equals(appearance.skin()) || appearance.skin().filter(tab::hasVariant).isPresent())) return;
+        openGroup(null);
+        if (appearance.skin().isEmpty()) return;
+        UUID id = appearance.skin().orElseThrow();
+        var presets = ClientDollSkins.presets();
+        for (var preset : presets) {
+            if (!preset.account().equals(id) && !preset.variants().contains(id)) continue;
+            focusTab(preset.account());
+            return;
+        }
+        for (var personal : ClientDollSkins.tabs()) {
+            if (!personal.hasVariant(id) && !personal.base().skin().filter(id::equals).isPresent()) continue;
+            focusTab(personal.id());
+            if (!personal.base().skin().filter(id::equals).isPresent()) variant = id;
+            return;
+        }
+    }
+
+    private void focusTab(UUID id) {
+        openGroup(id);
+        revealPreset = id;
+    }
+
+    private void openGroup(@Nullable UUID preset) {
+        group = preset;
+        variant = null;
+        revealPreset = null;
+        galleryPage = 0;
+        gallery.horizontalScroller.setValue(0.0F);
+    }
+
+    private void rebuild() {
+        var presets = ClientDollSkins.presets();
+        presetsView.clearAllScrollViewChildren();
+        for (var preset : presets) {
+            UUID account = preset.account();
+            var info = ClientDollSkins.entry(account);
+            Component name = info == null ? DollSkinDialogs.text("skin_loading") : Component.literal(info.name());
+            addPresetCard(account, name, info == null ? null : appearance(info));
+        }
+        for (var tab : ClientDollSkins.tabs()) {
+            addPresetCard(tab.id(), tabTitle(tab), tab.base());
+        }
+        addPresetCard(null, DollSkinDialogs.text("skin_library"), DollAppearance.DEFAULT);
+        var newTab = skinCard(DollSkinDialogs.text("skin_new"), DollAppearance.DEFAULT, true, () -> {
+            editor.begin(PresetEdit.CREATE, DollSkinPackets.NONE, Optional.empty(), null);
+            rebuild();
+        });
+        if (editor.editing(PresetEdit.CREATE)) newTab.addClass("doll-card-selected");
+        presetsView.addScrollViewChild(newTab);
+
+        var personal = ClientDollSkins.tab(group);
+        boolean addingVariant = personal != null && !editor.editing(PresetEdit.CREATE);
+        var entries = editor.editing(PresetEdit.CREATE) ? new ObjectArrayList<SkinCard>() : galleryEntries(presets, personal);
+        gallery.clearAllScrollViewChildren();
+        int cardCount = entries.size() + (addingVariant ? 1 : 0);
+        int pages = Math.max(1, (cardCount + GALLERY_PAGE_SIZE - 1) / GALLERY_PAGE_SIZE);
+        galleryPage %= pages;
+        nextGallery.setDisplay(pages > 1 && !editor.editing());
+        if (editor.preview() != null) gallery.addScrollViewChild(
+                skinCard(DollSkinDialogs.text("skin_preview"), editor.preview(), true, null));
+        int start = galleryPage * GALLERY_PAGE_SIZE;
+        for (int index = start; index < Math.min(start + GALLERY_PAGE_SIZE, entries.size()); index++) {
+            var entry = entries.get(index);
+            UIElement tile = skinCard(entry.label(), entry.appearance(), false, () -> {
+                editor.close();
+                selected = entry.appearance();
+                variant = personal == null ? null : selected.skin().orElseThrow();
+                rebuild();
+            });
+            if (personal == null ? selected.skin().equals(entry.appearance().skin()) : entry.appearance().skin().filter(id -> id.equals(variant)).isPresent()) {
+                tile.addClass("doll-card-selected");
+            }
+            gallery.addScrollViewChild(tile);
+        }
+        if (addingVariant && galleryPage == pages - 1) {
+            UIElement addVariant = skinCard(DollSkinDialogs.text("skin_add_variant"), DollAppearance.DEFAULT, true, () -> {
+                editor.begin(PresetEdit.ADD_VARIANT, personal.id(), Optional.empty(), null);
+                rebuild();
+            });
+            if (editor.editing(PresetEdit.ADD_VARIANT)) addVariant.addClass("doll-card-selected");
+            gallery.addScrollViewChild(addVariant);
+        }
+        arms.setText(DollSkinDialogs.text(selection().slim() ? "skin_slim" : "skin_wide"));
+        arms.setActive(!editor.editing() || editor.preview() != null);
+        delete.setDisplay(!editor.editing());
+        delete.setActive(personal != null);
+        edit.setDisplay(personal != null && !editor.editing());
+        edit.setText(DollSkinDialogs.text(variant == null ? "skin_edit_base" : "skin_edit_variant"));
+        SkinEntry owned = ownedUpload();
+        visibility.setDisplay(owned != null && !editor.editing());
+        if (owned != null) visibility.setText(DollSkinDialogs.text(owned.shared() ? "skin_public" : "skin_private"));
+        apply.setActive(!editor.editing() && !selected.equals(menu.view().appearance()));
+    }
+
+    private void addPresetCard(@Nullable UUID id, Component title, @Nullable DollAppearance base) {
+        UIElement card = skinCard(title, base, true, () -> {
+            editor.close();
+            openGroup(id);
+            if (base != null) selected = base;
+            rebuild();
+        });
+        if (Objects.equals(id, group) && !editor.editing(PresetEdit.CREATE)) card.addClass("doll-card-selected");
+        if (revealPreset != null && revealPreset.equals(id)) {
+            card.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
+                if (presetsView.scrollToChild(card)) {
+                    revealPreset = null;
+                    card.removeEventListener(UIEvents.LAYOUT_CHANGED, event.currentListener);
+                }
+            });
+        }
+        presetsView.addScrollViewChild(card);
+    }
+
+    private ObjectList<SkinCard> galleryEntries(ObjectList<DollPresets.Group> presets, @Nullable DollPresetTab personal) {
+        var entries = new ObjectArrayList<SkinCard>();
+        if (personal != null) {
+            for (var skin : personal.variants().reversed()) addVariant(entries, skin.skin(), skin.slim());
+            return entries;
+        }
+        if (group == null) {
+            entries.add(new SkinCard(DollSkinDialogs.text("skin_default"), DollAppearance.DEFAULT));
+            var grouped = new ObjectOpenHashSet<UUID>();
+            for (var preset : presets) {
+                grouped.add(preset.account());
+                grouped.addAll(preset.variants());
+            }
+            for (var tab : ClientDollSkins.tabs()) {
+                for (var skin : tab.variants()) grouped.add(skin.skin());
+            }
+            for (var entry : ClientDollSkins.entries()) {
+                if (!grouped.contains(entry.id())) entries.add(new SkinCard(Component.literal(entry.name()), appearance(entry)));
+            }
+            return entries;
+        }
+        for (var preset : presets) {
+            if (!preset.account().equals(group)) continue;
+            for (UUID id : preset.variants()) addVariant(entries, id, Optional.empty());
+            break;
+        }
+        return entries;
+    }
+
+    private static void addVariant(ObjectArrayList<SkinCard> entries, UUID id, Optional<Boolean> slim) {
+        var builtin = DollPresetLibrary.variant(id);
+        if (builtin != null) {
+            entries.add(new SkinCard(Component.translatable(builtin.label()), new DollAppearance(Optional.of(id), slim.orElse(builtin.slim()))));
+        } else {
+            var entry = ClientDollSkins.entry(id);
+            if (entry != null) entries.add(new SkinCard(Component.literal(entry.name()), new DollAppearance(Optional.of(id), slim.orElse(entry.slim()))));
+        }
+    }
+
+    private static DollAppearance appearance(SkinEntry entry) {
+        return new DollAppearance(Optional.of(entry.id()), entry.slim());
+    }
+
+    private static Component tabTitle(DollPresetTab tab) {
+        if (!tab.name().isEmpty()) return Component.literal(tab.name());
+        return tab.base().skin().map(id -> {
+            var entry = ClientDollSkins.entry(id);
+            if (entry != null) return Component.literal(entry.name());
+            var builtin = DollPresetLibrary.variant(id);
+            return builtin == null ? DollSkinDialogs.text("skin_loading") : Component.translatable(builtin.label());
+        }).orElseGet(() -> DollSkinDialogs.text("skin_default"));
+    }
+
+    private UIElement skinCard(Component title, @Nullable DollAppearance skin, boolean base, @Nullable Runnable action) {
+        UIElement card = new UIElement().addClass("doll-card").addClass(base ? "doll-base-card" : "doll-variant-card");
+        card.style(style -> style.tooltips(title));
+        if (action != null) card.addEventListener(UIEvents.CLICK, event -> {
+            if (event.button == 0) action.run();
+        });
+        UIElement surface = new UIElement().addClass("doll-card-surface");
+        surface.setAllowHitTest(false);
+        card.addChild(surface);
+        if (base) {
+            Label label = new Label();
+            label.addClass("doll-card-title");
+            label.setText(title);
+            label.setAllowHitTest(false);
+            label.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
+                var font = label.getFont();
+                int width = font.width(title);
+                float available = label.getContentWidth();
+                if (width > 0 && available > 0) {
+                    label.textStyle(style -> style.fontSize(Math.min(5.0F, available * font.lineHeight / width)));
+                }
+            });
+            card.addChild(label);
+        }
+        if (skin != null) card.addChild(new DollSkinModel(model, card, skin));
+        return card;
+    }
+
+    private @Nullable SkinEntry ownedUpload() {
+        var entry = selected.skin().map(ClientDollSkins::entry).orElse(null);
+        return entry != null && entry.profile().isEmpty() && entry.owner().equals(menu.player().getUUID()) ? entry : null;
+    }
+
+    private void switchVisibility() {
+        SkinEntry entry = ownedUpload();
+        if (entry != null) {
+            PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.SHARE,
+                    menu.containerId, entry.id(), "", !entry.shared()));
+        }
+    }
+
+    private static Button button(String style, String label, Runnable action) {
+        return styled(style, DollSkinDialogs.text(label), action);
+    }
+
+    private static Button styled(String style, Component label, Runnable action) {
+        Button button = new Button();
+        button.addClass("doll-button").addClass(style);
+        button.setText(label);
+        button.setOnClick(event -> action.run());
+        return button;
+    }
+
+    private record SkinCard(Component label, DollAppearance appearance) {}
+}

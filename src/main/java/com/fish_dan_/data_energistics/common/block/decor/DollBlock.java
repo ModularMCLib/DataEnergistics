@@ -1,11 +1,18 @@
 package com.fish_dan_.data_energistics.common.block.decor;
 
 import com.fish_dan_.data_energistics.common.blockentity.decor.DollBlockEntity;
+import com.fish_dan_.data_energistics.common.data.DEBlocks;
+import com.fish_dan_.data_energistics.common.data.DEDataComponents;
+import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -13,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -21,11 +29,18 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.jspecify.annotations.Nullable;
+
 import java.util.EnumMap;
+import java.util.List;
 
 public class DollBlock extends Block implements EntityBlock {
 
@@ -61,15 +76,47 @@ public class DollBlock extends Block implements EntityBlock {
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return hasVariants ? new DollBlockEntity(pos, state) : null;
+        return new DollBlockEntity(pos, state);
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (hasVariants && level.getBlockEntity(pos) instanceof DollBlockEntity blockEntity) {
-            blockEntity.setCustomName(stack.get(DataComponents.CUSTOM_NAME));
+        if (level.getBlockEntity(pos) instanceof DollBlockEntity blockEntity) {
+            blockEntity.setPlacement(placer, stack.get(DataComponents.CUSTOM_NAME));
         }
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return state.is(DEBlocks.DOLL.get()) ? RenderShape.ENTITYBLOCK_ANIMATED : RenderShape.MODEL;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof DollBlockEntity doll && doll.mayEdit(player)) {
+            DollMenu.open(serverPlayer, doll);
+            return InteractionResult.CONSUME;
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+        List<ItemStack> drops = super.getDrops(state, builder);
+        if (builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof DollBlockEntity doll) {
+            for (int index = 0; index < drops.size(); index++) {
+                ItemStack drop = drops.get(index);
+                if (!drop.is(asItem())) continue;
+                var result = new ObjectArrayList<>(drops);
+                ItemStack item = drop.transmuteCopy(DEItems.DOLL.get());
+                item.set(DEDataComponents.DOLL_CONTENTS.get(), doll.contents());
+                result.set(index, item);
+                return result;
+            }
+        }
+        return drops;
     }
 
     @Override

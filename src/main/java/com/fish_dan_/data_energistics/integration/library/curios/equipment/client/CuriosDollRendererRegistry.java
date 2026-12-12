@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.common.block.decor.DollBlock;
 import com.fish_dan_.data_energistics.common.block.decor.DollVariant;
 import com.fish_dan_.data_energistics.common.data.DEBlocks;
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.item.decor.DollBlockItem;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
@@ -15,7 +16,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -31,6 +32,7 @@ public final class CuriosDollRendererRegistry {
     private CuriosDollRendererRegistry() {}
 
     public static void register() {
+        CuriosRendererRegistry.register(DEItems.DOLL.get(), DollCurioRenderer::new);
         CuriosRendererRegistry.register(DEBlocks.FISH_DAN.get().asItem(), DollCurioRenderer::new);
         CuriosRendererRegistry.register(DEBlocks.QIUYEQAQ2024.get().asItem(), DollCurioRenderer::new);
         CuriosRendererRegistry.register(DEBlocks.TED_XENON.get().asItem(), DollCurioRenderer::new);
@@ -93,18 +95,17 @@ public final class CuriosDollRendererRegistry {
         }
 
         private static void renderDollBlock(ItemStack stack, PoseStack poseStack, MultiBufferSource buffer, int light) {
-            if (!(stack.getItem() instanceof BlockItem blockItem)) {
+            if (stack.is(DEItems.DOLL.get())) {
+                var client = Minecraft.getInstance();
+                poseStack.translate(0, -0.25, 0);
+                client.getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY,
+                        poseStack, buffer, client.level, 0);
                 return;
             }
+            if (!(stack.getItem() instanceof DollBlockItem item)) return;
 
-            BlockState state = blockItem.getBlock().defaultBlockState();
-            if (state.hasProperty(DollBlock.FACING)) {
-                state = state.setValue(DollBlock.FACING, Direction.NORTH);
-            }
-            if (state.hasProperty(DollBlock.VARIANT)) {
-                int variant = stack.is(DEItems.FISH_DAN.get()) ? DollVariant.fromStack(stack) : 0;
-                state = state.setValue(DollBlock.VARIANT, variant);
-            }
+            BlockState state = item.getBlock().defaultBlockState().setValue(DollBlock.FACING, Direction.NORTH)
+                    .setValue(DollBlock.VARIANT, DollVariant.fromStack(stack));
 
             poseStack.translate(-BLOCK_CENTER, 0.0D, -BLOCK_CENTER);
             BlockRenderDispatcher blockRenderer = Minecraft.getInstance().getBlockRenderer();

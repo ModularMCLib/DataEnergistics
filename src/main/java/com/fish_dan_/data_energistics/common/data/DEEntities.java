@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.data;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.entity.anvil.FallingDigitalAnvilEntity;
+import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.common.entity.explosive.DataNukePrimedEntity;
 import com.fish_dan_.data_energistics.common.entity.explosive.TntConfigurablePrimedEntity;
 import com.fish_dan_.data_energistics.common.entity.projectile.MatterConvergingBoltEntity;
@@ -18,6 +19,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -89,9 +91,18 @@ public final class DEEntities {
             .updateInterval(1)
             .build("orbital_annihilator_projectile"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<DollEntity>> DOLL = ENTITY_TYPES.register("doll", () -> EntityType.Builder
+            .of(DollEntity::new, MobCategory.MISC).sized(0.62F, 0.95F).eyeHeight(0.7F)
+            .clientTrackingRange(8).updateInterval(2).build("doll"));
+
     private DEEntities() {}
+
+    private static void registerAttributes(EntityAttributeCreationEvent event) {
+        event.put(DOLL.get(), DollEntity.attributes().build());
+    }
 
     public static void register(IEventBus modEventBus) {
         ENTITY_TYPES.register(modEventBus);
+        modEventBus.addListener(DEEntities::registerAttributes);
     }
 }

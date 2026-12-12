@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": ["SSS"],
+	"key": {
+		"S": {
+			"item": "minecraft:stick"
+		}
+	},
+	"result": {
+		"id": "data_energistics:crank_rod"
+	}
+}

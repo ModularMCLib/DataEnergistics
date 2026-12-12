@@ -25,6 +25,7 @@ import com.fish_dan_.data_energistics.common.item.powered.cannon.storage.CannonC
 import com.fish_dan_.data_energistics.common.item.vacuum.MeVacuumMenuHost;
 import com.fish_dan_.data_energistics.common.menu.beam.BeamFormerMenu;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.CraftingPlanTreeMenu;
+import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 import com.fish_dan_.data_energistics.common.menu.ioport.DataIoPortMenu;
 import com.fish_dan_.data_energistics.common.menu.machine.DataAsynchronousProcessingFactoryMenu;
 import com.fish_dan_.data_energistics.common.menu.machine.DataDistributionTowerMenu;
@@ -248,6 +249,9 @@ public final class DEMenus {
                 }
                 return new MeDigitalAnvilMenu(id, inventory, host);
             }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<DollMenu>> DOLL = MENUS.register("doll",
+            () -> IMenuTypeExtension.create((id, inventory, buffer) -> new DollMenu(id, inventory)));
 
     public static void register(IEventBus modEventBus) {
         MENUS.register(modEventBus);

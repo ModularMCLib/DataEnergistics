@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.client.screen;
 
 import com.fish_dan_.data_energistics.client.screen.beam.BeamFormerScreen;
 import com.fish_dan_.data_energistics.client.screen.crafting.CraftingPlanTreeScreen;
+import com.fish_dan_.data_energistics.client.screen.doll.DollScreen;
 import com.fish_dan_.data_energistics.client.screen.ioport.DataIoPortScreen;
 import com.fish_dan_.data_energistics.client.screen.machine.AdaptivePatternProviderScreen;
 import com.fish_dan_.data_energistics.client.screen.machine.DataAsynchronousProcessingFactoryScreen;
@@ -45,6 +46,7 @@ public final class ClientScreenRegistrar {
     private ClientScreenRegistrar() {}
 
     public static void register(RegisterMenuScreensEvent event) {
+        event.register(DEMenus.DOLL.get(), DollScreen::new);
         event.register(DEMenus.ME_DIGITAL_ANVIL.get(), MeDigitalAnvilScreen::new);
         event.register(DEMenus.RESEARCH_STATION.get(), ResearchStationScreen::new);
         event.register(DEMenus.CRAFTING_PLAN_TREE.get(), CraftingPlanTreeScreen::new);

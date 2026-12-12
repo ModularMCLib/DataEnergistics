@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.item.cell.PortableDigitalStorageCel
 import com.fish_dan_.data_energistics.common.item.connector.RemoteLinkConnectorItem;
 import com.fish_dan_.data_energistics.common.item.dataripper.DataRipperPartItem;
 import com.fish_dan_.data_energistics.common.item.decor.DollBlockItem;
+import com.fish_dan_.data_energistics.common.item.decor.DollItem;
 import com.fish_dan_.data_energistics.common.item.depot.DigitalStorageDepotBlockItem;
 import com.fish_dan_.data_energistics.common.item.meteorite.DataMeteoriteCompassItem;
 import com.fish_dan_.data_energistics.common.item.orbital.OrbitalControlTerminalItem;
@@ -375,11 +376,17 @@ public final class DEItems {
             () -> new MatterConvergingCrossbowItem(new Item.Properties()));
     public static final DeferredItem<DataRipperPartItem> DATA_RIPPER = ITEMS.register("data_ripper",
             () -> new DataRipperPartItem(new Item.Properties()));
+    public static final DeferredItem<DollItem> DOLL = ITEMS.register("doll", () -> new DollItem(new Item.Properties()));
+    public static final DeferredItem<BlockItem> WOODEN_CRANK = ITEMS.registerSimpleBlockItem(DEBlocks.WOODEN_CRANK);
+    public static final DeferredItem<Item> CRANK_ROD = ITEMS.registerSimpleItem("crank_rod");
+
     public static final DeferredItem<BlockItem> FISH_DAN = ITEMS.register(
             "fish_dan_",
             () -> new DollBlockItem(DEBlocks.FISH_DAN.get(), new Item.Properties()));
-    public static final DeferredItem<BlockItem> QIUYEQAQ2024 = ITEMS.registerSimpleBlockItem(DEBlocks.QIUYEQAQ2024);
-    public static final DeferredItem<BlockItem> TED_XENON = ITEMS.registerSimpleBlockItem(DEBlocks.TED_XENON);
+    public static final DeferredItem<BlockItem> QIUYEQAQ2024 = ITEMS.register("qiuyeqaq2024",
+            () -> new DollBlockItem(DEBlocks.QIUYEQAQ2024.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> TED_XENON = ITEMS.register("tedxenon",
+            () -> new DollBlockItem(DEBlocks.TED_XENON.get(), new Item.Properties()));
 
     private DEItems() {}
 

@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.client.gui.terminal.TerminalResourceCell;
 import com.fish_dan_.data_energistics.client.gui.terminal.encoding.TerminalBlankPatternCell;
 import com.fish_dan_.data_energistics.client.terminal.storage.TerminalStowInput;
 import com.fish_dan_.data_energistics.common.menu.terminal.TerminalAeMenuLocator;
+import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalNavigationPayload.Phase;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalRequestPayload;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalSnapshotPayload;
 import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalCursorActions;
@@ -19,6 +20,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.StackWithBounds;
 import appeng.client.gui.me.crafting.CraftConfirmScreen;
@@ -34,12 +36,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
@@ -79,6 +83,7 @@ public final class TerminalOverlayClient {
     private long sequence;
     private long appliedSequence = -1;
     private long lastStorageRequest;
+    private @Nullable PendingTransfer pendingTransfer;
     private int ticks;
     private int lastRequestTick;
     private long lastGeometryPublication;
@@ -109,21 +114,21 @@ public final class TerminalOverlayClient {
     /**
      * Applies only authenticated native-menu navigation phases; server confirmation alone restores the saved host.
      */
-    public static void navigation(int hostContainerId, UUID sessionId, String phase) {
+    public static void navigation(int hostContainerId, UUID sessionId, Phase phase) {
         TerminalOverlayClient overlay = current;
         if (overlay == null || overlay.menu.containerId != hostContainerId || !overlay.session.equals(sessionId))
             return;
         switch (phase) {
-            case "suspend", "suspend_provider" -> {
+            case SUSPEND, SUSPEND_PROVIDER -> {
                 if (overlay.suspended || !overlay.valid()) return;
                 overlay.clearInputCapture();
                 overlay.suspended = true;
-                overlay.providerVisit = phase.equals("suspend_provider");
+                overlay.providerVisit = phase == Phase.SUSPEND_PROVIDER;
                 overlay.returnRequested = false;
                 overlay.nativeMenu = null;
                 overlay.nativeScreen = null;
             }
-            case "resume" -> {
+            case RESUME -> {
                 if (!overlay.suspended) return;
                 Minecraft minecraft = Minecraft.getInstance();
                 if (!overlay.suspendedHostValid()) {
@@ -157,10 +162,9 @@ public final class TerminalOverlayClient {
                     overlay.restoring = false;
                 }
             }
-            case "abort" -> {
+            case ABORT -> {
                 if (overlay.suspended) clear();
             }
-            default -> throw new IllegalArgumentException("Unknown terminal navigation phase: " + phase);
         }
     }
 
@@ -205,6 +209,12 @@ public final class TerminalOverlayClient {
             overlay.composition.apply(snapshot);
         }
         overlay.lastSnapshot = snapshot.copy();
+        var pending = overlay.pendingTransfer;
+        if (pending != null && payload.sequence() >= pending.sequence() && snapshot.getLong("handler_pending") != pending.sequence()) {
+            overlay.pendingTransfer = null;
+            if (snapshot.getLong("handler_ready") == pending.sequence() && Minecraft.getInstance().screen == overlay.screen)
+                pending.transfer().run();
+        }
     }
 
     public static void tick() {
@@ -359,6 +369,10 @@ public final class TerminalOverlayClient {
         return overlay != null && overlay.menu == menu && overlay.valid() && overlay.composition != null ? overlay.composition.encodingWorkspace() : null;
     }
 
+    public static boolean ownsInventoryRecipeTransfer(AbstractContainerMenu menu) {
+        return menu instanceof InventoryMenu && encodingWorkspace(menu) != null;
+    }
+
     public static void transferRecipe(AbstractContainerMenu menu, CompoundTag data) {
         TerminalOverlayClient overlay = current;
         if (overlay != null && encodingWorkspace(menu) != null) {
@@ -372,17 +386,33 @@ public final class TerminalOverlayClient {
         return overlay != null && overlay.menu == menu && overlay.valid() && overlay.composition != null && overlay.lastSnapshot.getBoolean("connected");
     }
 
-    public static void supplyRecipe(AbstractContainerMenu menu, CompoundTag data) {
+    public static @Nullable BlockPos recipeMachinePosition(AbstractContainerMenu menu) {
         TerminalOverlayClient overlay = current;
-        if (overlay != null && overlay.menu == menu && overlay.valid() && overlay.lastSnapshot.getBoolean("connected"))
-            overlay.send("container_recipe", data);
+        return overlay != null && overlay.menu == menu && overlay.lastSnapshot.contains("machine_position", Tag.TAG_LONG) ?
+                BlockPos.of(overlay.lastSnapshot.getLong("machine_position")) : null;
     }
 
-    public static long ingredientRank(AbstractContainerMenu menu, AEItemKey key) {
+    public static void supplyRecipe(AbstractContainerMenu menu, CompoundTag data) {
+        supplyRecipe(menu, data, null);
+    }
+
+    /** The viewer callback runs once on the client, after the same server menu has synchronized the requested items. */
+    public static void supplyRecipe(AbstractContainerMenu menu, CompoundTag data, @Nullable Runnable transfer) {
+        TerminalOverlayClient overlay = current;
+        if (overlay == null || overlay.menu != menu) return;
+        if (overlay.pendingTransfer != null && overlay.pendingTransfer.request().equals(data)) return;
+        overlay.send("container_recipe", data);
+        overlay.pendingTransfer = transfer == null ? null : new PendingTransfer(overlay.sequence, data, transfer);
+    }
+
+    private record PendingTransfer(long sequence, CompoundTag request, Runnable transfer) {}
+
+    public static long ingredientRank(AbstractContainerMenu menu, AEKey key) {
         TerminalOverlayClient overlay = current;
         long amount = 0;
-        for (var stack : Minecraft.getInstance().player.getInventory().items)
-            if (key.matches(stack)) amount += stack.getCount();
+        if (key instanceof AEItemKey item)
+            for (var stack : Minecraft.getInstance().player.getInventory().items)
+                if (item.matches(stack)) amount += stack.getCount();
         return amount + (overlay != null && overlay.menu == menu && overlay.composition != null ? overlay.composition.ingredientRank(key) : 0);
     }
 
@@ -449,6 +479,7 @@ public final class TerminalOverlayClient {
     }
 
     private void releaseUi() {
+        pendingTransfer = null;
         clearInputCapture();
         if (composition != null) composition.removed();
         if (modularUi != null) modularUi.onRemoved();

@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodin
 import com.fish_dan_.data_energistics.common.menu.patternencoding.source.PatternEncodingSourceHelper;
 import com.fish_dan_.data_energistics.integration.viewer.jei.transfer.JeiPatternTransferContextBridge;
 import com.fish_dan_.data_energistics.integration.viewer.jei.transfer.PlayerTerminalJeiRecipeTransfer;
+import com.fish_dan_.data_energistics.integration.viewer.jei.transfer.TerminalJeiHandlerSupply;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternEncodingViewerContext;
 
 import appeng.menu.me.items.PatternEncodingTermMenu;
@@ -26,6 +27,7 @@ import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferManager;
 import mezz.jei.common.transfer.RecipeTransferErrorInternal;
+import mezz.jei.common.transfer.RecipeTransferLifecycleManager;
 import mezz.jei.common.transfer.RecipeTransferService;
 import org.jspecify.annotations.NullMarked;
 import org.spongepowered.asm.mixin.Final;
@@ -46,6 +48,10 @@ public abstract class RecipeTransferServiceMixin {
     @Final
     private IRecipeTransferManager recipeTransferManager;
 
+    @Shadow
+    @Final
+    private RecipeTransferLifecycleManager recipeTransferLifecycleManager;
+
     @WrapMethod(method = "transferRecipe(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Lmezz/jei/api/gui/IRecipeLayoutDrawable;Lnet/minecraft/world/entity/player/Player;ZZ)Ljava/util/Optional;")
     private <C extends AbstractContainerMenu, R> Optional<IRecipeTransferError> dataEnergistics$captureTransferContext(
                                                                                                                        AbstractContainerScreen<C> screen,
@@ -54,17 +60,24 @@ public abstract class RecipeTransferServiceMixin {
                                                                                                                        boolean maxTransfer,
                                                                                                                        boolean doTransfer,
                                                                                                                        Operation<Optional<IRecipeTransferError>> original) {
+        if (TerminalOverlayClient.ownsInventoryRecipeTransfer(screen.getMenu()))
+            return PlayerTerminalJeiRecipeTransfer.transfer(screen.getMenu(), recipeLayout, doTransfer);
+
         var hostHandler = recipeTransferManager.getRecipeTransferHandler(screen.getMenu(), recipeLayout.getRecipeCategory());
-        if (TerminalOverlayClient.canSupplyRecipe(screen.getMenu()) && hostHandler.isPresent()) {
-            var targets = PlayerTerminalJeiRecipeTransfer.prepareHost(screen.getMenu(), recipeLayout, hostHandler.get());
+        if (TerminalOverlayClient.canSupplyRecipe(screen.getMenu())) {
+            var targets = hostHandler.isPresent() ? PlayerTerminalJeiRecipeTransfer.prepareHost(screen.getMenu(), recipeLayout, hostHandler.get()) :
+                    PlayerTerminalJeiRecipeTransfer.prepareCapability(screen.getMenu(), recipeLayout);
             if (targets != null) {
                 if (doTransfer) {
-                    if (TerminalOverlayClient.encodingWorkspace(screen.getMenu()) != null)
+                    if (!targets.contains("recipe") && TerminalOverlayClient.encodingWorkspace(screen.getMenu()) != null)
                         PlayerTerminalJeiRecipeTransfer.transfer(screen.getMenu(), recipeLayout, true);
                     TerminalOverlayClient.supplyRecipe(screen.getMenu(), targets);
                 }
                 return Optional.empty();
             }
+            if (hostHandler.isPresent() && TerminalJeiHandlerSupply.supports(screen.getMenu(), recipeLayout.getRecipe(), hostHandler.get()))
+                return TerminalJeiHandlerSupply.transfer(screen, recipeLayout.getRecipe(), recipeLayout.getRecipeSlotsView(), hostHandler.get(),
+                        recipeTransferLifecycleManager, maxTransfer, doTransfer);
         }
         if (TerminalOverlayClient.encodingWorkspace(screen.getMenu()) != null) {
             if (hostHandler.isEmpty()) return PlayerTerminalJeiRecipeTransfer.transfer(screen.getMenu(), recipeLayout, doTransfer);

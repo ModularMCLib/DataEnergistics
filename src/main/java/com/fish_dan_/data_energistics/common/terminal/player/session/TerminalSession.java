@@ -18,6 +18,8 @@ import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalSto
 import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalStorageView;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalContainerTransfer;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply.SupplyStatus;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineMenu;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalRecipeRefill;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalViewerTransfer;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalInputDistribution;
@@ -48,6 +50,7 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -68,8 +71,10 @@ public final class TerminalSession {
     private boolean closed;
     private String message = "";
     private String lastAction = "";
+    private @Nullable SupplyStatus supplyStatus;
     private @Nullable CompoundTag previousSnapshot;
     private @Nullable TerminalRecipeRefill refill;
+    private long preparedHandler;
     private int maintenanceDeleteSelection = -1;
 
     public TerminalSession(ServerPlayer player, UUID id) {
@@ -96,7 +101,27 @@ public final class TerminalSession {
     }
 
     void nativeReturned(ServerPlayer player) {
+        if (refill != null && refill.awaitingSubmission()) refill = null;
         lastRequest = player.server.getTickCount();
+    }
+
+    void craftingSubmitted(GenericStack output, UUID jobId) {
+        if (refill != null) refill.submitted(output, jobId);
+    }
+
+    void craftingFinished(UUID jobId, boolean completed) {
+        if (refill != null) refill.finished(jobId, completed);
+    }
+
+    boolean submittedMachineInput(AEKey key) {
+        return refill != null && !refill.awaiting(key);
+    }
+
+    boolean canSubmitMachineCraft(ServerPlayer player) {
+        if (refill == null || refill.canSubmit(player)) return true;
+        refill = null;
+        supplyStatus = SupplyStatus.UNSUPPORTED_CONTAINER;
+        return false;
     }
 
     public boolean valid(ServerPlayer player) {
@@ -135,9 +160,12 @@ public final class TerminalSession {
     }
 
     public void action(ServerPlayer player, TerminalPlayerRuntime runtime, String action, CompoundTag data) {
-        TerminalPlayerState state = runtime.state();
         message = "";
         lastAction = action;
+        // Heartbeats must not erase a delivery result before the player can inspect the status tooltip.
+        if (action.equals("refresh")) return;
+        supplyStatus = null;
+        TerminalPlayerState state = runtime.state();
         if (TerminalCursorActions.usesCursor(action) && data.contains("creative_carried", Tag.TAG_COMPOUND)) {
             if (!player.isCreative() || menu != player.inventoryMenu)
                 throw new IllegalArgumentException("Creative cursor requires the creative inventory");
@@ -147,7 +175,6 @@ public final class TerminalSession {
             menu.setCarried(carried);
         }
         switch (action) {
-            case "refresh" -> {}
             case "close" -> close();
             case "visible" -> visible = data.getBoolean("value");
             case "workspace" -> state.workspace(TerminalWorkspace.byId(data.getString("id")));
@@ -312,11 +339,16 @@ public final class TerminalSession {
                     message = TerminalContainerTransfer.transfer(player, connection, runtime.state());
             }
             case "container_recipe" -> {
+                if (data.contains("recipe", Tag.TAG_STRING)) {
+                    transferMachine(player, runtime, connection, data);
+                    return;
+                }
                 var targets = TerminalViewerTransfer.targets(player, data);
                 refill = null;
                 var result = TerminalIngredientSupply.supply(player, runtime.state(), connection, targets);
-                message = result.message();
-                requestMaterials(player, connection, result, targets, () -> true, false);
+                if (result.status() != SupplyStatus.SUCCESS) supplyStatus = result.status();
+                if (result.status() == SupplyStatus.MISSING_INPUTS)
+                    requestMaterials(player, connection, result.missing(), targets, () -> true, false);
             }
             case "craft_request" -> TerminalAeNavigation.openCrafting(player, this, connection, key(player, data));
             case "cpu_list" -> TerminalAeNavigation.open(player, this, connection);
@@ -331,44 +363,74 @@ public final class TerminalSession {
         }
     }
 
+    private void transferMachine(ServerPlayer player, TerminalPlayerRuntime runtime, TerminalConnection connection, CompoundTag data) {
+        var machine = TerminalViewerTransfer.machine(player, data, sequence);
+        if (machine == null) {
+            refill = null;
+            supplyStatus = SupplyStatus.UNSUPPORTED_CONTAINER;
+            return;
+        }
+        if (refill != null && refill.matches(connection, machine)) return;
+        refill = null;
+        var result = TerminalIngredientSupply.supplyMachine(player, runtime.state(), connection, machine);
+        recordSupply(result.status(), machine.handlerSequence());
+        if (supplyStatus == SupplyStatus.MISSING_INPUTS) {
+            refill = new TerminalRecipeRefill(connection, machine, result.missing());
+            if (machine.usesCapability()) TerminalAeNavigation.openMachineCrafting(player, this, connection, result.missing());
+            else TerminalAeNavigation.openCraftingList(player, this, connection, result.missing());
+        }
+    }
+
+    private void recordSupply(SupplyStatus status, long handlerSequence) {
+        preparedHandler = status == SupplyStatus.SUCCESS ? handlerSequence : 0;
+        supplyStatus = preparedHandler == 0 ? status : SupplyStatus.HANDLER_READY;
+    }
+
     private void takeResult(ServerPlayer player, TerminalPlayerRuntime runtime, boolean shift) {
         TerminalPlayerState state = runtime.state();
         TerminalConnection connection = runtime.connection();
         refill = null;
         var result = TerminalWorkstation.take(player, state, connection, shift);
-        message = result.message();
-        if (connection != null && !result.missing().isEmpty()) {
+        supplyStatus = result.status();
+        if (connection != null && supplyStatus == SupplyStatus.MISSING_INPUTS) {
             var work = state.work();
             var configuration = work.patternInputs.save(player.registryAccess());
             int recipe = work.recipeIndex();
             var context = work.context();
-            requestMaterials(player, connection, result, TerminalWorkstation.materialTargets(state),
+            requestMaterials(player, connection, result.missing(), TerminalWorkstation.materialTargets(state),
                     () -> configuration.equals(work.patternInputs.save(player.registryAccess())) && work.recipeIndex() == recipe && work.context().equals(context), true);
         }
     }
 
-    private void requestMaterials(ServerPlayer player, TerminalConnection connection, TerminalIngredientSupply.Result result,
+    private void requestMaterials(ServerPlayer player, TerminalConnection connection, ObjectList<GenericStack> missing,
                                   ObjectList<TerminalIngredientSupply.Target> targets, BooleanSupplier recipeCurrent, boolean networkOnly) {
-        if (result.missing().isEmpty()) return;
         refill = new TerminalRecipeRefill(connection.frequency(), targets, recipeCurrent, networkOnly);
-        TerminalAeNavigation.openCraftingList(player, this, connection, result.missing());
+        TerminalAeNavigation.openCraftingList(player, this, connection, missing);
     }
 
     public void tick(ServerPlayer player, TerminalPlayerRuntime runtime, @Nullable TerminalConnection connection) {
-        if (refill == null || TerminalAeNavigation.suspended(player, this) || player.containerMenu != menu) return;
-        if (!refill.valid()) {
+        if (refill == null || player.containerMenu != menu || player.tickCount % 5 != 0) return;
+        if (!refill.valid(connection)) {
             refill = null;
             return;
         }
-        if (connection == null || connection.frequency() != refill.frequency() || player.tickCount % 5 != 0) return;
-        var result = refill.networkOnly() ? TerminalIngredientSupply.supplyFromNetwork(player, runtime.state(), connection, refill.targets()) :
-                TerminalIngredientSupply.supply(player, runtime.state(), connection, refill.targets());
-        if (result.message().isEmpty()) {
+        if (connection == null || !refill.ready(connection)) return;
+        TerminalIngredientSupply.Result result;
+        try {
+            result = refill.supply(player, runtime.state(), connection);
+        } catch (RuntimeException failure) {
             refill = null;
-            message = "transferred";
-            lastAction = "refill";
-            menu.broadcastChanges();
+            throw failure;
         }
+        var status = result.status();
+        if (refill.retries(status)) return;
+        recordSupply(status, refill.handlerSequence());
+        refill = null;
+        lastAction = "refill";
+    }
+
+    private static String supplyMessage(SupplyStatus status) {
+        return status == SupplyStatus.SUCCESS ? "transferred" : status.name().toLowerCase(Locale.ROOT);
     }
 
     private static AEKey key(ServerPlayer player, CompoundTag data) {
@@ -426,9 +488,20 @@ public final class TerminalSession {
         CompoundTag snapshot = new CompoundTag();
         snapshot.putBoolean("enabled", true);
         snapshot.putBoolean("connected", connection != null);
+        if (connection != null) {
+            var machine = ((TerminalMachineMenu) menu).dataEnergistics$machine();
+            if (machine != null) snapshot.putLong("machine_position", machine.getBlockPos().asLong());
+        }
         snapshot.putString("reason", connection == null ? "offline" : "online");
-        snapshot.putString("message", message);
+        snapshot.putString("message", supplyStatus == null ? message : supplyMessage(supplyStatus));
         snapshot.putString("action", lastAction);
+        if (preparedHandler != 0) {
+            snapshot.putLong("handler_ready", preparedHandler);
+            preparedHandler = 0;
+        } else if (refill != null) {
+            long pending = refill.handlerSequence();
+            if (pending != 0) snapshot.putLong("handler_pending", pending);
+        }
         if (TerminalCursorActions.usesCursor(lastAction))
             snapshot.put("carried", menu.getCarried().saveOptional(player.registryAccess()));
         snapshot.putString("workspace", state.workspace().id());

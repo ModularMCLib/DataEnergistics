@@ -30,6 +30,7 @@ import com.fish_dan_.data_energistics.common.network.packets.trinity.crafting.pr
 import com.fish_dan_.data_energistics.common.network.packets.trinity.crafting.protocol.TrinityCraftConfirmCyclePayload;
 import com.fish_dan_.data_energistics.common.part.terminal.UniversalTerminalPart;
 import com.fish_dan_.data_energistics.common.terminal.UniversalTerminalHostAccessor;
+import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalAeNavigation;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
 
 import appeng.api.networking.IGrid;
@@ -44,6 +45,7 @@ import appeng.core.network.clientbound.CraftConfirmPlanPacket;
 import appeng.crafting.execution.CraftingSubmitResult;
 import appeng.helpers.ICraftingGridMenu.AutoCraftEntry;
 import appeng.menu.AEBaseMenu;
+import appeng.menu.ISubMenu;
 import appeng.menu.guisync.GuiSync;
 import appeng.menu.locator.MenuHostLocator;
 import appeng.menu.me.crafting.CraftConfirmMenu;
@@ -410,6 +412,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
             return;
         }
         if (this.result != null && (this.dataEnergistics$planReady || self.isAutoStart())) {
+            if (!TerminalAeNavigation.canSubmitCrafting((ServerPlayer) getPlayer())) ci.cancel();
             return;
         }
         Data_Energistics.LOGGER.debug(
@@ -477,6 +480,12 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
             amountMenu.data_energistics$setQuantityMode(data_energistics$quantityMode());
             amountMenu.data_energistics$setInitialAmount(this.dataEnergistics$requestedAmount);
         }
+    }
+
+    @WrapOperation(method = "startJob", at = @At(value = "INVOKE", target = "Lappeng/api/storage/ISubMenuHost;returnToMainMenu(Lnet/minecraft/world/entity/player/Player;Lappeng/menu/ISubMenu;)V"), remap = false)
+    private void dataEnergistics$advanceMachineCrafting(ISubMenuHost host, Player player, ISubMenu menu, Operation<Void> original) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !TerminalAeNavigation.advanceMachineCrafting(serverPlayer, this))
+            original.call(host, player, menu);
     }
 
     @Inject(

@@ -127,12 +127,8 @@ public final class PlayerTerminalEmiRecipeTransfer<T extends AbstractContainerMe
         var target = TerminalViewerRecipeTransfer.capabilityRecipe(menu, EmiPatternTransferContextBridge.resolveRecipeId(recipe.getBackingRecipe(), recipe));
         if (target == null) return null;
         var inputs = new ObjectArrayList<GenericStack>();
-        for (var ingredient : recipe.getInputs()) {
-            var alternatives = new ObjectArrayList<GenericStack>();
-            for (var stack : ingredient.getEmiStacks()) {
-                var input = EmiStackHelper.toGenericStack(stack);
-                if (input != null && input.amount() > 0) alternatives.add(input);
-            }
+        // EMI can normalize each candidate to one and keep the required amount on the ingredient.
+        for (var alternatives : EmiStackHelper.ofInputs(recipe)) {
             var input = TerminalViewerRecipeTransfer.chooseCapabilityInput(menu, alternatives);
             if (input == null) return TerminalViewerRecipeTransfer.capabilityRequest(target, ObjectList.of());
             inputs.add(input);

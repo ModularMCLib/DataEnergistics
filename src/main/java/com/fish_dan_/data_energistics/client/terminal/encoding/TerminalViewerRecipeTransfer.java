@@ -26,6 +26,8 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+
 /** Both viewers transfer ingredients and identity together; catalyst roles are never treated as inputs. */
 @NullMarked
 public final class TerminalViewerRecipeTransfer {
@@ -36,11 +38,11 @@ public final class TerminalViewerRecipeTransfer {
         return choose(menu, alternatives, amount, false);
     }
 
-    public static @Nullable GenericStack chooseCapabilityInput(AbstractContainerMenu menu, ObjectList<GenericStack> alternatives) {
+    public static @Nullable GenericStack chooseCapabilityInput(AbstractContainerMenu menu, List<GenericStack> alternatives) {
         return choose(menu, alternatives, -1, true);
     }
 
-    private static @Nullable GenericStack choose(AbstractContainerMenu menu, ObjectList<GenericStack> alternatives, long amount, boolean genericAvailability) {
+    private static @Nullable GenericStack choose(AbstractContainerMenu menu, List<GenericStack> alternatives, long amount, boolean genericAvailability) {
         GenericStack selected = null;
         long best = -1;
         for (var stack : alternatives) {

@@ -16,25 +16,31 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.LongConsumer;
 
-/** Fixed sided destinations for a verified recipe, with no assumptions about slot layout or face aliasing. */
+/** Orders retain the machine and its input contents. Only a single delivery attempt owns the selected faces. */
 @NullMarked
 final class TerminalCapabilityMachine {
 
     private final BlockEntity machine;
     private final List<GenericStack> inputs;
-    private List<Route> routes = List.of();
+    private final Object2ObjectOpenHashMap<AEKey, KeyCounter> expected = new Object2ObjectOpenHashMap<>();
 
     TerminalCapabilityMachine(BlockEntity machine, List<GenericStack> inputs) {
         this.machine = machine;
-        this.inputs = List.copyOf(inputs);
+        var demand = new Object2LongLinkedOpenHashMap<AEKey>();
+        for (var input : inputs) demand.mergeLong(input.what(), input.amount(), Math::addExact);
+        var batch = new ObjectArrayList<GenericStack>(demand.size());
+        for (var entry : demand.object2LongEntrySet()) batch.add(new GenericStack(entry.getKey(), entry.getLongValue()));
+        this.inputs = List.copyOf(batch);
     }
 
     List<GenericStack> inputs() {
@@ -46,42 +52,31 @@ final class TerminalCapabilityMachine {
         return player.canInteractWithBlock(pos, 0) && player.serverLevel().mayInteract(player, pos);
     }
 
-    boolean prepare(ServerLevel level, IActionSource source, Object2LongMap<AEKey> demand) {
-        if (!routes.isEmpty()) return stillFits(level, source);
-        var selected = new ObjectArrayList<Route>(demand.size());
-        for (var entry : demand.object2LongEntrySet()) {
-            var route = findRoute(level, source, new GenericStack(entry.getKey(), entry.getLongValue()));
-            if (route == null) return false;
-            selected.add(route);
+    /** An empty result rejects the whole batch before any material is taken. */
+    ObjectList<Route> resolve(ServerLevel level, IActionSource source) {
+        var routes = new ObjectArrayList<Route>(inputs.size());
+        for (var input : inputs) {
+            var route = findRoute(level, source, input);
+            if (route == null) return ObjectList.of();
+            routes.add(route);
         }
-        routes = List.copyOf(selected);
-        return true;
+        return routes;
     }
 
     private @Nullable Route findRoute(ServerLevel level, IActionSource source, GenericStack input) {
+        var before = expected.get(input.what());
         for (Direction face : Direction.values()) {
             var storage = storage(level, face, input.what());
-            if (storage != null && fits(storage, source, input))
-                return new Route(input, face, storage.getAvailableStacks());
+            if (storage == null || !fits(storage, source, input)) continue;
+            var contents = storage.getAvailableStacks();
+            if (before == null) expected.put(input.what(), contents);
+            else if (!unchanged(contents, before)) continue;
+            return new Route(input, face, contents);
         }
         return null;
     }
 
-    List<Route> routes() {
-        return routes;
-    }
-
-    boolean stillFits(ServerLevel level, IActionSource source) {
-        for (var route : routes) {
-            var storage = storage(level, route.face(), route.input().what());
-            if (storage == null || !unchanged(storage.getAvailableStacks(), route.contents()) ||
-                    !fits(storage, source, route.input()))
-                return false;
-        }
-        return true;
-    }
-
-    boolean inputsUnchanged(ServerLevel level) {
+    boolean inputsUnchanged(ServerLevel level, ObjectList<Route> routes) {
         for (var route : routes) {
             var storage = storage(level, route.face(), route.input().what());
             if (storage == null || !unchanged(storage.getAvailableStacks(), route.contents())) return false;

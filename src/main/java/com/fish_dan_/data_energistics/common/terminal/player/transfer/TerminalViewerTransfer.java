@@ -114,7 +114,7 @@ public final class TerminalViewerTransfer {
 
         public boolean canSubmit(ServerPlayer player, TerminalConnection connection) {
             return !player.isSpectator() && menu.stillValid(player) && isCurrent(player) &&
-                    (capability == null || capability.stillFits(player.serverLevel(), connection.source()));
+                    (capability == null || !capability.resolve(player.serverLevel(), connection.source()).isEmpty());
         }
 
         public boolean usesCapability() {

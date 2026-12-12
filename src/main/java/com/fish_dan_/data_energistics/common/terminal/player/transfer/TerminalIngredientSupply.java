@@ -41,6 +41,7 @@ public final class TerminalIngredientSupply {
     private final boolean usePlayerInventory;
     private final @Nullable BooleanSupplier machineCurrent;
     private final @Nullable TerminalCapabilityMachine capability;
+    private ObjectList<TerminalCapabilityMachine.Route> routes = ObjectList.of();
     private final ObjectList<ItemStack> targetBefore = new ObjectArrayList<>();
     private final ObjectList<Slot> inventorySlots = new ObjectArrayList<>();
     private final ObjectList<ItemStack> inventoryBefore = new ObjectArrayList<>();
@@ -129,8 +130,10 @@ public final class TerminalIngredientSupply {
     private String prepareTargets() {
         if (capability != null) {
             var activeConnection = requireCapabilityConnection();
-            for (var input : capability.inputs()) demand.mergeLong(input.what(), input.amount(), Math::addExact);
-            return capability.prepare(player.serverLevel(), activeConnection.source(), demand) ? "" : "machine_face_unavailable";
+            routes = capability.resolve(player.serverLevel(), activeConnection.source());
+            if (routes.isEmpty()) return "machine_face_unavailable";
+            for (var input : capability.inputs()) demand.put(input.what(), input.amount());
+            return "";
         }
         for (int index = 0; index < targets.size(); index++) {
             Target target = targets.get(index);
@@ -306,15 +309,14 @@ public final class TerminalIngredientSupply {
     }
 
     private Result deliverCapability(TerminalCapabilityMachine destination) {
-        // Player-slot removal and ME extraction call external inventories. Resolve the original face after those
-        // callbacks.
+        // Inventory and ME callbacks can change the faces chosen during this attempt.
         if (machineCurrent == null || !machineCurrent.getAsBoolean()) return result("unsupported_container");
         var activeConnection = requireCapabilityConnection();
         var source = activeConnection.source();
         var level = player.serverLevel();
-        if (!destination.inputsUnchanged(level)) return result("machine_face_unavailable");
+        if (!destination.inputsUnchanged(level, routes)) return result("machine_face_unavailable");
         boolean deliveredAny = false;
-        for (var route : destination.routes()) {
+        for (var route : routes) {
             if (deliveredAny && !machineCurrent.getAsBoolean()) return result("machine_partially_transferred");
             var input = route.input();
             long inserted = destination.insert(level, source, route, amount -> delivered(input.what(), amount));

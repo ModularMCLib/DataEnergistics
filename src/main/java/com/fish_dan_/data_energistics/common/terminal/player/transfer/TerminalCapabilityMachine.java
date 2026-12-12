@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.common.terminal.player.transfer;
 import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalNetworkStorage;
 
 import appeng.api.AECapabilities;
+import appeng.api.behaviors.StackExportStrategy;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
@@ -66,9 +67,9 @@ final class TerminalCapabilityMachine {
     private @Nullable Route findRoute(ServerLevel level, IActionSource source, GenericStack input) {
         var before = expected.get(input.what());
         for (Direction face : Direction.values()) {
-            var storage = storage(level, face, input.what());
-            if (storage == null || !fits(storage, source, input)) continue;
-            var contents = storage.getAvailableStacks();
+            var target = target(level, face, input.what());
+            if (target == null || !target.fits(input, source)) continue;
+            var contents = target.storage().getAvailableStacks();
             if (before == null) expected.put(input.what(), contents);
             else if (!unchanged(contents, before)) continue;
             return new Route(input, face, contents);
@@ -78,8 +79,8 @@ final class TerminalCapabilityMachine {
 
     boolean inputsUnchanged(ServerLevel level, ObjectList<Route> routes) {
         for (var route : routes) {
-            var storage = storage(level, route.face(), route.input().what());
-            if (storage == null || !unchanged(storage.getAvailableStacks(), route.contents())) return false;
+            var target = target(level, route.face(), route.input().what());
+            if (target == null || !unchanged(target.storage().getAvailableStacks(), route.contents())) return false;
         }
         return true;
     }
@@ -94,18 +95,17 @@ final class TerminalCapabilityMachine {
 
     long insert(ServerLevel level, IActionSource source, Route route, LongConsumer delivered) {
         var input = route.input();
-        var storage = storage(level, route.face(), input.what());
+        var target = target(level, route.face(), input.what());
         // Earlier resources can consume capacity through aliased faces.
-        if (storage == null || !fits(storage, source, input)) return 0;
-        long before = storage.getAvailableStacks().get(input.what());
+        if (target == null || !target.fits(input, source)) return 0;
+        long before = target.storage().getAvailableStacks().get(input.what());
         long inserted;
         try {
-            inserted = storage.insert(input.what(), input.amount(), Actionable.MODULATE, source);
-            TerminalNetworkStorage.checkAmount(inserted, input.amount());
+            inserted = target.push(input, Actionable.MODULATE, source);
         } catch (RuntimeException failure) {
             // Some handlers can throw after mutating. Account for any insertion still visible to the wrapper.
             try {
-                long observed = storage.getAvailableStacks().get(input.what()) - before;
+                long observed = target.storage().getAvailableStacks().get(input.what()) - before;
                 if (observed > 0 && observed <= input.amount()) delivered.accept(observed);
             } catch (RuntimeException accountingFailure) {
                 failure.addSuppressed(accountingFailure);
@@ -116,19 +116,33 @@ final class TerminalCapabilityMachine {
         return inserted;
     }
 
-    private static boolean fits(MEStorage storage, IActionSource source, GenericStack input) {
-        long simulated = storage.insert(input.what(), input.amount(), Actionable.SIMULATE, source);
-        TerminalNetworkStorage.checkAmount(simulated, input.amount());
-        return simulated == input.amount();
-    }
-
-    private @Nullable MEStorage storage(ServerLevel level, Direction face, AEKey key) {
+    private @Nullable Target target(ServerLevel level, Direction face, AEKey key) {
         var pos = machine.getBlockPos();
         var storage = level.getCapability(AECapabilities.ME_STORAGE, pos, machine.getBlockState(), machine, face);
-        if (storage != null) return storage;
-        // Use the same sided registry as AE2's Pattern Provider, including strategies registered by addons.
+        if (storage != null) return new Target(storage, null);
+        // Keep the sided storage view for inventory changes and recovery if an external handler throws.
         var strategy = StackWorldBehaviors.createExternalStorageStrategies(level, pos, face).get(key.getType());
-        return strategy == null ? null : strategy.createWrapper(false, () -> {});
+        if (strategy == null) return null;
+        var view = strategy.createWrapper(false, () -> {});
+        if (view == null) return null;
+        var export = StackWorldBehaviors.withExportStrategy().contains(key.getType()) ?
+                StackWorldBehaviors.createExportFacade(level, pos, face) : null;
+        return new Target(view, export);
+    }
+
+    private record Target(MEStorage storage, @Nullable StackExportStrategy export) {
+
+        boolean fits(GenericStack input, IActionSource source) {
+            return push(input, Actionable.SIMULATE, source) == input.amount();
+        }
+
+        long push(GenericStack input, Actionable mode, IActionSource source) {
+            // The terminal has already reserved these resources. transfer() would extract them a second time.
+            long accepted = export == null ? storage.insert(input.what(), input.amount(), mode, source) :
+                    export.push(input.what(), input.amount(), mode);
+            TerminalNetworkStorage.checkAmount(accepted, input.amount());
+            return accepted;
+        }
     }
 
     record Route(GenericStack input, Direction face, KeyCounter contents) {}

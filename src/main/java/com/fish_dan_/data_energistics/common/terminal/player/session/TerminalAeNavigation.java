@@ -87,14 +87,17 @@ public final class TerminalAeNavigation {
         });
     }
 
-    /** Continues only after AE reported the successful submission of the current machine input. */
-    public static boolean advanceMachineCrafting(ServerPlayer player, CraftConfirmMenu confirm) {
+    /**
+     * Both confirmation views submit standalone jobs. On the server, open the next machine input only after AE2
+     * has recorded this submission. Return false to let the caller finish its normal menu navigation.
+     */
+    public static boolean advanceMachineCrafting(ServerPlayer player, AEBaseMenu confirmation) {
         var visit = VISITS.get(player.getUUID());
-        if (visit == null || visit.machineOrders.isEmpty() || player.containerMenu != confirm ||
-                !TerminalAeMenuLocator.matches(confirm, visit.session.id()))
+        if (visit == null || visit.machineOrder + 1 >= visit.machineOrders.size() || player.containerMenu != confirmation ||
+                !TerminalAeMenuLocator.matches(confirmation, visit.session.id()))
             return false;
         var current = visit.machineOrders.get(visit.machineOrder);
-        if (!visit.session.submittedMachineInput(current.what()) || visit.machineOrder + 1 == visit.machineOrders.size()) return false;
+        if (!visit.session.submittedMachineInput(current.what())) return false;
         visit.machineOrder++;
         openMachineOrder(visit, new TerminalAeMenuLocator(visit.session.id(), visit.connection.frequency()));
         return true;

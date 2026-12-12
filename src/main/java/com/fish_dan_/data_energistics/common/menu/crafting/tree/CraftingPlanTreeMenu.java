@@ -265,10 +265,11 @@ public final class CraftingPlanTreeMenu extends AEBaseMenu implements ISubMenu, 
 
     private void start(CraftingPlanTreeSession session, IGrid grid) {
         CraftingPlanTreeResult result = refreshCpuSelection(session, grid);
-        if (result == null || !TerminalAeNavigation.canSubmitCrafting((ServerPlayer) getPlayer())) return;
+        var player = (ServerPlayer) getPlayer();
+        if (result == null || !TerminalAeNavigation.canSubmitCrafting(player)) return;
         var submitted = grid.getCraftingService().submitJob(result.plan(), null, this.cpuSelection.selected(), true, actionSource());
         this.submitError = new SyncableSubmitResult(submitted);
-        if (submitted.successful()) finishOrQueue(session);
+        if (submitted.successful() && !TerminalAeNavigation.advanceMachineCrafting(player, this)) finishOrQueue(session);
     }
 
     private void replan(CraftingPlanTreeSession session, IGrid grid) {

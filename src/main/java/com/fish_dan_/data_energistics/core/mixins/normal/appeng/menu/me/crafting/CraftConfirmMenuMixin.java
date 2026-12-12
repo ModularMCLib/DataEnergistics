@@ -484,7 +484,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
 
     @WrapOperation(method = "startJob", at = @At(value = "INVOKE", target = "Lappeng/api/storage/ISubMenuHost;returnToMainMenu(Lnet/minecraft/world/entity/player/Player;Lappeng/menu/ISubMenu;)V"), remap = false)
     private void dataEnergistics$advanceMachineCrafting(ISubMenuHost host, Player player, ISubMenu menu, Operation<Void> original) {
-        if (!(player instanceof ServerPlayer serverPlayer) || !TerminalAeNavigation.advanceMachineCrafting(serverPlayer, (CraftConfirmMenu) menu))
+        if (!(player instanceof ServerPlayer serverPlayer) || !TerminalAeNavigation.advanceMachineCrafting(serverPlayer, this))
             original.call(host, player, menu);
     }
 

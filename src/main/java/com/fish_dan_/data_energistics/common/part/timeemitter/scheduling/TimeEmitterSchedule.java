@@ -39,9 +39,12 @@ public final class TimeEmitterSchedule {
         return next;
     }
 
-    public void disconnect() {
+    public void pause(long elapsed) {
         remaining = 0;
-        if (mode != TimeEmitterMode.TICKS) {
+        if (mode == TimeEmitterMode.TICKS) {
+            cycle(elapsed);
+            remaining = 0;
+        } else {
             next = 0;
             inside = false;
         }
@@ -116,8 +119,11 @@ public final class TimeEmitterSchedule {
                 Codec.BOOL.fieldOf("inside").forGetter(Progress::inside)).apply(instance, Progress::new));
     }
 
-    public Progress save() {
-        return new Progress(lastPoint, next, remaining, inside);
+    public Progress save(long elapsed) {
+        // Saving between batched calls must not advance the live schedule.
+        int passed = (int) Math.min(elapsed, Integer.MAX_VALUE);
+        return new Progress(lastPoint, next == 0 ? 0 : Math.max(1, next - passed),
+                Math.max(0, remaining - passed), inside);
     }
 
     public void restore(Progress progress) {

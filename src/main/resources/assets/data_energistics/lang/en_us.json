@@ -1351,6 +1351,8 @@
 	"item.data_energistics.fish_dan_variant_5": "Fish_Dan_Hatsune Doll",
 	"item.data_energistics.fish_dan_variant_5.tooltip": "This cosplay is not quite accurate; they even forgot the contacts!",
 	"item.data_energistics.fluix_aggregate_crystal_processor": "Fluix Aggregate Electron Tube",
+	"item.data_energistics.time_emitter": "ME Time Emitter",
+	"item.data_energistics.time_emitter.tip": "Emits redstone pulses by ticks, game time or server time. Requires ME power but no channel.",
 	"item.data_energistics.me_beam_former_part": "ME Beam Former",
 	"item.data_energistics.me_data_solar_panel_part": "ME Data Solar Panel",
 	"item.data_energistics.me_solar_panel_part": "ME Solar Panel",

@@ -57,6 +57,9 @@ public final class DataExtractorRulesConfiguration {
     private transient int cachedFingerprint;
     private transient boolean hasCachedRules;
     private transient MimeticCarrierEntry[] defaultCarriers;
+    private transient double defaultCarriersCropRequirement;
+    private transient double defaultCarriersOreRequirement;
+    private transient boolean reportedDefaultFallback;
     private transient boolean reportedInvalidRules;
     private transient int invalidRulesFingerprint;
 
@@ -101,10 +104,12 @@ public final class DataExtractorRulesConfiguration {
      *
      * <p>
      * A damaged rule file can keep its row count while losing every row value, leaving nothing but blank
-     * placeholder rows. Such a table compiles to zero rules and the Data Extractor then rejects every item,
-     * so the machine looks dead even though nothing crashes. When no row has a usable {@code inputIds} entry
-     * we fall back to the built-in defaults instead, and keep using them until the file contains at least one
-     * usable row again. An explicitly empty table ({@code length: 0}) is still respected.
+     * placeholder rows. Compiling that table yields zero rules, and rules drive crop input and every mimetic
+     * output, so the machine silently stops working. When the table is non-empty but no row has a usable
+     * {@code inputIds} entry we compile the built-in defaults instead, rebuilding them whenever the amounts
+     * they are derived from change. This only affects compilation; the configuration file itself is never
+     * rewritten. An explicitly empty table ({@code length: 0}) keeps meaning "no carrier rules" and does not
+     * fall back.
      * </p>
      */
     private MimeticCarrierEntry[] effectiveCarriers() {
@@ -117,9 +122,17 @@ public final class DataExtractorRulesConfiguration {
                 return configured;
             }
         }
-        if (this.defaultCarriers == null) {
+        var settings = DataEnergisticsConfiguration.INSTANCE.common.machines.dataExtractor;
+        if (this.defaultCarriers == null
+                || this.defaultCarriersCropRequirement != settings.cropRequiredAmount
+                || this.defaultCarriersOreRequirement != settings.oreRequiredAmount) {
             this.defaultCarriers = MimeticCarrierEntry.defaults(defaultRuleValues());
-            Data_Energistics.LOGGER.warn("Data Extractor carrier rules only contain blank placeholder rows; falling back to the {} built-in default rules", this.defaultCarriers.length);
+            this.defaultCarriersCropRequirement = settings.cropRequiredAmount;
+            this.defaultCarriersOreRequirement = settings.oreRequiredAmount;
+            if (!this.reportedDefaultFallback) {
+                this.reportedDefaultFallback = true;
+                Data_Energistics.LOGGER.warn("Data Extractor carrier rules only contain blank placeholder rows; falling back to the {} built-in default rules", this.defaultCarriers.length);
+            }
         }
         return this.defaultCarriers;
     }

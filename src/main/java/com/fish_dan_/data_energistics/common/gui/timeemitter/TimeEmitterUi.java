@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.menu.timeemitter.TimeEmitterMenu;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterConfig;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterMode;
 
+import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEmitter;
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEventBuilder;
 import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
@@ -29,7 +30,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Supplier;
 
 @NullMarked
@@ -40,13 +40,18 @@ public final class TimeEmitterUi {
     private static final TimeEmitterMode[] MODES = TimeEmitterMode.values();
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
-    private final Button[] tabs = new Button[MODES.length];
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
-    private final Label status = label(root, 8, 122, 117, Component.empty());
-    private final Button confirm = button(root, 126, 120, 42, text("apply"), "action");
+    private final Label status = label(root, 8, 121, 162, Component.empty());
     private final TimeEmitterClockPanel clocks;
+    private final Button ticks = button(root, 8, 39, 79, text("ticks"), "action");
+    private final Button game = button(root, 89, 39, 79, text("game"), "action");
+    private final Label real = label(root, 8, 41, 161, text("real"));
+    private final UIElement icon = at(new UIElement(), 1, 1, 8, 8);
+    private final RPCEmitter apply;
     private TimeEmitterMode selected = TimeEmitterMode.TICKS;
-    private @Nullable TimeEmitterConfig loaded;
+    private TimeEmitterMode gameMode = TimeEmitterMode.TICKS;
+    private @Nullable TimeEmitterConfig received;
+    private @Nullable TimeEmitterConfig submitted;
     private int previousCountdown = -1;
     private String previousStatus = "";
 
@@ -64,32 +69,13 @@ public final class TimeEmitterUi {
         label(root, 8, 5, 162, Component.translatable("item.data_energistics.time_emitter"));
         label(root, 8, 140, 162, Component.translatable("container.inventory"));
         clocks = new TimeEmitterClockPanel(root, menu);
+        apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
+        addSidebar();
+        ticks.setOnClick(event -> switchMode(TimeEmitterMode.TICKS));
+        game.setOnClick(event -> switchMode(TimeEmitterMode.GAME));
         for (var mode : MODES) {
-            int i = mode.ordinal();
-            var tab = button(root, -20, 6 + 22 * i, 20, Component.empty(), "toolbar");
-            tab.layout(layout -> layout.height(20));
-            tab.noText();
-            var icon = new ItemStackTexture(switch (mode) {
-                case TICKS -> Items.REPEATER.getDefaultInstance();
-                case GAME -> Items.DAYLIGHT_DETECTOR.getDefaultInstance();
-                case REAL -> Items.CLOCK.getDefaultInstance();
-            });
-            var image = at(new UIElement(), 2, 2, 16, 16);
-            image.setAllowHitTest(false);
-            image.style(style -> style.backgroundTexture(icon));
-            tab.addChild(image);
-            tip(tab, () -> text(mode.name().toLowerCase(Locale.ROOT)));
-            tab.setOnClick(event -> select(mode));
-            tabs[i] = tab;
-            panels[i] = new TimeEmitterSettingsPanel(root, mode, this::refreshStatus);
+            panels[mode.ordinal()] = new TimeEmitterSettingsPanel(root, mode, this::save);
         }
-        var apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
-        confirm.setOnClick(event -> {
-            if (player.level().isClientSide() && confirm.isActive()) {
-                apply.send(TimeEmitterMenu.encode(new TimeEmitterConfig(selected, panels[0].settings(), panels[1].settings(), panels[2].settings())));
-            }
-        });
-        confirm.setActive(false);
         select(selected);
         root.addEventListener(UIEvents.TICK, event -> {
             var config = menu.received();
@@ -97,23 +83,70 @@ public final class TimeEmitterUi {
         });
     }
 
-    private void select(TimeEmitterMode selected) {
-        this.selected = selected;
-        for (var mode : MODES) {
-            boolean active = mode == selected;
-            panels[mode.ordinal()].show(active);
-            tabs[mode.ordinal()].buttonStyle(style -> style.baseTexture(surface("toolbar", active ? "selected" : "normal")));
-        }
-        refreshStatus();
+    private void addSidebar() {
+        var rail = at(new UIElement(), -13, 0, 15, 17);
+        root.addChild(rail);
+        rail.addChildren(sidebarSlice(0, 0, 0, 9), sidebarSlice(2, 9, 7, 8));
+        var toggle = button(rail, 3, 3, 10, Component.empty(), "toolbar");
+        toggle.layout(layout -> layout.height(10));
+        toggle.noText();
+        icon.setAllowHitTest(false);
+        toggle.addChild(icon);
+        tip(toggle, () -> text(selected == TimeEmitterMode.REAL ? "to_game" : "to_real"));
+        toggle.setOnClick(event -> switchMode(selected == TimeEmitterMode.REAL ? gameMode : TimeEmitterMode.REAL));
+    }
+
+    private static UIElement sidebarSlice(int index, int y, int source, int height) {
+        var slice = at(new UIElement(), 0, y, 15, height);
+        slice.setAllowHitTest(false);
+        slice.style(style -> style.backgroundTexture(SpriteTexture.of(
+                "data_energistics:textures/guis/states/small_top_surface/small_sidebar_" + index + ".png")
+                .setSprite(0, source, 15, height)));
+        return slice;
+    }
+
+    private void switchMode(TimeEmitterMode mode) {
+        if (received == null || mode == selected) return;
+        var active = panels[selected.ordinal()];
+        if (!active.error().isEmpty()) active.load((submitted == null ? received : submitted).selected());
+        select(mode);
+        save();
+    }
+
+    private void select(TimeEmitterMode mode) {
+        selected = mode;
+        boolean inGame = mode != TimeEmitterMode.REAL;
+        if (inGame) gameMode = mode;
+        ticks.setDisplay(inGame);
+        game.setDisplay(inGame);
+        real.setDisplay(!inGame);
+        ticks.buttonStyle(style -> style.baseTexture(surface("action", mode == TimeEmitterMode.TICKS ? "pressed" : "normal")));
+        game.buttonStyle(style -> style.baseTexture(surface("action", mode == TimeEmitterMode.GAME ? "pressed" : "normal")));
+        icon.style(style -> style.backgroundTexture(new ItemStackTexture(
+                (inGame ? Items.DAYLIGHT_DETECTOR : Items.CLOCK).getDefaultInstance())));
+        for (var entry : MODES) panels[entry.ordinal()].show(entry == mode);
+    }
+
+    private void save() {
+        if (received == null) return;
+        var config = new TimeEmitterConfig(selected, panels[0].settings(), panels[1].settings(), panels[2].settings());
+        if (config.equals(submitted) || submitted == null && menu.status().configured() && config.equals(received)) return;
+        submitted = config.equals(received) ? null : config;
+        apply.send(TimeEmitterMenu.encode(config));
     }
 
     private void refresh(TimeEmitterConfig config) {
-        if (!config.equals(loaded)) {
-            panels[0].load(config.ticks());
-            panels[1].load(config.game());
-            panels[2].load(config.real());
-            loaded = config;
-            select(config.mode());
+        if (config != received && (received == null || !panels[selected.ordinal()].editing())) {
+            received = config;
+            // An acknowledgement may arrive after focus has moved to the next input.
+            if (config.equals(submitted)) {
+                submitted = null;
+            } else if (submitted == null) {
+                panels[0].load(config.ticks());
+                panels[1].load(config.game());
+                panels[2].load(config.real());
+                select(config.mode());
+            }
         }
         clocks.tick();
         refreshStatus();
@@ -121,19 +154,15 @@ public final class TimeEmitterUi {
 
     private void refreshStatus() {
         String error = panels[selected.ordinal()].error();
-        boolean valid = error.isEmpty() && loaded != null;
-        boolean validityChanged = confirm.isActive() != valid;
-        if (validityChanged) confirm.setActive(valid);
         int ticks = clocks.countdown();
         String key = !error.isEmpty() ? error : !menu.status().online() ? "offline" : !menu.status().configured() ? "unconfigured" :
                 menu.status().emitting() ? "emitting" : ticks > 0 ? "next" : "waiting";
-        if (!validityChanged && previousStatus.equals(key) && previousCountdown == ticks) return;
+        if (previousStatus.equals(key) && previousCountdown == ticks) return;
         previousStatus = key;
         previousCountdown = ticks;
         status.setText(text(key, ticks));
         status.textStyle(style -> style.textColor(!error.isEmpty() || menu.status().emitting() ? ERROR :
                 menu.status().online() && menu.status().configured() && ticks > 0 ? 0xFF236036 : INK));
-        if (validityChanged) confirm.buttonStyle(style -> style.baseTexture(surface("action", valid ? "normal" : "disabled")));
     }
 
     static Component text(String key, Object... args) {

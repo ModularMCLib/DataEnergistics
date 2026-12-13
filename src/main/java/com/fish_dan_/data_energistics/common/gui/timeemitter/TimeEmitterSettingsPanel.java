@@ -7,90 +7,76 @@ import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterSetting
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
-
-import net.minecraft.network.chat.Component;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import org.jspecify.annotations.NullMarked;
+import org.lwjgl.glfw.GLFW;
+
+import java.math.BigDecimal;
+import java.util.regex.Pattern;
 
 import static com.fish_dan_.data_energistics.common.gui.timeemitter.TimeEmitterUi.*;
 
 @NullMarked
 final class TimeEmitterSettingsPanel {
 
-    private static final int[] STEPS = { -100, -10, -1, 1, 10, 100 };
-    private static final String[] OPERATORS = { ">", "<", "≥", "≤", "~" };
-    private final UIElement panel = at(new UIElement(), 7, 40, 162, 79);
-    private final UIElement periodRow = at(new UIElement(), 0, 30, 162, 24);
-    private final UIElement widthRow = at(new UIElement(), 0, 55, 162, 24);
+    private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
+    private final UIElement panel = at(new UIElement(), 8, 56, 160, 59);
+    private final UIElement periodRow = at(new UIElement(), 0, 20, 160, 17);
     private final TimeEmitterMode mode;
-    private final Runnable changed;
-    private final TextField expression = new TextField();
+    private final TextField expression;
     private final TextField period;
     private final TextField width;
     private TimeEmitterSettings settings = TimeEmitterConfig.INITIAL.ticks();
     private String error = "";
 
-    TimeEmitterSettingsPanel(UIElement root, TimeEmitterMode mode, Runnable changed) {
+    TimeEmitterSettingsPanel(UIElement root, TimeEmitterMode mode, Runnable save) {
         this.mode = mode;
-        this.changed = changed;
         root.addChild(panel);
-        if (mode != TimeEmitterMode.TICKS) {
-            label(panel, 1, 2, 49, text("condition"));
-            field(panel, expression, 50, 0, 95);
-            var help = button(panel, 147, 0, 14, Component.literal("?"), "toolbar");
-            tip(help, () -> text(mode == TimeEmitterMode.GAME ? "game_help" : "real_help"));
-            for (int i = 0; i < OPERATORS.length; i++) {
-                String op = OPERATORS[i];
-                var insert = button(panel, 1 + 32 * i, 15, 31, Component.literal(op), "step");
-                insert.setOnClick(event -> {
-                    expression.insertText(op);
-                    expression.focus();
-                });
-            }
-        } else {
-            periodRow.layout(layout -> layout.top(10));
-            widthRow.layout(layout -> layout.top(40));
-        }
-        panel.addChildren(periodRow, widthRow);
-        period = number(periodRow, "period");
-        width = number(widthRow, "width");
+        boolean timer = mode == TimeEmitterMode.TICKS;
+        String help = timer ? "window_help" : mode == TimeEmitterMode.GAME ? "game_help" : "real_help";
+        expression = field(panel, timer ? "window_label" : "condition", help, 0, save);
+        if (timer) expression.textFieldStyle(style -> style.placeholder(text("all_day")));
+        panel.addChild(periodRow);
+        period = field(periodRow, "period", "duration_help", 0, save);
+        width = field(panel, "width", "duration_help", 40, save);
     }
 
-    private TextField number(UIElement row, String key) {
-        label(row, 1, 0, 160, text(key));
-        var input = field(row, new TextField(), 56, 10, 50);
-        for (int i = 0; i < STEPS.length; i++) {
-            int step = STEPS[i];
-            int x = i < 3 ? i * 18 : 108 + (i - 3) * 18;
-            var button = button(row, x, 10, 18, Component.literal(step > 0 ? "+" + step : Integer.toString(step)), "step");
-            button.textStyle(style -> style.fontSize(6));
-            button.setOnClick(event -> {
-                long value = parseNumber(input);
-                input.setText(Long.toString(Math.clamp(value + step, 1, Integer.MAX_VALUE)), true);
-            });
-        }
-        return input;
-    }
-
-    private TextField field(UIElement row, TextField input, int x, int y, int width) {
-        at(input, x, y, width, 13);
+    private TextField field(UIElement row, String key, String help, int y, Runnable save) {
+        tip(label(row, 0, y + 4, 49, text(key)), () -> text(help));
+        var input = at(new TextField(), 50, y, 110, 16);
         input.setAnyString();
-        input.layout(layout -> layout.paddingAll(2));
+        input.layout(layout -> layout.paddingAll(3));
         input.style(style -> style.backgroundTexture(SpriteTexture.of(
                 "data_energistics:textures/guis/states/top_surface/text_box_0.png")));
-        input.textFieldStyle(style -> style.fontSize(7).textColor(INK).textShadow(false));
-        input.setTextResponder(value -> {
-            validate();
-            changed.run();
+        input.textFieldStyle(style -> style.fontSize(8).textColor(INK).textShadow(false));
+        input.setTextResponder(value -> validate());
+        input.addEventListener(UIEvents.KEY_DOWN, event -> {
+            if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                event.stopPropagation();
+                input.blur();
+            }
+        });
+        input.addEventListener(UIEvents.BLUR, event -> {
+            if (error.isEmpty()) save.run();
         });
         row.addChild(input);
         return input;
     }
 
-    private static int parseNumber(TextField field) {
+    // Only the editor accepts units. The wire format and scheduler always use whole ticks.
+    private static int duration(TextField field) {
+        String text = field.getRawText().strip();
+        if (text.length() > 24) return 0;
+        var match = DURATION.matcher(text);
+        if (!match.matches()) return 0;
+        String unit = match.group(2);
         try {
-            return Integer.parseInt(field.getRawText());
-        } catch (NumberFormatException invalid) {
+            if ("s".equalsIgnoreCase(unit) || "秒".equals(unit)) {
+                return new BigDecimal(match.group(1)).multiply(BigDecimal.valueOf(20)).intValueExact();
+            }
+            return Integer.parseInt(match.group(1));
+        } catch (NumberFormatException | ArithmeticException invalid) {
             return 0;
         }
     }
@@ -98,19 +84,18 @@ final class TimeEmitterSettingsPanel {
     void load(TimeEmitterSettings settings) {
         this.settings = settings;
         expression.setText(settings.text(), false);
-        period.setText(Integer.toString(settings.period()), false);
-        width.setText(Integer.toString(settings.width()), false);
+        period.setText(settings.period() + "t", false);
+        width.setText(settings.width() + "t", false);
         error = "";
         updateFields();
     }
 
     private void validate() {
-        int interval = parseNumber(period);
-        int duration = parseNumber(width);
+        int interval = duration(period);
+        int pulse = duration(width);
         try {
-            // A point does not require a visible period. Retain its last valid interval.
             var parsed = TimeEmitterSettings.parse(mode, expression.getRawText(),
-                    interval > 0 ? interval : settings.period(), duration);
+                    interval > 0 ? interval : settings.period(), pulse);
             if (interval <= 0 && !parsed.condition().point()) throw new IllegalArgumentException("positive");
             settings = parsed;
             error = "";
@@ -126,6 +111,10 @@ final class TimeEmitterSettingsPanel {
         period.textFieldStyle(style -> style.textColor(numeric ? ERROR : INK));
         width.textFieldStyle(style -> style.textColor(numeric ? ERROR : INK));
         periodRow.setDisplay(!error.isEmpty() || !settings.condition().point());
+    }
+
+    boolean editing() {
+        return expression.isFocused() || period.isFocused() || width.isFocused();
     }
 
     void show(boolean visible) {

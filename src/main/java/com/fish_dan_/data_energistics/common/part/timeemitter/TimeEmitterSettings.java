@@ -18,7 +18,7 @@ public record TimeEmitterSettings(String text, int period, int width, TimeExpres
         var condition = mode == TimeEmitterMode.TICKS ? TimeExpression.ALWAYS :
                 TimeExpressionParser.parse(text, mode == TimeEmitterMode.GAME);
         if (period <= 0 || width <= 0) throw new IllegalArgumentException("positive");
-        if (!condition.point() && width >= period) throw new IllegalArgumentException("period");
+        if (!condition.point() && width >= period) throw new IllegalArgumentException("period_error");
         return new TimeEmitterSettings(text, period, width, condition);
     }
 

@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.part.timeemitter;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.menu.timeemitter.TimeEmitterMenu;
 import com.fish_dan_.data_energistics.common.part.timeemitter.scheduling.TimeEmitterSchedule;
 import com.fish_dan_.data_energistics.common.part.timeemitter.scheduling.TimeEmitterSchedule.Progress;
 
@@ -24,6 +25,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -54,6 +58,12 @@ public final class TimeEmitterPart extends AEBasePart implements IGridTickable {
         getMainNode().setFlags().setIdlePowerUsage(0.5).addService(IGridTickable.class, this);
     }
 
+    @Override
+    public boolean onUseWithoutItem(Player player, Vec3 hit) {
+        if (player instanceof ServerPlayer serverPlayer) TimeEmitterMenu.open(serverPlayer, this);
+        return true;
+    }
+
     public TimeEmitterConfig config() {
         return config;
     }
@@ -69,6 +79,7 @@ public final class TimeEmitterPart extends AEBasePart implements IGridTickable {
     }
 
     public void configure(TimeEmitterConfig config) {
+        if (configured && this.config.equals(config)) return;
         setOutput(false);
         this.config = config;
         configured = true;

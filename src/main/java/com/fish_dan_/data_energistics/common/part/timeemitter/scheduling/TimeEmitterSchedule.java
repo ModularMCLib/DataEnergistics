@@ -40,14 +40,13 @@ public final class TimeEmitterSchedule {
     }
 
     public void pause(long elapsed) {
-        remaining = 0;
         if (mode == TimeEmitterMode.TICKS) {
             cycle(elapsed);
-            remaining = 0;
         } else {
             next = 0;
             inside = false;
         }
+        remaining = 0;
     }
 
     /** Returns the number of ticks before a possible edge, or one for wall-clock checks. */

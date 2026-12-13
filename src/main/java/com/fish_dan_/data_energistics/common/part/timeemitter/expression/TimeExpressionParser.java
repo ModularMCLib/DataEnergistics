@@ -7,8 +7,22 @@ public final class TimeExpressionParser {
 
     private TimeExpressionParser() {}
 
+    public static boolean usesRealClock(String text) {
+        return text.startsWith("real ") || text.startsWith("现实 ");
+    }
+
+    public static TimeExpression window(String text) {
+        if (text.isEmpty()) return TimeExpression.ALWAYS;
+        if (!text.contains("~")) throw new IllegalArgumentException("window");
+        boolean real = usesRealClock(text);
+        if (real || text.startsWith("game ") || text.startsWith("游戏 ")) {
+            text = text.substring(text.indexOf(' ') + 1);
+        }
+        return parse(text, !real);
+    }
+
     public static TimeExpression parse(String input, boolean game) {
-        String text = input.strip().replace(">=", "≥").replace("<=", "≤");
+        String text = input.strip().replace(">=", "≥").replace("=>", "≥").replace("<=", "≤").replace("=<", "≤");
         int split = text.indexOf('~');
         if (split >= 0) {
             var from = read(text.substring(0, split).strip(), game);

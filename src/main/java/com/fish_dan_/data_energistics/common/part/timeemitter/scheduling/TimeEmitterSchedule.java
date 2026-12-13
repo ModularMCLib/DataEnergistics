@@ -26,9 +26,10 @@ public final class TimeEmitterSchedule {
     private boolean inside;
 
     public TimeEmitterSchedule(TimeEmitterMode mode, TimeEmitterSettings settings) {
-        this.mode = mode;
+        // An unrestricted tick timer waits one period. A window starts on its opening edge.
+        this.mode = settings.clock(mode);
         this.settings = settings;
-        next = mode == TimeEmitterMode.TICKS ? settings.period() : 0;
+        next = this.mode == TimeEmitterMode.TICKS ? settings.period() : 0;
     }
 
     public int remaining() {

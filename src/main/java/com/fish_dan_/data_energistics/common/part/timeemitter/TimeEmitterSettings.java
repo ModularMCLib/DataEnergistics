@@ -12,14 +12,20 @@ import org.jspecify.annotations.NullMarked;
 public record TimeEmitterSettings(String text, int period, int width, TimeExpression condition) {
 
     public static TimeEmitterSettings parse(TimeEmitterMode mode, String text, int period, int width) {
-        if (text.length() > 32 || mode == TimeEmitterMode.TICKS && !text.isEmpty()) {
+        text = text.strip();
+        if (text.length() > 32) {
             throw new IllegalArgumentException("syntax");
         }
-        var condition = mode == TimeEmitterMode.TICKS ? TimeExpression.ALWAYS :
+        var condition = mode == TimeEmitterMode.TICKS ? TimeExpressionParser.window(text) :
                 TimeExpressionParser.parse(text, mode == TimeEmitterMode.GAME);
         if (period <= 0 || width <= 0) throw new IllegalArgumentException("positive");
         if (!condition.point() && width >= period) throw new IllegalArgumentException("period_error");
         return new TimeEmitterSettings(text, period, width, condition);
+    }
+
+    public TimeEmitterMode clock(TimeEmitterMode mode) {
+        if (mode != TimeEmitterMode.TICKS || text.isEmpty()) return mode;
+        return TimeExpressionParser.usesRealClock(text) ? TimeEmitterMode.REAL : TimeEmitterMode.GAME;
     }
 
     private record Input(String text, int period, int width) {

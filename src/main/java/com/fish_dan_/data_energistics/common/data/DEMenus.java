@@ -51,6 +51,7 @@ import com.fish_dan_.data_energistics.common.menu.storage.MeCompositeOutputWareh
 import com.fish_dan_.data_energistics.common.menu.storage.MePatternBufferMenu;
 import com.fish_dan_.data_energistics.common.menu.storage.MeVacuumMenu;
 import com.fish_dan_.data_energistics.common.menu.storage.OrderPackageMenu;
+import com.fish_dan_.data_energistics.common.menu.timeemitter.TimeEmitterMenu;
 import com.fish_dan_.data_energistics.common.menu.trinity.TrinityDataCoreMenu;
 import com.fish_dan_.data_energistics.common.menu.trinity.TrinityInformationExchangeDepotMenu;
 import com.fish_dan_.data_energistics.common.menu.trinity.TrinityInformationExchangeDepotMenuHost;
@@ -61,6 +62,7 @@ import com.fish_dan_.data_energistics.common.menu.universal.UniversalPatternEnco
 import com.fish_dan_.data_energistics.common.network.packets.trinity.TrinityAutoBuildDefinitionBundleCodec;
 import com.fish_dan_.data_energistics.common.part.dataripper.DataRipperPart;
 import com.fish_dan_.data_energistics.common.part.terminal.UniversalTerminalPart;
+import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterPart;
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderHost;
 import com.fish_dan_.data_energistics.integration.ae.ae2.sanctum.DataSanctumLargeInterfaceHost;
 
@@ -147,6 +149,10 @@ public final class DEMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<DataSolarPanelMenu>> DATA_SOLAR_PANEL = MENUS.register("me_solar_panel", () -> MenuTypeBuilder
             .create(DataSolarPanelMenu::new, DataSolarPanelMenuHost.class)
             .buildUnregistered(Data_Energistics.id("me_solar_panel")));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<TimeEmitterMenu>> TIME_EMITTER = MENUS.register("time_emitter", () -> MenuTypeBuilder
+            .create(TimeEmitterMenu::new, TimeEmitterPart.class)
+            .buildUnregistered(Data_Energistics.id("time_emitter")));
 
     public static final DeferredHolder<MenuType<?>, MenuType<BeamFormerMenu>> BEAM_FORMER = MENUS.register("beam_former", () -> MenuTypeBuilder
             .create(BeamFormerMenu::new, BeamEndpoint.class)

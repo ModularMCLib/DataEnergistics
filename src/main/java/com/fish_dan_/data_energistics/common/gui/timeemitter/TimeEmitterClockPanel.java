@@ -1,6 +1,8 @@
 package com.fish_dan_.data_energistics.common.gui.timeemitter;
 
 import com.fish_dan_.data_energistics.common.menu.timeemitter.TimeEmitterMenu;
+import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterMode;
+import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterSettings;
 import com.fish_dan_.data_energistics.common.part.timeemitter.expression.TimeExpression;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -11,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -30,6 +33,7 @@ final class TimeEmitterClockPanel {
     private int elapsed;
     private long dayTime;
     private long displayedSecond = -1;
+    private int clientOffset;
     private Component date = Component.empty();
 
     TimeEmitterClockPanel(UIElement root, TimeEmitterMenu menu) {
@@ -60,10 +64,35 @@ final class TimeEmitterClockPanel {
         long second = (syncMillis + (System.nanoTime() - syncNanos) / 1_000_000) / 1000;
         if (displayedSecond != second) {
             displayedSecond = second;
-            var now = Instant.ofEpochSecond(second).atZone(ZoneId.of(state.zone()));
+            var instant = Instant.ofEpochSecond(second);
+            var now = instant.atZone(ZoneId.systemDefault());
+            clientOffset = now.getOffset().getTotalSeconds() - ZoneId.of(state.zone()).getRules().getOffset(instant).getTotalSeconds();
             real.setText(text("real_clock", CLOCK.format(now)));
             date = Component.literal(DATE.format(now));
         }
+    }
+
+    int clientOffset() {
+        return clientOffset;
+    }
+
+    // Comparisons are bounded by midnight in the input zone. Shift both edges so the
+    // same daily interval is active even when it spans midnight in the other zone.
+    static String shift(TimeEmitterSettings settings, TimeEmitterMode mode, int seconds) {
+        if (seconds == 0 || settings.clock(mode) != TimeEmitterMode.REAL) return settings.text();
+        var condition = settings.condition();
+        int start = condition.start();
+        int end = condition.end();
+        if (start == end || end - start == 86400) return settings.text();
+        if (condition.point()) return clock(start + seconds, end - start == 1);
+        String prefix = mode == TimeEmitterMode.TICKS ? "real " : "";
+        return prefix + clock(start + seconds, false) + "~" + clock(end + seconds, false);
+    }
+
+    private static String clock(int value, boolean includeSeconds) {
+        var time = LocalTime.ofSecondOfDay(Math.floorMod(value, 86400));
+        String minute = digits(time.getHour()) + ":" + digits(time.getMinute());
+        return includeSeconds || time.getSecond() != 0 ? minute + ":" + digits(time.getSecond()) : minute;
     }
 
     private static String digits(int value) {

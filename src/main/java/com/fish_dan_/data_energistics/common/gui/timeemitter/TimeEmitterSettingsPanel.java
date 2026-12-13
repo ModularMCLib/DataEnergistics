@@ -29,6 +29,9 @@ final class TimeEmitterSettingsPanel {
     private final TextField width;
     private TimeEmitterSettings settings = TimeEmitterConfig.INITIAL.ticks();
     private String error = "";
+    private int clientOffset;
+    private String displayed = "";
+    private TimeEmitterSettings original = settings;
 
     TimeEmitterSettingsPanel(UIElement root, TimeEmitterMode mode, Runnable save) {
         this.mode = mode;
@@ -81,9 +84,12 @@ final class TimeEmitterSettingsPanel {
         }
     }
 
-    void load(TimeEmitterSettings settings) {
+    void load(TimeEmitterSettings settings, int clientOffset) {
+        this.clientOffset = clientOffset;
+        original = settings;
         this.settings = settings;
-        expression.setText(settings.text(), false);
+        displayed = TimeEmitterClockPanel.shift(settings, mode, clientOffset);
+        expression.setText(displayed, false);
         period.setText(settings.period() + "t", false);
         width.setText(settings.width() + "t", false);
         error = "";
@@ -125,7 +131,13 @@ final class TimeEmitterSettingsPanel {
         return error;
     }
 
-    TimeEmitterSettings settings() {
-        return settings;
+    TimeEmitterSettings serverSettings() {
+        if (settings == original) return original;
+        if (settings.text().equals(displayed)) {
+            return new TimeEmitterSettings(original.text(), settings.period(), settings.width(), original.condition());
+        }
+        String converted = TimeEmitterClockPanel.shift(settings, mode, -clientOffset);
+        if (converted.equals(settings.text())) return settings;
+        return TimeEmitterSettings.parse(mode, converted, settings.period(), settings.width());
     }
 }

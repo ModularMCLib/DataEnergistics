@@ -54,6 +54,7 @@ public final class TimeEmitterUi {
     private @Nullable TimeEmitterConfig submitted;
     private int previousCountdown = -1;
     private String previousStatus = "";
+    private int clientOffset;
 
     public static ModularUI create(TimeEmitterMenu menu, Player player) {
         var ui = new TimeEmitterUi(menu, player);
@@ -79,7 +80,7 @@ public final class TimeEmitterUi {
         select(selected);
         root.addEventListener(UIEvents.TICK, event -> {
             var config = menu.received();
-            if (config != null) refresh(config);
+            if (config != null && menu.status().wallMillis() != 0) refresh(config);
         });
     }
 
@@ -108,7 +109,7 @@ public final class TimeEmitterUi {
     private void switchMode(TimeEmitterMode mode) {
         if (received == null || mode == selected) return;
         var active = panels[selected.ordinal()];
-        if (!active.error().isEmpty()) active.load((submitted == null ? received : submitted).selected());
+        if (!active.error().isEmpty()) active.load((submitted == null ? received : submitted).selected(), clientOffset);
         select(mode);
         save();
     }
@@ -129,26 +130,28 @@ public final class TimeEmitterUi {
 
     private void save() {
         if (received == null) return;
-        var config = new TimeEmitterConfig(selected, panels[0].settings(), panels[1].settings(), panels[2].settings());
+        var config = new TimeEmitterConfig(selected, panels[0].serverSettings(), panels[1].serverSettings(), panels[2].serverSettings());
         if (config.equals(submitted) || submitted == null && menu.status().configured() && config.equals(received)) return;
         submitted = config.equals(received) ? null : config;
         apply.send(TimeEmitterMenu.encode(config));
     }
 
     private void refresh(TimeEmitterConfig config) {
-        if (config != received && (received == null || !panels[selected.ordinal()].editing())) {
+        clocks.tick();
+        boolean zoneChanged = clientOffset != clocks.clientOffset();
+        if ((config != received || zoneChanged) && (received == null || !panels[selected.ordinal()].editing())) {
             received = config;
-            // An acknowledgement may arrive after focus has moved to the next input.
-            if (config.equals(submitted)) {
-                submitted = null;
-            } else if (submitted == null) {
-                panels[0].load(config.ticks());
-                panels[1].load(config.game());
-                panels[2].load(config.real());
-                select(config.mode());
+            boolean acknowledged = config.equals(submitted);
+            if (acknowledged) submitted = null;
+            if (zoneChanged || !acknowledged && submitted == null) {
+                clientOffset = clocks.clientOffset();
+                var current = submitted == null ? config : submitted;
+                panels[0].load(current.ticks(), clientOffset);
+                panels[1].load(current.game(), clientOffset);
+                panels[2].load(current.real(), clientOffset);
+                select(current.mode());
             }
         }
-        clocks.tick();
         refreshStatus();
     }
 

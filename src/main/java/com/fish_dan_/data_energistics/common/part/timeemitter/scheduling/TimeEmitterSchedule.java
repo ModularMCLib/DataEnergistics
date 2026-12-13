@@ -63,9 +63,11 @@ public final class TimeEmitterSchedule {
             if (mode == TimeEmitterMode.GAME) {
                 int tick = Math.floorMod(dayTime, 24000);
                 value = expression.rawTicks() ? tick : TimeExpression.clockMinute(dayTime) * 60;
-                day = Math.floorDiv(dayTime, 24000);
-                delay = Math.min(distance(tick, expression.gameBoundary(expression.start())),
-                        distance(tick, expression.gameBoundary(expression.end())));
+                int cycleTicks = settings.twice() ? 12000 : 24000;
+                day = Math.floorDiv(dayTime, cycleTicks);
+                if (settings.twice()) value %= 43200;
+                delay = Math.min(distance(tick, expression.gameBoundary(expression.start()), cycleTicks),
+                        distance(tick, expression.gameBoundary(expression.end()), cycleTicks));
             } else {
                 long second = Math.floorDiv(System.currentTimeMillis(), 1000);
                 if (second != cachedSecond) {
@@ -73,8 +75,9 @@ public final class TimeEmitterSchedule {
                             .getOffset(Instant.ofEpochSecond(second)).getTotalSeconds();
                     cachedSecond = second;
                 }
-                value = Math.floorMod(localSecond, 86400);
-                day = Math.floorDiv(localSecond, 86400);
+                int cycleSeconds = settings.twice() ? 43200 : 86400;
+                value = Math.floorMod(localSecond, cycleSeconds);
+                day = Math.floorDiv(localSecond, cycleSeconds);
                 // A wall-clock second can pass in a single server tick.
                 delay = 1;
             }
@@ -95,8 +98,8 @@ public final class TimeEmitterSchedule {
         return delay;
     }
 
-    private static int distance(int tick, int boundary) {
-        return boundary > tick ? boundary - tick : boundary + 24000 - tick;
+    private static int distance(int tick, int boundary, int cycleTicks) {
+        return Math.floorMod(boundary - tick - 1, cycleTicks) + 1;
     }
 
     private void cycle(long elapsed) {

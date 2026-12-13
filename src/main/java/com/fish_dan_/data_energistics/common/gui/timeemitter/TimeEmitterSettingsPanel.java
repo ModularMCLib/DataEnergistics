@@ -31,6 +31,9 @@ final class TimeEmitterSettingsPanel {
     private String error = "";
     private int clientOffset;
     private String displayed = "";
+    private boolean twelve;
+    private ClockNotation notation = ClockNotation.AM;
+    private boolean autoFormatted;
     private TimeEmitterSettings original = settings;
 
     TimeEmitterSettingsPanel(UIElement root, TimeEmitterMode mode, Runnable save) {
@@ -53,7 +56,10 @@ final class TimeEmitterSettingsPanel {
         input.style(style -> style.backgroundTexture(SpriteTexture.of(
                 "data_energistics:textures/guis/states/top_surface/text_box_0.png")));
         input.textFieldStyle(style -> style.fontSize(8).textColor(INK).textShadow(false));
-        input.setTextResponder(value -> validate());
+        input.setTextResponder(value -> {
+            if (input == expression) autoFormatted = false;
+            validate();
+        });
         input.addEventListener(UIEvents.KEY_DOWN, event -> {
             if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 event.stopPropagation();
@@ -89,19 +95,50 @@ final class TimeEmitterSettingsPanel {
         original = settings;
         this.settings = settings;
         displayed = TimeEmitterClockPanel.shift(settings, mode, clientOffset);
-        expression.setText(displayed, false);
+        renderExpression();
         period.setText(settings.period() + "t", false);
         width.setText(settings.width() + "t", false);
         error = "";
         updateFields();
     }
 
+    void setTwelve(boolean twelve) {
+        this.twelve = twelve;
+        renderExpression();
+        error = "";
+        updateFields();
+    }
+
+    private void renderExpression() {
+        String local = settings == original ? displayed : settings.text();
+        notation = ClockNotation.forText(local, settings.twice());
+        autoFormatted = true;
+        expression.setText(twelve ? notation.display(local) : settings.twice() ? "2x " + local : local, false);
+    }
+
+    ClockNotation notation() {
+        return notation;
+    }
+
+    void cycleHalf() {
+        // Only discard suffixes inserted for display. Explicit endpoint markers belong to the player.
+        if (autoFormatted) {
+            String local = settings == original ? displayed : settings.text();
+            expression.setText(ClockNotation.BOTH.display(local), false);
+        }
+        notation = notation.next();
+        validate();
+    }
+
     private void validate() {
         int interval = duration(period);
         int pulse = duration(width);
         try {
-            var parsed = TimeEmitterSettings.parse(mode, expression.getRawText(),
-                    interval > 0 ? interval : settings.period(), pulse);
+            String input = expression.getRawText().strip();
+            if (input.length() > 48) throw new IllegalArgumentException("syntax");
+            var local = notation.read(input, twelve);
+            var parsed = TimeEmitterSettings.parse(mode, local.text(),
+                    interval > 0 ? interval : settings.period(), pulse, local.twice());
             if (interval <= 0 && !parsed.condition().point()) throw new IllegalArgumentException("positive");
             settings = parsed;
             error = "";
@@ -133,11 +170,11 @@ final class TimeEmitterSettingsPanel {
 
     TimeEmitterSettings serverSettings() {
         if (settings == original) return original;
-        if (settings.text().equals(displayed)) {
-            return new TimeEmitterSettings(original.text(), settings.period(), settings.width(), original.condition());
+        if (settings.text().equals(displayed) && settings.twice() == original.twice()) {
+            return new TimeEmitterSettings(original.text(), settings.period(), settings.width(), original.condition(), original.twice());
         }
         String converted = TimeEmitterClockPanel.shift(settings, mode, -clientOffset);
         if (converted.equals(settings.text())) return settings;
-        return TimeEmitterSettings.parse(mode, converted, settings.period(), settings.width());
+        return TimeEmitterSettings.parse(mode, converted, settings.period(), settings.width(), settings.twice());
     }
 }

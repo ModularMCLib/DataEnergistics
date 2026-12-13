@@ -24,6 +24,8 @@ import static com.fish_dan_.data_energistics.common.gui.timeemitter.TimeEmitterU
 final class TimeEmitterClockPanel {
 
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'xxx", Locale.ROOT);
+    private static final DateTimeFormatter HALF_CLOCK = DateTimeFormatter.ofPattern("hh:mm:ss a 'UTC'xxx", Locale.US);
+    private static final DateTimeFormatter HALF_DATE = DateTimeFormatter.ofPattern("uuuu-MM-dd hh:mm:ss a VV", Locale.US);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss VV", Locale.ROOT);
     private final TimeEmitterMenu menu;
     private final Label game;
@@ -34,6 +36,7 @@ final class TimeEmitterClockPanel {
     private long dayTime;
     private long displayedSecond = -1;
     private int clientOffset;
+    private boolean twelve;
     private Component date = Component.empty();
 
     TimeEmitterClockPanel(UIElement root, TimeEmitterMenu menu) {
@@ -42,6 +45,11 @@ final class TimeEmitterClockPanel {
         real = label(root, 8, 27, 161, Component.empty());
         tip(game, () -> text("day", Math.floorDiv(dayTime, 24000), Math.floorMod(dayTime, 24000)));
         tip(real, () -> date);
+    }
+
+    void setTwelve(boolean twelve) {
+        this.twelve = twelve;
+        displayedSecond = -1;
     }
 
     void tick() {
@@ -59,7 +67,9 @@ final class TimeEmitterClockPanel {
             int minute = TimeExpression.clockMinute(dayTime);
             int tick = Math.floorMod(dayTime, 24000);
             game.setText(text("game_clock", tick < 12000 ? "☀" : "☽",
-                    digits(minute / 60) + ":" + digits(minute % 60), tick));
+                    digits(twelve ? (minute / 60 + 11) % 12 + 1 : minute / 60) + ":" + digits(minute % 60) +
+                            (twelve ? minute < 720 ? " AM" : " PM" : ""),
+                    tick));
         }
         long second = (syncMillis + (System.nanoTime() - syncNanos) / 1_000_000) / 1000;
         if (displayedSecond != second) {
@@ -67,8 +77,8 @@ final class TimeEmitterClockPanel {
             var instant = Instant.ofEpochSecond(second);
             var now = instant.atZone(ZoneId.systemDefault());
             clientOffset = now.getOffset().getTotalSeconds() - ZoneId.of(state.zone()).getRules().getOffset(instant).getTotalSeconds();
-            real.setText(text("real_clock", CLOCK.format(now)));
-            date = Component.literal(DATE.format(now));
+            real.setText(text("real_clock", (twelve ? HALF_CLOCK : CLOCK).format(now)));
+            date = Component.literal((twelve ? HALF_DATE : DATE).format(now));
         }
     }
 
@@ -83,14 +93,15 @@ final class TimeEmitterClockPanel {
         var condition = settings.condition();
         int start = condition.start();
         int end = condition.end();
-        if (start == end || end - start == 86400) return settings.text();
-        if (condition.point()) return clock(start + seconds, end - start == 1);
+        int cycle = settings.twice() ? 43200 : 86400;
+        if (start == end || end - start == cycle) return settings.text();
+        if (condition.point()) return clock(start + seconds, cycle, end - start == 1);
         String prefix = mode == TimeEmitterMode.TICKS ? "real " : "";
-        return prefix + clock(start + seconds, false) + "~" + clock(end + seconds, false);
+        return prefix + clock(start + seconds, cycle, false) + "~" + clock(end + seconds, cycle, false);
     }
 
-    private static String clock(int value, boolean includeSeconds) {
-        var time = LocalTime.ofSecondOfDay(Math.floorMod(value, 86400));
+    private static String clock(int value, int cycle, boolean includeSeconds) {
+        var time = LocalTime.ofSecondOfDay(Math.floorMod(value, cycle));
         String minute = digits(time.getHour()) + ":" + digits(time.getMinute());
         return includeSeconds || time.getSecond() != 0 ? minute + ":" + digits(time.getSecond()) : minute;
     }

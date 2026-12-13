@@ -11,22 +11,22 @@ public final class TimeExpressionParser {
         return text.startsWith("real ") || text.startsWith("现实 ");
     }
 
-    public static TimeExpression window(String text) {
+    public static TimeExpression window(String text, boolean twice) {
         if (text.isEmpty()) return TimeExpression.ALWAYS;
         if (!text.contains("~")) throw new IllegalArgumentException("window");
         boolean real = usesRealClock(text);
         if (real || text.startsWith("game ") || text.startsWith("游戏 ")) {
             text = text.substring(text.indexOf(' ') + 1);
         }
-        return parse(text, !real);
+        return parse(text, !real, twice);
     }
 
-    public static TimeExpression parse(String input, boolean game) {
+    public static TimeExpression parse(String input, boolean game, boolean twice) {
         String text = input.strip().replace(">=", "≥").replace("=>", "≥").replace("<=", "≤").replace("=<", "≤");
         int split = text.indexOf('~');
         if (split >= 0) {
-            var from = read(text.substring(0, split).strip(), game);
-            var to = read(text.substring(split + 1).strip(), game);
+            var from = read(text.substring(0, split).strip(), game, twice);
+            var to = read(text.substring(split + 1).strip(), game, twice);
             if (from.raw != to.raw || from.value == to.value) {
                 throw new IllegalArgumentException("range");
             }
@@ -34,8 +34,8 @@ public final class TimeExpressionParser {
         }
         char op = text.isEmpty() ? ' ' : text.charAt(0);
         boolean comparison = "><≥≤".indexOf(op) >= 0;
-        var time = read(comparison ? text.substring(1).strip() : text, game);
-        int limit = time.raw ? 24000 : 86400;
+        var time = read(comparison ? text.substring(1).strip() : text, game, twice);
+        int limit = time.raw ? 24000 : twice ? 43200 : 86400;
         int next = time.value + time.precision;
         return switch (op) {
             case '>' -> new TimeExpression(time.raw, next, limit, false);
@@ -48,7 +48,7 @@ public final class TimeExpressionParser {
 
     private record Time(boolean raw, int value, int precision) {}
 
-    private static Time read(String text, boolean game) {
+    private static Time read(String text, boolean game, boolean twice) {
         if (game && text.length() <= 5 && !text.contains(":")) {
             return new Time(true, number(text, 0, text.length(), 24000), 1);
         }
@@ -56,7 +56,7 @@ public final class TimeExpressionParser {
         if ((!seconds && text.length() != 5) || text.charAt(2) != ':' || seconds && text.charAt(5) != ':') {
             throw new IllegalArgumentException("syntax");
         }
-        int value = number(text, 0, 2, 24) * 3600 + number(text, 3, 5, 60) * 60;
+        int value = number(text, 0, 2, twice ? 12 : 24) * 3600 + number(text, 3, 5, 60) * 60;
         return new Time(false, seconds ? value + number(text, 6, 8, 60) : value, seconds ? 1 : 60);
     }
 

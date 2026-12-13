@@ -43,6 +43,9 @@ public final class TimeEmitterUi {
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
     private final Label status = label(root, 8, 121, 162, Component.empty());
     private final TimeEmitterClockPanel clocks;
+    private final Button format = button(root, 139, 3, 29, Component.literal("24h"), "action");
+    private final Button half = button(root, 106, 3, 31, Component.empty(), "action");
+    private boolean twelve;
     private final Button ticks = button(root, 8, 39, 79, text("ticks"), "action");
     private final Button game = button(root, 89, 39, 79, text("game"), "action");
     private final Label real = label(root, 8, 41, 161, text("real"));
@@ -67,11 +70,22 @@ public final class TimeEmitterUi {
         root.layout(layout -> layout.width(176).height(236));
         root.setOverflowVisible(true);
         root.style(style -> style.backgroundTexture(SpriteTexture.of("data_energistics:textures/guis/background.png")));
-        label(root, 8, 5, 162, Component.translatable("item.data_energistics.time_emitter"));
+        label(root, 8, 5, 96, Component.translatable("item.data_energistics.time_emitter"));
         label(root, 8, 140, 162, Component.translatable("container.inventory"));
         clocks = new TimeEmitterClockPanel(root, menu);
         apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
         addSidebar();
+        format.setOnClick(event -> {
+            if (received != null && panels[selected.ordinal()].error().isEmpty()) setTwelve(!twelve);
+        });
+        tip(format, () -> text("format_help"));
+        half.setOnClick(event -> {
+            var panel = panels[selected.ordinal()];
+            panel.cycleHalf();
+            updateHalf();
+            if (panel.error().isEmpty()) save();
+        });
+        tip(half, () -> text("half_help"));
         ticks.setOnClick(event -> switchMode(TimeEmitterMode.TICKS));
         game.setOnClick(event -> switchMode(TimeEmitterMode.GAME));
         for (var mode : MODES) {
@@ -82,6 +96,23 @@ public final class TimeEmitterUi {
             var config = menu.received();
             if (config != null && menu.status().wallMillis() != 0) refresh(config);
         });
+    }
+
+    private void setTwelve(boolean enabled) {
+        twelve = enabled;
+        clocks.setTwelve(enabled);
+        format.setText(Component.literal(enabled ? "12h" : "24h"));
+        for (var panel : panels) panel.setTwelve(enabled);
+        updateHalf();
+    }
+
+    private void updateHalf() {
+        half.setDisplay(twelve);
+        half.setText(text(switch (panels[selected.ordinal()].notation()) {
+            case AM -> "am";
+            case PM -> "pm";
+            case BOTH -> "both";
+        }));
     }
 
     private void addSidebar() {
@@ -126,6 +157,7 @@ public final class TimeEmitterUi {
         icon.style(style -> style.backgroundTexture(new ItemStackTexture(
                 (inGame ? Items.DAYLIGHT_DETECTOR : Items.CLOCK).getDefaultInstance())));
         for (var entry : MODES) panels[entry.ordinal()].show(entry == mode);
+        updateHalf();
     }
 
     private void save() {
@@ -140,6 +172,7 @@ public final class TimeEmitterUi {
         clocks.tick();
         boolean zoneChanged = clientOffset != clocks.clientOffset();
         if ((config != received || zoneChanged) && (received == null || !panels[selected.ordinal()].editing())) {
+            boolean initial = received == null;
             received = config;
             boolean acknowledged = config.equals(submitted);
             if (acknowledged) submitted = null;
@@ -149,6 +182,7 @@ public final class TimeEmitterUi {
                 panels[0].load(current.ticks(), clientOffset);
                 panels[1].load(current.game(), clientOffset);
                 panels[2].load(current.real(), clientOffset);
+                if (initial && current.selected().twice()) setTwelve(true);
                 select(current.mode());
             }
         }

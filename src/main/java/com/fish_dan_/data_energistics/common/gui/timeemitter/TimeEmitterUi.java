@@ -8,7 +8,8 @@ import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterMode;
 
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEmitter;
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEventBuilder;
-import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -22,7 +23,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Items;
 
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -43,13 +43,14 @@ public final class TimeEmitterUi {
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
     private final Label status = label(root, 8, 121, 162, Component.empty());
     private final TimeEmitterClockPanel clocks;
-    private final Button format = button(root, 139, 3, 29, Component.literal("24h"), "action");
-    private final Button half = button(root, 106, 3, 31, Component.empty(), "action");
+    private final Button format = control(140, 3, 28, 12, Component.literal("24h"));
+    private final Button half = control(108, 3, 30, 12, Component.empty());
     private boolean twelve;
-    private final Button ticks = button(root, 8, 39, 79, text("ticks"), "action");
-    private final Button game = button(root, 89, 39, 79, text("game"), "action");
-    private final Label real = label(root, 8, 41, 161, text("real"));
-    private final UIElement icon = at(new UIElement(), 1, 1, 8, 8);
+    private final Button ticks = control(8, 38, 80, 14, text("ticks"));
+    private final Button game = control(88, 38, 80, 14, text("game"));
+    private final Label real = label(root, 8, 41, 160, text("real"));
+    private final UIElement underline = at(new UIElement(), 8, 51, 80, 2);
+    private final UIElement icon = at(new UIElement(), 3, 4, 13, 13);
     private final RPCEmitter apply;
     private TimeEmitterMode selected = TimeEmitterMode.TICKS;
     private TimeEmitterMode gameMode = TimeEmitterMode.TICKS;
@@ -75,6 +76,16 @@ public final class TimeEmitterUi {
         clocks = new TimeEmitterClockPanel(root, menu);
         apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
         addSidebar();
+        var baseline = at(new UIElement(), 8, 52, 160, 1);
+        baseline.style(style -> style.backgroundTexture(new ColorRectTexture(0xFF9A9FB4)));
+        underline.style(style -> style.backgroundTexture(new ColorRectTexture(0xFF32679A)));
+        baseline.setAllowHitTest(false);
+        underline.setAllowHitTest(false);
+        root.addChildren(baseline, underline);
+        for (var tab : new Button[] { ticks, game }) {
+            tab.buttonStyle(style -> style.baseTexture(IGuiTexture.EMPTY));
+            tab.layout(layout -> layout.paddingBottom(1));
+        }
         format.setOnClick(event -> {
             if (received != null && panels[selected.ordinal()].error().isEmpty()) setTwelve(!twelve);
         });
@@ -116,25 +127,15 @@ public final class TimeEmitterUi {
     }
 
     private void addSidebar() {
-        var rail = at(new UIElement(), -13, 0, 15, 17);
-        root.addChild(rail);
-        rail.addChildren(sidebarSlice(0, 0, 0, 9), sidebarSlice(2, 9, 7, 8));
-        var toggle = button(rail, 3, 3, 10, Component.empty(), "toolbar");
-        toggle.layout(layout -> layout.height(10));
+        var toggle = control(-18, 15, 19, 21, Component.empty());
         toggle.noText();
+        toggle.buttonStyle(style -> style.baseTexture(new ColorRectTexture(INK))
+                .hoverTexture(new ColorRectTexture(0xFF526589))
+                .pressedTexture(new ColorRectTexture(0xFF2B344C)));
         icon.setAllowHitTest(false);
         toggle.addChild(icon);
         tip(toggle, () -> text(selected == TimeEmitterMode.REAL ? "to_game" : "to_real"));
         toggle.setOnClick(event -> switchMode(selected == TimeEmitterMode.REAL ? gameMode : TimeEmitterMode.REAL));
-    }
-
-    private static UIElement sidebarSlice(int index, int y, int source, int height) {
-        var slice = at(new UIElement(), 0, y, 15, height);
-        slice.setAllowHitTest(false);
-        slice.style(style -> style.backgroundTexture(SpriteTexture.of(
-                "data_energistics:textures/guis/states/small_top_surface/small_sidebar_" + index + ".png")
-                .setSprite(0, source, 15, height)));
-        return slice;
     }
 
     private void switchMode(TimeEmitterMode mode) {
@@ -152,10 +153,12 @@ public final class TimeEmitterUi {
         ticks.setDisplay(inGame);
         game.setDisplay(inGame);
         real.setDisplay(!inGame);
-        ticks.buttonStyle(style -> style.baseTexture(surface("action", mode == TimeEmitterMode.TICKS ? "pressed" : "normal")));
-        game.buttonStyle(style -> style.baseTexture(surface("action", mode == TimeEmitterMode.GAME ? "pressed" : "normal")));
-        icon.style(style -> style.backgroundTexture(new ItemStackTexture(
-                (inGame ? Items.DAYLIGHT_DETECTOR : Items.CLOCK).getDefaultInstance())));
+        boolean tickMode = mode == TimeEmitterMode.TICKS;
+        ticks.textStyle(style -> style.textColor(tickMode ? 0xFF214D7B : INK));
+        game.textStyle(style -> style.textColor(tickMode ? INK : 0xFF214D7B));
+        underline.setDisplay(inGame);
+        underline.layout(layout -> layout.left(tickMode ? 8 : 88));
+        icon.style(style -> style.backgroundTexture(inGame ? TimeSourceIcon.SUNRISE : TimeSourceIcon.CLOCK));
         for (var entry : MODES) panels[entry.ordinal()].show(entry == mode);
         updateHalf();
     }
@@ -225,17 +228,14 @@ public final class TimeEmitterUi {
         element.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = new HoverTooltips(List.of(tooltip.get()), null, null, null));
     }
 
-    private static SpriteTexture surface(String type, String state) {
-        return SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/" + type + "/" + state + ".png");
-    }
-
-    static Button button(UIElement root, int x, int y, int width, Component text, String type) {
-        var button = at(new Button(), x, y, width, 13);
+    private Button control(int x, int y, int width, int height, Component text) {
+        var button = at(new Button(), x, y, width, height);
         button.layout(layout -> layout.paddingAll(0));
         button.setText(text);
-        button.textStyle(style -> style.fontSize(7).textColor(0xFFFFFFFF).textShadow(false));
-        button.buttonStyle(style -> style.baseTexture(surface(type, "normal"))
-                .hoverTexture(surface(type, "hovered")).pressedTexture(surface(type, "pressed")));
+        button.textStyle(style -> style.fontSize(8).textColor(INK).textShadow(false));
+        button.buttonStyle(style -> style.baseTexture(new ColorRectTexture(0xFFE3E5EF))
+                .hoverTexture(new ColorRectTexture(0xFFEDF4FF))
+                .pressedTexture(new ColorRectTexture(0xFFB3CBE4)));
         root.addChild(button);
         return button;
     }

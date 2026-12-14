@@ -271,7 +271,11 @@ public final class DigitalStorageCellInventory implements StorageCell {
             return 0L;
         }
 
-        long remainingAmount = getFreeBytes() * AMOUNT_PER_BYTE + getUnusedAmount();
+        long freeBytes = getFreeBytes();
+        if (freeBytes < 0L) {
+            return 0L;
+        }
+        long remainingAmount = freeBytes * AMOUNT_PER_BYTE + getUnusedAmount();
         long stored = storedAmounts.getOrDefault(key, 0L);
         if (stored <= 0L) {
             if (!canHoldNewItem()) {

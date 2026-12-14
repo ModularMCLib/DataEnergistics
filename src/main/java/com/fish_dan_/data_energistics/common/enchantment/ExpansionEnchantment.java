@@ -32,7 +32,7 @@ public final class ExpansionEnchantment {
 
     public static int level(ItemEnchantments enchantments) {
         for (var entry : enchantments.entrySet()) {
-            if (entry.getKey().is(KEY)) return entry.getIntValue();
+            if (entry.getKey().is(KEY)) return Math.max(0, Math.min(entry.getIntValue(), Enchantment.MAX_LEVEL));
         }
         return 0;
     }
@@ -42,8 +42,7 @@ public final class ExpansionEnchantment {
     }
 
     public static boolean isBasicStorageCell(ItemStack stack) {
-        return stack.getItem() instanceof IBasicCellItem cell && !cell.storableInStorageCell()
-                && cell.isStorageCell(stack) && cell.getBytes(stack) > 0;
+        return stack.getItem() instanceof IBasicCellItem cell && cell.isStorageCell(stack) && cell.getBytes(stack) > 0;
     }
 
     public static double aeCapacity(double capacity, int level) {

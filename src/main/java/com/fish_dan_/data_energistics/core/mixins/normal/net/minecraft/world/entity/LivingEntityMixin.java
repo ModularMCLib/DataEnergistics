@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.entity;
 
 import com.fish_dan_.data_energistics.Data_Energistics.MOD;
+import com.fish_dan_.data_energistics.common.combat.damage.IndependentProjectileDamageSource;
 import com.fish_dan_.data_energistics.common.combat.erasure.lifecycle.ErasureAttachments;
 import com.fish_dan_.data_energistics.common.combat.erasure.lifecycle.ErasureContext;
 import com.fish_dan_.data_energistics.common.combat.erasure.lifecycle.ErasureState;
@@ -16,8 +17,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -41,6 +44,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Set;
@@ -61,6 +65,11 @@ public abstract class LivingEntityMixin extends Entity implements LivingDeathSta
 
     protected LivingEntityMixin(EntityType<?> type, Level level) {
         super(type, level);
+    }
+
+    @WrapOperation(method = "hurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/damagesource/DamageSource;is(Lnet/minecraft/tags/TagKey;)Z", ordinal = 0), slice = @Slice(from = @At(value = "FIELD", target = "Lnet/minecraft/tags/DamageTypeTags;BYPASSES_COOLDOWN:Lnet/minecraft/tags/TagKey;")))
+    private boolean dataEnergistics$allowSeparateProjectileHit(DamageSource source, TagKey<DamageType> tag, Operation<Boolean> original) {
+        return original.call(source, tag) || IndependentProjectileDamageSource.bypassesCooldown(source);
     }
 
     @Override

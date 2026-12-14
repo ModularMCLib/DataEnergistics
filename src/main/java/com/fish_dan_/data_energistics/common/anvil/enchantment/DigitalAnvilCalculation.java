@@ -2,6 +2,9 @@ package com.fish_dan_.data_energistics.common.anvil.enchantment;
 
 import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
 import com.fish_dan_.data_energistics.common.anvil.payment.DigitalAnvilCost;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
+import com.fish_dan_.data_energistics.common.enchantment.trident.SkewerEnchantment;
+import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -16,7 +19,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 /** Vanilla repair and enchantment rules with explicitly enabled technology exceptions. */
 public final class DigitalAnvilCalculation {
 
-    public static final int MAX_LEVEL = 255;
+    public static final int MAX_LEVEL = Enchantment.MAX_LEVEL;
 
     private DigitalAnvilCalculation() {}
 
@@ -27,6 +30,7 @@ public final class DigitalAnvilCalculation {
         boolean unrestrictedLevels = DigitalAnvilUpgrade.UNRESTRICTED_LEVELS.enabled(upgrades);
         boolean fixedPenalty = DigitalAnvilUpgrade.FIXED_PENALTY.enabled(upgrades);
         boolean copying = DigitalAnvilUpgrade.COPY_ENCHANTMENTS.enabled(upgrades) && right.is(Items.BOOK);
+        boolean digitizedWeapon = left.getItem() instanceof MatterConvergingCrossbowItem;
         ItemEnchantments original = EnchantmentHelper.getEnchantmentsForCrafting(left);
         if (copying && original.isEmpty()) return DigitalAnvilOperation.EMPTY;
         if (!copying && !unrestrictedTypes && !EnchantmentHelper.canStoreEnchantments(left)) return DigitalAnvilOperation.EMPTY;
@@ -75,13 +79,13 @@ public final class DigitalAnvilCalculation {
                     int current = enchantments.getLevel(enchantment);
                     int incoming = entry.getIntValue();
                     int target = current == incoming ? incoming + 1 : Math.max(current, incoming);
-                    boolean compatible = unrestrictedTypes || left.supportsEnchantment(enchantment);
-                    if (!unrestrictedTypes) {
-                        for (Holder<Enchantment> existing : enchantments.keySet()) {
-                            if (!existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
-                                compatible = false;
-                                base++;
-                            }
+                    boolean compatible = unrestrictedTypes || (digitizedWeapon ? enchantment.value().isSupportedItem(left) : left.supportsEnchantment(enchantment));
+                    if (enchantment.is(DurabilityConversion.KEY)) compatible = DurabilityConversion.canConvert(left) || left.is(Items.ENCHANTED_BOOK);
+                    if (enchantment.is(SkewerEnchantment.KEY)) compatible = left.supportsEnchantment(enchantment);
+                    for (Holder<Enchantment> existing : enchantments.keySet()) {
+                        if (DurabilityConversion.isIncompatible(enchantment, existing) || SkewerEnchantment.isIncompatible(enchantment, existing) || !unrestrictedTypes && !existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
+                            compatible = false;
+                            base++;
                         }
                     }
                     if (!compatible) {
@@ -89,6 +93,7 @@ public final class DigitalAnvilCalculation {
                         continue;
                     }
                     target = Math.min(target, unrestrictedLevels ? MAX_LEVEL : enchantment.value().getMaxLevel());
+                    if (target < current) continue;
                     enchantments.set(enchantment, target);
                     int weight = enchantment.value().getAnvilCost();
                     if (book) weight = Math.max(1, weight / 2);
@@ -97,12 +102,14 @@ public final class DigitalAnvilCalculation {
                     changed = true;
                 }
                 if (rejected && !accepted) return DigitalAnvilOperation.EMPTY;
-                if (book && !unrestrictedTypes && !output.isBookEnchantable(right)) return DigitalAnvilOperation.EMPTY;
+                if (book && !unrestrictedTypes && !digitizedWeapon && !output.isBookEnchantable(right)) return DigitalAnvilOperation.EMPTY;
             }
         }
 
         int maxLevel = 0;
-        for (Holder<Enchantment> enchantment : enchantments.keySet()) maxLevel = Math.max(maxLevel, enchantments.getLevel(enchantment));
+        for (Holder<Enchantment> enchantment : enchantments.keySet()) {
+            maxLevel = Math.max(maxLevel, enchantments.getLevel(enchantment));
+        }
         int boost = unrestrictedLevels && maxLevel > 0 ? Math.min(requestedBoost, MAX_LEVEL - maxLevel) : 0;
         if (boost > 0) {
             for (Holder<Enchantment> enchantment : enchantments.keySet()) {

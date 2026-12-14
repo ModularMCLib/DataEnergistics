@@ -1,0 +1,20 @@
+{
+	"description": {
+		"translate": "enchantment.data_energistics.sword_qi"
+	},
+	"supported_items": "#minecraft:swords",
+	"weight": 2,
+	"max_level": 3,
+	"min_cost": {
+		"base": 8,
+		"per_level_above_first": 8
+	},
+	"max_cost": {
+		"base": 35,
+		"per_level_above_first": 8
+	},
+	"anvil_cost": 4,
+	"slots": ["mainhand"],
+	"exclusive_set": ["minecraft:sweeping_edge"],
+	"effects": {}
+}

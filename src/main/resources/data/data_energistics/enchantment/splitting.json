@@ -1,0 +1,19 @@
+{
+	"description": {
+		"translate": "enchantment.data_energistics.splitting"
+	},
+	"supported_items": "#data_energistics:enchantable/splitting",
+	"weight": 2,
+	"max_level": 5,
+	"min_cost": {
+		"base": 5,
+		"per_level_above_first": 6
+	},
+	"max_cost": {
+		"base": 35,
+		"per_level_above_first": 6
+	},
+	"anvil_cost": 4,
+	"slots": ["hand"],
+	"effects": {}
+}

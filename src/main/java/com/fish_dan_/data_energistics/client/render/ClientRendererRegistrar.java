@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.client.render.entity.DispersingDataRendere
 import com.fish_dan_.data_energistics.client.render.entity.FloatingGunProjectileRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.MatterConvergingBoltRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.OrbitalAnnihilatorRenderer;
+import com.fish_dan_.data_energistics.client.render.entity.SwordQiRenderer;
 import com.fish_dan_.data_energistics.client.render.entity.ThrownLightSaberRenderer;
 import com.fish_dan_.data_energistics.client.render.item.lightsaber.OrbitingLightSaberRenderer;
 import com.fish_dan_.data_energistics.client.render.item.sanctifier.SanctifierBladeRenderer;
@@ -61,6 +62,7 @@ public final class ClientRendererRegistrar {
         event.registerEntityRenderer(DEEntities.THROWN_LIGHT_SABER.get(), ThrownLightSaberRenderer::new);
         event.registerEntityRenderer(DEEntities.ORBITING_LIGHT_SABER.get(), OrbitingLightSaberRenderer::new);
         event.registerEntityRenderer(DEEntities.SANCTIFIER_BLADE.get(), SanctifierBladeRenderer::new);
+        event.registerEntityRenderer(DEEntities.SWORD_QI.get(), SwordQiRenderer::new);
         event.registerEntityRenderer(DEEntities.TNT_CONFIGURABLE_PRIMED.get(), TntRenderer::new);
         event.registerEntityRenderer(DEEntities.DATA_NUKE_PRIMED.get(), DataNukeRenderer::new);
         event.registerEntityRenderer(DEEntities.ORBITAL_ANNIHILATOR_PROJECTILE.get(), OrbitalAnnihilatorRenderer::new);

@@ -24,6 +24,7 @@ import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.AdvancedAeRe
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.DataChargePressRecipeCategory;
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.DataChargerRecipeCategory;
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.DataRipperReassemblerRecipeCategory;
+import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.ExpansionAnvilJeiRecipes;
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.TimeShiftRecipeCategory;
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.TrinityMultiblockJeiCategory;
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.WorldInteractionJeiRecipe;
@@ -258,6 +259,7 @@ public final class DataEnergisticsJeiPlugin implements IModPlugin {
             registration.addRecipes(
                     DataChargePressRecipeCategory.RECIPE_TYPE,
                     DataChargePressRecipeView.fromRecipeManager(level.getRecipeManager()));
+            ExpansionAnvilJeiRecipes.register(registration, level.registryAccess());
         }
         registration.addIngredientInfo(
                 new ItemStack(DEItems.RADIX_CONTAINMENT_SPHERE.get()),
@@ -451,7 +453,7 @@ public final class DataEnergisticsJeiPlugin implements IModPlugin {
         var anvilRecipes = recipeManager.createRecipeLookup(RecipeTypes.ANVIL)
                 .includeHidden()
                 .get()
-                .filter(PoweredRepairRecipeFilter::shouldHideJeiRepairRecipe)
+                .filter(recipe -> PoweredRepairRecipeFilter.shouldHideJeiRepairRecipe(recipe) || ExpansionAnvilJeiRecipes.isGeneratedDuplicate(recipe))
                 .toList();
         if (!anvilRecipes.isEmpty()) {
             recipeManager.hideRecipes(RecipeTypes.ANVIL, anvilRecipes);

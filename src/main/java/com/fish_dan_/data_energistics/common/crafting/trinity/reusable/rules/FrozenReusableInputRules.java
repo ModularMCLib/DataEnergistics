@@ -4,6 +4,8 @@ import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputContext
 import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputRule;
 import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputRuleAdapter;
 import com.fish_dan_.data_energistics.api.registry.reusable.ReusableInputRules;
+import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.endpoint.NativeReusableCrafting;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 
 import appeng.api.crafting.IPatternDetails;
 
@@ -61,8 +63,18 @@ public final class FrozenReusableInputRules implements ReusableInputRules {
                 throw new IllegalStateException("Multiple reusable input adapters claim the same input slot: " +
                         result.id() + " and " + rule.id());
             }
-            result = rule;
+            result = convertCraftingWear(context, rule);
         }
         return Optional.ofNullable(result);
+    }
+
+    private static ReusableInputRule convertCraftingWear(ReusableInputContext context, ReusableInputRule rule) {
+        if (rule.kind() == ReusableInputRule.Kind.FIXED_DAMAGE && rule.exhaustionByproductsFast().isEmpty() &&
+                DurabilityConversion.isActive(rule.initialKey().getReadOnlyStack()) &&
+                NativeReusableCrafting.usesNativeRecipeValidation(context.pattern(), context.recipeId())) {
+            return new ReusableInputRule(rule.id(), rule.revision(), ReusableInputRule.Kind.FIXED_CHARGE, rule.initialKey(),
+                    rule.damagePerUse(), rule.breakAtDamage(), rule.exhaustionByproducts(), rule.transitions());
+        }
+        return rule;
     }
 }

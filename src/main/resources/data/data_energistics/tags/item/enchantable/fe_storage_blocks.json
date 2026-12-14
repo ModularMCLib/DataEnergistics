@@ -1,0 +1,29 @@
+{
+	"replace": false,
+	"values": [
+		{
+			"id": "mekanism:basic_energy_cube",
+			"required": false
+		},
+		{
+			"id": "mekanism:advanced_energy_cube",
+			"required": false
+		},
+		{
+			"id": "mekanism:elite_energy_cube",
+			"required": false
+		},
+		{
+			"id": "mekanism:ultimate_energy_cube",
+			"required": false
+		},
+		{
+			"id": "oritech:small_storage_block",
+			"required": false
+		},
+		{
+			"id": "oritech:large_storage_block",
+			"required": false
+		}
+	]
+}

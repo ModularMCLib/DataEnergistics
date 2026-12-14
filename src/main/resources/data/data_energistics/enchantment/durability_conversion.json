@@ -1,0 +1,19 @@
+{
+	"description": {
+		"translate": "enchantment.data_energistics.durability_conversion"
+	},
+	"supported_items": "#data_energistics:enchantable/durability_conversion",
+	"exclusive_set": ["minecraft:unbreaking"],
+	"weight": 2,
+	"max_level": 3,
+	"min_cost": {
+		"base": 10,
+		"per_level_above_first": 10
+	},
+	"max_cost": {
+		"base": 30,
+		"per_level_above_first": 10
+	},
+	"anvil_cost": 4,
+	"slots": ["hand"]
+}

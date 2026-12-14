@@ -11,6 +11,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableInputPlanningExpansion.Reason;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableInputPlanningExpansion.Result;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableInputPlanningExpansion.Stopped;
+import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.crafting.IPatternDetails;
@@ -328,7 +329,15 @@ public final class ReusableInputPlanningCursor {
             captured.add(new TrinityBoundPatternInput(slot, alternative, template, inputs[slot].getMultiplier(),
                     inputs[slot].getRemainingKey(template.what())));
         } else {
-            ReusableInputRule.Result transition = rule.advance((AEItemKey) template.what(), 1L);
+            if (rule.kind() == ReusableInputRule.Kind.FIXED_CHARGE) {
+                rule = FixedToolIdentity.rule(rule);
+                if (rule.guaranteedUses(rule.initialKey()) == 0) {
+                    phase = Phase.BEGIN_BINDING;
+                    return;
+                }
+                template = new GenericStack(rule.initialKey(), template.amount());
+            }
+            ReusableInputRule.Result transition = rule.advance(rule.initialKey(), 1L);
             captured.add(new TrinityBoundPatternInput(slot, alternative, template, inputs[slot].getMultiplier(),
                     transition.successor(), rule, transition.byproductsFast(), rule.hasLifetimeBudget()));
             reusable = true;

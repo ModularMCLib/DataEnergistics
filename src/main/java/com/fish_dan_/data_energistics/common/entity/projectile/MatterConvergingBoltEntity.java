@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.entity.projectile.cannon.GrenadePay
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.RailImpact;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.RailShot;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.WeaponDamage;
+import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowMode;
 import com.fish_dan_.data_energistics.common.item.powered.cannon.CannonBallistics;
 import com.fish_dan_.data_energistics.common.item.powered.cannon.ammunition.AmmunitionRules;
@@ -268,7 +269,7 @@ public class MatterConvergingBoltEntity extends ThrowableItemProjectile implemen
         }
         DamageSource damageSource = owner instanceof LivingEntity livingOwner ? this.damageSources().mobProjectile(this, livingOwner) : this.damageSources().thrown(this, owner);
         float damage = this.getImpactDamage();
-        if (this.level() instanceof ServerLevel serverLevel && !this.weaponStack.isEmpty()) {
+        if (this.level() instanceof ServerLevel serverLevel && !this.weaponStack.isEmpty() && !(this.weaponStack.getItem() instanceof MatterConvergingCrossbowItem)) {
             damage = EnchantmentHelper.modifyDamage(serverLevel, this.weaponStack, target, damageSource, damage);
         }
         damage *= this.cannonShot.damageScale();

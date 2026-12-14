@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.integration.ae.ae2.dataflow;
 
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DataFlowKey;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DigitalizationKeyType;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.EchoKey;
@@ -191,7 +192,7 @@ public final class DigitalStorageCellInventory implements StorageCell {
      * Returns the cell byte capacity shared by all Digitalization resources.
      */
     public long getTotalBytes() {
-        return cellItem.getBytes(stack);
+        return ExpansionEnchantment.aeStorageBytes(cellItem.getBytes(stack), ExpansionEnchantment.level(stack));
     }
 
     /**
@@ -290,7 +291,8 @@ public final class DigitalStorageCellInventory implements StorageCell {
     }
 
     private long getFreeBytes() {
-        return Math.max(0L, getTotalBytes() - getUsedBytes());
+        // A disenchanted cell can be over capacity. Do not offer space in its last partial byte.
+        return getTotalBytes() - getUsedBytes();
     }
 
     private long getStoredAmount() {

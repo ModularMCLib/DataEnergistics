@@ -16,11 +16,11 @@ public abstract class ExpansionItemMixin implements IItemExtension {
 
     @Inject(method = "isEnchantable", at = @At("HEAD"), cancellable = true)
     private void dataEnergistics$allowStorageEnchanting(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
-        if (stack.is(ExpansionEnchantment.SUPPORTED_ITEMS)) cir.setReturnValue(true);
+        if (ExpansionEnchantment.supports(stack)) cir.setReturnValue(true);
     }
 
     @Override
     public int getEnchantmentValue(ItemStack stack) {
-        return stack.is(ExpansionEnchantment.SUPPORTED_ITEMS) ? 10 : IItemExtension.super.getEnchantmentValue(stack);
+        return ExpansionEnchantment.supports(stack) ? 10 : IItemExtension.super.getEnchantmentValue(stack);
     }
 }

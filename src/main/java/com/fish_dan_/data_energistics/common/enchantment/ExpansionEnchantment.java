@@ -2,6 +2,8 @@ package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 
+import appeng.api.storage.cells.IBasicCellItem;
+
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -24,7 +26,8 @@ public final class ExpansionEnchantment {
     private ExpansionEnchantment() {}
 
     public static int level(ItemStack stack) {
-        return stack.is(SUPPORTED_ITEMS) ? level(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)) : 0;
+        int level = level(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        return level > 0 && supports(stack) ? level : 0;
     }
 
     public static int level(ItemEnchantments enchantments) {
@@ -34,8 +37,34 @@ public final class ExpansionEnchantment {
         return 0;
     }
 
+    public static boolean supports(ItemStack stack) {
+        return stack.is(SUPPORTED_ITEMS) || isBasicStorageCell(stack);
+    }
+
+    public static boolean isBasicStorageCell(ItemStack stack) {
+        return stack.getItem() instanceof IBasicCellItem cell && !cell.storableInStorageCell()
+                && cell.isStorageCell(stack) && cell.getBytes(stack) > 0;
+    }
+
     public static double aeCapacity(double capacity, int level) {
         return capacity * (1.0D + 1.2D * level);
+    }
+
+    /** Scales AE storage bytes by 120% per level and rounds to the nearest valid eight-byte capacity. */
+    public static long aeStorageBytes(long bytes, int level) {
+        if (bytes <= 0 || level <= 0) return bytes;
+        // One group of five bytes becomes (5 + 6 * level) bytes. Split before scaling large addon inventories.
+        long numerator = 5L + 6L * level;
+        long groups = bytes / 40;
+        long remainder = (bytes % 40 * numerator + 20) / 40;
+        long maximum = Long.MAX_VALUE / 8;
+        if (groups > (maximum - remainder) / numerator) return maximum * 8;
+        return Math.max(bytes, (groups * numerator + remainder) * 8);
+    }
+
+    /** Only the standard type budget grows. Smaller, specialized limits stay fixed. */
+    public static int aeStorageTypes(int types, int level) {
+        return types >= 63 && level > 0 ? 63 * (5 + 6 * level) / 5 : types;
     }
 
     /** Uses integer arithmetic and saturates at the native long limit. */

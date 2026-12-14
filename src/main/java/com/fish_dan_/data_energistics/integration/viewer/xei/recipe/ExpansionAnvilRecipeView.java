@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.integration.viewer.xei.recipe;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 
+import appeng.api.storage.cells.IBasicCellItem;
 import appeng.block.networking.EnergyCellBlockItem;
 
 import net.minecraft.core.Holder;
@@ -23,20 +24,20 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
-/** Vanilla anvil recipes shown for AE energy cells in both viewers. */
+/** Vanilla anvil recipes shown for AE energy and storage cells in both viewers. */
 public record ExpansionAnvilRecipeView(ResourceLocation id, Item item, Holder<Enchantment> enchantment, int level) {
 
     private static final TagKey<Item> AE_ENERGY_CELLS = TagKey.create(Registries.ITEM, Data_Energistics.id("enchantable/ae_energy_cells"));
 
     public static ObjectList<ExpansionAnvilRecipeView> fromRegistry(Registry<Enchantment> enchantments) {
         var expansion = enchantments.getHolder(ExpansionEnchantment.KEY).orElse(null);
-        var cells = BuiltInRegistries.ITEM.getTag(AE_ENERGY_CELLS).orElse(null);
-        if (expansion == null || cells == null) return ObjectImmutableList.of();
+        if (expansion == null) return ObjectImmutableList.of();
 
         var recipes = new ObjectArrayList<ExpansionAnvilRecipeView>();
-        for (var cell : cells) {
-            var item = cell.value();
-            if (!(item instanceof EnergyCellBlockItem) || !item.getDefaultInstance().supportsEnchantment(expansion)) continue;
+        for (var item : BuiltInRegistries.ITEM) {
+            if (!(item instanceof EnergyCellBlockItem || item instanceof IBasicCellItem)) continue;
+            var stack = item.getDefaultInstance();
+            if (!isExpansionCell(stack) || !stack.supportsEnchantment(expansion)) continue;
 
             var itemId = BuiltInRegistries.ITEM.getKey(item);
             String path = "anvil/expansion/" + itemId.getNamespace() + "/" + itemId.getPath() + "/";
@@ -49,6 +50,10 @@ public record ExpansionAnvilRecipeView(ResourceLocation id, Item item, Holder<En
 
     public static boolean isEnergyCell(ItemStack stack) {
         return stack.getItem() instanceof EnergyCellBlockItem && stack.is(AE_ENERGY_CELLS);
+    }
+
+    public static boolean isExpansionCell(ItemStack stack) {
+        return isEnergyCell(stack) || ExpansionEnchantment.isBasicStorageCell(stack);
     }
 
     public static boolean isExpansionBook(ItemStack stack) {

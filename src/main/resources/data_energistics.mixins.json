@@ -233,6 +233,7 @@
 		"normal.dev.ftb.mods.ftbchunks.client.gui.LargeMapScreenMixin",
 		"normal.dev.ftb.mods.ftbchunks.client.gui.RegionMapPanelMixin",
 		"normal.dev.ftb.mods.ftblibrary.FTBLibraryClientMixin",
+		"normal.mekanism.client.gui.GuiEnergyCubeMixin",
 		"normal.mezz.jei.common.transfer.RecipeTransferServiceMixin",
 		"normal.mezz.jei.gui.ghost.GhostIngredientDragManagerMixin",
 		"normal.mezz.jei.gui.input.ClientInputHandlerMixin",

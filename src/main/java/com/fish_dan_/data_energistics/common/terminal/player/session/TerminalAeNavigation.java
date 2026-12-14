@@ -43,7 +43,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -78,13 +77,9 @@ public final class TerminalAeNavigation {
                 locator.locate(player, IActionHost.class), player, locator, queue));
     }
 
-    static void openMachineCrafting(ServerPlayer player, TerminalSession session, TerminalConnection connection,
-                                    ObjectList<GenericStack> missing) {
-        begin(player, session, connection, locator -> {
-            var visit = VISITS.get(player.getUUID());
-            visit.machineOrders = List.copyOf(missing);
-            openMachineOrder(visit, locator);
-        });
+    static void openMachineCrafting(ServerPlayer player, TerminalSession session, TerminalConnection connection, GenericStack first) {
+        // AE2's crafting-grid queue also advances on Back. A machine refill advances on submission only.
+        begin(player, session, connection, locator -> openMachineOrder(player, locator, first));
     }
 
     /**
@@ -93,22 +88,20 @@ public final class TerminalAeNavigation {
      */
     public static boolean advanceMachineCrafting(ServerPlayer player, AEBaseMenu confirmation) {
         var visit = VISITS.get(player.getUUID());
-        if (visit == null || visit.machineOrder + 1 >= visit.machineOrders.size() || player.containerMenu != confirmation ||
+        if (visit == null || visit.nextMachineOrder == null || player.containerMenu != confirmation ||
                 !TerminalAeMenuLocator.matches(confirmation, visit.session.id()))
             return false;
-        var current = visit.machineOrders.get(visit.machineOrder);
-        if (!visit.session.submittedMachineInput(current.what())) return false;
-        visit.machineOrder++;
-        openMachineOrder(visit, new TerminalAeMenuLocator(visit.session.id(), visit.connection.frequency()));
-        return true;
+        var next = visit.nextMachineOrder;
+        visit.nextMachineOrder = null;
+        return openMachineOrder(player, new TerminalAeMenuLocator(visit.session.id(), visit.connection.frequency()), next);
     }
 
-    private static void openMachineOrder(Visit visit, TerminalAeMenuLocator locator) {
-        var stack = visit.machineOrders.get(visit.machineOrder);
-        MenuOpener.open(CraftConfirmMenu.TYPE, visit.player, locator);
-        if (visit.player.containerMenu instanceof CraftConfirmMenu confirm &&
+    private static boolean openMachineOrder(ServerPlayer player, TerminalAeMenuLocator locator, GenericStack stack) {
+        if (!MenuOpener.open(CraftConfirmMenu.TYPE, player, locator)) return false;
+        if (player.containerMenu instanceof CraftConfirmMenu confirm &&
                 !((TrinityCraftConfirmMenuState) confirm).data_energistics$planJob(stack.what(), stack.amount(), CalculationStrategy.REPORT_MISSING_ITEMS))
             confirm.setValidMenu(false);
+        return true;
     }
 
     /** Checks a suspended machine before the confirm menu submits its next order. */
@@ -123,12 +116,12 @@ public final class TerminalAeNavigation {
     /** Associates a standalone job with the player's active terminal confirmation visit on the server thread. */
     public static void craftingSubmitted(IGrid grid, IActionSource source, GenericStack output, UUID jobId) {
         if (!(source.player().orElse(null) instanceof ServerPlayer player)) return;
-        Visit visit = VISITS.get(player.getUUID());
-        if (visit == null || visit.connection.grid() != grid ||
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null || visit.nextMachineOrder != null || visit.connection.grid() != grid ||
                 !(player.containerMenu instanceof CraftConfirmMenu || player.containerMenu instanceof CraftingPlanTreeMenu) ||
                 !TerminalAeMenuLocator.matches(player.containerMenu, visit.session.id()))
             return;
-        visit.session.craftingSubmitted(output, jobId);
+        visit.nextMachineOrder = visit.session.craftingSubmitted(output, jobId);
     }
 
     private static void begin(ServerPlayer player, TerminalSession session, TerminalConnection connection, Consumer<TerminalAeMenuLocator> open) {
@@ -284,8 +277,7 @@ public final class TerminalAeNavigation {
         private final AbstractContainerMenu parent;
         private final TerminalConnection connection;
         private final boolean provider;
-        private List<GenericStack> machineOrders = List.of();
-        private int machineOrder;
+        private @Nullable GenericStack nextMachineOrder;
         private @Nullable MenuHostLocator providerLocator;
         private @Nullable AbstractContainerMenu nativeMenu;
 

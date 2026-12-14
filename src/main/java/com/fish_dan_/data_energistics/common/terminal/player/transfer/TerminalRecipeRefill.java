@@ -5,13 +5,11 @@ import com.fish_dan_.data_energistics.common.terminal.player.persistence.Termina
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply.SupplyStatus;
 
 import appeng.api.networking.IGrid;
-import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -19,6 +17,7 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -90,10 +89,6 @@ public final class TerminalRecipeRefill {
         return orders == null ? 0 : orders.machine.handlerSequence();
     }
 
-    public boolean awaiting(AEKey key) {
-        return orders != null && orders.requested.containsKey(key);
-    }
-
     public boolean retries(SupplyStatus status) {
         return switch (status) {
             case MISSING_INPUTS, OFFLINE -> true;
@@ -102,13 +97,19 @@ public final class TerminalRecipeRefill {
         };
     }
 
-    public void submitted(GenericStack output, UUID jobId) {
-        if (orders == null) return;
-        long requested = orders.requested.getLong(output.what());
-        if (requested > 0 && output.amount() >= requested) {
-            orders.requested.removeLong(output.what());
-            orders.active.add(jobId);
-        }
+    /**
+     * Records the job accepted by the CPU on the server thread. A smaller plan leaves its balance at the
+     * front for explicit confirmation. Only a matching submission can request another confirmation.
+     */
+    public @Nullable GenericStack submitted(GenericStack output, UUID jobId) {
+        if (orders == null || orders.requested.isEmpty()) return null;
+        var current = orders.requested.getFirst();
+        if (!current.what().equals(output.what()) || output.amount() <= 0) return null;
+        if (!orders.active.add(jobId)) return null;
+        orders.requested.removeFirst();
+        if (output.amount() < current.amount())
+            orders.requested.addFirst(new GenericStack(current.what(), current.amount() - output.amount()));
+        return orders.requested.peekFirst();
     }
 
     public void finished(UUID jobId, boolean completed) {
@@ -126,7 +127,7 @@ public final class TerminalRecipeRefill {
         private final TerminalConnection connection;
         private final IGrid grid;
         private final TerminalViewerTransfer.Machine machine;
-        private final Object2LongOpenHashMap<AEKey> requested = new Object2LongOpenHashMap<>();
+        private final ArrayDeque<GenericStack> requested;
         private final ObjectOpenHashSet<UUID> active = new ObjectOpenHashSet<>();
         private boolean cancelled;
 
@@ -134,7 +135,7 @@ public final class TerminalRecipeRefill {
             this.connection = connection;
             this.grid = connection.grid();
             this.machine = machine;
-            for (var entry : missing) requested.put(entry.what(), entry.amount());
+            this.requested = new ArrayDeque<>(missing);
         }
     }
 }

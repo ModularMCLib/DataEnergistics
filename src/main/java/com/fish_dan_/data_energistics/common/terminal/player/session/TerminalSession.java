@@ -105,16 +105,13 @@ public final class TerminalSession {
         lastRequest = player.server.getTickCount();
     }
 
-    void craftingSubmitted(GenericStack output, UUID jobId) {
-        if (refill != null) refill.submitted(output, jobId);
+    @Nullable
+    GenericStack craftingSubmitted(GenericStack output, UUID jobId) {
+        return refill == null ? null : refill.submitted(output, jobId);
     }
 
     void craftingFinished(UUID jobId, boolean completed) {
         if (refill != null) refill.finished(jobId, completed);
-    }
-
-    boolean submittedMachineInput(AEKey key) {
-        return refill != null && !refill.awaiting(key);
     }
 
     boolean canSubmitMachineCraft(ServerPlayer player) {
@@ -376,8 +373,7 @@ public final class TerminalSession {
         recordSupply(result.status(), machine.handlerSequence());
         if (supplyStatus == SupplyStatus.MISSING_INPUTS) {
             refill = new TerminalRecipeRefill(connection, machine, result.missing());
-            if (machine.usesCapability()) TerminalAeNavigation.openMachineCrafting(player, this, connection, result.missing());
-            else TerminalAeNavigation.openCraftingList(player, this, connection, result.missing());
+            TerminalAeNavigation.openMachineCrafting(player, this, connection, result.missing().getFirst());
         }
     }
 

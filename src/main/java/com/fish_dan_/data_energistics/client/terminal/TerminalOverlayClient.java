@@ -212,8 +212,8 @@ public final class TerminalOverlayClient {
         var pending = overlay.pendingTransfer;
         if (pending != null && payload.sequence() >= pending.sequence() && snapshot.getLong("handler_pending") != pending.sequence()) {
             overlay.pendingTransfer = null;
-            if (snapshot.getLong("handler_ready") == pending.sequence() && Minecraft.getInstance().screen == overlay.screen)
-                pending.transfer().run();
+            // valid() also covers a recipe viewer retaining this exact menu while the order finishes.
+            if (snapshot.getLong("handler_ready") == pending.sequence()) pending.transfer().run();
         }
     }
 

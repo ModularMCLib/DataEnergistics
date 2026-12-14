@@ -27,8 +27,7 @@ public final class DollPlacement {
     public static @Nullable DollBlockEntity deactivate(ServerPlayer player, DollEntity doll) {
         var level = player.serverLevel();
         BlockPos pos = doll.blockPosition();
-        if (!doll.mayEdit(player) || !level.isInWorldBounds(pos)
-                || !level.getWorldBorder().isWithinBounds(pos)) return null;
+        if (!doll.mayEdit(player) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)) return null;
 
         var previous = level.getBlockState(pos);
         if (!previous.isAir()) return null;

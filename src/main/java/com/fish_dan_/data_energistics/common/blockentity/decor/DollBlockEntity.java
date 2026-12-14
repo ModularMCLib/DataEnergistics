@@ -203,9 +203,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
 
     @Override
     public boolean mayEdit(Player player) {
-        return level == player.level() && !isRemoved() && player.level().getBlockEntity(worldPosition) == this
-                && player.distanceToSqr(worldPosition.getCenter()) <= 64 && player.mayInteract(player.level(), worldPosition)
-                && (owner.isEmpty() || owner.filter(player.getUUID()::equals).isPresent());
+        return level == player.level() && !isRemoved() && player.level().getBlockEntity(worldPosition) == this && player.distanceToSqr(worldPosition.getCenter()) <= 64 && player.mayInteract(player.level(), worldPosition) && (owner.isEmpty() || owner.filter(player.getUUID()::equals).isPresent());
     }
 
     @Override

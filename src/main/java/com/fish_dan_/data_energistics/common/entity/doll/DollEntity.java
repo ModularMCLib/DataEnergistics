@@ -2,8 +2,6 @@ package com.fish_dan_.data_energistics.common.entity.doll;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.gui.doll.skin.ClientDollSkins;
-import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.data.DEItems;
 import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.entity.doll.ai.DollWanderGoal;
 import com.fish_dan_.data_energistics.common.item.decor.DollPlacement;
@@ -12,7 +10,6 @@ import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.NearbyCrankS
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -252,7 +249,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     @Override
     public Component getName() {
         var skin = entityData.get(SKIN);
-        if (skin.isEmpty()) return super.getName();
+        if (hasCustomName() || skin.isEmpty()) return super.getName();
         UUID id = skin.orElseThrow();
         if (level() instanceof ServerLevel serverLevel) {
             var name = DollSkinServer.name(serverLevel, id);
@@ -342,9 +339,9 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         if (!(player instanceof ServerPlayer serverPlayer) || !mayEdit(player)) return InteractionResult.PASS;
 
         if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
-            ItemStack packed = asItem(contents());
+            ItemStack packed = contents().asItem(getCustomName());
             discard();
-            if (!player.getInventory().add(packed)) player.drop(packed, false);
+            player.getInventory().placeItemBackInInventory(packed);
         } else {
             DollMenu.open(serverPlayer, this);
         }
@@ -360,19 +357,12 @@ public final class DollEntity extends PathfinderMob implements DollHost {
             ItemStack item = dollInventory.removeItemNoUpdate(slot);
             if (!item.isEmpty()) spawnAtLocation(item);
         }
-        spawnAtLocation(asItem(DollContents.empty(appearance(), behavior)));
+        spawnAtLocation(DollContents.empty(appearance(), behavior).asItem(getCustomName()));
     }
 
     /** Snapshots the entity's portable state on the server thread. */
     public DollContents contents() {
         return dollInventory.snapshot(appearance(), getHealth(), behavior);
-    }
-
-    private ItemStack asItem(DollContents contents) {
-        ItemStack item = new ItemStack(DEItems.DOLL.get());
-        item.set(DEDataComponents.DOLL_CONTENTS.get(), contents);
-        item.set(DataComponents.CUSTOM_NAME, getCustomName());
-        return item;
     }
 
     @Override

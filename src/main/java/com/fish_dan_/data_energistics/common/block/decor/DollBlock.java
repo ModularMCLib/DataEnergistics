@@ -35,6 +35,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.common.CommonHooks;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jspecify.annotations.Nullable;
@@ -96,6 +97,13 @@ public class DollBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof DollBlockEntity doll && doll.mayEdit(player)) {
+            if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
+                if (CommonHooks.fireBlockBreak(level, serverPlayer.gameMode.getGameModeForPlayer(), serverPlayer, pos, state).isCanceled() || !doll.mayEdit(player)) return InteractionResult.FAIL;
+                var packed = doll.contents().asItem(doll.getCustomName());
+                if (!level.removeBlock(pos, false)) return InteractionResult.FAIL;
+                player.getInventory().placeItemBackInInventory(packed);
+                return InteractionResult.CONSUME;
+            }
             DollMenu.open(serverPlayer, doll);
             return InteractionResult.CONSUME;
         }
@@ -112,6 +120,7 @@ public class DollBlock extends Block implements EntityBlock {
                 var result = new ObjectArrayList<>(drops);
                 ItemStack item = drop.transmuteCopy(DEItems.DOLL.get());
                 item.set(DEDataComponents.DOLL_CONTENTS.get(), doll.contents());
+                if (doll.hasCustomName()) item.set(DataComponents.CUSTOM_NAME, doll.getCustomName());
                 result.set(index, item);
                 return result;
             }

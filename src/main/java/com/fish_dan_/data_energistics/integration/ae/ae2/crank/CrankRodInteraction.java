@@ -66,6 +66,7 @@ public final class CrankRodInteraction {
     public record Ray(Vec3 eye, Vec3 limit, BlockHitResult obstruction, double obstructionDistance) {
 
         public CrankRodGeometry.@Nullable Hit hit(WoodenCrankBlockEntity crank, boolean attach) {
+            if (attach && !CrankRodGeometry.horizontal(crank)) return null;
             if (!attach && crank.rodMask() == 0) return null;
 
             var geometry = new CrankRodGeometry(crank, crank.angle(0));

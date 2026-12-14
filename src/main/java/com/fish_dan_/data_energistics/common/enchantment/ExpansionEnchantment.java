@@ -35,12 +35,12 @@ public final class ExpansionEnchantment {
     }
 
     public static double aeCapacity(double capacity, int level) {
-        return capacity * (1.0D + 0.15D * level);
+        return capacity * (1.0D + 1.2D * level);
     }
 
     /** Uses integer arithmetic and saturates at the native long limit. */
     public static long feCapacity(long capacity, int level) {
-        int numerator = 10 + 3 * level;
+        int numerator = 10 + 24 * level;
         long whole = capacity / 10;
         long remainder = capacity % 10 * numerator / 10;
         if (whole > (Long.MAX_VALUE - remainder) / numerator) return Long.MAX_VALUE;

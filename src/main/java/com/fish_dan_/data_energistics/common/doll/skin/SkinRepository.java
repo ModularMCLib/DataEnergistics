@@ -21,6 +21,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -129,23 +130,22 @@ public final class SkinRepository {
     SkinEntry add(UUID owner, String name, SkinPng png, boolean shared, boolean slim) throws IOException {
         int owned = 0;
         for (SkinEntry entry : skins.values()) {
-            if (!entry.owner().equals(owner)) continue;
-            if (entry.hash().equals(png.hash()) && entry.name().equals(name) && entry.slim() == slim && entry.profile().isEmpty()) {
-                return put(entry.withVisibility(shared));
+            if (!entry.owner().equals(owner) || entry.profile().isPresent()) continue;
+            if (entry.hash().equals(png.hash()) && entry.slim() == slim) {
+                storeTexture(png);
+                return put(new SkinEntry(entry.id(), owner, name, png.hash(), shared, slim, Optional.empty()));
             }
             owned++;
         }
         if (skins.size() >= MAX_ENTRIES || owned >= MAX_PER_PLAYER) throw new IOException("Skin library capacity reached");
-        Path texture = texture(png.hash());
-        if (!Files.exists(texture)) writeAtomic(texture, png.bytes());
+        storeTexture(png);
         return put(new SkinEntry(UUID.randomUUID(), owner, name, png.hash(), shared, slim, Optional.empty()));
     }
 
     SkinEntry official(MinecraftSkinProfiles.ProfileSkin imported) throws IOException {
         UUID id = imported.profile().getId();
         SkinPng png = imported.png();
-        Path texture = texture(png.hash());
-        if (!Files.exists(texture)) writeAtomic(texture, png.bytes());
+        storeTexture(png);
         return put(new SkinEntry(id, id, imported.profile().getName(), png.hash(), true, imported.slim(), Optional.of(id)));
     }
 
@@ -167,6 +167,16 @@ public final class SkinRepository {
 
     private Path texture(String hash) {
         return directory.resolve("skin").resolve(hash + ".png");
+    }
+
+    private void storeTexture(SkinPng png) throws IOException {
+        Path target = texture(png.hash());
+        if (Files.isRegularFile(target)) {
+            try (var input = Files.newInputStream(target)) {
+                if (Arrays.equals(input.readNBytes(png.bytes().length + 1), png.bytes())) return;
+            }
+        }
+        writeAtomic(target, png.bytes());
     }
 
     private SkinEntry put(SkinEntry entry) throws IOException {

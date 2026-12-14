@@ -202,7 +202,7 @@ public final class DollSkinServer {
             case DELETE_TAB -> skins.deleteTab(player, request);
             case SHARE -> {
                 var entry = skins.catalog.get(request.id());
-                if (entry != null && entry.owner().equals(player.getUUID()) && entry.profile().isEmpty()) {
+                if (entry != null && entry.owner().equals(player.getUUID()) && entry.profile().isEmpty() && skins.busy.add(player.getUUID())) {
                     skins.onDisk(repository -> repository.share(entry.id(), player.getUUID(), request.shared()),
                             updated -> skins.saved(player, request.contextId(), updated),
                             error -> skins.failure(player, request.contextId(), error));
@@ -214,7 +214,12 @@ public final class DollSkinServer {
 
     public static void upload(ServerPlayer player, Upload packet) {
         var skins = SERVERS.get(player.serverLevel().getServer());
-        if (skins == null || !skins.ready) return;
+        if (skins == null || !skins.ready) {
+            if (packet.offset() == 0 && validMenu(player, packet.menuId())) {
+                reply(player, packet.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_unavailable", packet.draftId());
+            }
+            return;
+        }
         skins.acceptUpload(player, packet);
     }
 

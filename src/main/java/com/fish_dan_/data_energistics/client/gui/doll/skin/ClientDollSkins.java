@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinPng;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinRepository;
+import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Blob;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.BlockFetch;
@@ -32,6 +33,7 @@ import com.mojang.serialization.JsonOps;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -69,7 +71,7 @@ public final class ClientDollSkins {
     private static long revision;
     private static boolean dirty;
     private static CompletableFuture<Void> indexWrite = CompletableFuture.completedFuture(null);
-    private static @Nullable Result response;
+    private static final ObjectArrayFIFOQueue<Result> RESPONSES = new ObjectArrayFIFOQueue<>();
 
     private ClientDollSkins() {}
 
@@ -109,12 +111,14 @@ public final class ClientDollSkins {
         return entry == null ? null : entry.name();
     }
 
-    public static @Nullable Result response() {
-        return response;
+    public static @Nullable Result pollResponse() {
+        return RESPONSES.isEmpty() ? null : RESPONSES.dequeue();
     }
 
     public static void result(Result message) {
-        response = message;
+        var player = Minecraft.getInstance().player;
+        if (player == null || !(player.containerMenu instanceof DollMenu) || player.containerMenu.containerId != message.menuId()) return;
+        RESPONSES.enqueue(message);
         revision++;
     }
 
@@ -353,7 +357,7 @@ public final class ClientDollSkins {
         presets = BUILTIN_PRESETS;
         TABS.clear();
         tabs = ObjectImmutableList.of();
-        response = null;
+        RESPONSES.clear();
         current = null;
         receiving = null;
         library = DollSkinPackets.NONE;

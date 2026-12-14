@@ -63,7 +63,16 @@ public final class DollPresetEditor {
         input.setTextValidator(value -> value.length() <= 48);
         input.textFieldStyle(style -> style.placeholder(DollSkinDialogs.text("skin_account_hint")
                 .copy().withStyle(text -> text.withColor(0x55576D))));
-        input.setTextResponder(value -> updateControls());
+        input.setTextResponder(value -> {
+            if (account != null || preview != null) {
+                account = null;
+                loadingSkin = null;
+                preview = null;
+                status.setText(DollSkinDialogs.text("skin_account_hint"));
+                changed.run();
+            }
+            updateControls();
+        });
         input.addEventListener(UIEvents.KEY_DOWN, event -> {
             if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 event.stopPropagation();
@@ -143,6 +152,7 @@ public final class DollPresetEditor {
                 status.setText(Component.literal(result.message()));
             }
             case PREVIEW_READY -> {
+                account = null;
                 var entry = ClientDollSkins.entry(result.id());
                 if (entry != null) {
                     preview = new DollAppearance(Optional.of(entry.id()), entry.slim());

@@ -62,7 +62,6 @@ public final class DollSkinPanel {
     private DollAppearance observed;
     private @Nullable UUID group;
     private @Nullable UUID variant;
-    private DollSkinPackets.@Nullable Result lastResult;
     private long revision = -1;
     private @Nullable UUID revealPreset;
     private int galleryPage;
@@ -128,13 +127,16 @@ public final class DollSkinPanel {
 
     public void refresh() {
         var applied = menu.view().appearance();
-        var reply = ClientDollSkins.response();
         long currentRevision = ClientDollSkins.revision();
         boolean changed = revision != currentRevision;
-        if (reply != null && reply != lastResult && reply.menuId() == menu.containerId) {
-            lastResult = reply;
+        DollSkinPackets.Result reply;
+        while ((reply = ClientDollSkins.pollResponse()) != null) {
+            if (reply.menuId() != menu.containerId) continue;
             DollSkinDialogs.receive(menu, reply);
             var saved = editor.receive(reply);
+            if (reply.outcome() == DollSkinPackets.Outcome.PREVIEW_READY && editor.preview() != null) {
+                gallery.horizontalScroller.setValue(0.0F);
+            }
             if (saved != null) {
                 if (saved.edit() != PresetEdit.VARIANT || !saved.tabId().equals(group)) focusTab(saved.tabId());
                 selected = saved.appearance();
@@ -159,7 +161,16 @@ public final class DollSkinPanel {
     private void updateApplied(DollAppearance appearance) {
         observed = selected = appearance;
         var tab = ClientDollSkins.tab(group);
-        if (tab != null && (tab.base().skin().equals(appearance.skin()) || appearance.skin().filter(tab::hasVariant).isPresent())) return;
+        if (tab != null) {
+            if (tab.base().skin().equals(appearance.skin())) {
+                if (!Objects.equals(variant, appearance.skin().orElse(null))) variant = null;
+                return;
+            }
+            if (appearance.skin().filter(tab::hasVariant).isPresent()) {
+                variant = appearance.skin().orElseThrow();
+                return;
+            }
+        }
         openGroup(null);
         if (appearance.skin().isEmpty()) return;
         UUID id = appearance.skin().orElseThrow();

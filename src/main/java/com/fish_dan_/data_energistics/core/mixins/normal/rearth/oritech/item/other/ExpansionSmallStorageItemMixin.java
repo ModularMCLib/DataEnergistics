@@ -25,8 +25,10 @@ public abstract class ExpansionSmallStorageItemMixin implements ExpansionItemCap
                          target = "Lrearth/oritech/api/energy/containers/SimpleEnergyItemStorage;<init>(JJJLnet/minecraft/world/item/ItemStack;)V"))
     private void dataEnergistics$expandItemCapacity(Args args) {
         ItemStack stack = args.get(3);
-        long capacity = args.get(2);
-        args.set(2, ExpansionEnchantment.feCapacity(capacity, ExpansionEnchantment.level(stack)));
+        int level = ExpansionEnchantment.level(stack);
+        args.set(0, ExpansionEnchantment.feTransferRate(args.get(0), level));
+        args.set(1, ExpansionEnchantment.feTransferRate(args.get(1), level));
+        args.set(2, ExpansionEnchantment.feCapacity(args.get(2), level));
     }
 
     @ModifyReturnValue(method = "getBarWidth", at = @At("RETURN"))

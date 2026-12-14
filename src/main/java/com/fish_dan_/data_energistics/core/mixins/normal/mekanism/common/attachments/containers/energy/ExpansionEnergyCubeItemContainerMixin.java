@@ -9,6 +9,7 @@ import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
 import mekanism.api.AutomationType;
 import mekanism.common.attachments.containers.energy.ComponentBackedEnergyContainer;
 import mekanism.common.attachments.containers.energy.ComponentBackedEnergyCubeContainer;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 
 import java.util.function.LongSupplier;
@@ -26,5 +27,15 @@ public abstract class ExpansionEnergyCubeItemContainerMixin extends ComponentBac
     @Override
     public long getMaxEnergy() {
         return ExpansionEnchantment.feCapacity(super.getMaxEnergy(), ExpansionEnchantment.level(attachedTo));
+    }
+
+    @Override
+    protected long getInsertRate(@Nullable AutomationType automationType) {
+        return ExpansionEnchantment.feTransferRate(super.getInsertRate(automationType), ExpansionEnchantment.level(attachedTo));
+    }
+
+    @Override
+    protected long getExtractRate(@Nullable AutomationType automationType) {
+        return ExpansionEnchantment.feTransferRate(super.getExtractRate(automationType), ExpansionEnchantment.level(attachedTo));
     }
 }

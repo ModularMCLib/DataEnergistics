@@ -473,7 +473,7 @@
 	"enchantment.data_energistics.enderization": "末影化",
 	"enchantment.data_energistics.enderization.desc": "每穿戴一件带有此附魔的护甲，免除本次弹射物伤害的概率增加 10%，最高 40%。处于水中或淋雨时，每件附魔护甲每秒造成一颗心的伤害。闪避成功或因水、雨受伤时，若 8 格内有安全落点，则随机瞬移。",
 	"enchantment.data_energistics.expansion": "扩容",
-	"enchantment.data_energistics.expansion.desc": "每级使 AE 能源元件容量增加 120%，FE 储能方块容量增加 240%。",
+	"enchantment.data_energistics.expansion.desc": "每级使 AE 能源元件容量增加 120%，FE 储能方块容量与输入输出速率增加 240%。",
 	"enchantment.data_energistics.phase_swap": "相位互换",
 	"enchantment.data_energistics.phase_swap.desc": "与被箭矢、弩发射的烟花火箭或满冷却剑击命中的目标互换位置。如果该次挥剑发出了剑气，则与剑气命中的第一个目标换位。",
 	"enchantment.data_energistics.photosynthesis": "光合作用",

@@ -40,9 +40,18 @@ public final class ExpansionEnchantment {
 
     /** Uses integer arithmetic and saturates at the native long limit. */
     public static long feCapacity(long capacity, int level) {
+        return expandedFeAmount(capacity, level);
+    }
+
+    /** Scales an FE insertion or extraction rate by the expansion level. */
+    public static long feTransferRate(long rate, int level) {
+        return expandedFeAmount(rate, level);
+    }
+
+    private static long expandedFeAmount(long amount, int level) {
         int numerator = 10 + 24 * level;
-        long whole = capacity / 10;
-        long remainder = capacity % 10 * numerator / 10;
+        long whole = amount / 10;
+        long remainder = amount % 10 * numerator / 10;
         if (whole > (Long.MAX_VALUE - remainder) / numerator) return Long.MAX_VALUE;
         return whole * numerator + remainder;
     }

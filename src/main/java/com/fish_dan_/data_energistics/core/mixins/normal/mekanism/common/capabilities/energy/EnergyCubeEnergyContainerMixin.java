@@ -33,6 +33,16 @@ public abstract class EnergyCubeEnergyContainerMixin extends BasicEnergyContaine
     }
 
     @Override
+    protected long getInsertRate(@Nullable AutomationType automationType) {
+        return ExpansionEnchantment.feTransferRate(super.getInsertRate(automationType), dataEnergistics$expansionLevel);
+    }
+
+    @Override
+    protected long getExtractRate(@Nullable AutomationType automationType) {
+        return ExpansionEnchantment.feTransferRate(super.getExtractRate(automationType), dataEnergistics$expansionLevel);
+    }
+
+    @Override
     public int dataEnergistics$getExpansionLevel() {
         return dataEnergistics$expansionLevel;
     }

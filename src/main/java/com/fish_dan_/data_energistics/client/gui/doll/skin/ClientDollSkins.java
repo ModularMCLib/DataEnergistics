@@ -32,10 +32,8 @@ import com.mojang.serialization.JsonOps;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
@@ -53,8 +51,7 @@ public final class ClientDollSkins {
     private static final Object2ObjectLinkedOpenHashMap<UUID, DollPresetTab> TABS = new Object2ObjectLinkedOpenHashMap<>();
     private static final Object2ObjectOpenHashMap<UUID, Wanted> OFFERS = new Object2ObjectOpenHashMap<>();
     private static final Object2ObjectOpenHashMap<String, ResourceLocation> TEXTURES = new Object2ObjectOpenHashMap<>();
-    private static final ObjectArrayFIFOQueue<Wanted> DOWNLOADS = new ObjectArrayFIFOQueue<>();
-    private static final ObjectOpenHashSet<UUID> QUEUED = new ObjectOpenHashSet<>();
+    private static final Object2ObjectLinkedOpenHashMap<UUID, Wanted> DOWNLOADS = new Object2ObjectLinkedOpenHashMap<>();
     private static final Object2LongOpenHashMap<UUID> RETRY = new Object2LongOpenHashMap<>();
     private static final Gson JSON = new Gson();
     private static final ObjectList<DollPresets.Group> BUILTIN_PRESETS = new ObjectImmutableList<>(DollPresetLibrary.groups());
@@ -162,6 +159,11 @@ public final class ClientDollSkins {
         return texture(id, -1, null, true);
     }
 
+    public static void prioritizePreview(SkinEntry entry) {
+        var wanted = new Wanted(entry.id(), entry.hash(), -1, null, false);
+        if (canQueue(wanted)) DOWNLOADS.putAndMoveToFirst(wanted.id(), wanted);
+    }
+
     private static @Nullable ResourceLocation texture(UUID id, int entityId, @Nullable BlockPos blockPos, boolean item) {
         SkinEntry available = CATALOG.get(id);
         Wanted wanted = OFFERS.get(id);
@@ -185,8 +187,11 @@ public final class ClientDollSkins {
     }
 
     private static void enqueue(Wanted wanted) {
-        if (library.equals(DollSkinPackets.NONE) || TEXTURES.containsKey(wanted.hash()) || RETRY.getLong(wanted.id()) > ticks || !QUEUED.add(wanted.id())) return;
-        DOWNLOADS.enqueue(wanted);
+        if (canQueue(wanted)) DOWNLOADS.putIfAbsent(wanted.id(), wanted);
+    }
+
+    private static boolean canQueue(Wanted wanted) {
+        return !library.equals(DollSkinPackets.NONE) && !TEXTURES.containsKey(wanted.hash()) && RETRY.getLong(wanted.id()) <= ticks && (current == null || !wanted.id().equals(current.id()));
     }
 
     @SubscribeEvent
@@ -194,7 +199,7 @@ public final class ClientDollSkins {
         ticks++;
         if (current != null && ticks >= deadline) finish();
         if (current == null && !DOWNLOADS.isEmpty() && Minecraft.getInstance().getConnection() != null) {
-            download(DOWNLOADS.dequeue());
+            download(DOWNLOADS.removeFirst());
         }
         if (dirty && ticks % 20 == 0) writeIndex();
     }
@@ -215,6 +220,7 @@ public final class ClientDollSkins {
     }
 
     private static void download(Wanted wanted) {
+        if (TEXTURES.containsKey(wanted.hash())) return;
         current = wanted;
         deadline = ticks + 200;
         if (wanted.hash().isEmpty()) {
@@ -240,7 +246,7 @@ public final class ClientDollSkins {
         if (!Files.isRegularFile(file)) return null;
         try (var input = Files.newInputStream(file)) {
             byte[] png = input.readNBytes(SkinPng.MAX_BYTES + 1);
-            if (png.length <= SkinPng.MAX_BYTES && SkinPng.hash(png).equals(wanted.hash())) return NativeImage.read(png);
+            if (png.length <= SkinPng.MAX_BYTES && SkinPng.hash(png).equals(wanted.hash())) return decodeTexture(png);
         } catch (IOException error) {
             Data_Energistics.LOGGER.debug("Unable to read cached skin {}", wanted.hash(), error);
         }
@@ -292,7 +298,7 @@ public final class ClientDollSkins {
     private static @Nullable NativeImage acceptTexture(UUID library, String hash, byte[] png) {
         if (!SkinPng.hash(png).equals(hash)) return null;
         try {
-            NativeImage image = NativeImage.read(png);
+            NativeImage image = decodeTexture(png);
             try {
                 SkinRepository.writeAtomic(path(library).resolve("skin").resolve(hash + ".png"), png);
             } catch (IOException error) {
@@ -303,6 +309,11 @@ public final class ClientDollSkins {
             Data_Energistics.LOGGER.warn("Invalid PNG delivered for doll skin {}", hash, error);
             return null;
         }
+    }
+
+    private static NativeImage decodeTexture(byte[] png) throws IOException {
+        SkinPng.validateHeader(png);
+        return NativeImage.read(png);
     }
 
     private static Path path(UUID library) {
@@ -317,7 +328,6 @@ public final class ClientDollSkins {
 
     private static void finish() {
         if (current != null) {
-            QUEUED.remove(current.id());
             RETRY.put(current.id(), ticks + 100);
         }
         current = null;
@@ -338,7 +348,6 @@ public final class ClientDollSkins {
         CATALOG.clear();
         entries = ObjectImmutableList.of();
         OFFERS.clear();
-        QUEUED.clear();
         DOWNLOADS.clear();
         RETRY.clear();
         presets = BUILTIN_PRESETS;

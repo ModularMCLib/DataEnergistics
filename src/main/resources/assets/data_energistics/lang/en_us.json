@@ -1369,6 +1369,7 @@
 	"doll.data_energistics.skin_create_instructions": "Select a base skin",
 	"doll.data_energistics.skin_use_account": "Select",
 	"doll.data_energistics.skin_preview": "Preview",
+	"doll.data_energistics.skin_preview_timeout": "The preview timed out. Try again.",
 	"doll.data_energistics.skin_cancel": "Cancel",
 	"doll.data_energistics.skin_add_variant": "Add",
 	"doll.data_energistics.skin_edit_base": "Edit Base",

@@ -1369,6 +1369,7 @@
 	"doll.data_energistics.skin_create_instructions": "选择基础皮肤",
 	"doll.data_energistics.skin_use_account": "选定",
 	"doll.data_energistics.skin_preview": "预览",
+	"doll.data_energistics.skin_preview_timeout": "预览加载超时，请重试。",
 	"doll.data_energistics.skin_cancel": "取消",
 	"doll.data_energistics.skin_add_variant": "新增",
 	"doll.data_energistics.skin_edit_base": "改基础",

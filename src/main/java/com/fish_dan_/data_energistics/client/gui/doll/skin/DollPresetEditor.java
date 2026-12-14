@@ -13,6 +13,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
+import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -24,6 +25,7 @@ import java.util.UUID;
 
 public final class DollPresetEditor {
 
+    private static final long PREVIEW_TIMEOUT_MILLIS = 30_000;
     private final DollMenu menu;
     private final Runnable changed;
     private final TerminalSearchField input = new TerminalSearchField();
@@ -36,6 +38,7 @@ public final class DollPresetEditor {
     private @Nullable Draft draft;
     private @Nullable UUID account;
     private @Nullable UUID loadingSkin;
+    private long previewDeadline;
     private @Nullable DollAppearance preview;
     private boolean waiting;
 
@@ -118,9 +121,15 @@ public final class DollPresetEditor {
     }
 
     public void tick() {
-        if (loadingSkin == null || ClientDollSkins.texture(loadingSkin, -1) == null) return;
+        if (loadingSkin == null) return;
+        if (ClientDollSkins.texture(loadingSkin, -1) == null) {
+            if (Util.getMillis() < previewDeadline) return;
+            preview = null;
+            status.setText(DollSkinDialogs.text("skin_preview_timeout"));
+        }
         loadingSkin = null;
         updateControls();
+        if (preview == null) changed.run();
     }
 
     @Nullable
@@ -139,6 +148,10 @@ public final class DollPresetEditor {
                     preview = new DollAppearance(Optional.of(entry.id()), entry.slim());
                     status.setText(Component.literal(entry.name()));
                     loadingSkin = DollPresetLibrary.variant(entry.id()) != null || ClientDollSkins.texture(entry.id(), -1) != null ? null : entry.id();
+                    if (loadingSkin != null) {
+                        ClientDollSkins.prioritizePreview(entry);
+                        previewDeadline = Util.getMillis() + PREVIEW_TIMEOUT_MILLIS;
+                    }
                 } else status.setText(DollSkinDialogs.text("skin_profile_failed"));
             }
             case TAB_SAVED -> {

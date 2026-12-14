@@ -1,0 +1,12 @@
+{
+	"replace": false,
+	"values": [
+		"ae2:energy_cell",
+		"ae2:dense_energy_cell",
+		"data_energistics:data_energy_cell",
+		{
+			"id": "megacells:mega_energy_cell",
+			"required": false
+		}
+	]
+}

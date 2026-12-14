@@ -1,0 +1,12 @@
+{
+	"type": "data_energistics:chest_enchantment",
+	"enchantment": "data_energistics:durability_conversion",
+	"conditions": [
+		{
+			"condition": "neoforge:loot_table_id",
+			"loot_table_id": "minecraft:chests/end_city_treasure"
+		}
+	],
+	"book_chance_percent": 3,
+	"weapon_chance_percent": 5
+}

@@ -2,6 +2,9 @@ package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.en
 
 import com.fish_dan_.data_energistics.common.combat.survival.PlayerSurvival;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.phaseswap.PhaseSwapPositions;
+import com.fish_dan_.data_energistics.common.enchantment.swordqi.SwordQiEnchantment;
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformFlightMining;
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformMotion;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentProtection;
@@ -9,8 +12,12 @@ import com.fish_dan_.data_energistics.common.weapon.platform.retention.PlatformI
 
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -25,6 +32,8 @@ import net.minecraft.world.phys.Vec3;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -35,6 +44,44 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Native keep-inventory branches preserve cursed equipment and experience without changing world gamerules. */
 @Mixin(Player.class)
 abstract class PlayerMixin {
+
+    @WrapOperation(method = "attack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/common/CommonHooks;onPlayerAttackTarget(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;)Z"))
+    private boolean dataEnergistics$launchSwordQi(Player player, Entity target, Operation<Boolean> original,
+                                                  @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon) {
+        boolean attack = original.call(player, target);
+        if (attack) {
+            ItemStack weapon = player.getMainHandItem();
+            if (SwordQiEnchantment.tryLaunch(player, weapon, 2)) chargedWeapon.set(weapon);
+        }
+        return attack;
+    }
+
+    @WrapOperation(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"))
+    private boolean dataEnergistics$capturePhaseSwapHit(Entity target, DamageSource source, float damage, Operation<Boolean> original,
+                                                        @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon,
+                                                        @Share("phaseSwapTarget") LocalRef<@Nullable LivingEntity> swapTarget) {
+        Player player = (Player) (Object) this;
+        LivingEntity victim = target instanceof LivingEntity living && chargedWeapon.get() == null &&
+                PhaseSwapEnchantment.canSwapOnMelee(player, player.getWeaponItem()) ? living : null;
+        boolean landed = original.call(target, source, damage);
+        if (landed && victim != null) swapTarget.set(victim);
+        return landed;
+    }
+
+    @Inject(method = "attack", at = @At("RETURN"))
+    private void dataEnergistics$finishSwordAttack(Entity target, CallbackInfo ci,
+                                                   @Share("swordQiWeapon") LocalRef<@Nullable ItemStack> chargedWeapon,
+                                                   @Share("phaseSwapTarget") LocalRef<@Nullable LivingEntity> swapTarget) {
+        Player player = (Player) (Object) this;
+        LivingEntity victim = swapTarget.get();
+        if (victim != null) PhaseSwapPositions.trySwap(player, victim);
+        // A sword with one point left must still perform its normal melee attack.
+        ItemStack weapon = chargedWeapon.get();
+        if (weapon != null) {
+            player.resetAttackStrengthTicker();
+            weapon.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+        }
+    }
 
     @WrapOperation(method = { "dropEquipment", "getBaseExperienceReward" }, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z"))
     private boolean dataEnergistics$retainInventory(GameRules rules, Key<BooleanValue> key, Operation<Boolean> original) {

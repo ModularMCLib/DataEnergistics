@@ -314,9 +314,6 @@ public class DataSanctumLargeInterfaceMenu extends UpgradeableMenu<DataSanctumLa
             } else {
                 setCarried(taken);
             }
-        } else if (type == ClickType.PICKUP && tryExtractNonItemStack(backing, index, button)) {
-            broadcastChanges();
-            return;
         }
         broadcastChanges();
     }
@@ -353,27 +350,6 @@ public class DataSanctumLargeInterfaceMenu extends UpgradeableMenu<DataSanctumLa
             remainder.shrink((int) Math.min((long) remainder.getCount(), inserted));
             setCarried(remainder);
         }
-        return true;
-    }
-
-    /** Returns a non-item key to the cursor as an AE2 wrapped generic stack. */
-    private boolean tryExtractNonItemStack(GenericStackInv backing, int index, int button) {
-        if (!getCarried().isEmpty()) {
-            return false;
-        }
-
-        GenericStack current = backing.getStack(index);
-        if (current == null || current.what() == null || current.what() instanceof AEItemKey || current.amount() <= 0) {
-            return false;
-        }
-
-        long requested = button == 1 ? Math.min(current.amount(), Math.max(1, current.what().getAmountPerUnit())) : current.amount();
-        long extracted = backing.extract(index, current.what(), requested, Actionable.MODULATE);
-        if (extracted <= 0) {
-            return false;
-        }
-
-        setCarried(wrapGenericStack(current.what(), extracted));
         return true;
     }
 

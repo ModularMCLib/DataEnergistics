@@ -17,8 +17,10 @@ import net.minecraft.world.phys.Vec3;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /** Collects all segment intersections, resolving multipart bodies to their nearest accepted hit. */
@@ -39,12 +41,19 @@ public final class GunRayTrace {
     }
 
     public static ObjectList<Hit> collect(ServerLevel level, Entity source, Vec3 from, Vec3 to, double radius, Predicate<LivingEntity> accepted) {
+        return collect(level, source, from, new AABB(from, to).inflate(radius + 1), accepted, box -> {
+            AABB bounds = box.inflate(radius);
+            return bounds.contains(from) ? from : bounds.clip(from, to).orElse(null);
+        });
+    }
+
+    public static ObjectList<Hit> collect(ServerLevel level, Entity source, Vec3 from, AABB searchBounds, Predicate<LivingEntity> accepted,
+                                          Function<AABB, @Nullable Vec3> intersection) {
         var intersections = new Object2ObjectOpenHashMap<LivingEntity, Vec3>();
-        for (Entity candidate : level.getEntities(source, new AABB(from, to).inflate(radius + 1))) {
+        for (Entity candidate : level.getEntities(source, searchBounds)) {
             LivingEntity target = WeaponDamage.target(candidate);
             if (target == null || !accepted.test(target)) continue;
-            AABB bounds = candidate.getBoundingBox().inflate(radius);
-            Vec3 point = bounds.contains(from) ? from : bounds.clip(from, to).orElse(null);
+            Vec3 point = intersection.apply(candidate.getBoundingBox());
             if (point == null) continue;
             intersections.merge(target, point, (previous, next) -> from.distanceToSqr(previous) <= from.distanceToSqr(next) ? previous : next);
         }

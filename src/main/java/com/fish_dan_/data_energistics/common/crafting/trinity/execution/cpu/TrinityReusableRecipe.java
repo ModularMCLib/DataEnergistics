@@ -40,7 +40,8 @@ final class TrinityReusableRecipe {
     record ToolSlot(int slot, AEItemKey state, long held, boolean unchanged, ReusableInputRule rule, boolean lifetime) {
 
         boolean accepts(AEKey key) {
-            return lifetime ? key instanceof AEItemKey item && FixedToolIdentity.matches(rule, item) : state.equals(key);
+            return lifetime ? key instanceof AEItemKey item && FixedToolIdentity.matches(rule, item) && rule.guaranteedUses(item) > 0 :
+                    state.equals(key);
         }
 
         BigInteger capacity(AEKey key, BigInteger operations) {

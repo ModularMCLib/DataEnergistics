@@ -15,6 +15,7 @@ import com.fish_dan_.data_energistics.common.data.DEEntities;
 import com.fish_dan_.data_energistics.common.data.DEFluids;
 import com.fish_dan_.data_energistics.common.data.DEGameEvents;
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.data.DELootModifiers;
 import com.fish_dan_.data_energistics.common.data.DEMenus;
 import com.fish_dan_.data_energistics.common.data.DEMobEffects;
 import com.fish_dan_.data_energistics.common.data.DEParticles;
@@ -89,6 +90,7 @@ public class CommonProxy {
         DECreativeTabs.register(modEventBus);
         DEMenus.register(modEventBus);
         DERecipes.register(modEventBus);
+        DELootModifiers.register(modEventBus);
         DESounds.register(modEventBus);
         DEStructures.register(modEventBus);
         DEChunkGenerators.register(modEventBus);

@@ -2,10 +2,12 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.reusable.cpu;
 
 import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputRule;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
+import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 
+import it.unimi.dsi.fastutil.doubles.Double2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
@@ -55,12 +57,15 @@ final class FixedToolSettlement {
         for (BigInteger count : operationsBySlot.values()) maximumOperations = maximumOperations.max(count);
         BigInteger exhausted = BigInteger.ZERO;
         BigInteger spent = BigInteger.ZERO;
-        for (var entry : initial.int2ObjectEntrySet()) {
+        for (var entry : initial.double2ObjectEntrySet()) {
             var expected = entry.getValue();
-            var observed = actual.computeIfAbsent(entry.getIntKey(), ignored -> new Long2ObjectAVLTreeMap<>());
-            actual.remove(entry.getIntKey());
+            var observed = actual.computeIfAbsent(entry.getDoubleKey(), ignored -> new Long2ObjectAVLTreeMap<>());
+            actual.remove(entry.getDoubleKey());
             BigInteger missing = count(expected).subtract(count(observed));
             if (missing.signum() < 0) throw new IllegalStateException("Executor returned additional tool units");
+            if (missing.signum() > 0 && rule.kind() == ReusableInputRule.Kind.FIXED_CHARGE) {
+                throw new IllegalStateException("An electrical wear contract must return discharged tools");
+            }
             if (missing.signum() > 0) observed.put(0L, missing);
             spent = spent.add(spentCapacity(expected, observed, maximumOperations, bounded));
             exhausted = exhausted.add(missing);
@@ -73,12 +78,20 @@ final class FixedToolSettlement {
         return exhausted;
     }
 
-    private Int2ObjectOpenHashMap<Long2ObjectAVLTreeMap<BigInteger>> groups(Object2ObjectMap<AEItemKey, BigInteger> tools) {
-        var result = new Int2ObjectOpenHashMap<Long2ObjectAVLTreeMap<BigInteger>>();
-        boolean bounded = rule.kind() == ReusableInputRule.Kind.BOUNDED_DAMAGE;
-        tools.forEach((key, count) -> result.computeIfAbsent(bounded ? 0 : key.getReadOnlyStack().getDamageValue() % rule.damagePerUse(),
+    private Double2ObjectOpenHashMap<Long2ObjectAVLTreeMap<BigInteger>> groups(Object2ObjectMap<AEItemKey, BigInteger> tools) {
+        var result = new Double2ObjectOpenHashMap<Long2ObjectAVLTreeMap<BigInteger>>();
+        tools.forEach((key, count) -> result.computeIfAbsent(wearRemainder(key),
                 ignored -> new Long2ObjectAVLTreeMap<>()).merge(rule.guaranteedUses(key), count, BigInteger::add));
         return result;
+    }
+
+    private double wearRemainder(AEItemKey key) {
+        var stack = key.getReadOnlyStack();
+        return switch (rule.kind()) {
+            case BOUNDED_DAMAGE -> 0;
+            case FIXED_CHARGE -> DurabilityConversion.storedCharge(stack) % DurabilityConversion.chargeCost(rule.damagePerUse());
+            default -> stack.getDamageValue() % rule.damagePerUse();
+        };
     }
 
     private static BigInteger count(Long2ObjectAVLTreeMap<BigInteger> amounts) {

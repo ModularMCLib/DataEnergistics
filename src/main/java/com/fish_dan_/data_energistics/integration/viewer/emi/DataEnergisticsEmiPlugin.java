@@ -21,6 +21,7 @@ import com.fish_dan_.data_energistics.integration.viewer.emi.ingredient.PatternE
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.DataChargePressEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.DataChargerEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.DataRipperReassemblerEmiRecipe;
+import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.ExpansionAnvilEmiRecipes;
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.IncinerationEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.RadixContainmentSphereRightClickEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.TimeShiftEmiRecipe;
@@ -194,6 +195,7 @@ public final class DataEnergisticsEmiPlugin implements EmiPlugin {
                 EmiPort.getEnchantmentRegistry().get(Enchantments.POWER.location()),
                 1,
                 syntheticEmiRecipeId(Data_Energistics.id("emi/anvil/star_shard_power"))));
+        ExpansionAnvilEmiRecipes.register(registry);
         registry.addDeferredRecipes(consumer -> registerAe2ChargerWorkstations(registry));
     }
 

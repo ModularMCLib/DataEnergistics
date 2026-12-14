@@ -265,25 +265,11 @@ license = "${mod_license}"
         curseforge = "ae2-crafting-tree"
 
 [[dependencies.${ mod_id }]]
-    modId = "ae2lt"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ae2-lightning-tech"
-
-[[dependencies.${ mod_id }]]
     modId = "advanced_ae"
     type = "optional"
     [dependencies.${mod_id}.mc-publish]
         ignore = false
         curseforge = "advancedae"
-
-[[dependencies.${ mod_id }]]
-    modId = "ae2addonlib"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ae2addonlib"
 
 [[dependencies.${ mod_id }]]
     modId = "appliedcreate"
@@ -335,13 +321,6 @@ license = "${mod_license}"
     [dependencies.${mod_id}.mc-publish]
         ignore = false
         curseforge = "extendedae-plus"
-
-[[dependencies.${ mod_id }]]
-    modId = "glodium"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "glodium"
 
 [[dependencies.${ mod_id }]]
     modId = "megacells"

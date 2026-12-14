@@ -96,11 +96,11 @@ public abstract class CraftAmountScreenMixin extends AEBaseScreen<CraftAmountMen
             return;
         }
 
-        // Keep the field textual: parsing is handled by AmountExpressionParser,
-        // so AE2's integer-only filter must not reject units or expressions.
-        ((NumberEntryWidgetAccessor) this.amountToCraft)
-                .dataEnergistics$textField()
-                .setValue(((TrinityCraftAmountMenuState) this.menu).data_energistics$initialAmount().toString());
+        // Preserve AE2's initial selection when writing an amount beyond the numeric setter's range.
+        var textField = ((NumberEntryWidgetAccessor) this.amountToCraft).dataEnergistics$textField();
+        textField.setValue(((TrinityCraftAmountMenuState) this.menu).data_energistics$initialAmount().toString());
+        textField.moveCursorToEnd(false);
+        textField.setHighlightPos(0);
         this.amountInitialized = true;
     }
 

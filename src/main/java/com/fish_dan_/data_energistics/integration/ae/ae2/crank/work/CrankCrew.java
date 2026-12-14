@@ -219,7 +219,6 @@ public final class CrankCrew {
         if (path == null) return false;
         Vec3 target = path.stand(geometry);
         BlockPos feet = BlockPos.containing(target);
-        if (!doll.isWithinRestriction(feet)) return false;
         Path approach = null;
         if (!canAlign(level, doll, target)) {
             approach = doll.getNavigation().createPath(feet, 0);

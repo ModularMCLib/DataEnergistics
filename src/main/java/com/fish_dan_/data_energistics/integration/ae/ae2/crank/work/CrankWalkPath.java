@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBloc
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -35,7 +36,7 @@ record CrankWalkPath(int segment, double feetY) {
         for (int sample = 0; sample < samples; sample++) {
             var point = path.stand(new CrankRodGeometry(crank, angle + sample * Mth.TWO_PI / samples));
             AABB box = localBounds.move(point);
-            if (!chunksLoaded(level, box) || !level.getWorldBorder().isWithinBounds(box) || level.getBlockCollisions(doll, box).iterator().hasNext() || !supported(level, doll, box)) return null;
+            if (!doll.isWithinRestriction(BlockPos.containing(point)) || !chunksLoaded(level, box) || !level.getWorldBorder().isWithinBounds(box) || level.getBlockCollisions(doll, box).iterator().hasNext() || !supported(level, doll, box)) return null;
         }
         return path;
     }
@@ -48,7 +49,7 @@ record CrankWalkPath(int segment, double feetY) {
         Vec3 change = to.subtract(doll.position());
         AABB current = doll.getBoundingBox();
         AABB swept = current.expandTowards(change);
-        return chunksLoaded(level, swept) && level.getWorldBorder().isWithinBounds(swept) && level.noCollision(doll, swept) && supported(level, doll, current.move(change));
+        return doll.isWithinRestriction(BlockPos.containing(to)) && chunksLoaded(level, swept) && level.getWorldBorder().isWithinBounds(swept) && level.noCollision(doll, swept) && supported(level, doll, current.move(change));
     }
 
     private static boolean supported(ServerLevel level, DollEntity doll, AABB box) {

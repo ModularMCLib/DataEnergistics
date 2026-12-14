@@ -67,6 +67,17 @@ public final class ExpansionEnchantment {
         return types >= 63 && level > 0 ? 63 * (5 + 6 * level) / 5 : types;
     }
 
+    /** Both tank families gain 200% per level, limited by their native integer range. */
+    public static int fluidCapacity(int capacity, int level) {
+        return (int) Math.min(Integer.MAX_VALUE, tankCapacity(capacity, level));
+    }
+
+    public static long tankCapacity(long capacity, int level) {
+        if (capacity <= 0 || level <= 0) return capacity;
+        long multiplier = 1L + 2L * level;
+        return capacity > Long.MAX_VALUE / multiplier ? Long.MAX_VALUE : capacity * multiplier;
+    }
+
     /** Uses integer arithmetic and saturates at the native long limit. */
     public static long feCapacity(long capacity, int level) {
         return expandedFeAmount(capacity, level);

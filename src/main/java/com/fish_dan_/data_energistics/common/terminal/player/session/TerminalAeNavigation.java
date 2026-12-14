@@ -52,7 +52,8 @@ import java.util.function.Consumer;
  */
 public final class TerminalAeNavigation {
 
-    private static final Object2ObjectMap<UUID, Visit> VISITS = new Object2ObjectOpenHashMap<>();
+    // FastUtil's default return value for players outside a terminal visit is null.
+    private static final Object2ObjectMap<UUID, @Nullable Visit> VISITS = new Object2ObjectOpenHashMap<>();
 
     private TerminalAeNavigation() {}
 
@@ -106,7 +107,7 @@ public final class TerminalAeNavigation {
 
     /** Checks a suspended machine before the confirm menu submits its next order. */
     public static boolean canSubmitCrafting(ServerPlayer player) {
-        Visit visit = VISITS.get(player.getUUID());
+        var visit = VISITS.get(player.getUUID());
         if (visit == null || !TerminalAeMenuLocator.matches(player.containerMenu, visit.session.id()) || visit.session.canSubmitMachineCraft(player))
             return true;
         resume(player);
@@ -134,9 +135,8 @@ public final class TerminalAeNavigation {
 
     private static boolean begin(ServerPlayer player, TerminalSession session, TerminalConnection connection, boolean provider,
                                  Consumer<TerminalAeMenuLocator> open) {
-        if (VISITS.containsKey(player.getUUID())) throw new IllegalStateException("An AE2 menu visit is already active");
         Visit visit = new Visit(player, session, connection, provider);
-        VISITS.put(player.getUUID(), visit);
+        if (VISITS.putIfAbsent(player.getUUID(), visit) != null) throw new IllegalStateException("An AE2 menu visit is already active");
         session.nativeVisitStarted();
         send(visit, provider ? Phase.SUSPEND_PROVIDER : Phase.SUSPEND);
         // ServerPlayer.openMenu normally removes the previous menu. The parent is retained for the return trip.
@@ -168,40 +168,40 @@ public final class TerminalAeNavigation {
     }
 
     public static @Nullable TerminalConnection connection(ServerPlayer player, UUID session, long frequency) {
-        if (!VISITS.containsKey(player.getUUID())) return null;
-        Visit visit = VISITS.get(player.getUUID());
-        return visit.session.id().equals(session) && visit.connection.frequency() == frequency ? visit.connection : null;
+        var visit = VISITS.get(player.getUUID());
+        return visit != null && visit.session.id().equals(session) && visit.connection.frequency() == frequency ? visit.connection : null;
     }
 
     static boolean suspended(ServerPlayer player, TerminalSession session) {
-        if (!VISITS.containsKey(player.getUUID())) return false;
-        Visit visit = VISITS.get(player.getUUID());
-        if (visit.session != session || !matches(visit, player.containerMenu)) return false;
+        var visit = VISITS.get(player.getUUID());
+        return visit != null && visit.session == session && suspended(visit);
+    }
+
+    private static boolean suspended(Visit visit) {
+        var player = visit.player;
+        if (!matches(visit, player.containerMenu)) return false;
         if (visit.nativeMenu != player.containerMenu) {
             visit.nativeMenu = player.containerMenu;
-            session.nativeOpened(player.containerMenu.containerId);
+            visit.session.nativeOpened(player.containerMenu.containerId);
         }
         return true;
     }
 
     static void tick(ServerPlayer player, TerminalSession session, @Nullable TerminalConnection connection) {
-        if (!VISITS.containsKey(player.getUUID())) return;
-        Visit visit = VISITS.get(player.getUUID());
-        if (!suspended(player, session)) {
-            abandon(player.getUUID(), visit.session.id());
-        } else if (!parentValid(visit)) {
-            abandon(player.getUUID(), visit.session.id());
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null) return;
+        if (visit.session != session || !suspended(visit) || !parentValid(visit)) {
+            abandon(visit);
         } else if (connection == null || connection.grid() != visit.connection.grid() || connection.frequency() != visit.connection.frequency()) {
-            resume(player);
+            resume(visit);
         }
     }
 
     static void restoreClosed(ServerPlayer player, TerminalSession session) {
-        if (!VISITS.containsKey(player.getUUID())) return;
-        Visit visit = VISITS.get(player.getUUID());
-        if (visit.session != session || visit.nativeMenu == null || player.containerMenu != player.inventoryMenu) return;
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null || visit.session != session || visit.nativeMenu == null || player.containerMenu != player.inventoryMenu) return;
         if (!parentValid(visit)) {
-            abandon(player.getUUID(), session.id());
+            abandon(visit);
             return;
         }
         // AE2 may close an invalid plan before our player tick. Its removed/Close lifecycle has already run.
@@ -210,12 +210,17 @@ public final class TerminalAeNavigation {
     }
 
     public static void resume(ServerPlayer player) {
-        if (!VISITS.containsKey(player.getUUID())) return;
-        Visit visit = VISITS.get(player.getUUID());
-        if (!suspended(player, visit.session) || !parentValid(visit)) {
-            abandon(player.getUUID(), visit.session.id());
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null) return;
+        if (!suspended(visit) || !parentValid(visit)) {
+            abandon(visit);
             return;
         }
+        resume(visit);
+    }
+
+    private static void resume(Visit visit) {
+        var player = visit.player;
         VISITS.remove(player.getUUID());
         AbstractContainerMenu nativeMenu = player.containerMenu;
         nativeMenu.removed(player);
@@ -231,10 +236,12 @@ public final class TerminalAeNavigation {
     }
 
     static void abandon(UUID playerId, UUID sessionId) {
-        if (!VISITS.containsKey(playerId)) return;
-        Visit visit = VISITS.get(playerId);
-        if (!visit.session.id().equals(sessionId)) return;
-        VISITS.remove(playerId);
+        var visit = VISITS.get(playerId);
+        if (visit != null && visit.session.id().equals(sessionId)) abandon(visit);
+    }
+
+    private static void abandon(Visit visit) {
+        VISITS.remove(visit.player.getUUID());
         if (matches(visit, visit.player.containerMenu)) visit.player.closeContainer();
         visit.parent.removed(visit.player);
         NeoForge.EVENT_BUS.post(new PlayerContainerEvent.Close(visit.player, visit.parent));

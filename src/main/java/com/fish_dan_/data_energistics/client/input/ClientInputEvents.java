@@ -12,8 +12,8 @@ import com.fish_dan_.data_energistics.common.network.packets.action.ConnectorCli
 import com.fish_dan_.data_energistics.common.network.packets.action.ConnectorScrollPayload;
 import com.fish_dan_.data_energistics.common.network.packets.action.DigitalStorageDepotScrollPayload;
 import com.fish_dan_.data_energistics.common.network.packets.action.MeVacuumLaunchPayload;
-import com.fish_dan_.data_energistics.common.network.packets.blade.BladeAttackRequestPayload;
 import com.fish_dan_.data_energistics.common.network.packets.action.SwordQiSwingPayload;
+import com.fish_dan_.data_energistics.common.network.packets.blade.BladeAttackRequestPayload;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;

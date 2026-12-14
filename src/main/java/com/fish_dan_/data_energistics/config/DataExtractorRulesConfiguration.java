@@ -123,9 +123,7 @@ public final class DataExtractorRulesConfiguration {
             }
         }
         var settings = DataEnergisticsConfiguration.INSTANCE.common.machines.dataExtractor;
-        if (this.defaultCarriers == null
-                || this.defaultCarriersCropRequirement != settings.cropRequiredAmount
-                || this.defaultCarriersOreRequirement != settings.oreRequiredAmount) {
+        if (this.defaultCarriers == null || this.defaultCarriersCropRequirement != settings.cropRequiredAmount || this.defaultCarriersOreRequirement != settings.oreRequiredAmount) {
             this.defaultCarriers = MimeticCarrierEntry.defaults(defaultRuleValues());
             this.defaultCarriersCropRequirement = settings.cropRequiredAmount;
             this.defaultCarriersOreRequirement = settings.oreRequiredAmount;

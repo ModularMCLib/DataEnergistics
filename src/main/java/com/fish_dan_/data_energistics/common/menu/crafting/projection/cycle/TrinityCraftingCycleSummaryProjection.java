@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanPatternFiring;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanStage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.diagnostic.TrinityCraftingExactShortage;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.diagnostic.TrinityCraftingUnresolvedDemand;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleHeader;
@@ -70,10 +71,10 @@ public final class TrinityCraftingCycleSummaryProjection {
             cycles.add(projection.cycle());
             contributions.addAll(projection.contributions());
         }
-        timing.record("blocks", started);
+        timing.record(TrinitySubstage.BLOCKS, started);
         started = timing.start();
         var usage = projectInventoryUsage(plan.initialExpectedInputs(), availableInventory);
-        timing.record("usage", started);
+        timing.record(TrinitySubstage.USAGE, started);
         started = timing.start();
         var result = TrinityCraftingCycleSummary.create(
                 usage,
@@ -83,7 +84,7 @@ public final class TrinityCraftingCycleSummaryProjection {
                 ObjectList.of(),
                 exactRows,
                 Optional.of(CraftingDisplayAmount.of(plan.exactBytes())));
-        timing.record("indexes", started);
+        timing.record(TrinitySubstage.INDEXES, started);
         return result;
     }
 

@@ -24,6 +24,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnosti
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.utils.AmountMath;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
@@ -191,7 +192,7 @@ public final class TrinityGraphDemandAggregator {
             var timing = control.breakdown();
             long started = timing.start();
             this.unavailableProducers = TrinityUnavailableProducers.find(topology, available, control);
-            timing.record("availability", started);
+            timing.record(TrinitySubstage.AVAILABILITY, started);
             this.demand.put(target, requestedAmount);
         }
 
@@ -199,7 +200,7 @@ public final class TrinityGraphDemandAggregator {
             var timing = this.control.breakdown();
             long started = timing.start();
             TrinityAlgorithmResult<TrinityGraphDemandSolution> result = solvePass();
-            timing.record("search", started);
+            timing.record(TrinitySubstage.SEARCH, started);
             if (result.successful() || this.diagnosticMode ||
                     !canTryAlternative(result.diagnostic()) ||
                     this.control.cancellationRequested()) {
@@ -583,7 +584,7 @@ public final class TrinityGraphDemandAggregator {
             long started = timing.start();
             var result = this.cycleSelections.select(component.index(), request.demand(), this.inventory,
                     request.producibleInputs(), request.unitProof(), () -> calculateCycle(component, request));
-            timing.record("cycles", started);
+            timing.record(TrinitySubstage.CYCLES, started);
             return result;
         }
 

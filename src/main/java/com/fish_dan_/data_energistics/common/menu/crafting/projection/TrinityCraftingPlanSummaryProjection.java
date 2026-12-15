@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.TrinityCraftingCycleSummaryProjection;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleSummary;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingExactPlanAmounts;
@@ -55,7 +56,7 @@ public final class TrinityCraftingPlanSummaryProjection {
                     amounts.computeIfAbsent(amount, format),
                     amounts.computeIfAbsent(output, format)));
         });
-        timing.record("stored", started);
+        timing.record(TrinitySubstage.STORED, started);
         started = timing.start();
         crafted.forEach((key, amount) -> {
             if (!stored.containsKey(key)) {
@@ -64,7 +65,7 @@ public final class TrinityCraftingPlanSummaryProjection {
                         amounts.computeIfAbsent(amount, format)));
             }
         });
-        timing.record("crafted", started);
+        timing.record(TrinitySubstage.CRAFTED, started);
         started = timing.start();
         // AE2 sorts by missing, crafted and stored descending. Executable plans have no missing rows.
         // Keep ties stable and compare primitive counters without boxing at every comparison.
@@ -72,10 +73,10 @@ public final class TrinityCraftingPlanSummaryProjection {
             int craftedOrder = Long.compare(right.getCraftAmount(), left.getCraftAmount());
             return craftedOrder != 0 ? craftedOrder : Long.compare(right.getStoredAmount(), left.getStoredAmount());
         });
-        timing.record("sorting", started);
+        timing.record(TrinitySubstage.SORTING, started);
         started = timing.start();
         var nativeSummary = new CraftingPlanSummary(plan.bytes(), false, new ObjectImmutableList<>(entries));
-        timing.record("nativeSummary", started);
+        timing.record(TrinitySubstage.NATIVE_SUMMARY, started);
         return new Confirmation(nativeSummary, TrinityCraftingCycleSummaryProjection.create(plan, available, exact, timing));
     }
 

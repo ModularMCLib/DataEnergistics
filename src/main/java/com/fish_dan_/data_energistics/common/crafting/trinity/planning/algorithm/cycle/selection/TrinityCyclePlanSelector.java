@@ -26,6 +26,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnosti
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanQuality;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
@@ -366,7 +367,7 @@ public final class TrinityCyclePlanSelector {
                         control,
                         unitProof);
         long componentNanos = Math.max(0L, System.nanoTime() - componentStartedNanos);
-        control.breakdown().record("deterministic", componentStartedNanos);
+        control.breakdown().record(TrinitySubstage.DETERMINISTIC, componentStartedNanos);
         return switch (deterministic.kind()) {
             case PROVED_OPTIMAL -> TrinityAlgorithmResult.success(fromDeterministic(
                     component,
@@ -436,7 +437,7 @@ public final class TrinityCyclePlanSelector {
                 mode,
                 control,
                 coefficientTemplate);
-        control.breakdown().record("joint", started);
+        control.breakdown().record(TrinitySubstage.JOINT, started);
         if (!joint.successful()) {
             return TrinityAlgorithmResult.failure(joint.diagnostic());
         }

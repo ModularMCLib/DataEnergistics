@@ -29,6 +29,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.Tri
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
@@ -307,13 +308,13 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                         this.stockedRouteSearch.find(compiled.topology(), compiled.variants().size(), compiled.target(),
                                 requestedAmount, inventory, limits, control).map(this.planAssembler::assembleAcyclic) :
                         Optional.empty();
-        timing.record("stockRoute", started);
+        timing.record(TrinitySubstage.STOCK_ROUTE, started);
         started = timing.start();
         // Requests for a cycle's own output keep the cycle solver's seed diagnostics.
         boolean unreachable = stockedRoute.isEmpty() && compiled.reachableCycle() && quantityMode == CraftingQuantityMode.NET_NEW &&
                 !compiled.topology().components().get(compiled.targetComponent()).cyclic() &&
                 compiled.reachability().provesTargetUnreachable(inventory, compiled.target(), control, request.cycleProofs() != null);
-        timing.record("reachCheck", started);
+        timing.record(TrinitySubstage.REACH_CHECK, started);
         StopState state = stopState(control);
         if (state == StopState.CANCELLED) {
             return cancelled();
@@ -353,7 +354,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                 limits,
                                 mode,
                                 control);
-        timing.record("routes", started);
+        timing.record(TrinitySubstage.ROUTES, started);
         if (!assembled.successful()) {
             return TrinityAlgorithmResult.failure(assembled.diagnostic());
         }
@@ -393,12 +394,12 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                 mode,
                 control,
                 cycleProofs);
-        timing.record("demand", started);
+        timing.record(TrinitySubstage.DEMAND, started);
         started = timing.start();
         var result = solved.successful() ?
                 this.planAssembler.assembleDemand(compiled.target(), compiled.topology(), solved.value()) :
                 TrinityAlgorithmResult.<TrinityGraphPlanAssembly>failure(solved.diagnostic());
-        timing.record("schedule", started);
+        timing.record(TrinitySubstage.SCHEDULE, started);
         return result;
     }
 

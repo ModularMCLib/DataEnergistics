@@ -26,6 +26,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableToolBudget;
@@ -338,7 +339,7 @@ public final class TrinityPlanningComputation {
         if (!expansion.value().successful() || expansion.value().value().size() != 1) return Optional.empty();
         var extended = TrinityTerminalExtension.extend(base, graph, target, expansion.value().value().getFirst());
         if (extended == null) return Optional.empty();
-        timing.record("extension", started);
+        timing.record(TrinitySubstage.EXTENSION, started);
         trace.recordPatternExpansion(expansion.cacheHit());
         if (reused) trace.sharedPatterns = upstream.size();
         return Optional.of(extended);

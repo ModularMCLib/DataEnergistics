@@ -11,6 +11,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCycleRepeatBlock;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanPatternFiring;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanStage;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.diagnostic.TrinityCraftingExactShortage;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.diagnostic.TrinityCraftingUnresolvedDemand;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleHeader;
@@ -53,7 +54,8 @@ public final class TrinityCraftingCycleSummaryProjection {
      * @return cycle headers, material contributions and plan-wide inventory usage percentages
      */
     public static TrinityCraftingCycleSummary create(TrinityCraftingPlan plan, KeyCounter availableInventory,
-                                                     ObjectList<TrinityCraftingExactPlanAmounts> exactRows) {
+                                                     ObjectList<TrinityCraftingExactPlanAmounts> exactRows, TrinityStageBreakdown timing) {
+        long started = timing.start();
         Int2ObjectMap<TrinityPlanStage> stagesByIndex = plan.cycleRepeatBlocks().isEmpty() ?
                 new Int2ObjectOpenHashMap<>(0) : indexStages(plan.stages());
         ObjectArrayList<TrinityCycleRepeatBlock> blocks = new ObjectArrayList<>(plan.cycleRepeatBlocks());
@@ -68,14 +70,21 @@ public final class TrinityCraftingCycleSummaryProjection {
             cycles.add(projection.cycle());
             contributions.addAll(projection.contributions());
         }
-        return TrinityCraftingCycleSummary.create(
-                projectInventoryUsage(plan.initialExpectedInputs(), availableInventory),
+        timing.record("blocks", started);
+        started = timing.start();
+        var usage = projectInventoryUsage(plan.initialExpectedInputs(), availableInventory);
+        timing.record("usage", started);
+        started = timing.start();
+        var result = TrinityCraftingCycleSummary.create(
+                usage,
                 cycles,
                 contributions,
                 ObjectList.of(),
                 ObjectList.of(),
                 exactRows,
                 Optional.of(CraftingDisplayAmount.of(plan.exactBytes())));
+        timing.record("indexes", started);
+        return result;
     }
 
     /**

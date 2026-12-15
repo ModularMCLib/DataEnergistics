@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPl
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityDiagnosedCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.TrinityCraftingCycleSummaryProjection;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleSummary;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingExactPlanAmounts;
@@ -34,6 +35,11 @@ public final class TrinityCraftingPlanSummaryProjection {
 
     /** Project AE2 counters and exact text in the same material order before sorting the native entries. */
     public static Confirmation create(TrinityCraftingPlan plan, KeyCounter available) {
+        return create(plan, available, TrinityStageBreakdown.DISABLED);
+    }
+
+    public static Confirmation create(TrinityCraftingPlan plan, KeyCounter available, TrinityStageBreakdown timing) {
+        long started = timing.start();
         var stored = plan.initialExpectedInputs();
         var crafted = plan.plannedOutputs();
         var entries = new ObjectArrayList<CraftingPlanSummaryEntry>(stored.size() + crafted.size());
@@ -49,6 +55,8 @@ public final class TrinityCraftingPlanSummaryProjection {
                     amounts.computeIfAbsent(amount, format),
                     amounts.computeIfAbsent(output, format)));
         });
+        timing.record("stored", started);
+        started = timing.start();
         crafted.forEach((key, amount) -> {
             if (!stored.containsKey(key)) {
                 entries.add(new CraftingPlanSummaryEntry(key, 0L, 0L, TrinityAe2AmountProjection.toAe2Amount(amount)));
@@ -56,9 +64,19 @@ public final class TrinityCraftingPlanSummaryProjection {
                         amounts.computeIfAbsent(amount, format)));
             }
         });
-        entries.sort(null);
-        return new Confirmation(new CraftingPlanSummary(plan.bytes(), false, new ObjectImmutableList<>(entries)),
-                TrinityCraftingCycleSummaryProjection.create(plan, available, exact));
+        timing.record("crafted", started);
+        started = timing.start();
+        // AE2 sorts by missing, crafted and stored descending. Executable plans have no missing rows.
+        // Keep ties stable and compare primitive counters without boxing at every comparison.
+        entries.sort((left, right) -> {
+            int craftedOrder = Long.compare(right.getCraftAmount(), left.getCraftAmount());
+            return craftedOrder != 0 ? craftedOrder : Long.compare(right.getStoredAmount(), left.getStoredAmount());
+        });
+        timing.record("sorting", started);
+        started = timing.start();
+        var nativeSummary = new CraftingPlanSummary(plan.bytes(), false, new ObjectImmutableList<>(entries));
+        timing.record("nativeSummary", started);
+        return new Confirmation(nativeSummary, TrinityCraftingCycleSummaryProjection.create(plan, available, exact, timing));
     }
 
     /**

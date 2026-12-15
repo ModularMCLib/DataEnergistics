@@ -28,6 +28,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningStageTimer;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.cache.TrinityCaptureCache;
@@ -41,6 +42,7 @@ import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPubli
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature.Alternative;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature.Input;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
+import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
@@ -83,6 +85,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
@@ -264,6 +267,10 @@ public final class TrinityTdsReplayGameTest {
         // Each direct call rebuilds the graph. Keep JVM warmup separate from structural cache hits.
         for (int round = 0; round < WARMUP_ROUNDS + MEASURED_ROUNDS; round++) {
             String phase = round < WARMUP_ROUNDS ? "warmup" : "measured";
+        for (long value : new long[] { Long.MIN_VALUE, -999_950, -1_050, -999, 0, 999, 1_000, 1_050, 1_150, 999_949,
+                999_950, 999_999, 1_000_000, 1_050_000, 1_150_000, Long.MAX_VALUE }) {
+            helper.assertValueEqual(FormattingUtils.format(value), FormattingUtils.format(BigDecimal.valueOf(value)), "Exact compact rounding");
+        }
             var result = planWithinBudget(helper, fixture, stockedSeeds, LIMITS, phase + " stocked " + round);
             verifyPlan(helper, request, stockedSeeds, result);
             var shortage = planWithinBudget(helper, fixture, singleSeeds, SHORTAGE_LIMITS, phase + " shortage " + round);
@@ -351,7 +358,7 @@ public final class TrinityTdsReplayGameTest {
                 }, null, null);
         var available = plan.usedItems();
         long start = System.nanoTime();
-        var confirmation = TrinityCraftingPlanSummaryProjection.create(plan, available);
+        var confirmation = TrinityCraftingPlanSummaryProjection.create(plan, available, timing);
         var summary = confirmation.nativeSummary();
         var cycles = confirmation.cycles();
         long summarized = System.nanoTime();
@@ -405,6 +412,7 @@ public final class TrinityTdsReplayGameTest {
             helper.assertValueEqual(ready.graph().header().target(), plan.finalOutput().what(), "Tree output");
             helper.assertValueEqual(ready.graph().cycles().size(), plan.cycleRepeatBlocks().size(), "Tree cycles");
             session.closeIfOwnedBy(treeOwner);
+        var timing = new TrinityStageBreakdown(true);
         });
     }
 
@@ -417,6 +425,9 @@ public final class TrinityTdsReplayGameTest {
         helper.assertValueEqual(plan.finalOutput(), request, "TDS plan must deliver the exact requested book");
         helper.assertTrue(!plan.cycleRepeatBlocks().isEmpty(), "TDS plan must execute at least one seeded cycle");
         plan.initialExpectedInputs().forEach((key, amount) -> helper.assertTrue(stockedSeeds.covers(key, amount),
+        for (int i = 1; i < summary.getEntries().size(); i++) {
+            helper.assertTrue(summary.getEntries().get(i - 1).compareTo(summary.getEntries().get(i)) <= 0, "AE2 summary order");
+        }
                 "TDS plan requires " + amount + " of " + key + " outside the starting inventory"));
     }
 
@@ -444,6 +455,14 @@ public final class TrinityTdsReplayGameTest {
         if (result.successful()) {
             var plan = result.value();
             Data_Energistics.LOGGER.info(
+        Data_Energistics.LOGGER.info("TDS projection round=0 total={}{}", (summarized - start) / 1000, timing.micros());
+        for (int i = 1; i < WARMUP_ROUNDS + MEASURED_ROUNDS; i++) {
+            var repeat = new TrinityStageBreakdown(true);
+            long begin = System.nanoTime();
+            var projected = TrinityCraftingPlanSummaryProjection.create(plan, available, repeat);
+            Data_Energistics.LOGGER.info("TDS projection round={} total={}{}", i, (System.nanoTime() - begin) / 1000, repeat.micros());
+            helper.assertValueEqual(projected.cycles().exactPlanAmounts(), cycles.exactPlanAmounts(), "Stable exact rows");
+        }
                     "Trinity TDS replay with {} planned {} patterns and {} cycle blocks in {} ms ({})",
                     scenario, plan.patternFirings().size(), plan.cycleRepeatBlocks().size(), elapsedMs, plan.statistics().quality());
         } else {

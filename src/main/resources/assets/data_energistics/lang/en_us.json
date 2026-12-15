@@ -473,7 +473,7 @@
 	"enchantment.data_energistics.enderization": "Enderization",
 	"enchantment.data_energistics.enderization.desc": "Each enchanted armor piece adds a 10% chance to negate projectile damage, up to 40%. In water or rain, you take one heart of damage per enchanted piece every second. Dodging or taking damage from this weakness teleports you to a random safe spot within 8 blocks if one is available.",
 	"enchantment.data_energistics.expansion": "Expansion",
-	"enchantment.data_energistics.expansion.desc": "Each level adds 120% to AE energy capacity, cell bytes and non-fixed type limits, 240% to FE capacity and transfer rates, and 200% to fluid and chemical tank capacity.",
+	"enchantment.data_energistics.expansion.desc": "Each level adds 100% to maximum durability, 120% to AE capacity, storage cell and ECO matrix bytes and non-fixed type limits, 240% to FE capacity and transfer rates, and 200% to fluid and chemical tank capacity. With Durability Conversion, only AE capacity increases. Incompatible with Unbreaking.",
 	"enchantment.data_energistics.phase_swap": "Phase Swap",
 	"enchantment.data_energistics.phase_swap.desc": "Swaps places with a target hit by an arrow or crossbow rocket, or by a fully charged sword attack. If the sword launches Sword Qi, it swaps with the first target hit by the wave.",
 	"enchantment.data_energistics.photosynthesis": "Photosynthesis",

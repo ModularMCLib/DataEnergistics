@@ -8,11 +8,11 @@ import appeng.api.stacks.KeyCounter;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 
 import java.math.BigInteger;
-import java.util.Collection;
 
 /**
  * Immutable planning-domain inventory with disjoint finite and non-consuming exact-key sources.
@@ -37,9 +37,11 @@ public record TrinityPlanningInventory(
     }
 
     /** Returns a stable request-local projection without materialising any quantity-bound plan. */
-    public TrinityPlanningInventory project(Collection<AEKey> keys) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> projectedFinite = new Object2ObjectLinkedOpenHashMap<>();
-        ObjectOpenHashSet<AEKey> projectedUnlimited = new ObjectOpenHashSet<>();
+    public TrinityPlanningInventory project(ObjectCollection<AEKey> keys) {
+        if (keys.isEmpty()) return empty();
+        if (this.finiteAmounts.isEmpty() && this.unlimitedKeys.isEmpty()) return this;
+        var projectedFinite = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(Math.min(keys.size(), this.finiteAmounts.size()));
+        var projectedUnlimited = new ObjectOpenHashSet<AEKey>(Math.min(keys.size(), this.unlimitedKeys.size()));
         for (AEKey key : keys) {
             if (this.unlimitedKeys.contains(key)) {
                 projectedUnlimited.add(key);

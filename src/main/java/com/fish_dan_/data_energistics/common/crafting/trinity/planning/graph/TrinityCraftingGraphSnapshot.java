@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph;
 
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnostic;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.search.TrinityPatternReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
@@ -14,14 +15,11 @@ import net.minecraft.world.item.Item;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
-import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 import java.util.Comparator;
 
@@ -231,46 +229,8 @@ public final class TrinityCraftingGraphSnapshot {
      * @return immutable target-reachable snapshot with the same publication revision
      */
     public TrinityCraftingGraphSnapshot reachableSubgraph(AEKey target) {
-        TrinitySameItemPolicy sameItemPolicy = sameItemPolicy(target);
-        ObjectArrayFIFOQueue<AEKey> pending = new ObjectArrayFIFOQueue<>();
-        var visitedKeys = new ObjectOpenHashSet<AEKey>();
-        var expandedDomains = new ObjectOpenHashSet<AEKey>();
-        // Both producer indexes point to the same unique pattern instances owned by this snapshot.
-        var reachablePatterns = new ReferenceOpenHashSet<TrinityCraftingGraphPattern>();
-        visitedKeys.add(target);
-        pending.enqueue(target);
-        while (!pending.isEmpty()) {
-            AEKey required = pending.dequeue();
-            ObjectList<TrinityCraftingGraphPattern> producers = patternsProducing(required);
-            if (sameItemPolicy.allowsSameItem(required) && expandedDomains.add(sameItemPolicy.normalizeKey(required))) {
-                // reachablePatterns deduplicates exact and equivalent producers.
-                producers = new ObjectArrayList<>(producers);
-                var logical = sameItemPolicy.normalizeKey(required);
-                for (var entry : this.patternsByOutputItem.entrySet()) {
-                    if (sameItemPolicy.normalizeKey(AEItemKey.of(entry.getKey())).equals(logical)) producers.addAll(entry.getValue());
-                }
-            }
-            for (TrinityCraftingGraphPattern pattern : producers) {
-                if (!reachablePatterns.add(pattern)) {
-                    continue;
-                }
-                if (pattern.reusableBindings().isEmpty()) {
-                    for (TrinityPatternPublicationSignature.Input input : pattern.inputs()) {
-                        for (TrinityPatternPublicationSignature.Alternative alternative : input.alternatives()) {
-                            AEKey inputKey = alternative.stack().what();
-                            if (visitedKeys.add(inputKey)) pending.enqueue(inputKey);
-                        }
-                    }
-                } else {
-                    for (ObjectList<TrinityBoundPatternInput> assignment : pattern.reusableBindings()) {
-                        for (TrinityBoundPatternInput binding : assignment) {
-                            AEKey inputKey = binding.template().what();
-                            if (visitedKeys.add(inputKey)) pending.enqueue(inputKey);
-                        }
-                    }
-                }
-            }
-        }
+        var reachablePatterns = TrinityPatternReachability.find(target, sameItemPolicy(target),
+                this.patternsByOutput, this.patternsByOutputItem);
         if (reachablePatterns.size() == this.patterns.size()) {
             return this;
         }

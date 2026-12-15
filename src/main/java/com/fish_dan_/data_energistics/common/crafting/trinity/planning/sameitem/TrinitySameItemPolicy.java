@@ -32,7 +32,7 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 
 import java.math.BigInteger;
-import java.util.Collection;
+import java.util.function.BiConsumer;
 
 /**
  * Immutable request-local equivalence policy for explicitly authorised processing input/output item domains.
@@ -157,28 +157,26 @@ public final class TrinitySameItemPolicy {
     private record Domain(AEItemKey representative, ObjectSet<Item> items) {}
 
     /** Excludes tool state domains from component-insensitive accounting without modifying physical keys. */
-    public TrinitySameItemPolicy preservingExactItems(Collection<AEItemKey> exactItems) {
+    public TrinitySameItemPolicy preservingExactItems(ObjectSet<AEItemKey> exactItems) {
         if (isEmpty() || exactItems.isEmpty()) {
             return this;
         }
-        Object2ObjectLinkedOpenHashMap<Item, AEItemKey> retained = new Object2ObjectLinkedOpenHashMap<>(this.representativesByItem);
-        var blocked = new ObjectLinkedOpenHashSet<AEItemKey>();
+        var blocked = new ObjectLinkedOpenHashSet<AEItemKey>(exactItems.size());
         exactItems.forEach(key -> {
-            var representative = retained.get(key.getItem());
+            var representative = this.representativesByItem.get(key.getItem());
             if (representative != null) blocked.add(representative);
         });
+        if (blocked.isEmpty()) return this;
+        var retained = new Object2ObjectLinkedOpenHashMap<>(this.representativesByItem);
         retained.entrySet().removeIf(entry -> blocked.contains(entry.getValue()));
-        return retained.size() == this.representativesByItem.size() ? this : new TrinitySameItemPolicy(retained);
+        return retained.isEmpty() ? EMPTY : new TrinitySameItemPolicy(retained);
     }
 
     /** Reconstructs a persisted policy from one representative for each authorised item. */
-    public static TrinitySameItemPolicy ofRepresentatives(Collection<AEItemKey> representatives) {
-        if (representatives.isEmpty()) {
-            return EMPTY;
-        }
+    public static TrinitySameItemPolicy ofRepresentatives(Iterable<AEItemKey> representatives) {
         var values = new Object2ObjectLinkedOpenHashMap<Item, AEItemKey>();
         for (var representative : representatives) values.put(representative.getItem(), representative);
-        return new TrinitySameItemPolicy(values);
+        return values.isEmpty() ? EMPTY : new TrinitySameItemPolicy(values);
     }
 
     /** Saves the explicit item membership snapshot so tag domains survive job reloads without broadening. */
@@ -254,9 +252,14 @@ public final class TrinitySameItemPolicy {
         return this.representatives;
     }
 
+    /** Visits each authorized physical item and its request-local representative once on the calling thread. */
+    public void forEachMember(BiConsumer<Item, AEItemKey> action) {
+        this.representativesByItem.forEach(action);
+    }
+
     /** Returns normalized keys in deterministic first-occurrence order. */
-    public ObjectList<AEKey> normalizeKeys(Collection<AEKey> keys) {
-        ObjectLinkedOpenHashSet<AEKey> normalized = new ObjectLinkedOpenHashSet<>();
+    public ObjectList<AEKey> normalizeKeys(ObjectList<AEKey> keys) {
+        ObjectLinkedOpenHashSet<AEKey> normalized = new ObjectLinkedOpenHashSet<>(keys.size());
         keys.forEach(key -> normalized.add(normalizeKey(key)));
         return new ObjectImmutableList<>(normalized);
     }

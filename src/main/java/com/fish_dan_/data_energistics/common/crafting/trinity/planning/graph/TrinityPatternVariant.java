@@ -185,16 +185,17 @@ public record TrinityPatternVariant(
      */
     public TrinityPatternVariant normalized(TrinitySameItemPolicy policy) {
         if (!policy.isEmpty()) {
-            ObjectLinkedOpenHashSet<AEItemKey> exactTools = new ObjectLinkedOpenHashSet<>();
+            ObjectLinkedOpenHashSet<AEItemKey> exactTools = null;
             for (TrinityBoundPatternInput binding : this.bindings) {
                 if (binding.reusableRule() != null) {
+                    if (exactTools == null) exactTools = new ObjectLinkedOpenHashSet<>(2);
                     exactTools.add(binding.reusableRule().initialKey());
                     if (binding.remainingKey() instanceof AEItemKey successor) {
                         exactTools.add(successor);
                     }
                 }
             }
-            policy = policy.preservingExactItems(exactTools);
+            if (exactTools != null) policy = policy.preservingExactItems(exactTools);
         }
         Object2ObjectMap<AEKey, BigInteger> normalizedInputs = policy.isEmpty() ? this.physicalInputs : policy.normalizeAmounts(this.physicalInputs);
         Object2ObjectMap<AEKey, BigInteger> normalizedOutputs = policy.isEmpty() ? this.physicalOutputs : policy.normalizeAmounts(this.physicalOutputs);

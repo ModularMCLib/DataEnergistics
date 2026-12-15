@@ -6,19 +6,23 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQ
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.search.TrinityTargetReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityCraftingTopology;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityGraphTopologyAnalyzer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityPatternVariantExpander;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityTransitionEffectCompactor;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityComputationCache;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputation;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningInput;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.search.TrinityPatternReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.TrinityCraftingPlanSummaryProjection;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.TrinityCraftingCycleSummaryProjection;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeRequest;
@@ -46,6 +50,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -71,6 +76,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -94,6 +100,40 @@ public final class TrinityPlanSnapshotGameTest {
             TrinityPlanningDiagnosticCode.NO_PRODUCTIVE_CYCLE);
 
     private TrinityPlanSnapshotGameTest() {}
+
+    @TestHolder("trinity_pattern_reachability_domains")
+    @EmptyTemplate("5")
+    @GameTest(template = "empty_5x5")
+    public static void searchIncludesOnlyAuthorizedOutputDomains(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        var paper = AEItemKey.of(Items.PAPER);
+        var named = new ItemStack(Items.PAPER);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Named paper"));
+        var target = AEItemKey.of(named);
+        var members = TrinitySameItemPolicy.ofRepresentatives(ObjectList.of(paper)).save(registries);
+        var alias = members.getCompound(0).copy();
+        alias.putString("item", "minecraft:book");
+        members.add(alias);
+        var policy = TrinitySameItemPolicy.load(members, registries);
+        var exact = new Object2ObjectOpenHashMap<AEKey, ObjectList<TrinityCraftingGraphPattern>>();
+        var declared = new Object2ObjectOpenHashMap<Item, ObjectList<TrinityCraftingGraphPattern>>();
+        for (var output : ObjectList.of(target, paper, AEItemKey.of(Items.BOOK), AEItemKey.of(Items.STICK))) {
+            var ingredient = new GenericStack(AEItemKey.of(Items.IRON_INGOT), 1L);
+            var publication = new TrinityPatternPublicationSignature(paper,
+                    ObjectList.of(new Input(1L, ObjectList.of(new Alternative(ingredient, null)))),
+                    ObjectList.of(new GenericStack(output, 1L)), false);
+            var pattern = new TrinityCraftingGraphPattern(TrinityPatternIdentity.capture(publication, registries), publication);
+            exact.put(output, ObjectList.of(pattern));
+            declared.computeIfAbsent(output.getItem(), ignored -> new ObjectArrayList<>()).add(pattern);
+        }
+        var limited = TrinityPatternReachability.find(target, TrinitySameItemPolicy.empty(), exact, declared);
+        helper.assertValueEqual(limited.size(), 1, "Unmarked search must preserve components");
+        var expanded = TrinityPatternReachability.find(target, policy, exact, declared);
+        helper.assertValueEqual(expanded.size(), 3, "An exact producer may also appear in the authorized domain");
+        helper.assertTrue(expanded.containsAll(declared.get(Items.PAPER)) && expanded.containsAll(declared.get(Items.BOOK)),
+                "The persisted domain must include both paper variants and the authorized book");
+        helper.succeed();
+    }
 
     @TestHolder("trinity_plan_snapshot_tds")
     @EmptyTemplate("5")
@@ -151,6 +191,17 @@ public final class TrinityPlanSnapshotGameTest {
                 if (round == WARMUP_ROUNDS + MEASURED_ROUNDS - 1) verifyConfirmation(helper, outcome.result().value());
             }
         }
+        var topology = analysis.value();
+        helper.assertTrue(TrinityTargetReachability.hasReachableCycle(topology, topology.componentByKey().getInt(request.what())),
+                "TDS target requires a cycle");
+        var compactor = TrinityTransitionEffectCompactor.create();
+        var policy = reachable.sameItemPolicy(request.what());
+        var reversed = new ObjectArrayList<>(expansion.value());
+        reversed.sort(Comparator.reverseOrder());
+        var first = reversed.getFirst();
+        helper.assertValueEqual(compactor.compact(reversed, policy), compactor.compact(expansion.value(), policy),
+                "Variant order must not change the representative for each transition");
+        helper.assertTrue(reversed.getFirst() == first, "Compaction must preserve caller order");
     }
 
     private static void verifyConfirmation(GameTestHelper helper, TrinityCraftingPlan plan) {

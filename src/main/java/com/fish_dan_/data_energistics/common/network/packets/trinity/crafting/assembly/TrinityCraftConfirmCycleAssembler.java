@@ -28,14 +28,14 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import java.util.Optional;
 
 /**
- * Reassembles independently delivered batches and exposes no partial Trinity confirmation state.
+ * Reassembles independently delivered batches on the owning menu thread and exposes no partial state.
  */
 public final class TrinityCraftConfirmCycleAssembler {
 
     private final Int2ObjectMap<Assembly> assemblies = new Int2ObjectOpenHashMap<>();
 
     /** Accepts one validated batch and publishes exactly once after all unique batches arrive. */
-    public synchronized Optional<Snapshot> accept(TrinityCraftConfirmCyclePayload payload) {
+    public Optional<CompletedSummary> accept(TrinityCraftConfirmCyclePayload payload) {
         Assembly assembly = this.assemblies.get(payload.containerId());
         if (assembly != null && payload.revision() < assembly.revision) {
             return Optional.empty();
@@ -48,7 +48,7 @@ public final class TrinityCraftConfirmCycleAssembler {
     }
 
     /** Drops all state when the client replaces the active confirmation menu instance. */
-    public synchronized void clear() {
+    public void clear() {
         this.assemblies.clear();
     }
 
@@ -97,7 +97,7 @@ public final class TrinityCraftConfirmCycleAssembler {
     }
 
     /** One complete summary revision ready for delivery to its matching menu. */
-    public record Snapshot(int containerId, long revision, TrinityCraftingCycleSummary summary) {}
+    public record CompletedSummary(int containerId, long revision, TrinityCraftingCycleSummary summary) {}
 
     /** Mutable state for exactly one container revision. */
     private static final class Assembly {
@@ -115,7 +115,7 @@ public final class TrinityCraftConfirmCycleAssembler {
             this.totalRecordCount = totalRecordCount;
         }
 
-        private Optional<Snapshot> accept(TrinityCraftConfirmCyclePayload payload) {
+        private Optional<CompletedSummary> accept(TrinityCraftConfirmCyclePayload payload) {
             if (payload.batchCount() != this.batchCount || payload.totalRecordCount() != this.totalRecordCount) {
                 throw new IllegalArgumentException(
                         "Trinity crafting confirmation batch metadata changed within one revision");
@@ -141,7 +141,7 @@ public final class TrinityCraftConfirmCycleAssembler {
             TrinityCraftingCycleSummary summary = rebuildSummary(this.batches);
             this.batches.clear();
             this.published = true;
-            return Optional.of(new Snapshot(payload.containerId(), this.revision, summary));
+            return Optional.of(new CompletedSummary(payload.containerId(), this.revision, summary));
         }
     }
 }

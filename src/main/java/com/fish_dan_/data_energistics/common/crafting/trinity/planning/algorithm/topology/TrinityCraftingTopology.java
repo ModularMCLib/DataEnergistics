@@ -5,17 +5,14 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import it.unimi.dsi.fastutil.ints.IntLists;
-import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
@@ -38,7 +35,8 @@ public record TrinityCraftingTopology(
                                       Object2IntMap<TrinityPatternVariant> cyclicOwnerByVariant) {
 
     /**
-     * Validates complete component coverage and a legal condensation ordering.
+     * Takes ownership of the analyzer's private indexes. Producer lists are already immutable and sorted.
+     * The analyzer must not retain mutable references to the indexes after this handoff.
      */
     public TrinityCraftingTopology {
         if (components.isEmpty() || components.size() != topologicalOrder.size()) {
@@ -46,41 +44,36 @@ public record TrinityCraftingTopology(
         }
         components = FastUtilCollections.immutableList(components);
         int componentCount = components.size();
-        Object2IntLinkedOpenHashMap<AEKey> copiedMapping = new Object2IntLinkedOpenHashMap<>(componentByKey.size());
+        componentByKey = Object2IntMaps.unmodifiable(componentByKey);
         Object2IntMaps.fastForEach(componentByKey, entry -> {
             int index = entry.getIntValue();
             if (index < 0 || index >= componentCount) {
                 throw new IllegalArgumentException("A Trinity topology key must map to a valid component");
             }
-            copiedMapping.put(entry.getKey(), index);
         });
         for (TrinityStronglyConnectedComponent component : components) {
             if (component.index() >= components.size()) {
                 throw new IllegalArgumentException("A Trinity topology component index is invalid");
             }
             for (AEKey key : component.keys()) {
-                if (!copiedMapping.containsKey(key) || copiedMapping.getInt(key) != component.index()) {
+                if (componentByKey.getOrDefault(key, -1) != component.index()) {
                     throw new IllegalArgumentException("A Trinity topology must map every component key exactly");
                 }
             }
         }
-        Int2ObjectLinkedOpenHashMap<ObjectList<TrinityPatternVariant>> copiedVariants = new Int2ObjectLinkedOpenHashMap<>();
         Int2ObjectMaps.fastForEach(variantsByOutputComponent, entry -> {
             int index = entry.getIntKey();
             if (index < 0 || index >= componentCount) {
                 throw new IllegalArgumentException("A Trinity output transition index must reference a component");
             }
-            copiedVariants.put(index, FastUtilCollections.immutableList(entry.getValue()));
         });
-        variantsByOutputComponent = Int2ObjectMaps.unmodifiable(copiedVariants);
-        Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityPatternVariant>> copiedProducers = new Object2ObjectLinkedOpenHashMap<>();
-        variantsByOutputKey.forEach((key, variants) -> {
-            if (!copiedMapping.containsKey(key)) {
+        variantsByOutputComponent = Int2ObjectMaps.unmodifiable(variantsByOutputComponent);
+        for (AEKey key : variantsByOutputKey.keySet()) {
+            if (!componentByKey.containsKey(key)) {
                 throw new IllegalArgumentException("A Trinity producer index must reference a topology key");
             }
-            copiedProducers.put(key, FastUtilCollections.immutableList(variants));
-        });
-        variantsByOutputKey = FastUtilCollections.immutableMap(copiedProducers);
+        }
+        variantsByOutputKey = Object2ObjectMaps.unmodifiable(variantsByOutputKey);
         // Check membership once per component instead of scanning a large feedback loop for every owner.
         var verified = new ObjectOpenHashSet<TrinityPatternVariant>(cyclicOwnerByVariant.size());
         for (int index = 0; index < componentCount; index++) {
@@ -93,13 +86,8 @@ public record TrinityCraftingTopology(
         if (verified.size() != cyclicOwnerByVariant.size()) {
             throw new IllegalArgumentException("A Trinity cyclic transition owner must reference its feedback component");
         }
-        Object2IntLinkedOpenHashMap<TrinityPatternVariant> copiedOwners = new Object2IntLinkedOpenHashMap<>(cyclicOwnerByVariant.size());
-        for (Object2IntMap.Entry<TrinityPatternVariant> owner : cyclicOwnerByVariant.object2IntEntrySet()) {
-            copiedOwners.put(owner.getKey(), owner.getIntValue());
-        }
-        cyclicOwnerByVariant = Object2IntMaps.unmodifiable(copiedOwners);
-        componentByKey = Object2IntMaps.unmodifiable(copiedMapping);
-        topologicalOrder = IntLists.unmodifiable(new IntArrayList(topologicalOrder));
+        cyclicOwnerByVariant = Object2IntMaps.unmodifiable(cyclicOwnerByVariant);
+        if (!(topologicalOrder instanceof IntImmutableList)) topologicalOrder = new IntImmutableList(topologicalOrder);
         boolean[] seen = new boolean[components.size()];
         int[] positions = new int[components.size()];
         for (int position = 0; position < topologicalOrder.size(); position++) {

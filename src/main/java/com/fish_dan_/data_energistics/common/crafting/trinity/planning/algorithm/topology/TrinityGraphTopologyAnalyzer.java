@@ -18,6 +18,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntHeapPriorityQueue;
+import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
@@ -52,11 +53,11 @@ public final class TrinityGraphTopologyAnalyzer {
      * Analyzes topology while observing the request-wide cancellation and deadline boundary.
      */
     public TrinityAlgorithmResult<TrinityCraftingTopology> analyze(
-                                                                   TrinityCraftingGraph snapshot,
+                                                                   TrinityCraftingGraph catalog,
                                                                    ObjectList<TrinityPatternVariant> variants,
                                                                    int maxSccKeys,
                                                                    TrinityPlanningControl control) {
-        return analyze(snapshot.keys(), variants, ObjectSet.of(), maxSccKeys, control);
+        return analyze(catalog.keys(), variants, ObjectSet.of(), maxSccKeys, control);
     }
 
     /** Treats the supplied stock keys as sources in a request-local subset of bound variants. */
@@ -175,8 +176,8 @@ public final class TrinityGraphTopologyAnalyzer {
                 keys.add(key);
                 mapping.put(key, componentIndex);
             }
-            cycleVariants.get(componentIndex).sort(Comparator.naturalOrder());
-            outputVariants.get(componentIndex).sort(Comparator.naturalOrder());
+            if (cycleVariants.get(componentIndex).size() > 1) cycleVariants.get(componentIndex).sort(Comparator.naturalOrder());
+            if (outputVariants.get(componentIndex).size() > 1) outputVariants.get(componentIndex).sort(Comparator.naturalOrder());
             components.add(new TrinityStronglyConnectedComponent(
                     componentIndex,
                     keys,
@@ -185,15 +186,15 @@ public final class TrinityGraphTopologyAnalyzer {
                     sortedComponentIndexes(predecessors.get(componentIndex)),
                     sortedComponentIndexes(successors.get(componentIndex))));
         }
-        Int2ObjectLinkedOpenHashMap<ObjectList<TrinityPatternVariant>> variantsByOutputComponent = new Int2ObjectLinkedOpenHashMap<>();
+        var variantsByOutputComponent = new Int2ObjectLinkedOpenHashMap<ObjectList<TrinityPatternVariant>>(outputVariants.size());
         for (int componentIndex = 0; componentIndex < outputVariants.size(); componentIndex++) {
             variantsByOutputComponent.put(componentIndex, FastUtilCollections.immutableList(outputVariants.get(componentIndex)));
         }
-        Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityPatternVariant>> variantsByOutputKey = new Object2ObjectLinkedOpenHashMap<>();
+        var variantsByOutputKey = new Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityPatternVariant>>(producerLists.size());
         for (int node = 0; node < producerLists.size(); node++) {
             var producers = producerLists.get(node);
             if (!producers.isEmpty()) {
-                producers.sort(Comparator.naturalOrder());
+                if (producers.size() > 1) producers.sort(Comparator.naturalOrder());
                 variantsByOutputKey.put(graph.keys().get(node), FastUtilCollections.immutableList(producers));
             }
         }
@@ -221,9 +222,10 @@ public final class TrinityGraphTopologyAnalyzer {
 
     /** Condensation edges must be numerically ordered independently of graph traversal and insertion order. */
     private static IntList sortedComponentIndexes(IntSet indexes) {
-        IntArrayList sorted = new IntArrayList(indexes);
-        IntArrays.quickSort(sorted.elements(), 0, sorted.size());
-        return IntLists.unmodifiable(sorted);
+        if (indexes.isEmpty()) return IntImmutableList.of();
+        int[] sorted = indexes.toIntArray();
+        if (sorted.length > 1) IntArrays.quickSort(sorted);
+        return new IntImmutableList(sorted);
     }
 
     private static IntList topologicalOrder(
@@ -236,10 +238,11 @@ public final class TrinityGraphTopologyAnalyzer {
                 ready.enqueue(index);
             }
         }
-        IntArrayList order = new IntArrayList(indegree.length);
+        int[] order = new int[indegree.length];
+        int count = 0;
         while (!ready.isEmpty()) {
             int component = ready.dequeueInt();
-            order.add(component);
+            order[count++] = component;
             for (int successor : successors.get(component)) {
                 indegree[successor]--;
                 if (indegree[successor] == 0) {
@@ -247,10 +250,10 @@ public final class TrinityGraphTopologyAnalyzer {
                 }
             }
         }
-        if (order.size() != indegree.length) {
+        if (count != indegree.length) {
             throw new IllegalStateException("Tarjan condensation unexpectedly contains a cycle");
         }
-        return IntLists.unmodifiable(order);
+        return new IntImmutableList(order);
     }
 
     private static StopState stopState(TrinityPlanningControl control) {
@@ -276,13 +279,13 @@ public final class TrinityGraphTopologyAnalyzer {
 
     private record Graph(ObjectList<AEKey> keys, int[][] inputs, int[][] outputs, ObjectList<IntList> adjacency) {
 
-        private static Graph create(ObjectList<AEKey> keysFromSnapshot,
+        private static Graph create(ObjectList<AEKey> publishedKeys,
                                     ObjectList<TrinityPatternVariant> variants,
                                     ObjectSet<AEKey> stockedInputs) {
-            var keys = new ObjectArrayList<AEKey>(keysFromSnapshot.size());
-            var indexes = new Object2IntOpenHashMap<AEKey>(keysFromSnapshot.size());
+            var keys = new ObjectArrayList<AEKey>(publishedKeys.size());
+            var indexes = new Object2IntOpenHashMap<AEKey>(publishedKeys.size());
             indexes.defaultReturnValue(-1);
-            for (AEKey key : keysFromSnapshot) {
+            for (AEKey key : publishedKeys) {
                 indexOf(key, indexes, keys);
             }
 

@@ -17,17 +17,17 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityStronglyConnectedComponent;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanningStatistics;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableToolBudget;
@@ -105,6 +105,9 @@ public final class TrinityPlanningComputation {
                 TimeUnit.MILLISECONDS.toNanos(input.limits().planningBudgetMs()), progress);
         try {
             var reachable = reachableGraph(input, progress);
+            if (!reachable.value().hasLifetimeRules()) {
+                return calculateMaterial(input, progress, session, started, reachable);
+            }
             var budget = new ReusableToolBudget(reachable.value(), input.inventory());
             if (budget.isEmpty()) return calculateMaterial(input, progress, session, started, reachable);
             var inventory = budget.planningInventory();
@@ -148,9 +151,9 @@ public final class TrinityPlanningComputation {
     }
 
     private TrinityComputationValue<TrinityCraftingGraph> reachableGraph(
-                                                                                 TrinityPlanningInput input,
-                                                                                 TrinityPlanningProgressReporter progress)
-                                                                                                                           throws InterruptedException, ExecutionException {
+                                                                         TrinityPlanningInput input,
+                                                                         TrinityPlanningProgressReporter progress)
+                                                                                                                   throws InterruptedException, ExecutionException {
         this.cache.invalidateRevision(input.gridScope(), input.graph().revision());
         progress.publish(TrinityPlanningProgress.withoutUnits(
                 TrinityPlanningProgressPhase.REACHABLE_SUBGRAPH,
@@ -168,7 +171,7 @@ public final class TrinityPlanningComputation {
                                                                TrinityPlanningSession session,
                                                                long startedNanos,
                                                                TrinityComputationValue<TrinityCraftingGraph> reachable)
-                                                                                                                                throws InterruptedException, ExecutionException {
+                                                                                                                        throws InterruptedException, ExecutionException {
         TrinityPlanningLimits limits = input.limits();
         TrinityPlanningControl feasibilityControl = session.feasibilityControl();
         CacheTrace cacheTrace = new CacheTrace();
@@ -204,7 +207,7 @@ public final class TrinityPlanningComputation {
                     TrinityAlgorithmResult.failure(compiled.value().diagnostic()),
                     structurePath(reachable.cacheHit(), cacheTrace),
                     planningNanos,
-                    cacheTrace.snapshot(false));
+                    cacheTrace.statistics(false));
         }
 
         TrinityCompiledGraph structure = compiled.value().value();
@@ -218,7 +221,7 @@ public final class TrinityPlanningComputation {
                     TrinityAlgorithmResult.failure(limitFailure.orElseThrow()),
                     structurePath(reachable.cacheHit(), cacheTrace),
                     planningNanos,
-                    cacheTrace.snapshot(false));
+                    cacheTrace.statistics(false));
         }
         TrinityCompiledGraphProofView requestStructure = attachRouteHints(input.gridScope(), structure, cacheTrace, progress);
         int inventoryKeyCount = requestStructure.structure().relevantInventoryKeys().size();
@@ -272,7 +275,7 @@ public final class TrinityPlanningComputation {
                 withRequestTiming(solved.value(), solved.cacheHit(), planningNanos, session),
                 path,
                 planningNanos,
-                cacheTrace.snapshot(solved.cacheHit()));
+                cacheTrace.statistics(solved.cacheHit()));
     }
 
     private TrinityAlgorithmResult<TrinityCompiledGraph> compileStructure(
@@ -324,7 +327,7 @@ public final class TrinityPlanningComputation {
         TrinityAlgorithmResult<TrinityCompiledGraph> compiled = this.pipeline.compileExpanded(
                 reachable,
                 target,
-                FastUtilCollections.immutableList(expanded),
+                expanded,
                 limits.maxSccKeys(),
                 control);
         if (!compiled.successful()) {
@@ -343,45 +346,41 @@ public final class TrinityPlanningComputation {
                                                         CacheTrace cacheTrace,
                                                         TrinityPlanningProgressReporter progress)
                                                                                                   throws InterruptedException, ExecutionException {
-        int proofCount = Math.toIntExact(compiled.topology().variantsByOutputKey().entrySet().stream()
-                .filter(indexed -> {
-                    if (!compiled.topology().componentByKey().containsKey(indexed.getKey())) {
-                        return false;
-                    }
-                    int componentIndex = compiled.topology().componentByKey().getInt(indexed.getKey());
-                    return !compiled.topology().components().get(componentIndex).cyclic();
-                })
-                .count());
-        proofCount = Math.addExact(proofCount, Math.multiplyExact(Math.toIntExact(compiled.topology().components().stream()
-                .filter(TrinityStronglyConnectedComponent::cyclic)
-                .count()), 2));
+        var topology = compiled.topology();
+        int proofCount = 0;
+        // Topology construction verifies that every output key belongs to a component.
+        for (AEKey output : topology.variantsByOutputKey().keySet()) {
+            if (!topology.components().get(topology.componentByKey().getInt(output)).cyclic()) proofCount++;
+        }
+        for (var component : topology.components()) {
+            if (component.cyclic()) proofCount = Math.addExact(proofCount, 2);
+        }
         progress.publish(proofCount == 0 ?
                 TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.BUILDING_STRUCTURAL_PROOFS,
                         TrinityPlanningProgressMeasure.NONE) :
                 TrinityPlanningProgress.exact(TrinityPlanningProgressPhase.BUILDING_STRUCTURAL_PROOFS, 0, proofCount));
         int completedProofs = 0;
-        Object2ObjectLinkedOpenHashMap<AEKey, TrinityAcyclicRouteFamily> routeFamilies = new Object2ObjectLinkedOpenHashMap<>();
-        for (Object2ObjectMap.Entry<AEKey, ObjectList<TrinityPatternVariant>> indexed : compiled.topology()
-                .variantsByOutputKey()
-                .object2ObjectEntrySet()) {
-            if (!compiled.topology().componentByKey().containsKey(indexed.getKey())) {
-                continue;
+        var routeFamilies = new Object2ObjectLinkedOpenHashMap<AEKey, TrinityAcyclicRouteFamily>(proofCount);
+        for (var indexed : topology.variantsByOutputKey().object2ObjectEntrySet()) {
+            AEKey output = indexed.getKey();
+            int componentIndex = topology.componentByKey().getInt(output);
+            if (topology.components().get(componentIndex).cyclic()) continue;
+            var candidates = indexed.getValue();
+            if (candidates.size() == 1) {
+                // The topology itself proves uniqueness. Keep the result in the compiled graph without a second cache
+                // entry.
+                routeFamilies.put(output, TrinityAcyclicRouteFamily.fromTopology(output, candidates));
+            } else {
+                var family = this.cache.computeInline(
+                        gridScope,
+                        TrinityComputationNamespace.DAG_ROUTE_PROOF,
+                        TrinityComputationCache.SEMANTIC_REVISION,
+                        new RouteFamilyKey(output, candidates, DAG_ROUTE_PROOF_VERSION),
+                        () -> TrinityCachedComputation.cacheable(TrinityAcyclicRouteFamily.fromTopology(output, candidates)));
+                cacheTrace.recordDagRouteProof(family.cacheHit());
+                routeFamilies.put(output, family.value());
             }
-            int componentIndex = compiled.topology().componentByKey().getInt(indexed.getKey());
-            if (compiled.topology().components().get(componentIndex).cyclic()) {
-                continue;
-            }
-            TrinityComputationValue<TrinityAcyclicRouteFamily> family = this.cache.computeInline(
-                    gridScope,
-                    TrinityComputationNamespace.DAG_ROUTE_PROOF,
-                    TrinityComputationCache.SEMANTIC_REVISION,
-                    new RouteFamilyKey(indexed.getKey(), indexed.getValue(), DAG_ROUTE_PROOF_VERSION),
-                    () -> TrinityCachedComputation.cacheable(TrinityAcyclicRouteFamily.create(
-                            indexed.getKey(),
-                            indexed.getValue())));
-            cacheTrace.recordDagRouteProof(family.cacheHit());
-            routeFamilies.put(indexed.getKey(), family.value());
             completedProofs = Math.incrementExact(completedProofs);
             publishExactProgress(
                     progress,
@@ -735,7 +734,7 @@ public final class TrinityPlanningComputation {
             this.mipTemplateHits = Math.addExact(this.mipTemplateHits, compiled.cycleMipTemplates().size());
         }
 
-        private TrinityPlanningCacheStatistics snapshot(boolean inFlightShared) {
+        private TrinityPlanningCacheStatistics statistics(boolean inFlightShared) {
             return new TrinityPlanningCacheStatistics(
                     this.patternExpansionHits,
                     this.patternExpansionMisses,

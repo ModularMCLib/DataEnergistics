@@ -22,13 +22,8 @@ public abstract class ExpansionToolEnergyContainerMixin extends ComponentBackedC
         super(stack, index);
     }
 
-    @ModifyReturnValue(method = "getMaxEnergy", at = @At("RETURN"))
-    private long dataEnergistics$expandCapacity(long capacity) {
-        return ExpansionEnchantment.feCapacity(capacity, PortableEnergyExpansion.level(attachedTo));
-    }
-
-    @ModifyReturnValue(method = { "getInsertRate", "getExtractRate" }, at = @At("RETURN"))
-    private long dataEnergistics$expandRate(long rate) {
-        return ExpansionEnchantment.feTransferRate(rate, PortableEnergyExpansion.level(attachedTo));
+    @ModifyReturnValue(method = { "getMaxEnergy", "getInsertRate", "getExtractRate" }, at = @At("RETURN"))
+    private long dataEnergistics$expandLimit(long amount) {
+        return ExpansionEnchantment.feCapacity(amount, PortableEnergyExpansion.level(attachedTo));
     }
 }

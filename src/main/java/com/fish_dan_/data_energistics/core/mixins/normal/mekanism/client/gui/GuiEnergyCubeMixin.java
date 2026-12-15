@@ -20,6 +20,6 @@ public abstract class GuiEnergyCubeMixin {
     private long dataEnergistics$displayExpandedOutput(long output) {
         var cube = ((GuiEnergyCube) (Object) this).getTileEntity();
         int level = ((ExpansionLevel) cube.getEnergyContainer()).dataEnergistics$getExpansionLevel();
-        return ExpansionEnchantment.feTransferRate(output, level);
+        return ExpansionEnchantment.feLimit(output, level);
     }
 }

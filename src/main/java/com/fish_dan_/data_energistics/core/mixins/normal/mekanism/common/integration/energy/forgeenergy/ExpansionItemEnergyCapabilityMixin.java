@@ -24,18 +24,20 @@ public abstract class ExpansionItemEnergyCapabilityMixin implements ExpansionToo
 
     @Override
     public boolean dataEnergistics$supportsExpansion(ItemStack stack) {
-        return handler instanceof ComponentBackedEnergyHandler itemHandler && itemHandler.getContainers().stream()
-                .anyMatch(ComponentBackedEnergyContainer.class::isInstance);
+        if (!(handler instanceof ComponentBackedEnergyHandler itemHandler)) return false;
+        for (var container : itemHandler.getContainers()) {
+            if (container instanceof ComponentBackedEnergyContainer) return true;
+        }
+        return false;
     }
 
     @Override
     public void dataEnergistics$clampEnergy(ItemStack stack) {
-        if (handler instanceof ComponentBackedEnergyHandler itemHandler) {
-            for (var container : itemHandler.getContainers()) {
-                if (container instanceof ComponentBackedEnergyContainer && container.getEnergy() > container.getMaxEnergy()) {
-                    container.setEnergy(container.getMaxEnergy());
-                }
-            }
+        if (!(handler instanceof ComponentBackedEnergyHandler itemHandler)) return;
+        for (var container : itemHandler.getContainers()) {
+            if (!(container instanceof ComponentBackedEnergyContainer)) continue;
+            long capacity = container.getMaxEnergy();
+            if (container.getEnergy() > capacity) container.setEnergy(capacity);
         }
     }
 }

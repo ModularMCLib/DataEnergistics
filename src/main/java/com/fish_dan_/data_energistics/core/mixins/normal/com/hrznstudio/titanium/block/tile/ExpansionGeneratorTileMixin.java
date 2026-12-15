@@ -18,7 +18,7 @@ public abstract class ExpansionGeneratorTileMixin {
                            at = @At(value = "INVOKE", target = "Lcom/hrznstudio/titanium/block/tile/GeneratorTile;getExtractingEnergy()I"))
     private int dataEnergistics$expandActiveOutput(int rate) {
         int level = ((ExpansionLevel) this).dataEnergistics$getExpansionLevel();
-        return (int) Math.min(Integer.MAX_VALUE, ExpansionEnchantment.feTransferRate(rate, level));
+        return ExpansionEnchantment.feLimit(rate, level);
     }
 
     @ModifyExpressionValue(method = "lambda$new$0",

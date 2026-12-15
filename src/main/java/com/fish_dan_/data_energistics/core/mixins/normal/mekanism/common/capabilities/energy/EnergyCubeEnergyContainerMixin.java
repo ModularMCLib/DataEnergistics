@@ -34,14 +34,9 @@ public abstract class EnergyCubeEnergyContainerMixin extends BasicEnergyContaine
         return ExpansionEnchantment.feCapacity(super.getMaxEnergy(), dataEnergistics$expansionLevel);
     }
 
-    @ModifyReturnValue(method = "getInsertRate", at = @At("RETURN"))
-    private long dataEnergistics$expandInsertRate(long rate) {
-        return ExpansionEnchantment.feTransferRate(rate, dataEnergistics$expansionLevel);
-    }
-
-    @ModifyReturnValue(method = "getExtractRate", at = @At("RETURN"))
-    private long dataEnergistics$expandExtractRate(long rate) {
-        return ExpansionEnchantment.feTransferRate(rate, dataEnergistics$expansionLevel);
+    @ModifyReturnValue(method = { "getInsertRate", "getExtractRate" }, at = @At("RETURN"))
+    private long dataEnergistics$expandRate(long rate) {
+        return ExpansionEnchantment.feLimit(rate, dataEnergistics$expansionLevel);
     }
 
     @Override

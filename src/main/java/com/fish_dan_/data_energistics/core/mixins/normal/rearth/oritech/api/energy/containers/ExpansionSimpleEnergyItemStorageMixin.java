@@ -22,8 +22,8 @@ public abstract class ExpansionSimpleEnergyItemStorageMixin {
     private static void dataEnergistics$expandLimits(Args args, long input, long output, long capacity, ItemStack stack) {
         int level = PortableEnergyExpansion.level(stack);
         if (level == 0) return;
-        args.set(0, ExpansionEnchantment.feTransferRate(input, level));
-        args.set(1, ExpansionEnchantment.feTransferRate(output, level));
+        args.set(0, ExpansionEnchantment.feLimit(input, level));
+        args.set(1, ExpansionEnchantment.feLimit(output, level));
         args.set(2, ExpansionEnchantment.feCapacity(capacity, level));
     }
 }

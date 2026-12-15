@@ -38,9 +38,9 @@ public abstract class ExpansionEnergyStorageComponentMixin extends EnergyStorage
 
     @Override
     public void dataEnergistics$updateExpansionCapacity(int level) {
-        capacity = (int) Math.min(Integer.MAX_VALUE, ExpansionEnchantment.feCapacity(dataEnergistics$baseCapacity, level));
-        maxReceive = (int) Math.min(Integer.MAX_VALUE, ExpansionEnchantment.feTransferRate(dataEnergistics$baseMaxReceive, level));
-        maxExtract = (int) Math.min(Integer.MAX_VALUE, ExpansionEnchantment.feTransferRate(dataEnergistics$baseMaxExtract, level));
+        capacity = ExpansionEnchantment.feLimit(dataEnergistics$baseCapacity, level);
+        maxReceive = ExpansionEnchantment.feLimit(dataEnergistics$baseMaxReceive, level);
+        maxExtract = ExpansionEnchantment.feLimit(dataEnergistics$baseMaxExtract, level);
         energy = Math.min(energy, capacity);
     }
 }

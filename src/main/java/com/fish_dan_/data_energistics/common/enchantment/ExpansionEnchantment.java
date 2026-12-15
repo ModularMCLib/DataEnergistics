@@ -14,7 +14,6 @@ import appeng.items.tools.powered.powersink.AEBasePoweredItem;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
@@ -40,7 +39,7 @@ public final class ExpansionEnchantment {
     }
 
     public static int level(ItemStack stack) {
-        int level = level(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        int level = level(stack.getTagEnchantments());
         return level > 0 && supports(stack) ? level : 0;
     }
 
@@ -118,20 +117,20 @@ public final class ExpansionEnchantment {
         return capacity > Long.MAX_VALUE / multiplier ? Long.MAX_VALUE : capacity * multiplier;
     }
 
-    /** Uses integer arithmetic and saturates at the native long limit. */
+    public static int feLimit(int amount, int level) {
+        return (int) Math.min(Integer.MAX_VALUE, feLimit((long) amount, level));
+    }
+
     public static long feCapacity(long capacity, int level) {
-        return expandedFeAmount(capacity, level);
+        return feLimit(capacity, level);
     }
 
-    /** Scales an FE insertion or extraction rate by the expansion level. */
-    public static long feTransferRate(long rate, int level) {
-        return expandedFeAmount(rate, level);
-    }
-
-    private static long expandedFeAmount(long amount, int level) {
-        int numerator = 10 + 24 * level;
-        long whole = amount / 10;
-        long remainder = amount % 10 * numerator / 10;
+    /** Capacity and transfer limits grow by 240% per level, saturating at the native limit. */
+    public static long feLimit(long amount, int level) {
+        if (level == 0) return amount;
+        int numerator = 5 + 12 * level;
+        long whole = amount / 5;
+        long remainder = amount % 5 * numerator / 5;
         if (whole > (Long.MAX_VALUE - remainder) / numerator) return Long.MAX_VALUE;
         return whole * numerator + remainder;
     }

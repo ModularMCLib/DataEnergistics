@@ -24,7 +24,7 @@ public final class PortableEnergyExpansion {
 
     private PortableEnergyExpansion() {}
 
-    public static boolean isPortable(ItemStack stack) {
+    private static boolean isPortable(ItemStack stack) {
         if (stack.isEmpty() || stack.getCount() != 1) return false;
         var item = stack.getItem();
         return !(item instanceof IAEItemPowerStorage) && (!(item instanceof BlockItem) || stack.is(FE_STORAGE_BLOCKS));
@@ -42,13 +42,17 @@ public final class PortableEnergyExpansion {
         return level > 0 && isPortable(stack) ? level : 0;
     }
 
+    private static @Nullable ExpansionToolCapacity expandedStorage(ItemStack stack) {
+        return ExpansionEnchantment.level(stack.getTagEnchantments()) > 0 ? findStorage(stack) : null;
+    }
+
     public static void updateTooltip(ItemStack stack, List<Component> lines) {
-        var storage = level(stack) > 0 ? findStorage(stack) : null;
+        var storage = expandedStorage(stack);
         if (storage != null) storage.dataEnergistics$updateTooltip(lines);
     }
 
     public static int barWidth(ItemStack stack, int original) {
-        var storage = level(stack) > 0 ? findStorage(stack) : null;
+        var storage = expandedStorage(stack);
         return storage == null ? original : storage.dataEnergistics$barWidth(stack, original);
     }
 }

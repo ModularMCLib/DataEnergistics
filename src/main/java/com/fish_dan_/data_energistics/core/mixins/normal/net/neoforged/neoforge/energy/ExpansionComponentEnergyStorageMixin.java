@@ -29,26 +29,14 @@ public abstract class ExpansionComponentEnergyStorageMixin implements ExpansionT
     @Shadow
     public abstract int getMaxEnergyStored();
 
-    @ModifyExpressionValue(method = { "getMaxEnergyStored", "getEnergyStored", "setEnergy", "receiveEnergy" },
-            at = @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;capacity:I"))
-    private int dataEnergistics$expandCapacity(int capacity) {
-        return (int) Math.min(Integer.MAX_VALUE, ExpansionEnchantment.feCapacity(capacity, dataEnergistics$toolLevel()));
-    }
-
-    @ModifyExpressionValue(method = "receiveEnergy",
-            at = @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxReceive:I"))
-    private int dataEnergistics$expandInput(int rate) {
-        return (int) Math.min(Integer.MAX_VALUE, ExpansionEnchantment.feTransferRate(rate, dataEnergistics$toolLevel()));
-    }
-
-    @ModifyExpressionValue(method = "extractEnergy",
-            at = @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxExtract:I"))
-    private int dataEnergistics$expandOutput(int rate) {
-        return (int) Math.min(Integer.MAX_VALUE, ExpansionEnchantment.feTransferRate(rate, dataEnergistics$toolLevel()));
-    }
-
-    private int dataEnergistics$toolLevel() {
-        return parent instanceof ItemStack stack && dataEnergistics$supportsExpansion(stack) ? PortableEnergyExpansion.level(stack) : 0;
+    @ModifyExpressionValue(method = { "getMaxEnergyStored", "getEnergyStored", "setEnergy", "receiveEnergy", "extractEnergy" }, at = {
+            @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;capacity:I"),
+            @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxReceive:I"),
+            @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxExtract:I")
+    }, require = 6)
+    private int dataEnergistics$expandLimit(int amount) {
+        if (!(parent instanceof ItemStack stack) || !dataEnergistics$supportsExpansion(stack)) return amount;
+        return ExpansionEnchantment.feLimit(amount, PortableEnergyExpansion.level(stack));
     }
 
     @Override

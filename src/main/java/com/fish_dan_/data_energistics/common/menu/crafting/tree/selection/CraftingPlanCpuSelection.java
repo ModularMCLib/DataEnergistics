@@ -13,7 +13,6 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
-import java.util.List;
 
 /** Menu-local CPU selection. Automatic selection is represented by null, never by a stale numeric index. */
 public final class CraftingPlanCpuSelection {
@@ -70,7 +69,7 @@ public final class CraftingPlanCpuSelection {
         return !this.candidates.isEmpty();
     }
 
-    public List<ICraftingCPU> candidates() {
+    public ObjectList<ICraftingCPU> candidates() {
         return this.candidates;
     }
 }

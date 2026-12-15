@@ -23,8 +23,8 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -52,7 +52,8 @@ public final class TrinityCraftConfirmCycleAssembler {
         this.assemblies.clear();
     }
 
-    private static TrinityCraftingCycleSummary rebuildSummary(List<TrinityCraftConfirmCycleRecord> records) {
+    private static TrinityCraftingCycleSummary rebuildSummary(
+                                                              Int2ObjectMap<ObjectList<TrinityCraftConfirmCycleRecord>> batches) {
         ObjectArrayList<TrinityCraftingCycleHeader> cycles = new ObjectArrayList<>();
         ObjectArrayList<TrinityCraftingCycleMaterialContribution> contributions = new ObjectArrayList<>();
         Object2IntLinkedOpenHashMap<AEKey> inventoryUsage = new Object2IntLinkedOpenHashMap<>();
@@ -60,26 +61,28 @@ public final class TrinityCraftConfirmCycleAssembler {
         ObjectArrayList<TrinityCraftingUnresolvedDemand> unresolvedDemands = new ObjectArrayList<>();
         ObjectArrayList<TrinityCraftingExactPlanAmounts> exactPlanAmounts = new ObjectArrayList<>();
         Optional<CraftingDisplayAmount> exactBytes = Optional.empty();
-        for (TrinityCraftConfirmCycleRecord record : records) {
-            switch (record) {
-                case Header entry -> cycles.add(entry.value());
-                case Material entry -> contributions.add(entry.value());
-                case ExactShortage entry -> exactShortages.add(entry.value());
-                case UnresolvedDemand entry -> unresolvedDemands.add(entry.value());
-                case ExactPlanAmounts entry -> exactPlanAmounts.add(entry.value());
-                case ExactPlanBytes entry -> {
-                    if (exactBytes.isPresent()) {
-                        throw new IllegalArgumentException(
-                                "Trinity crafting confirmation summary repeats exact plan bytes");
+        for (int batch = 0; batch < batches.size(); batch++) {
+            for (TrinityCraftConfirmCycleRecord record : batches.get(batch)) {
+                switch (record) {
+                    case Header entry -> cycles.add(entry.value());
+                    case Material entry -> contributions.add(entry.value());
+                    case ExactShortage entry -> exactShortages.add(entry.value());
+                    case UnresolvedDemand entry -> unresolvedDemands.add(entry.value());
+                    case ExactPlanAmounts entry -> exactPlanAmounts.add(entry.value());
+                    case ExactPlanBytes entry -> {
+                        if (exactBytes.isPresent()) {
+                            throw new IllegalArgumentException(
+                                    "Trinity crafting confirmation summary repeats exact plan bytes");
+                        }
+                        exactBytes = Optional.of(entry.value());
                     }
-                    exactBytes = Optional.of(entry.value());
-                }
-                case InventoryUsage entry -> {
-                    if (inventoryUsage.containsKey(entry.key())) {
-                        throw new IllegalArgumentException(
-                                "Trinity crafting confirmation summary repeats an inventory usage record");
+                    case InventoryUsage entry -> {
+                        if (inventoryUsage.containsKey(entry.key())) {
+                            throw new IllegalArgumentException(
+                                    "Trinity crafting confirmation summary repeats an inventory usage record");
+                        }
+                        inventoryUsage.put(entry.key(), entry.basisPoints());
                     }
-                    inventoryUsage.put(entry.key(), entry.basisPoints());
                 }
             }
         }
@@ -102,7 +105,7 @@ public final class TrinityCraftConfirmCycleAssembler {
         private final long revision;
         private final int batchCount;
         private final int totalRecordCount;
-        private final Int2ObjectMap<List<TrinityCraftConfirmCycleRecord>> batches = new Int2ObjectOpenHashMap<>();
+        private final Int2ObjectMap<ObjectList<TrinityCraftConfirmCycleRecord>> batches = new Int2ObjectOpenHashMap<>();
         private int receivedRecordCount;
         private boolean published;
 
@@ -135,11 +138,8 @@ public final class TrinityCraftConfirmCycleAssembler {
                         "Trinity crafting confirmation batches do not match their declared total");
             }
 
-            ObjectArrayList<TrinityCraftConfirmCycleRecord> records = new ObjectArrayList<>(this.totalRecordCount);
-            for (int batchIndex = 0; batchIndex < this.batchCount; batchIndex++) {
-                records.addAll(this.batches.get(batchIndex));
-            }
-            TrinityCraftingCycleSummary summary = rebuildSummary(records);
+            TrinityCraftingCycleSummary summary = rebuildSummary(this.batches);
+            this.batches.clear();
             this.published = true;
             return Optional.of(new Snapshot(payload.containerId(), this.revision, summary));
         }

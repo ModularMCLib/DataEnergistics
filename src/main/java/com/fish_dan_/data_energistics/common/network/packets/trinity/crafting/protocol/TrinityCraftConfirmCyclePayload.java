@@ -25,8 +25,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-
-import java.util.List;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 /**
  * One bounded batch from an atomically published Trinity crafting confirmation summary.
@@ -53,20 +53,20 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
     private final int batchIndex;
     private final int batchCount;
     private final int totalRecordCount;
-    private final List<TrinityCraftConfirmCycleRecord> records;
+    private final ObjectList<TrinityCraftConfirmCycleRecord> records;
 
     private TrinityCraftConfirmCyclePayload(int containerId,
                                             long revision,
                                             int batchIndex,
                                             int batchCount,
                                             int totalRecordCount,
-                                            List<TrinityCraftConfirmCycleRecord> records) {
+                                            ObjectList<TrinityCraftConfirmCycleRecord> records) {
         this.containerId = containerId;
         this.revision = revision;
         this.batchIndex = batchIndex;
         this.batchCount = batchCount;
         this.totalRecordCount = totalRecordCount;
-        this.records = List.copyOf(records);
+        this.records = new ObjectImmutableList<>(records);
         validateMetadata();
     }
 
@@ -88,10 +88,10 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
      * @param summary     complete immutable projection
      * @return immutable ordered packet sequence, including one empty packet for an empty summary
      */
-    public static List<TrinityCraftConfirmCyclePayload> batches(int containerId,
-                                                                long revision,
-                                                                TrinityCraftingCycleSummary summary) {
-        List<TrinityCraftConfirmCycleRecord> records = flatten(summary);
+    public static ObjectList<TrinityCraftConfirmCyclePayload> batches(int containerId,
+                                                                      long revision,
+                                                                      TrinityCraftingCycleSummary summary) {
+        ObjectList<TrinityCraftConfirmCycleRecord> records = flatten(summary);
         int totalRecordCount = records.size();
         int batchCount = totalRecordCount == 0 ? 1 : ((totalRecordCount - 1) / MAX_RECORDS_PER_BATCH) + 1;
         ObjectArrayList<TrinityCraftConfirmCyclePayload> payloads = new ObjectArrayList<>(batchCount);
@@ -106,7 +106,7 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
                     totalRecordCount,
                     records.subList(fromIndex, toIndex)));
         }
-        return List.copyOf(payloads);
+        return new ObjectImmutableList<>(payloads);
     }
 
     /** @return owning menu container id */
@@ -135,7 +135,7 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
     }
 
     /** @return immutable records in this batch */
-    public List<TrinityCraftConfirmCycleRecord> records() {
+    public ObjectList<TrinityCraftConfirmCycleRecord> records() {
         return this.records;
     }
 
@@ -149,7 +149,7 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
         context.enqueueWork(() -> TrinityCraftConfirmCycleClientHandler.receive(payload, context.player()));
     }
 
-    private static List<TrinityCraftConfirmCycleRecord> flatten(TrinityCraftingCycleSummary summary) {
+    private static ObjectList<TrinityCraftConfirmCycleRecord> flatten(TrinityCraftingCycleSummary summary) {
         int materialRecordCount = Math.addExact(
                 Math.addExact(
                         Math.addExact(summary.cycles().size(), summary.inventoryUsageBasisPoints().size()),
@@ -166,7 +166,7 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
         summary.unresolvedDemands().forEach(unresolved -> records.add(new UnresolvedDemand(unresolved)));
         summary.exactPlanAmounts().forEach(amounts -> records.add(new ExactPlanAmounts(amounts)));
         summary.exactBytes().ifPresent(bytes -> records.add(new ExactPlanBytes(bytes)));
-        return List.copyOf(records);
+        return records;
     }
 
     private void write(RegistryFriendlyByteBuf buffer) {
@@ -179,7 +179,7 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
         this.records.forEach(record -> writeRecord(buffer, record));
     }
 
-    private static List<TrinityCraftConfirmCycleRecord> readRecords(RegistryFriendlyByteBuf buffer) {
+    private static ObjectList<TrinityCraftConfirmCycleRecord> readRecords(RegistryFriendlyByteBuf buffer) {
         int recordCount = buffer.readVarInt();
         if (recordCount < 0 || recordCount > MAX_RECORDS_PER_BATCH) {
             throw new IllegalArgumentException("Trinity crafting confirmation batch record count is outside [0, " + MAX_RECORDS_PER_BATCH + "]: " + recordCount);
@@ -188,7 +188,7 @@ public final class TrinityCraftConfirmCyclePayload implements CustomPacketPayloa
         for (int index = 0; index < recordCount; index++) {
             records.add(readRecord(buffer));
         }
-        return List.copyOf(records);
+        return records;
     }
 
     private static void writeRecord(RegistryFriendlyByteBuf buffer, TrinityCraftConfirmCycleRecord record) {

@@ -12,7 +12,6 @@ import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -20,7 +19,7 @@ import java.util.UUID;
 public record CraftingPlanTreeRequest(UUID playerId, AEKey target, BigInteger amount,
                                       boolean exactTrinityPlanning, CraftingQuantityMode quantityMode,
                                       MenuHostLocator locator,
-                                      ISubMenuHost host, @Nullable List<AutoCraftEntry> queue,
+                                      ISubMenuHost host, @Nullable ObjectImmutableList<AutoCraftEntry> queue,
                                       @Nullable IntList requestedSlots) {
 
     public CraftingPlanTreeRequest {
@@ -28,7 +27,6 @@ public record CraftingPlanTreeRequest(UUID playerId, AEKey target, BigInteger am
             throw new IllegalArgumentException("A plan-tree request requires a positive amount");
         }
         if (queue != null) {
-            queue = new ObjectImmutableList<>(queue);
             queue.forEach(Objects::requireNonNull);
         }
         requestedSlots = requestedSlots == null ? null : IntList.of(requestedSlots.toIntArray());

@@ -23,7 +23,6 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 
 import java.util.Comparator;
-import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -55,11 +54,11 @@ public final class TrinityCraftingCycleSummary {
     private final Optional<CraftingDisplayAmount> exactBytes;
 
     private TrinityCraftingCycleSummary(Object2IntMap<AEKey> inventoryUsageBasisPoints,
-                                        List<TrinityCraftingCycleHeader> cycles,
-                                        List<TrinityCraftingCycleMaterialContribution> contributions,
-                                        List<TrinityCraftingExactShortage> exactShortages,
-                                        List<TrinityCraftingUnresolvedDemand> unresolvedDemands,
-                                        List<TrinityCraftingExactPlanAmounts> exactPlanAmounts,
+                                        ObjectList<TrinityCraftingCycleHeader> cycles,
+                                        ObjectList<TrinityCraftingCycleMaterialContribution> contributions,
+                                        ObjectList<TrinityCraftingExactShortage> exactShortages,
+                                        ObjectList<TrinityCraftingUnresolvedDemand> unresolvedDemands,
+                                        ObjectList<TrinityCraftingExactPlanAmounts> exactPlanAmounts,
                                         Optional<CraftingDisplayAmount> exactBytes) {
         this.inventoryUsageBasisPoints = copyInventoryUsage(inventoryUsageBasisPoints);
         this.cycles = copyAndValidateCycles(cycles);
@@ -83,8 +82,8 @@ public final class TrinityCraftingCycleSummary {
      * @return validated immutable summary with stable cycle and per-key ordering
      */
     public static TrinityCraftingCycleSummary create(Object2IntMap<AEKey> inventoryUsageBasisPoints,
-                                                     List<TrinityCraftingCycleHeader> cycles,
-                                                     List<TrinityCraftingCycleMaterialContribution> contributions) {
+                                                     ObjectList<TrinityCraftingCycleHeader> cycles,
+                                                     ObjectList<TrinityCraftingCycleMaterialContribution> contributions) {
         return create(
                 inventoryUsageBasisPoints,
                 cycles,
@@ -100,11 +99,11 @@ public final class TrinityCraftingCycleSummary {
      */
     public static TrinityCraftingCycleSummary create(
                                                      Object2IntMap<AEKey> inventoryUsageBasisPoints,
-                                                     List<TrinityCraftingCycleHeader> cycles,
-                                                     List<TrinityCraftingCycleMaterialContribution> contributions,
-                                                     List<TrinityCraftingExactShortage> exactShortages,
-                                                     List<TrinityCraftingUnresolvedDemand> unresolvedDemands,
-                                                     List<TrinityCraftingExactPlanAmounts> exactPlanAmounts,
+                                                     ObjectList<TrinityCraftingCycleHeader> cycles,
+                                                     ObjectList<TrinityCraftingCycleMaterialContribution> contributions,
+                                                     ObjectList<TrinityCraftingExactShortage> exactShortages,
+                                                     ObjectList<TrinityCraftingUnresolvedDemand> unresolvedDemands,
+                                                     ObjectList<TrinityCraftingExactPlanAmounts> exactPlanAmounts,
                                                      Optional<CraftingDisplayAmount> exactBytes) {
         return new TrinityCraftingCycleSummary(
                 inventoryUsageBasisPoints,
@@ -126,29 +125,29 @@ public final class TrinityCraftingCycleSummary {
     /**
      * @return cycle headers sorted by stable repeat-block index with contiguous display ordinals
      */
-    public List<TrinityCraftingCycleHeader> cycles() {
+    public ObjectList<TrinityCraftingCycleHeader> cycles() {
         return this.cycles;
     }
 
     /**
      * @return material contribution records grouped in stable cycle order
      */
-    public List<TrinityCraftingCycleMaterialContribution> contributions() {
+    public ObjectList<TrinityCraftingCycleMaterialContribution> contributions() {
         return this.contributions;
     }
 
     /** @return exact shortages in stable transport order */
-    public List<TrinityCraftingExactShortage> exactShortages() {
+    public ObjectList<TrinityCraftingExactShortage> exactShortages() {
         return this.exactShortages;
     }
 
     /** @return unresolved demands in stable transport order */
-    public List<TrinityCraftingUnresolvedDemand> unresolvedDemands() {
+    public ObjectList<TrinityCraftingUnresolvedDemand> unresolvedDemands() {
         return this.unresolvedDemands;
     }
 
     /** @return exact confirmation-table rows in stable transport order */
-    public List<TrinityCraftingExactPlanAmounts> exactPlanAmounts() {
+    public ObjectList<TrinityCraftingExactPlanAmounts> exactPlanAmounts() {
         return this.exactPlanAmounts;
     }
 
@@ -190,7 +189,7 @@ public final class TrinityCraftingCycleSummary {
      * @param key material shown by the confirmation table
      * @return immutable contributions sorted by cycle display ordinal
      */
-    public List<TrinityCraftingCycleMaterialContribution> contributionsFor(AEKey key) {
+    public ObjectList<TrinityCraftingCycleMaterialContribution> contributionsFor(AEKey key) {
         return this.contributionsByKey.getOrDefault(key, ObjectList.of());
     }
 
@@ -207,7 +206,7 @@ public final class TrinityCraftingCycleSummary {
     }
 
     private static ObjectList<TrinityCraftingCycleHeader> copyAndValidateCycles(
-                                                                                List<TrinityCraftingCycleHeader> source) {
+                                                                                ObjectList<TrinityCraftingCycleHeader> source) {
         ObjectArrayList<TrinityCraftingCycleHeader> copied = new ObjectArrayList<>(source);
         copied.sort(Comparator.comparingInt(TrinityCraftingCycleHeader::blockIndex));
         IntSet blockIndexes = new IntOpenHashSet();
@@ -225,7 +224,7 @@ public final class TrinityCraftingCycleSummary {
     }
 
     private static ObjectList<TrinityCraftingCycleMaterialContribution> copyAndValidateContributions(
-                                                                                                     List<TrinityCraftingCycleMaterialContribution> source,
+                                                                                                     ObjectList<TrinityCraftingCycleMaterialContribution> source,
                                                                                                      ObjectList<TrinityCraftingCycleHeader> cycles) {
         Int2ObjectMap<TrinityCraftingCycleHeader> cyclesByBlockIndex = new Int2ObjectOpenHashMap<>();
         cycles.forEach(cycle -> cyclesByBlockIndex.put(cycle.blockIndex(), cycle));
@@ -257,7 +256,7 @@ public final class TrinityCraftingCycleSummary {
     }
 
     private static ObjectList<TrinityCraftingExactShortage> copyExactShortages(
-                                                                               List<TrinityCraftingExactShortage> source) {
+                                                                               ObjectList<TrinityCraftingExactShortage> source) {
         ObjectArrayList<TrinityCraftingExactShortage> copied = new ObjectArrayList<>(source.size());
         ObjectOpenHashSet<AEKey> keys = new ObjectOpenHashSet<>();
         for (TrinityCraftingExactShortage shortage : source) {
@@ -277,7 +276,7 @@ public final class TrinityCraftingCycleSummary {
     }
 
     private static ObjectList<TrinityCraftingUnresolvedDemand> copyUnresolvedDemands(
-                                                                                     List<TrinityCraftingUnresolvedDemand> source,
+                                                                                     ObjectList<TrinityCraftingUnresolvedDemand> source,
                                                                                      ObjectSet<AEKey> exactShortageKeys) {
         ObjectArrayList<TrinityCraftingUnresolvedDemand> copied = new ObjectArrayList<>(source.size());
         ObjectOpenHashSet<AEKey> keys = new ObjectOpenHashSet<>();

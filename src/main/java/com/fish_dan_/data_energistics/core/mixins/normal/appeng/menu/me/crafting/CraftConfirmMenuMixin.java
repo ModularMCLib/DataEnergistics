@@ -64,6 +64,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -800,7 +801,8 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
                 this.dataEnergistics$requestedAmount.signum() > 0 ?
                         this.dataEnergistics$requestedAmount : BigInteger.valueOf(plan.finalOutput().amount()),
                 this.dataEnergistics$exactTrinityPlanning,
-                data_energistics$quantityMode(), getLocator(), self.getHost(), this.autoCraftingQueue,
+                data_energistics$quantityMode(), getLocator(), self.getHost(),
+                this.autoCraftingQueue == null ? null : new ObjectImmutableList<>(this.autoCraftingQueue),
                 this.requestedSlots == null ? null : new IntArrayList(this.requestedSlots));
         var outcome = CraftingPlanTreeResult.fromConfirmation(plan, request, summary, data_energistics$cycleSummary(),
                 stock, this.dataEnergistics$planningNanos);

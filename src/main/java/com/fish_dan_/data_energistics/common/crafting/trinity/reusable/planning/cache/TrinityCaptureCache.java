@@ -55,17 +55,18 @@ public final class TrinityCaptureCache {
     }
 
     public @Nullable Seed seed(AEKey target) {
-        return this.targets.getAndMoveToLast(target);
+        return this.targets.getAndMoveToLast(this.catalog.reachabilityKey(target));
     }
 
     /** Only a fully traversed, pre-validation closure may be published; no partial or inventory-specific graph. */
     public void remember(AEKey target, TrinityCraftingGraph graph, TrinitySameItemPolicy policy) {
+        AEKey root = this.catalog.reachabilityKey(target);
         int size = graph.patterns().size();
-        if (size > PATTERN_REFERENCE_LIMIT || this.targets.containsKey(target)) return;
+        if (size > PATTERN_REFERENCE_LIMIT || this.targets.containsKey(root)) return;
         while (this.targets.size() >= TARGET_LIMIT || this.patternReferences + size > PATTERN_REFERENCE_LIMIT) {
             this.patternReferences -= this.targets.removeFirst().graph().patterns().size();
         }
-        this.targets.putAndMoveToLast(target, new Seed(graph, policy));
+        this.targets.putAndMoveToLast(root, new Seed(graph, policy));
         this.patternReferences += size;
     }
 

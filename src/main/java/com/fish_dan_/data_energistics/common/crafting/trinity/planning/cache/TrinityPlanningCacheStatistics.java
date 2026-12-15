@@ -11,9 +11,13 @@ public record TrinityPlanningCacheStatistics(
                                              int dagRouteHintHits,
                                              int cycleUnitProofHits,
                                              int mipTemplateHits,
+                                             int cycleUnitBuilds,
+                                             int mipTemplateBuilds,
+                                             long cycleUnitBuildNanos,
+                                             long mipTemplateBuildNanos,
                                              boolean requestInFlightShared) {
 
     public static TrinityPlanningCacheStatistics empty() {
-        return new TrinityPlanningCacheStatistics(0, 0, false, 0, 0, 0, 0, false);
+        return new TrinityPlanningCacheStatistics(0, 0, false, 0, 0, 0, 0, 0, 0, 0L, 0L, false);
     }
 }

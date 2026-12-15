@@ -8,7 +8,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.TrinityCycleDemand;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.mip.template.TrinityMipCoefficientTemplate;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleProofs;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleUnitProof;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.selection.TrinityCyclePlanSelector;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.selection.TrinityCycleSelection;
@@ -37,7 +37,6 @@ import it.unimi.dsi.fastutil.ints.Int2IntMaps;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -106,8 +105,7 @@ public final class TrinityGraphDemandAggregator {
                 limits,
                 mode,
                 control,
-                FastUtilCollections.mapOf(),
-                Int2ObjectMaps.emptyMap()).solve();
+                null).solve();
     }
 
     /** Resolves demand with quantity-independent cycle and coefficient proofs attached to the compiled structure. */
@@ -120,8 +118,7 @@ public final class TrinityGraphDemandAggregator {
                                                                         TrinityPlanningLimits limits,
                                                                         TrinityPlanningMode mode,
                                                                         TrinityPlanningControl control,
-                                                                        Object2ObjectMap<AEKey, TrinityCycleUnitProof> cycleUnitProofs,
-                                                                        Int2ObjectMap<TrinityMipCoefficientTemplate> cycleMipTemplates) {
+                                                                        @Nullable TrinityCycleProofs cycleProofs) {
         return new PlanningAccumulator(
                 topology,
                 target,
@@ -131,8 +128,7 @@ public final class TrinityGraphDemandAggregator {
                 limits,
                 mode,
                 control,
-                cycleUnitProofs,
-                cycleMipTemplates).solve();
+                cycleProofs).solve();
     }
 
     /**
@@ -149,8 +145,7 @@ public final class TrinityGraphDemandAggregator {
         private final TrinityPlanningLimits limits;
         private final TrinityPlanningMode mode;
         private final TrinityPlanningControl control;
-        private final Object2ObjectMap<AEKey, TrinityCycleUnitProof> cycleUnitProofs;
-        private final Int2ObjectMap<TrinityMipCoefficientTemplate> cycleMipTemplates;
+        private final @Nullable TrinityCycleProofs cycleProofs;
         private final Int2IntMap topologicalPositions;
         private final RouteSearchBudget routeSearchBudget;
         private final ObjectSet<TrinityPatternVariant> unavailableProducers;
@@ -185,8 +180,7 @@ public final class TrinityGraphDemandAggregator {
                                     TrinityPlanningLimits limits,
                                     TrinityPlanningMode mode,
                                     TrinityPlanningControl control,
-                                    Object2ObjectMap<AEKey, TrinityCycleUnitProof> cycleUnitProofs,
-                                    Int2ObjectMap<TrinityMipCoefficientTemplate> cycleMipTemplates) {
+                                    @Nullable TrinityCycleProofs cycleProofs) {
             this.topology = topology;
             this.target = target;
             this.requestedAmount = requestedAmount;
@@ -196,8 +190,7 @@ public final class TrinityGraphDemandAggregator {
             this.limits = limits;
             this.mode = mode;
             this.control = control;
-            this.cycleUnitProofs = cycleUnitProofs;
-            this.cycleMipTemplates = cycleMipTemplates;
+            this.cycleProofs = cycleProofs;
             this.topologicalPositions = topologicalPositions(topology);
             this.routeSearchBudget = new RouteSearchBudget(limits.maxScheduleStates(), control);
             this.unavailableProducers = TrinityUnavailableProducers.find(topology, available, control);
@@ -522,7 +515,7 @@ public final class TrinityGraphDemandAggregator {
             ObjectOpenHashSet<AEKey> demandedCycleKeys = new ObjectOpenHashSet<>(internalRequirements.keySet());
             demandedCycleKeys.addAll(requestedCycleOutputs.keySet());
             ObjectSet<AEKey> producibleInputs = producibleInputs(component);
-            TrinityCycleUnitProof unitProof = selectUnitProof(component, demandedCycleKeys, producibleInputs);
+            TrinityCycleUnitProof unitProof = selectUnitProof(component, demandedCycleKeys);
             Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> settledWithdrawals = new Object2ObjectLinkedOpenHashMap<>();
             Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> terminalBalances = new Object2ObjectLinkedOpenHashMap<>();
             Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> requiredNetChanges = new Object2ObjectLinkedOpenHashMap<>();
@@ -567,13 +560,13 @@ public final class TrinityGraphDemandAggregator {
 
         private @Nullable TrinityCycleUnitProof selectUnitProof(
                                                                 TrinityStronglyConnectedComponent component,
-                                                                ObjectSet<AEKey> demandedKeys,
-                                                                ObjectSet<AEKey> producibleInputs) {
+                                                                ObjectSet<AEKey> demandedKeys) {
+            if (this.cycleProofs == null) return null;
             for (AEKey key : component.keys()) {
                 if (demandedKeys.contains(key)) {
-                    TrinityCycleUnitProof proof = this.cycleUnitProofs.get(key);
+                    TrinityCycleUnitProof proof = this.cycleProofs.unit(component, key);
                     if (proof != null) {
-                        return proof.instantiate(this.inventory, component.keys(), producibleInputs);
+                        return proof;
                     }
                 }
             }
@@ -592,17 +585,6 @@ public final class TrinityGraphDemandAggregator {
         private TrinityAlgorithmResult<TrinityCycleSelection> calculateCycle(
                                                                              TrinityStronglyConnectedComponent component,
                                                                              CyclePreparation request) {
-            TrinityMipCoefficientTemplate template = this.cycleMipTemplates.get(component.index());
-            if (template == null) {
-                return TrinityGraphDemandAggregator.this.cyclePlanSelector.select(
-                        component,
-                        request.demand(),
-                        this.inventory,
-                        request.producibleInputs(),
-                        this.limits.maxScheduleStates(),
-                        this.mode,
-                        this.control);
-            }
             return TrinityGraphDemandAggregator.this.cyclePlanSelector.select(
                     component,
                     request.demand(),
@@ -612,7 +594,7 @@ public final class TrinityGraphDemandAggregator {
                     this.mode,
                     this.control,
                     request.unitProof(),
-                    template);
+                    this.cycleProofs);
         }
 
         private SearchAction advanceDiagnosticCycle(

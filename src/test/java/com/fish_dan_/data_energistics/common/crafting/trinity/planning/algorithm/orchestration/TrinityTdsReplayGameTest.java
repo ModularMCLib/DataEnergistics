@@ -30,6 +30,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningStageTimer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
+import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.cache.TrinityCaptureCache;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.TrinityCraftingPlanSummaryProjection;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeRequest;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeResult;
@@ -152,6 +153,81 @@ public final class TrinityTdsReplayGameTest {
         helper.succeed();
     }
 
+    @TestHolder("trinity_multi_output_structure")
+    @EmptyTemplate("5")
+    @GameTest(template = "empty_5x5")
+    public static void sharesStructureAcrossOutputsWithoutSharingDemand(GameTestHelper helper) throws Exception {
+        var iron = AEItemKey.of(Items.IRON_INGOT);
+        var gold = AEItemKey.of(Items.GOLD_INGOT);
+        var dust = AEItemKey.of(Items.REDSTONE);
+        var publication = new TrinityPatternPublicationSignature(AEItemKey.of(Items.PAPER),
+                ObjectList.of(new Input(1L, ObjectList.of(new Alternative(new GenericStack(iron, 1L), null)))),
+                ObjectList.of(new GenericStack(gold, 2L), new GenericStack(dust, 3L)), false);
+        var identity = TrinityPatternIdentity.capture(publication, helper.getLevel().registryAccess());
+        var graph = new TrinityCraftingGraph(1L, ObjectList.of(new TrinityCraftingGraphPattern(identity, publication)));
+        var stock = TrinityPlanningInventory.finite(FastUtilCollections.mapOf(iron, BigInteger.TEN));
+        helper.assertValueEqual(graph.reachabilityKey(gold), graph.reachabilityKey(dust), "Sibling outputs share the producer closure");
+        var seeds = new TrinityCaptureCache(graph, context -> {
+            throw new AssertionError("Selecting a cached seed must not invoke a live recipe rule");
+        }, 1L, helper.getLevel().registryAccess());
+        seeds.remember(gold, graph, graph.sameItemPolicy(gold));
+        helper.assertTrue(seeds.seed(dust) == seeds.seed(gold) && seeds.seed(gold) != null, "Sibling outputs reuse one capture seed");
+        var alternative = new TrinityPatternPublicationSignature(AEItemKey.of(Items.BOOK),
+                ObjectList.of(new Input(1L, ObjectList.of(new Alternative(new GenericStack(iron, 1L), null)))),
+                ObjectList.of(new GenericStack(dust, 1L)), false);
+        var second = new TrinityCraftingGraphPattern(TrinityPatternIdentity.capture(alternative, helper.getLevel().registryAccess()), alternative);
+        var extended = new TrinityCraftingGraph(2L, ObjectList.of(graph.patterns().getFirst(), second));
+        helper.assertValueEqual(extended.reachableSubgraph(gold).patterns().size(), 1, "Gold has only one producer");
+        helper.assertValueEqual(extended.reachableSubgraph(dust).patterns().size(), 2, "A byproduct must retain its alternative route");
+        try (var cache = TrinityComputationCache.create(Runnable::run, 64)) {
+            var computation = TrinityPlanningComputation.create(cache, TrinityGraphPlanner.pipeline());
+            for (int round = 0; round < 4; round++) {
+                var target = round % 2 == 0 ? gold : dust;
+                var inventory = round == 2 ? TrinityPlanningInventory.empty() : stock;
+                var result = computation.calculate(new TrinityPlanningInput(1L, graph, target, BigInteger.valueOf(5),
+                        CraftingQuantityMode.NET_NEW, inventory, LIMITS), TrinityPlanningProgressReporter.none());
+                var stats = result.cacheStatistics();
+                helper.assertTrue(stats.targetStructureHit() == (round > 0), "Both outputs must use one compiled structure");
+                helper.assertTrue(stats.cycleUnitBuilds() == 0 && stats.mipTemplateBuilds() == 0, "A DAG needs no cycle proofs");
+                if (round == 2) {
+                    helper.assertTrue(!result.result().successful(), "A shared structure must not retain earlier stock");
+                    continue;
+                }
+                var plan = result.result().value();
+                helper.assertValueEqual(plan.finalOutput().what(), target, "Requested output");
+                helper.assertValueEqual(plan.initialExpectedInputs().get(iron), BigInteger.valueOf(target.equals(gold) ? 3 : 2),
+                        "Each output has its own yield and required input");
+            }
+        }
+        helper.succeed();
+    }
+
+    @TestHolder("trinity_lazy_cycle_proofs")
+    @EmptyTemplate("5")
+    @GameTest(template = "empty_5x5")
+    public static void deterministicCycleDoesNotBuildMipTemplate(GameTestHelper helper) throws Exception {
+        var seed = AEItemKey.of(Items.WHEAT_SEEDS);
+        var publication = new TrinityPatternPublicationSignature(AEItemKey.of(Items.PAPER),
+                ObjectList.of(new Input(1L, ObjectList.of(new Alternative(new GenericStack(seed, 1L), null)))),
+                ObjectList.of(new GenericStack(seed, 2L)), false);
+        var identity = TrinityPatternIdentity.capture(publication, helper.getLevel().registryAccess());
+        var graph = new TrinityCraftingGraph(1L, ObjectList.of(new TrinityCraftingGraphPattern(identity, publication)));
+        var stock = TrinityPlanningInventory.finite(FastUtilCollections.mapOf(seed, BigInteger.ONE));
+        try (var cache = TrinityComputationCache.create(Runnable::run, 64)) {
+            var computation = TrinityPlanningComputation.create(cache, TrinityGraphPlanner.pipeline());
+            for (int round = 0; round < 2; round++) {
+                var result = computation.calculate(new TrinityPlanningInput(1L, graph, seed, BigInteger.TEN,
+                        CraftingQuantityMode.NET_NEW, stock, LIMITS), TrinityPlanningProgressReporter.none());
+                helper.assertTrue(result.result().successful(), "Productive cycle must preserve its seed");
+                var stats = result.cacheStatistics();
+                helper.assertTrue(stats.mipTemplateBuilds() == 0 && stats.mipTemplateHits() == 0, "Deterministic route needs no matrix");
+                helper.assertTrue(round == 0 ? stats.cycleUnitBuilds() == 1 : stats.cycleUnitProofHits() == 1,
+                        "Resolve the demanded proof once and reuse it on the second request");
+            }
+        }
+        helper.succeed();
+    }
+
     @TestHolder("trinity_plan_snapshot_tds")
     @EmptyTemplate("5")
     @GameTest(template = "empty_5x5")
@@ -222,6 +298,10 @@ public final class TrinityTdsReplayGameTest {
                 long returned = System.nanoTime();
                 long nanos = run.completed() - run.entered();
                 var outcome = run.outcome();
+                var stats = outcome.cacheStatistics();
+                Data_Energistics.LOGGER.info("TDS proofs round={} units={} unitHits={} unitUs={} templates={} templateHits={} templateUs={}",
+                        round, stats.cycleUnitBuilds(), stats.cycleUnitProofHits(), stats.cycleUnitBuildNanos() / 1000,
+                        stats.mipTemplateBuilds(), stats.mipTemplateHits(), stats.mipTemplateBuildNanos() / 1000);
                 Data_Energistics.LOGGER.info("TDS stages us round={} graph={} capture={} input={} handoff={} worker={} return={} total={}{}",
                         round, (captureStart - start) / 1000, (capturedAt - captureStart) / 1000, (submitted - capturedAt) / 1000,
                         (run.entered() - submitted) / 1000, nanos / 1000, (returned - run.completed()) / 1000,
@@ -232,6 +312,10 @@ public final class TrinityTdsReplayGameTest {
                 Data_Energistics.LOGGER.info("Trinity TDS cache {} round {} in {} us ({})",
                         round < WARMUP_ROUNDS ? "warmup" : "measured", round, TimeUnit.NANOSECONDS.toMicros(nanos), outcome.cachePath());
                 helper.assertTrue(outcome.cacheStatistics().targetStructureHit() == (round > 0), "Unexpected TDS cache hit state");
+                if (round > 0) {
+                    helper.assertTrue(stats.cycleUnitBuilds() == 0 && stats.mipTemplateBuilds() == 0,
+                            "Repeated TDS demand must reuse structural cycle evidence");
+                }
                 verifyPlan(helper, request, stockedSeeds, outcome.result());
                 if (round == WARMUP_ROUNDS + MEASURED_ROUNDS - 1) verifyConfirmation(helper, outcome.result().value());
             }
@@ -277,8 +361,20 @@ public final class TrinityTdsReplayGameTest {
         var owner = new Object();
         var session = new CraftingPlanTreeSession(request, result, 1L, owner, null);
         long submitted = System.nanoTime();
+        helper.assertValueEqual(cycles.exactPlanAmounts().size(), summary.getEntries().size(), "One exact row per native entry");
+        for (var entry : summary.getEntries()) {
+            var key = entry.getWhat();
+            var stored = plan.initialExpectedInputs().getOrDefault(key, BigInteger.ZERO);
+            var crafted = plan.plannedOutputs().getOrDefault(key, BigInteger.ZERO);
+            var row = cycles.exactPlanAmounts(key).orElseThrow();
+            helper.assertValueEqual(row.stored(), CraftingDisplayAmount.of(stored), "Exact stored amount");
+            helper.assertValueEqual(row.crafting(), CraftingDisplayAmount.of(crafted), "Exact crafting amount");
+            helper.assertValueEqual(entry.getStoredAmount(), TrinityAe2AmountProjection.toAe2Amount(stored), "Native stored amount");
+            helper.assertValueEqual(entry.getCraftAmount(), TrinityAe2AmountProjection.toAe2Amount(crafted), "Native crafting amount");
+        }
         helper.assertTrue(result.pendingGraph() != null && result.graph() == null && !session.isPlanning(),
                 "The confirmation must be usable independently of tree completion");
+        long assemblyStarted = System.nanoTime();
         var assembler = new TrinityCraftConfirmCycleAssembler();
         for (int i = batches.size() - 1; i >= 0; i--) {
             var assembled = assembler.accept(batches.get(i));
@@ -361,20 +457,8 @@ public final class TrinityTdsReplayGameTest {
     }
 
     private static TrinityPlanningInventory initialInventory(TrinityCraftingGraph reachable, TrinityCraftingTopology topology) {
-        helper.assertValueEqual(cycles.exactPlanAmounts().size(), summary.getEntries().size(), "One exact row per native entry");
-        for (var entry : summary.getEntries()) {
-            var key = entry.getWhat();
-            var stored = plan.initialExpectedInputs().getOrDefault(key, BigInteger.ZERO);
-            var crafted = plan.plannedOutputs().getOrDefault(key, BigInteger.ZERO);
-            var row = cycles.exactPlanAmounts(key).orElseThrow();
-            helper.assertValueEqual(row.stored(), CraftingDisplayAmount.of(stored), "Exact stored amount");
-            helper.assertValueEqual(row.crafting(), CraftingDisplayAmount.of(crafted), "Exact crafting amount");
-            helper.assertValueEqual(entry.getStoredAmount(), TrinityAe2AmountProjection.toAe2Amount(stored), "Native stored amount");
-            helper.assertValueEqual(entry.getCraftAmount(), TrinityAe2AmountProjection.toAe2Amount(crafted), "Native crafting amount");
-        }
         ObjectOpenHashSet<AEKey> leaves = new ObjectOpenHashSet<>(reachable.keys());
         leaves.removeAll(topology.variantsByOutputKey().keySet());
-        long assemblyStarted = System.nanoTime();
 
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> seeds = new Object2ObjectLinkedOpenHashMap<>();
         for (var component : topology.components()) {

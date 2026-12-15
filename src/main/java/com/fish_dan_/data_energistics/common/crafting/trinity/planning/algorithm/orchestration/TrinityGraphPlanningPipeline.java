@@ -4,7 +4,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQ
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningMode;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.proof.TrinityAcyclicRouteHint;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
@@ -15,7 +14,6 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.math.BigInteger;
@@ -83,8 +81,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
                                                               TrinityPlanningMode mode,
                                                               TrinityPlanningControl control) {
         return solve(
-                compiled,
-                FastUtilCollections.mapOf(),
+                new TrinityCompiledGraphProofView(compiled, FastUtilCollections.mapOf(), null),
                 catalogRevision,
                 requestedAmount,
                 quantityMode,
@@ -96,8 +93,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
 
     /** Solves with request-local quantity-free route hints layered over the compiled structure. */
     TrinityAlgorithmResult<TrinityCraftingPlan> solve(
-                                                      TrinityCompiledGraph compiled,
-                                                      Object2ObjectMap<AEKey, TrinityAcyclicRouteHint> routeHints,
+                                                      TrinityCompiledGraphProofView request,
                                                       long catalogRevision,
                                                       BigInteger requestedAmount,
                                                       CraftingQuantityMode quantityMode,

@@ -6,7 +6,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPl
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningMode;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleUnitProofIndex;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleProofs;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.TrinityAcyclicDemandPropagator;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.TrinityAcyclicPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.proof.TrinityAcyclicRouteFamily;
@@ -37,10 +37,10 @@ import appeng.api.stacks.AEKey;
 
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.Optional;
@@ -107,8 +107,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                     control);
             return compiled.successful() ?
                     solveExact(
-                            compiled.value(),
-                            FastUtilCollections.mapOf(),
+                            new TrinityCompiledGraphProofView(compiled.value(), FastUtilCollections.mapOf(), null),
                             catalog.revision(),
                             requestedAmount,
                             quantityMode,
@@ -253,15 +252,12 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                 reachableCycle,
                 relevantInventoryKeys,
                 sameItemPolicy,
-                FastUtilCollections.mapOf(),
-                TrinityCycleUnitProofIndex.empty(),
-                Int2ObjectMaps.emptyMap()));
+                FastUtilCollections.mapOf()));
     }
 
     @Override
     public TrinityAlgorithmResult<TrinityCraftingPlan> solve(
-                                                             TrinityCompiledGraph compiled,
-                                                             Object2ObjectMap<AEKey, TrinityAcyclicRouteHint> routeHints,
+                                                             TrinityCompiledGraphProofView request,
                                                              long catalogRevision,
                                                              BigInteger requestedAmount,
                                                              CraftingQuantityMode quantityMode,
@@ -274,8 +270,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         }
         try {
             return solveExact(
-                    compiled,
-                    routeHints,
+                    request,
                     catalogRevision,
                     requestedAmount,
                     quantityMode,
@@ -292,8 +287,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     }
 
     private TrinityAlgorithmResult<TrinityCraftingPlan> solveExact(
-                                                                   TrinityCompiledGraph compiled,
-                                                                   Object2ObjectMap<AEKey, TrinityAcyclicRouteHint> routeHints,
+                                                                   TrinityCompiledGraphProofView request,
                                                                    long catalogRevision,
                                                                    BigInteger requestedAmount,
                                                                    CraftingQuantityMode quantityMode,
@@ -301,6 +295,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                                                    TrinityPlanningLimits limits,
                                                                    TrinityPlanningMode mode,
                                                                    TrinityPlanningControl control) {
+        var compiled = request.structure();
         inventory = inventory.normalized(compiled.sameItemPolicy());
         long startedNanos = System.nanoTime();
         Optional<TrinityGraphPlanAssembly> stockedRoute = compiled.reachableCycle() &&
@@ -332,6 +327,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         TrinityAlgorithmResult<TrinityGraphPlanAssembly> assembled = stockedRoute.isPresent() ?
                 TrinityAlgorithmResult.success(stockedRoute.orElseThrow()) : compiled.reachableCycle() ?
                         solveWithCycles(
+                                request.cycleProofs(),
                                 compiled,
                                 requestedAmount,
                                 quantityMode,
@@ -343,7 +339,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                 compiled.topology(),
                                 compiled.variants(),
                                 compiled.routeFamilies(),
-                                routeHints,
+                                request.routeHints(),
                                 compiled.target(),
                                 requestedAmount,
                                 quantityMode,
@@ -370,6 +366,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     }
 
     private TrinityAlgorithmResult<TrinityGraphPlanAssembly> solveWithCycles(
+                                                                             @Nullable TrinityCycleProofs cycleProofs,
                                                                              TrinityCompiledGraph compiled,
                                                                              BigInteger requestedAmount,
                                                                              CraftingQuantityMode quantityMode,
@@ -386,8 +383,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                 limits,
                 mode,
                 control,
-                compiled.cycleUnitProofs().byReservoir(),
-                compiled.cycleMipTemplates());
+                cycleProofs);
         return solved.successful() ?
                 this.planAssembler.assembleDemand(compiled.target(), compiled.topology(), solved.value()) :
                 TrinityAlgorithmResult.failure(solved.diagnostic());

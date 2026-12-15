@@ -57,7 +57,11 @@ public final class TrinityInitialPlanCalculation {
         TrinityPlanningComputationResult computation = this.gatewaySupplier.get().calculateTrinity(
                 request.input(), timer == null ? request.progress() : timer);
         if (timer != null) {
-            Data_Energistics.LOGGER.info("Trinity worker stages us request={}{}", request.requestId(), timer.finish(System.nanoTime()));
+            var stats = computation.cacheStatistics();
+            Data_Energistics.LOGGER.info(
+                    "Trinity worker stages us request={}{} unitBuilds={} unitUs={} templateBuilds={} templateUs={}",
+                    request.requestId(), timer.finish(System.nanoTime()), stats.cycleUnitBuilds(), stats.cycleUnitBuildNanos() / 1000,
+                    stats.mipTemplateBuilds(), stats.mipTemplateBuildNanos() / 1000);
         }
         TrinityAlgorithmResult<TrinityCraftingPlan> result = computation.result();
         if (!result.successful()) {

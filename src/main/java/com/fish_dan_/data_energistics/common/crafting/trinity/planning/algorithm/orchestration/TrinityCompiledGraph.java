@@ -1,8 +1,7 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration;
 
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.mip.template.TrinityMipCoefficientTemplate;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleUnitProofIndex;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.proof.TrinityAcyclicRouteFamily;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.search.TrinityTargetReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityCraftingTopology;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
@@ -10,7 +9,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.
 
 import appeng.api.stacks.AEKey;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
@@ -27,8 +25,6 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
  * @param relevantInventoryKeys exact deterministic inventory projection read by demand solving
  * @param sameItemPolicy        request-local logical item-domain projection
  * @param routeFamilies         quantity-independent DAG producer families
- * @param cycleUnitProofs       deduplicated deterministic units and productive-output aliases
- * @param cycleMipTemplates     sparse coefficient templates keyed by cyclic component index
  */
 public record TrinityCompiledGraph(
                                    AEKey target,
@@ -40,29 +36,19 @@ public record TrinityCompiledGraph(
                                    boolean reachableCycle,
                                    ObjectList<AEKey> relevantInventoryKeys,
                                    TrinitySameItemPolicy sameItemPolicy,
-                                   Object2ObjectMap<AEKey, TrinityAcyclicRouteFamily> routeFamilies,
-                                   TrinityCycleUnitProofIndex cycleUnitProofs,
-                                   Int2ObjectMap<TrinityMipCoefficientTemplate> cycleMipTemplates) {
+                                   Object2ObjectMap<AEKey, TrinityAcyclicRouteFamily> routeFamilies) {
 
-    /**
-     * Attaches semantic proofs assembled through the shared per-Grid cache without changing graph topology.
-     */
-    public TrinityCompiledGraph withStructuralProofs(
-                                                     Object2ObjectMap<AEKey, TrinityAcyclicRouteFamily> newRouteFamilies,
-                                                     TrinityCycleUnitProofIndex newCycleUnitProofs,
-                                                     Int2ObjectMap<TrinityMipCoefficientTemplate> newCycleMipTemplates) {
-        return new TrinityCompiledGraph(
-                target,
-                patternIdentities,
-                expandedVariantCount,
-                variants,
-                topology,
-                targetComponent,
-                reachableCycle,
-                relevantInventoryKeys,
-                sameItemPolicy,
-                newRouteFamilies,
-                newCycleUnitProofs,
-                newCycleMipTemplates);
+    /** Rebind only the request root. All component and producer indexes belong to the same semantic graph. */
+    public TrinityCompiledGraph forTarget(AEKey output) {
+        if (target.equals(output)) return this;
+        int index = topology.componentByKey().getOrDefault(output, -1);
+        if (index < 0) throw new IllegalArgumentException("Target is absent from the compiled graph");
+        return new TrinityCompiledGraph(output, patternIdentities, expandedVariantCount, variants, topology, index,
+                TrinityTargetReachability.hasReachableCycle(topology, index), relevantInventoryKeys, sameItemPolicy, routeFamilies);
+    }
+
+    public TrinityCompiledGraph withRouteFamilies(Object2ObjectMap<AEKey, TrinityAcyclicRouteFamily> families) {
+        return new TrinityCompiledGraph(target, patternIdentities, expandedVariantCount, variants, topology, targetComponent,
+                reachableCycle, relevantInventoryKeys, sameItemPolicy, families);
     }
 }

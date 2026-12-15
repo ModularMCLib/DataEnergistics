@@ -249,6 +249,22 @@ public final class TrinityCraftingGraph {
     }
 
     /**
+     * Equal exact producer lists start the same reverse search, including all byproducts and alternatives.
+     * A sibling output with additional producers or a flexible domain must keep its own root.
+     */
+    public AEKey reachabilityKey(AEKey target) {
+        if (this.flexible) return target;
+        var roots = patternsProducing(target);
+        if (roots.isEmpty()) return target;
+        for (var output : roots.getFirst().outputs()) {
+            var candidate = output.what();
+            if (candidate.equals(target)) return target;
+            if (patternsProducing(candidate).equals(roots)) return candidate;
+        }
+        return target;
+    }
+
+    /**
      * Derives the complete reverse-reachable hypergraph for one requested output.
      *
      * <p>
@@ -265,12 +281,13 @@ public final class TrinityCraftingGraph {
         // Tags and matching rules can change independently of this publication.
         if (this.flexible) return select(target);
         var previous = this.lastSelection;
-        if (previous != null && previous.target().equals(target)) {
+        var root = reachabilityKey(target);
+        if (previous != null && previous.target().equals(root)) {
             var graph = previous.graph().get();
             if (graph != null) return graph;
         }
         var graph = select(target);
-        var selection = new Selection(target, new WeakReference<>(graph));
+        var selection = new Selection(root, new WeakReference<>(graph));
         graph.lastSelection = selection;
         if (graph != this) this.lastSelection = selection;
         return graph;

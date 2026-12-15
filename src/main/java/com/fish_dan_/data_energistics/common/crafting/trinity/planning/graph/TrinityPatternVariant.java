@@ -7,9 +7,9 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import it.unimi.dsi.fastutil.ints.IntLists;
+import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
@@ -57,7 +57,7 @@ public record TrinityPatternVariant(
         if (ordinal < 0 || alternativeOrdinals.size() != bindings.size()) {
             throw new IllegalArgumentException("A Trinity pattern variant requires one legal binding per input slot");
         }
-        alternativeOrdinals = IntLists.unmodifiable(new IntArrayList(alternativeOrdinals));
+        if (!(alternativeOrdinals instanceof IntImmutableList)) alternativeOrdinals = new IntImmutableList(alternativeOrdinals);
         bindings = FastUtilCollections.immutableList(bindings);
         for (int slot = 0; slot < bindings.size(); slot++) {
             TrinityBoundPatternInput binding = bindings.get(slot);
@@ -128,11 +128,12 @@ public record TrinityPatternVariant(
                                                int ordinal, IntList alternativeOrdinals,
                                                ObjectList<TrinityBoundPatternInput> bindings, ObjectList<GenericStack> declaredOutputs,
                                                boolean requiresExactBinding, Object2ObjectMap<AEKey, BigInteger> reservations) {
-        var inputs = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(bindings.size());
-        var outputs = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(declaredOutputs.size());
-        var tools = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(0);
+        var inputs = amounts(bindings.size());
+        var outputs = amounts(declaredOutputs.size());
+        Object2ObjectMap<AEKey, BigInteger> tools = FastUtilCollections.mapOf();
         for (TrinityBoundPatternInput binding : bindings) {
             if (binding.lifetimeBudget()) {
+                if (tools.isEmpty()) tools = new Object2ObjectLinkedOpenHashMap<>(1);
                 merge(tools, binding.template().what(), binding.consumedAmount());
                 continue;
             }
@@ -146,7 +147,7 @@ public record TrinityPatternVariant(
         }
         // Without remainders or tool reservations the physical and declared outputs are identical.
         var declared = outputs.isEmpty() && tools.isEmpty() ? outputs :
-                new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(declaredOutputs.size());
+                amounts(declaredOutputs.size());
         for (GenericStack output : declaredOutputs) {
             if (output == null || output.what() == null || output.amount() <= 0L) {
                 throw new IllegalArgumentException("A Trinity pattern variant cannot contain an invalid output");
@@ -158,11 +159,13 @@ public record TrinityPatternVariant(
         // Only tool reservations change solver balances after physical amounts have been collected.
         var physicalInputs = tools.isEmpty() ? inputs : new Object2ObjectLinkedOpenHashMap<>(inputs);
         var physicalOutputs = tools.isEmpty() ? outputs : new Object2ObjectLinkedOpenHashMap<>(outputs);
-        tools.replaceAll((key, held) -> held.max(reservations.getOrDefault(key, BigInteger.ZERO)));
-        tools.forEach((key, held) -> {
-            merge(inputs, key, held);
-            merge(outputs, key, held);
-        });
+        if (!tools.isEmpty()) {
+            tools.replaceAll((key, held) -> held.max(reservations.getOrDefault(key, BigInteger.ZERO)));
+            tools.forEach((key, held) -> {
+                merge(inputs, key, held);
+                merge(outputs, key, held);
+            });
+        }
         return new TrinityPatternVariant(
                 patternIdentity,
                 primaryOutput,
@@ -330,11 +333,15 @@ public record TrinityPatternVariant(
 
     private static Object2ObjectMap<AEKey, BigInteger> calculateNetChange(Object2ObjectMap<AEKey, BigInteger> inputs,
                                                                           Object2ObjectMap<AEKey, BigInteger> outputs) {
-        var net = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(inputs.size() + outputs.size());
+        var net = amounts(inputs.size() + outputs.size());
         inputs.forEach((key, amount) -> merge(net, key, amount.negate()));
         outputs.forEach((key, amount) -> merge(net, key, amount));
         net.entrySet().removeIf(entry -> entry.getValue().signum() == 0);
         return FastUtilCollections.immutableMap(net);
+    }
+
+    private static Object2ObjectMap<AEKey, BigInteger> amounts(int size) {
+        return size <= 8 ? new Object2ObjectArrayMap<>(size) : new Object2ObjectLinkedOpenHashMap<>(size);
     }
 
     private static void merge(Object2ObjectMap<AEKey, BigInteger> amounts, AEKey key, BigInteger amount) {

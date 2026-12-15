@@ -511,12 +511,11 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
 
         private final GridPartition partition;
         private final ScopedKey key;
-        private final Callable<TrinityCachedComputation<V>> calculation;
         private final boolean registered;
         private final boolean revisionCancellationInterrupts;
         private final AtomicReference<CacheEntryState> state = new AtomicReference<>(CacheEntryState.ACTIVE);
         private final CompletableFuture<V> result = new CompletableFuture<>();
-        private final FutureTask<Void> execution = new FutureTask<>(this::execute);
+        private final FutureTask<Void> execution;
         private int subscribers;
         private @Nullable SubscriberLease<?> inlineLease;
         private boolean inlineOwner;
@@ -528,16 +527,18 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
                            boolean revisionCancellationInterrupts) {
             this.partition = partition;
             this.key = key;
-            this.calculation = calculation;
+            // FutureTask releases its callable on completion. Published entries must not retain
+            // the worker control, captured inventory or graph through the original calculation.
+            this.execution = new FutureTask<>(() -> execute(calculation));
             this.registered = registered;
             this.revisionCancellationInterrupts = revisionCancellationInterrupts;
         }
 
-        private Void execute() {
+        private Void execute(Callable<TrinityCachedComputation<V>> calculation) {
             CacheEntry<?> previousInlineOwner = BoundedTrinityComputationCache.this.inlineOwnerEntry.get();
             BoundedTrinityComputationCache.this.inlineOwnerEntry.set(this);
             try {
-                TrinityCachedComputation<V> computed = this.calculation.call();
+                TrinityCachedComputation<V> computed = calculation.call();
                 if (Thread.currentThread().isInterrupted()) {
                     throw new InterruptedException("The owning Trinity planning request was cancelled");
                 }

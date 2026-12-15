@@ -21,6 +21,7 @@ import appeng.api.stacks.GenericStack;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
@@ -66,9 +67,7 @@ public final class TrinityPatternVariantExpander {
                     "A Trinity variant expansion requires a catalog and a positive variant limit");
         }
 
-        BigInteger limit = BigInteger.valueOf(maxVariants);
-        BigInteger materializedVariants = BigInteger.ZERO;
-        ObjectArrayList<TrinityPatternVariant> variants = new ObjectArrayList<>();
+        var variants = new ObjectArrayList<TrinityPatternVariant>(Math.min(maxVariants, catalog.patterns().size()));
         for (TrinityCraftingGraphPattern pattern : catalog.patterns()) {
             TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expanded = expandPattern(
                     pattern,
@@ -77,10 +76,9 @@ public final class TrinityPatternVariantExpander {
             if (!expanded.successful()) {
                 return expanded;
             }
-            BigInteger patternVariants = BigInteger.valueOf(expanded.value().size());
-            materializedVariants = materializedVariants.add(patternVariants);
-            if (materializedVariants.compareTo(limit) > 0) {
-                return variantLimit(pattern, maxVariants, materializedVariants);
+            long count = (long) variants.size() + expanded.value().size();
+            if (count > maxVariants) {
+                return variantLimit(pattern, maxVariants, BigInteger.valueOf(count));
             }
             variants.addAll(expanded.value());
         }
@@ -123,6 +121,24 @@ public final class TrinityPatternVariantExpander {
                         ordinal, alternativeOrdinals, assignment, pattern.outputs(), true, pattern.lifetimeTools()));
             }
             return TrinityAlgorithmResult.success(FastUtilCollections.immutableList(variants));
+        }
+        boolean fixed = true;
+        for (var input : pattern.inputs()) {
+            if (input.alternatives().size() != 1) {
+                fixed = false;
+                break;
+            }
+        }
+        if (fixed && maxVariants > 0) {
+            var assignment = new ObjectArrayList<TrinityBoundPatternInput>(pattern.inputs().size());
+            for (int slot = 0; slot < pattern.inputs().size(); slot++) {
+                var input = pattern.inputs().get(slot);
+                var alternative = input.alternatives().getFirst();
+                assignment.add(new TrinityBoundPatternInput(slot, 0, alternative.stack(), input.multiplier(), alternative.remainingKey()));
+            }
+            var variant = TrinityPatternVariant.create(pattern.identity(), pattern.outputs().getFirst().what(), 0,
+                    new IntImmutableList(new int[assignment.size()]), assignment, pattern.outputs());
+            return TrinityAlgorithmResult.success(ObjectList.of(variant));
         }
         TrinityPatternBindingEnumerator.Result enumeration = this.bindingEnumerator.enumerate(
                 pattern.inputs(),

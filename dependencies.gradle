@@ -140,6 +140,7 @@ dependencies {
     localRuntime(forge.pneumaticcraft)
     localRuntime(forge.kotlinforforge)
     localRuntime(forge.mek)
+    localRuntime(forge.embers.re.ignited) { transitive = false }
     localRuntime(forge.oritech)
     localRuntime(forge.modern.industrialization)
     localRuntime(forge.grandpower)
@@ -204,7 +205,6 @@ dependencies {
     extraLocalRuntime(forge.forbidden.arcanus) { transitive = false }
     extraLocalRuntime(forge.natures.aura) { transitive = false }
     extraLocalRuntime(forge.neovitae) { transitive = false }
-    extraLocalRuntime(forge.embers.re.ignited) { transitive = false }
     extraLocalRuntime(forge.goety) { transitive = false }
     extraLocalRuntime(forge.thaumaturge)
     extraLocalRuntime(forge.thaumic.energistics.ce)

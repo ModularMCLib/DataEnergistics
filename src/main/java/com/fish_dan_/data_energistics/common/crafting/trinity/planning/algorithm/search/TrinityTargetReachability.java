@@ -10,11 +10,33 @@ import appeng.api.stacks.AEKey;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.Nullable;
+
+import java.math.BigInteger;
 
 /** Searches the component DAG and the producer graph without mutating demand or reserving stock. */
 public final class TrinityTargetReachability {
 
-    private TrinityTargetReachability() {}
+    // Bound to one compiled topology. Races can replace a hint, never the worker's inventory or decision.
+    private final TrinityCraftingTopology topology;
+    private final ObjectList<TrinityPatternVariant> variants;
+    private volatile @Nullable SourceRequirements previous;
+
+    public TrinityTargetReachability(TrinityCraftingTopology topology, ObjectList<TrinityPatternVariant> variants) {
+        this.topology = topology;
+        this.variants = variants;
+    }
+
+    private record SourceRequirements(AEKey target, Object2ObjectOpenHashMap<AEKey, BigInteger> thresholds) {
+
+        boolean satisfiedBy(AEKey output, TrinityPlanningInventory inventory) {
+            if (!target.equals(output)) return false;
+            for (var requirement : thresholds.object2ObjectEntrySet()) {
+                if (!inventory.covers(requirement.getKey(), requirement.getValue())) return false;
+            }
+            return true;
+        }
+    }
 
     /** Walks predecessor edges from a valid target component. Dense component IDs enter the queue at most once. */
     public static boolean hasReachableCycle(TrinityCraftingTopology topology, int targetComponent) {
@@ -47,16 +69,20 @@ public final class TrinityTargetReachability {
      *
      * @return true only after the scan has exhausted every potentially runnable producer
      */
-    public static boolean provesTargetUnreachable(
-                                                  TrinityCraftingTopology topology,
-                                                  ObjectList<TrinityPatternVariant> variants,
-                                                  TrinityPlanningInventory inventory,
-                                                  AEKey target,
-                                                  TrinityPlanningControl control) {
+    public boolean provesTargetUnreachable(
+                                           TrinityPlanningInventory inventory,
+                                           AEKey target,
+                                           TrinityPlanningControl control, boolean rememberSources) {
         if (!topology.variantsByOutputKey().containsKey(target)) {
             return false;
         }
 
+        var hint = this.previous;
+        if (hint != null && hint.satisfiedBy(target, inventory)) return false;
+        // Only the recipe thresholds which allowed us to omit an edge matter. With all of them
+        // still covered, the relaxed scan can only gain runnable producers. The actual solver
+        // must still account for quantities, consumption, seed retention and execution order.
+        var thresholds = rememberSources ? new Object2ObjectOpenHashMap<AEKey, BigInteger>() : null;
         var waitingForInput = new Object2ObjectOpenHashMap<AEKey, IntArrayList>(topology.variantsByOutputKey().size());
         int[] unavailableInputs = new int[variants.size()];
         IntArrayList runnable = new IntArrayList(variants.size());
@@ -66,9 +92,12 @@ public final class TrinityTargetReachability {
             }
             for (var requirement : variants.get(index).inputs().object2ObjectEntrySet()) {
                 AEKey input = requirement.getKey();
-                if (topology.variantsByOutputKey().containsKey(input) && !inventory.covers(input, requirement.getValue())) {
+                if (!topology.variantsByOutputKey().containsKey(input)) continue;
+                if (!inventory.covers(input, requirement.getValue())) {
                     waitingForInput.computeIfAbsent(input, ignored -> new IntArrayList(1)).add(index);
                     unavailableInputs[index]++;
+                } else if (thresholds != null) {
+                    thresholds.merge(input, requirement.getValue(), BigInteger::max);
                 }
             }
             if (unavailableInputs[index] == 0) {
@@ -83,6 +112,7 @@ public final class TrinityTargetReachability {
             TrinityPatternVariant variant = variants.get(runnable.getInt(next));
             var produced = variant.netChange().get(target);
             if (produced != null && produced.signum() > 0) {
+                if (thresholds != null) this.previous = new SourceRequirements(target, thresholds);
                 return false;
             }
             for (AEKey output : variant.outputs().keySet()) {

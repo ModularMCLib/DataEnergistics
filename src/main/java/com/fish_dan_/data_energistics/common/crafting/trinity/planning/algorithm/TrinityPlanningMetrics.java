@@ -3,6 +3,8 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorith
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningStageTimer;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
 
 import org.jspecify.annotations.Nullable;
 
@@ -42,6 +44,10 @@ final class TrinityPlanningMetrics {
     private TrinityPlanningMetrics(boolean enabled, TrinityPlanningProgressReporter progress) {
         this.enabled = enabled;
         this.progress = progress;
+    }
+
+    TrinityStageBreakdown breakdown() {
+        return progress instanceof TrinityPlanningStageTimer timer ? timer.breakdown() : TrinityStageBreakdown.DISABLED;
     }
 
     void beginPhase(TrinityPlanningProgressPhase phase, int routeStateLimit) {

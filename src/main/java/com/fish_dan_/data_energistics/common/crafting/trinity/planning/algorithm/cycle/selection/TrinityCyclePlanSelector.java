@@ -366,6 +366,7 @@ public final class TrinityCyclePlanSelector {
                         control,
                         unitProof);
         long componentNanos = Math.max(0L, System.nanoTime() - componentStartedNanos);
+        control.breakdown().record("deterministic", componentStartedNanos);
         return switch (deterministic.kind()) {
             case PROVED_OPTIMAL -> TrinityAlgorithmResult.success(fromDeterministic(
                     component,
@@ -425,6 +426,7 @@ public final class TrinityCyclePlanSelector {
                                                                          TrinityPlanningControl control,
                                                                          long componentNanos,
                                                                          TrinityMipCoefficientTemplate coefficientTemplate) {
+        long started = control.breakdown().start();
         TrinityAlgorithmResult<TrinityJointCyclePlan> joint = this.jointCyclePlanner.plan(
                 component,
                 demand,
@@ -434,6 +436,7 @@ public final class TrinityCyclePlanSelector {
                 mode,
                 control,
                 coefficientTemplate);
+        control.breakdown().record("joint", started);
         if (!joint.successful()) {
             return TrinityAlgorithmResult.failure(joint.diagnostic());
         }

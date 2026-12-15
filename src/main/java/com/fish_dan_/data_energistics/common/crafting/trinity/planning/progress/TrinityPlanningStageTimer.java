@@ -5,6 +5,12 @@ import java.util.concurrent.TimeUnit;
 /** Worker-confined timer. Repeated phase updates are forwarded without sampling the clock again. */
 public final class TrinityPlanningStageTimer implements TrinityPlanningProgressReporter {
 
+    private final TrinityStageBreakdown breakdown = new TrinityStageBreakdown(true);
+
+    public TrinityStageBreakdown breakdown() {
+        return breakdown;
+    }
+
     private final TrinityPlanningProgressReporter delegate;
     private final long[] durations = new long[TrinityPlanningProgressPhase.values().length];
     private TrinityPlanningProgressPhase phase = TrinityPlanningProgressPhase.QUEUED;
@@ -40,6 +46,6 @@ public final class TrinityPlanningStageTimer implements TrinityPlanningProgressR
                         .append('=').append(TimeUnit.NANOSECONDS.toMicros(nanos));
             }
         }
-        return stages.toString();
+        return stages.append(breakdown.micros()).toString();
     }
 }

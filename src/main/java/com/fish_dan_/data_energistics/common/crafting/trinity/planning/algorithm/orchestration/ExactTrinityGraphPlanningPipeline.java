@@ -248,6 +248,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                 expandedVariants.size(),
                 compacted,
                 analyzed.value(),
+                new TrinityTargetReachability(analyzed.value(), compacted),
                 targetComponent,
                 reachableCycle,
                 relevantInventoryKeys,
@@ -298,17 +299,21 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         var compiled = request.structure();
         inventory = inventory.normalized(compiled.sameItemPolicy());
         long startedNanos = System.nanoTime();
+        var timing = control.breakdown();
+        long started = timing.start();
         Optional<TrinityGraphPlanAssembly> stockedRoute = compiled.reachableCycle() &&
                 mode == TrinityPlanningMode.FIRST_FEASIBLE &&
                 quantityMode == CraftingQuantityMode.NET_NEW ?
                         this.stockedRouteSearch.find(compiled.topology(), compiled.variants().size(), compiled.target(),
                                 requestedAmount, inventory, limits, control).map(this.planAssembler::assembleAcyclic) :
                         Optional.empty();
+        timing.record("stockRoute", started);
+        started = timing.start();
         // Requests for a cycle's own output keep the cycle solver's seed diagnostics.
         boolean unreachable = stockedRoute.isEmpty() && compiled.reachableCycle() && quantityMode == CraftingQuantityMode.NET_NEW &&
                 !compiled.topology().components().get(compiled.targetComponent()).cyclic() &&
-                TrinityTargetReachability.provesTargetUnreachable(
-                        compiled.topology(), compiled.variants(), inventory, compiled.target(), control);
+                compiled.reachability().provesTargetUnreachable(inventory, compiled.target(), control, request.cycleProofs() != null);
+        timing.record("reachCheck", started);
         StopState state = stopState(control);
         if (state == StopState.CANCELLED) {
             return cancelled();
@@ -324,6 +329,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                             TrinityDiagnosticField.TARGET, compiled.target(),
                             TrinityDiagnosticField.REQUIRED, requestedAmount));
         }
+        started = timing.start();
         TrinityAlgorithmResult<TrinityGraphPlanAssembly> assembled = stockedRoute.isPresent() ?
                 TrinityAlgorithmResult.success(stockedRoute.orElseThrow()) : compiled.reachableCycle() ?
                         solveWithCycles(
@@ -347,6 +353,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                 limits,
                                 mode,
                                 control);
+        timing.record("routes", started);
         if (!assembled.successful()) {
             return TrinityAlgorithmResult.failure(assembled.diagnostic());
         }
@@ -374,6 +381,8 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                                                              TrinityPlanningLimits limits,
                                                                              TrinityPlanningMode mode,
                                                                              TrinityPlanningControl control) {
+        var timing = control.breakdown();
+        long started = timing.start();
         TrinityAlgorithmResult<TrinityGraphDemandSolution> solved = this.demandAggregator.aggregate(
                 compiled.topology(),
                 compiled.target(),
@@ -384,9 +393,13 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                 mode,
                 control,
                 cycleProofs);
-        return solved.successful() ?
+        timing.record("demand", started);
+        started = timing.start();
+        var result = solved.successful() ?
                 this.planAssembler.assembleDemand(compiled.target(), compiled.topology(), solved.value()) :
-                TrinityAlgorithmResult.failure(solved.diagnostic());
+                TrinityAlgorithmResult.<TrinityGraphPlanAssembly>failure(solved.diagnostic());
+        timing.record("schedule", started);
+        return result;
     }
 
     private TrinityAlgorithmResult<TrinityGraphPlanAssembly> solveAcyclic(

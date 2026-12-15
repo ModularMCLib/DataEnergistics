@@ -56,6 +56,10 @@ public final class DataExtractorRulesConfiguration {
     private transient LoadedRules cachedRules;
     private transient int cachedFingerprint;
     private transient boolean hasCachedRules;
+    private transient MimeticCarrierEntry[] defaultCarriers;
+    private transient double defaultCarriersCropRequirement;
+    private transient double defaultCarriersOreRequirement;
+    private transient boolean reportedDefaultFallback;
     private transient boolean reportedInvalidRules;
     private transient int invalidRulesFingerprint;
 
@@ -63,13 +67,14 @@ public final class DataExtractorRulesConfiguration {
 
     /** Compiles the current typed record arrays; Configuration's Auto-Sync updates the source arrays directly. */
     public synchronized LoadedRules rules() {
-        int fingerprint = configurationFingerprint();
+        MimeticCarrierEntry[] carriers = effectiveCarriers();
+        int fingerprint = configurationFingerprint(carriers);
         if (this.hasCachedRules && this.cachedFingerprint == fingerprint) {
             return this.cachedRules;
         }
         try {
             LoadedRules compiled = DataExtractorRuleEntries.compile(
-                    this.carrierRules,
+                    carriers,
                     this.extractorOutputRules,
                     ConfigIO.getConfigFile(HOLDER).toPath());
             this.cachedRules = compiled;
@@ -94,10 +99,58 @@ public final class DataExtractorRulesConfiguration {
         }
     }
 
-    private int configurationFingerprint() {
+    /**
+     * Returns the carrier table that should actually be compiled.
+     *
+     * <p>
+     * A damaged rule file can keep its row count while losing every row value, leaving nothing but blank
+     * placeholder rows. Compiling that table yields zero rules, and rules drive crop input and every mimetic
+     * output, so the machine silently stops working. When the table is non-empty but no row has a usable
+     * {@code inputIds} entry we compile the built-in defaults instead, rebuilding them whenever the amounts
+     * they are derived from change. This only affects compilation; the configuration file itself is never
+     * rewritten. An explicitly empty table ({@code length: 0}) keeps meaning "no carrier rules" and does not
+     * fall back.
+     * </p>
+     */
+    private MimeticCarrierEntry[] effectiveCarriers() {
+        MimeticCarrierEntry[] configured = this.carrierRules;
+        if (configured == null || configured.length == 0) {
+            return new MimeticCarrierEntry[0];
+        }
+        for (MimeticCarrierEntry entry : configured) {
+            if (hasInputId(entry)) {
+                return configured;
+            }
+        }
+        var settings = DataEnergisticsConfiguration.INSTANCE.common.machines.dataExtractor;
+        if (this.defaultCarriers == null || this.defaultCarriersCropRequirement != settings.cropRequiredAmount || this.defaultCarriersOreRequirement != settings.oreRequiredAmount) {
+            this.defaultCarriers = MimeticCarrierEntry.defaults(defaultRuleValues());
+            this.defaultCarriersCropRequirement = settings.cropRequiredAmount;
+            this.defaultCarriersOreRequirement = settings.oreRequiredAmount;
+            if (!this.reportedDefaultFallback) {
+                this.reportedDefaultFallback = true;
+                Data_Energistics.LOGGER.warn("Data Extractor carrier rules only contain blank placeholder rows; falling back to the {} built-in default rules", this.defaultCarriers.length);
+            }
+        }
+        return this.defaultCarriers;
+    }
+
+    private static boolean hasInputId(MimeticCarrierEntry entry) {
+        if (entry == null || entry.inputIds() == null) {
+            return false;
+        }
+        for (String inputId : entry.inputIds()) {
+            if (inputId != null && !inputId.isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int configurationFingerprint(MimeticCarrierEntry[] carriers) {
         var settings = DataEnergisticsConfiguration.INSTANCE.common.machines.dataExtractor;
         int result = Objects.hash(settings.mobRequiredDamage, settings.oreRequiredAmount, settings.cropRequiredAmount);
-        for (MimeticCarrierEntry entry : this.carrierRules) {
+        for (MimeticCarrierEntry entry : carriers) {
             result = 31 * result + hashMimeticCarrierEntry(entry);
         }
         for (ExtractorOutputEntry entry : this.extractorOutputRules) {

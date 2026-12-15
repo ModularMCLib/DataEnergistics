@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.item.carrier.RadixContainmentSphereItem;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
 import com.fish_dan_.data_energistics.common.item.powered.PoweredEnergyItem;
+import com.fish_dan_.data_energistics.common.item.powered.lightsaber.LightSaberOrbitEnergy;
 import com.fish_dan_.data_energistics.integration.ae.neoecoae.storage.MatrixExpansion;
 
 import appeng.api.ids.AEComponents;
@@ -67,6 +68,9 @@ public final class ExpansionEnchantment {
         if (level(previous) <= level(stack.getTagEnchantments())) return;
         if (isAeTool(stack.getItem()) && stack.getItem() instanceof IAEItemPowerStorage storage) {
             double capacity = storage.getAEMaxPower(stack);
+            // Resolve a closed orbit before checking the component it restores.
+            var orbit = storage instanceof PoweredEnergyItem ? LightSaberOrbitEnergy.find(stack) : null;
+            if (orbit != null && orbit.energy() > capacity) orbit.setEnergy(capacity);
             if (stack.getOrDefault(AEComponents.STORED_ENERGY, 0.0) > capacity) stack.set(AEComponents.STORED_ENERGY, capacity);
         } else {
             var storage = PortableEnergyExpansion.findStorage(stack);

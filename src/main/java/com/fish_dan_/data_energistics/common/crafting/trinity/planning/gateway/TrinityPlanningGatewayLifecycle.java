@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class TrinityPlanningGatewayLifecycle {
 
-    private static @Nullable TrinityPlanningGateway gateway;
+    private static volatile @Nullable TrinityPlanningGateway gateway;
 
     private TrinityPlanningGatewayLifecycle() {}
 
@@ -33,17 +33,18 @@ public final class TrinityPlanningGatewayLifecycle {
     /**
      * @return running shared gateway used by every grid
      */
-    public static synchronized TrinityPlanningGateway gateway() {
-        if (gateway == null) {
+    public static TrinityPlanningGateway gateway() {
+        var running = gateway;
+        if (running == null) {
             throw new IllegalStateException("The Trinity planning gateway is not running");
         }
-        return gateway;
+        return running;
     }
 
     /**
      * @return the running server-lifetime cache shared across every Trinity computation lane
      */
-    public static synchronized TrinityComputationCache computationCache() {
+    public static TrinityComputationCache computationCache() {
         return gateway().computationCache();
     }
 

@@ -223,8 +223,9 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
         private final TrinityPlanningProgressReporter progress;
         private final long startedNanos;
 
-        private @Nullable ICraftingPlan result;
-        private boolean cancelled;
+        // Only cancellation and publication compete to write a terminal state. Polling never needs to wait.
+        private volatile @Nullable ICraftingPlan result;
+        private volatile boolean cancelled;
 
         private PreferredPlanningFuture(
                                         GenericStack requestedOutput,
@@ -252,12 +253,12 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
         }
 
         @Override
-        public synchronized boolean isCancelled() {
+        public boolean isCancelled() {
             return this.cancelled;
         }
 
         @Override
-        public synchronized boolean isDone() {
+        public boolean isDone() {
             if (this.cancelled || this.result != null) {
                 return true;
             }
@@ -283,14 +284,11 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
         }
 
         private ICraftingPlan resolve(long callerDeadlineNanos) throws InterruptedException, TimeoutException {
-            synchronized (this) {
-                if (this.cancelled) {
-                    throw new CancellationException("The combined crafting calculation was cancelled");
-                }
-                if (this.result != null) {
-                    return this.result;
-                }
+            if (this.cancelled) {
+                throw new CancellationException("The combined crafting calculation was cancelled");
             }
+            var published = this.result;
+            if (published != null) return published;
 
             TrinityPlanningDiagnostic diagnostic;
             try {

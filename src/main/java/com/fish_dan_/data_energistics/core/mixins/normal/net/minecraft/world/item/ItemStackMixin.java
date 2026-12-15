@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.CraftingToolWear;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentMutation;
@@ -28,6 +29,12 @@ import java.util.function.Consumer;
 /** In-place stack mutations cannot bypass the guarded equipment list or return a duplicated rejected item. */
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
+
+    @ModifyReturnValue(method = "isEnchantable", at = @At("RETURN"))
+    private boolean dataEnergistics$allowExpansion(boolean original) {
+        var stack = (ItemStack) (Object) this;
+        return original || stack.has(DataComponents.ENCHANTMENTS) && stack.getTagEnchantments().isEmpty() && ExpansionEnchantment.supports(stack);
+    }
 
     @ModifyReturnValue(method = "getMaxDamage", at = @At("RETURN"))
     private int dataEnergistics$expandToolDurability(int maximum) {

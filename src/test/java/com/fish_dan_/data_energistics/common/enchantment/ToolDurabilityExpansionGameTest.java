@@ -19,11 +19,33 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.testframework.annotation.TestHolder;
 import net.neoforged.testframework.gametest.EmptyTemplate;
 
+import java.util.List;
+
 @PrefixGameTestTemplate(false)
 @GameTestHolder(Data_Energistics.MOD_ID)
 public final class ToolDurabilityExpansionGameTest {
 
     private ToolDurabilityExpansionGameTest() {}
+
+    @TestHolder("expansion_includes_armor_and_elytra_without_enabling_conversion")
+    @EmptyTemplate("5")
+    @GameTest(template = "empty_5x5")
+    public static void expansionIncludesArmorAndElytraWithoutEnablingConversion(GameTestHelper helper) {
+        var expansion = helper.getLevel().registryAccess().holderOrThrow(ExpansionEnchantment.KEY);
+        for (var item : List.of(Items.DIAMOND_CHESTPLATE, Items.ELYTRA)) {
+            var stack = new ItemStack(item);
+            int base = stack.getMaxDamage();
+            helper.assertTrue(stack.supportsEnchantment(expansion), "Expansion on " + item);
+            helper.assertTrue(!DurabilityConversion.canConvert(stack), "Preserve conversion restrictions on " + item);
+            stack.enchant(expansion, 1);
+            helper.assertValueEqual(stack.getMaxDamage(), base * 2, "Expanded equipment durability");
+            stack.setDamageValue(base + 2);
+            stack.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            helper.assertValueEqual(stack.getDamageValue(), Math.ceilDiv(base + 2, 2), "Wear after removing expansion");
+        }
+        helper.assertTrue(!new ItemStack(Items.STONE).supportsEnchantment(expansion), "No expansion on plain blocks");
+        helper.succeed();
+    }
 
     @TestHolder("expansion_preserves_tool_wear_without_double_scaling_conversion")
     @EmptyTemplate("5")

@@ -48,10 +48,10 @@ public final class DurabilityConversion {
 
     /** Called inside getMaxDamage. Never query the stack's maximum or capabilities from here. */
     public static int expandedDurability(ItemStack stack, int maximum) {
-        if (maximum <= 0 || !isTool(stack)) return maximum;
+        if (maximum <= 0 || !stack.isDamageableItem()) return maximum;
         var enchantments = stack.getTagEnchantments();
         int level = ExpansionEnchantment.level(enchantments);
-        if (level == 0 || conversionRate(enchantments) != 0) return maximum;
+        if (level == 0 || isTool(stack) && conversionRate(enchantments) != 0) return maximum;
         return durability(maximum, level);
     }
 
@@ -141,16 +141,18 @@ public final class DurabilityConversion {
     }
 
     public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
-        if (!canConvert(stack)) return;
+        if (!stack.isDamageableItem()) return;
         var current = stack.getTagEnchantments();
-        int oldRate = conversionRate(previous);
-        int newRate = conversionRate(current);
+        boolean convertible = isTool(stack);
+        int oldRate = convertible ? conversionRate(previous) : 0;
+        int newRate = convertible ? conversionRate(current) : 0;
         int oldLevel = ExpansionEnchantment.level(previous);
         int newLevel = ExpansionEnchantment.level(current);
         if (oldRate == newRate && oldLevel == newLevel) return;
 
         // The new enchantments are already installed. Read the item's native maximum and the unclipped old damage.
         int base = stack.getItem().getMaxDamage(stack);
+        if (base <= 0) return;
         if (oldRate == 0) {
             int oldMax = durability(base, oldLevel);
             int damage = Math.clamp(stack.getOrDefault(DataComponents.DAMAGE, 0), 0, oldMax);

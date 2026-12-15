@@ -204,6 +204,7 @@
 		"normal.net.minecraft.world.level.storage.loot.PhaseSwapLootTableMixin",
 		"normal.net.neoforged.neoforge.capabilities.DurabilityConversionItemCapabilityMixin",
 		"normal.net.neoforged.neoforge.common.extensions.CraftingToolRemainderMixin",
+		"normal.net.neoforged.neoforge.common.extensions.ExpansionStackSupportMixin",
 		"normal.net.neoforged.neoforge.energy.EnergyStorageAccessor",
 		"normal.net.neoforged.neoforge.items.wrapper.InvWrapperMixin",
 		"normal.net.neoforged.neoforge.items.ComponentItemHandlerMixin",

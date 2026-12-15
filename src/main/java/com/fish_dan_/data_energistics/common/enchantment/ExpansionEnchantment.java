@@ -17,11 +17,14 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.ComponentEnergyStorage;
 
 import org.jspecify.annotations.NullMarked;
 
@@ -51,8 +54,16 @@ public final class ExpansionEnchantment {
     }
 
     public static boolean supports(ItemStack stack) {
-        return stack.is(SUPPORTED_ITEMS) || isAeTool(stack.getItem()) || isBasicStorageCell(stack) || isStorageMatrix(stack.getItem()) ||
-                stack.isDamageableItem() && stack.getMaxDamage() > 0;
+        var item = stack.getItem();
+        return stack.is(SUPPORTED_ITEMS) || isAeTool(item) || item instanceof ExpansionToolCapacity ||
+                isBasicStorageCell(stack) || isStorageMatrix(item) || stack.isDamageableItem() && stack.getMaxDamage() > 0 ||
+                isComponentTool(stack) && stack.getCapability(Capabilities.EnergyStorage.ITEM) instanceof ComponentEnergyStorage;
+    }
+
+    /** Avoid querying the capability from inside the storage itself, especially on AE-to-FE bridges. */
+    public static boolean isComponentTool(ItemStack stack) {
+        return !stack.isEmpty() && stack.getMaxStackSize() == 1 && !(stack.getItem() instanceof BlockItem ||
+                stack.getItem() instanceof IAEItemPowerStorage || stack.getItem() instanceof ExpansionToolCapacity);
     }
 
     private static boolean isAeTool(Item item) {
@@ -66,6 +77,10 @@ public final class ExpansionEnchantment {
         if (isAeTool(stack.getItem()) && stack.getItem() instanceof IAEItemPowerStorage storage) {
             double capacity = storage.getAEMaxPower(stack);
             if (stack.getOrDefault(AEComponents.STORED_ENERGY, 0.0) > capacity) stack.set(AEComponents.STORED_ENERGY, capacity);
+        } else if (stack.getItem() instanceof ExpansionToolCapacity tool) {
+            tool.dataEnergistics$clampEnergy(stack);
+        } else if (isComponentTool(stack) && stack.getCapability(Capabilities.EnergyStorage.ITEM) instanceof ExpansionToolCapacity component) {
+            component.dataEnergistics$clampEnergy(stack);
         }
     }
 

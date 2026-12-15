@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionLevel;
 
 import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 
 import me.fallenbreath.conditionalmixin.api.annotation.Condition;
 import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
@@ -19,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.LongSupplier;
 
@@ -51,15 +49,5 @@ public abstract class ExpansionEnergyCubeMixin implements ExpansionCapacity {
         if (upgrade instanceof EnergyCubeUpgradeData cube && cube.energyContainer instanceof ExpansionLevel previous) {
             ((ExpansionLevel) this).dataEnergistics$setExpansionLevel(previous.dataEnergistics$getExpansionLevel());
         }
-    }
-
-    @Inject(method = "getReducedUpdateTag", at = @At("RETURN"))
-    private void dataEnergistics$syncLevel(HolderLookup.Provider provider, CallbackInfoReturnable<CompoundTag> cir) {
-        cir.getReturnValue().putInt(ExpansionEnchantment.LEVEL_TAG, ((ExpansionLevel) this).dataEnergistics$getExpansionLevel());
-    }
-
-    @Inject(method = "handleUpdateTag", at = @At("HEAD"))
-    private void dataEnergistics$receiveLevel(CompoundTag tag, HolderLookup.Provider provider, CallbackInfo ci) {
-        ((ExpansionLevel) this).dataEnergistics$setExpansionLevel(tag.getInt(ExpansionEnchantment.LEVEL_TAG));
     }
 }

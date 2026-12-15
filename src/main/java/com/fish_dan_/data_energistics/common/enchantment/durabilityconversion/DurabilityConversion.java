@@ -2,10 +2,12 @@ package com.fish_dan_.data_energistics.common.enchantment.durabilityconversion;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 
 import appeng.api.implementations.items.IAEItemPowerStorage;
 
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
@@ -35,9 +37,26 @@ public final class DurabilityConversion {
     }
 
     public static boolean canConvert(ItemStack stack) {
+        return isTool(stack) && stack.getMaxDamage() > 0;
+    }
+
+    private static boolean isTool(ItemStack stack) {
         var item = stack.getItem();
-        return stack.isDamageableItem() && stack.getMaxDamage() > 0 &&
+        return stack.isDamageableItem() &&
                 !(item instanceof ArmorItem || item instanceof ElytraItem || item instanceof IAEItemPowerStorage);
+    }
+
+    /** Called inside getMaxDamage. Never query the stack's maximum or capabilities from here. */
+    public static int expandedDurability(ItemStack stack, int maximum) {
+        if (maximum <= 0 || !isTool(stack)) return maximum;
+        var enchantments = stack.getTagEnchantments();
+        int level = ExpansionEnchantment.level(enchantments);
+        if (level == 0 || conversionRate(enchantments) != 0) return maximum;
+        return durability(maximum, level);
+    }
+
+    private static int durability(int maximum, int level) {
+        return (int) Math.min(Integer.MAX_VALUE, maximum * (1L + level));
     }
 
     public static boolean isActive(ItemStack stack) {
@@ -56,7 +75,7 @@ public final class DurabilityConversion {
     }
 
     static double charge(ItemStack stack, int rate) {
-        return charge(stack, rate, (double) stack.getMaxDamage() * rate);
+        return charge(stack, rate, chargeCapacity(stack, rate));
     }
 
     static double charge(ItemStack stack, int rate, double maximum) {
@@ -80,7 +99,11 @@ public final class DurabilityConversion {
     /** Capacity of the physical stack at its current enchantment level. */
     public static double chargeCapacity(ItemStack stack) {
         int rate = conversionRate(stack);
-        return rate == 0 ? 0 : (double) stack.getMaxDamage() * rate;
+        return rate == 0 ? 0 : chargeCapacity(stack, rate);
+    }
+
+    static double chargeCapacity(ItemStack stack, int rate) {
+        return ExpansionEnchantment.aeCapacity((double) stack.getMaxDamage() * rate, ExpansionEnchantment.level(stack.getTagEnchantments()));
     }
 
     /** Energy cost of the declared durability loss, in AE. */
@@ -105,7 +128,7 @@ public final class DurabilityConversion {
     public static int energyBarWidth(ItemStack stack) {
         int rate = conversionRate(stack);
         if (rate == 0) return -1;
-        double capacity = (double) stack.getMaxDamage() * rate;
+        double capacity = chargeCapacity(stack, rate);
         return (int) Math.round(13 * charge(stack, rate, capacity) / capacity);
     }
 
@@ -119,18 +142,40 @@ public final class DurabilityConversion {
 
     public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
         if (!canConvert(stack)) return;
+        var current = stack.getTagEnchantments();
         int oldRate = conversionRate(previous);
-        int newRate = conversionRate(stack.getTagEnchantments());
-        if (oldRate == newRate) return;
+        int newRate = conversionRate(current);
+        int oldLevel = ExpansionEnchantment.level(previous);
+        int newLevel = ExpansionEnchantment.level(current);
+        if (oldRate == newRate && oldLevel == newLevel) return;
+
+        // The new enchantments are already installed. Read the item's native maximum and the unclipped old damage.
+        int base = stack.getItem().getMaxDamage(stack);
         if (oldRate == 0) {
-            setCharge(stack, charge(stack, newRate));
+            int oldMax = durability(base, oldLevel);
+            int damage = Math.clamp(stack.getOrDefault(DataComponents.DAMAGE, 0), 0, oldMax);
+            if (newRate == 0) {
+                int newMax = durability(base, newLevel);
+                // Round toward more wear to prevent repeated upgrades from repairing.
+                stack.setDamageValue((int) Math.ceilDiv((long) damage * newMax, oldMax));
+                return;
+            }
+            double maximum = chargeCapacity(stack, newRate);
+            setCharge(stack, maximum * (oldMax - damage) / oldMax);
             stack.setDamageValue(0);
-        } else if (newRate == 0) {
-            int remaining = (int) (charge(stack, oldRate) / oldRate);
+            return;
+        }
+
+        double oldCapacity = ExpansionEnchantment.aeCapacity((double) base * oldRate, oldLevel);
+        double stored = charge(stack, oldRate, oldCapacity);
+        if (newRate == 0) {
+            int newMax = stack.getMaxDamage();
+            int remaining = (int) (stored * newMax / oldCapacity);
             stack.remove(DEDataComponents.DURABILITY_CONVERSION_CHARGE.get());
-            stack.setDamageValue(stack.getMaxDamage() - remaining);
+            stack.setDamageValue(newMax - remaining);
         } else {
-            setCharge(stack, charge(stack, oldRate) * newRate / oldRate);
+            // Changing expansion alone adds headroom, never free charge.
+            setCharge(stack, Math.min(chargeCapacity(stack, newRate), stored * newRate / oldRate));
         }
     }
 }

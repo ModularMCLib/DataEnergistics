@@ -14,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.jspecify.annotations.Nullable;
@@ -27,6 +28,11 @@ import java.util.function.Consumer;
 /** In-place stack mutations cannot bypass the guarded equipment list or return a duplicated rejected item. */
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
+
+    @ModifyReturnValue(method = "getMaxDamage", at = @At("RETURN"))
+    private int dataEnergistics$expandToolDurability(int maximum) {
+        return DurabilityConversion.expandedDurability((ItemStack) (Object) this, maximum);
+    }
 
     @Inject(method = { "split", "copyAndClear" }, at = @At("HEAD"), cancellable = true)
     private void dataEnergistics$extract(CallbackInfoReturnable<ItemStack> cir) {

@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorith
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
+import com.fish_dan_.data_energistics.common.crafting.trinity.capacity.TrinityCpuStorageCapacity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
@@ -13,14 +14,18 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityTransitionEffectCompactor;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityComputationCache;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputation;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputationResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningInput;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityInitialPlanningRequest;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.search.TrinityPatternReachability;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityInventoryCapture;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningStageTimer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.TrinityCraftingPlanSummaryProjection;
@@ -35,10 +40,12 @@ import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPubli
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature.Input;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
+import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.storage.ISubMenuHost;
+import appeng.me.storage.NetworkStorage;
 import appeng.menu.ISubMenu;
 import appeng.menu.locator.MenuLocators;
 
@@ -80,13 +87,14 @@ import java.util.Comparator;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 @GameTestHolder(Data_Energistics.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class TrinityTdsReplayGameTest {
 
-    private static final String SNAPSHOT_RESOURCE = "/fixtures/trinity/plansnapshot_tds.json";
+    private static final String TDS_RESOURCE = "/fixtures/trinity/plansnapshot_tds.json";
     private static final String SEED_STOCK_RESOURCE = "/fixtures/trinity/plansnapshot_tds_seeds.json";
     private static final int WARMUP_ROUNDS = 4;
     private static final int MEASURED_ROUNDS = 10;
@@ -132,16 +140,24 @@ public final class TrinityTdsReplayGameTest {
         helper.assertValueEqual(expanded.size(), 3, "An exact producer may also appear in the authorized domain");
         helper.assertTrue(expanded.containsAll(declared.get(Items.PAPER)) && expanded.containsAll(declared.get(Items.BOOK)),
                 "The persisted domain must include both paper variants and the authorized book");
+        var patterns = new ObjectArrayList<TrinityCraftingGraphPattern>();
+        exact.values().forEach(patterns::addAll);
+        var graph = new TrinityCraftingGraph(1L, patterns);
+        var namedOnly = graph.reachableSubgraph(target);
+        helper.assertTrue(graph.reachableSubgraph(target) == namedOnly, "Repeat selection must reuse the exact target graph");
+        helper.assertValueEqual(graph.reachableSubgraph(paper).patterns(), exact.get(paper), "A different target requires its own closure");
+        var replacement = new TrinityCraftingGraph(2L, exact.get(paper));
+        helper.assertTrue(replacement.reachableSubgraph(target).patterns().isEmpty(), "New publications cannot reuse stale producers");
         helper.succeed();
     }
 
     @TestHolder("trinity_plan_snapshot_tds")
     @EmptyTemplate("5")
     @GameTest(template = "empty_5x5")
-    public static void replayTdsSnapshot(GameTestHelper helper) throws ExecutionException, InterruptedException {
-        Snapshot snapshot = readSnapshot(helper.getLevel().registryAccess());
-        GenericStack request = snapshot.request();
-        TrinityCraftingGraph graph = snapshot.graph();
+    public static void replayTds(GameTestHelper helper) throws ExecutionException, InterruptedException {
+        TdsFixture fixture = readFixture(helper.getLevel().registryAccess());
+        GenericStack request = fixture.request();
+        TrinityCraftingGraph graph = fixture.graph();
         TrinityCraftingGraph reachable = graph.reachableSubgraph(request.what());
 
         var expansion = TrinityPatternVariantExpander.create().expand(reachable, LIMITS.maxBindingVariants());
@@ -154,7 +170,7 @@ public final class TrinityTdsReplayGameTest {
             helper.fail("Could not analyze the TDS sample topology: " + analysis.diagnostic().code());
         }
         TrinityPlanningInventory singleSeeds = initialInventory(reachable, analysis.value());
-        TrinityPlanningInventory stockedSeeds = withCycleStock(singleSeeds, snapshot.stock(), snapshot.seedOverrides());
+        TrinityPlanningInventory stockedSeeds = withCycleStock(singleSeeds, fixture.stock(), fixture.seedOverrides());
 
         helper.assertValueEqual(request.amount(), 1L, "TDS request size");
         helper.assertValueEqual(graph.patterns().size(), 5_319, "TDS exported patterns");
@@ -171,19 +187,47 @@ public final class TrinityTdsReplayGameTest {
         // Each direct call rebuilds the graph. Keep JVM warmup separate from structural cache hits.
         for (int round = 0; round < WARMUP_ROUNDS + MEASURED_ROUNDS; round++) {
             String phase = round < WARMUP_ROUNDS ? "warmup" : "measured";
-            var result = planWithinBudget(helper, snapshot, stockedSeeds, LIMITS, phase + " stocked " + round);
+            var result = planWithinBudget(helper, fixture, stockedSeeds, LIMITS, phase + " stocked " + round);
             verifyPlan(helper, request, stockedSeeds, result);
-            var shortage = planWithinBudget(helper, snapshot, singleSeeds, SHORTAGE_LIMITS, phase + " shortage " + round);
+            var shortage = planWithinBudget(helper, fixture, singleSeeds, SHORTAGE_LIMITS, phase + " shortage " + round);
             verifyShortage(helper, shortage);
         }
-        try (var cache = TrinityComputationCache.create(Runnable::run, TrinityComputationCache.DEFAULT_GRID_ENTRY_LIMIT)) {
+        var storage = new NetworkStorage();
+        storage.mount(0, new TrinityPlanningTestStorage(stockedSeeds, Thread.currentThread()));
+        var source = IActionSource.empty();
+        // Use an independent publication so fixture verification cannot warm the first measured selection.
+        var publication = new TrinityCraftingGraph(graph.revision(), graph.patterns());
+        var capacity = TrinityCpuStorageCapacity.finite(Long.MAX_VALUE);
+        try (var worker = Executors.newSingleThreadExecutor();
+                var cache = TrinityComputationCache.create(Runnable::run, TrinityComputationCache.DEFAULT_GRID_ENTRY_LIMIT)) {
             var computation = TrinityPlanningComputation.create(cache, TrinityGraphPlanner.pipeline());
-            var input = new TrinityPlanningInput(1L, graph, request.what(), BigInteger.valueOf(request.amount()),
-                    CraftingQuantityMode.NET_NEW, stockedSeeds, LIMITS);
             for (int round = 0; round < WARMUP_ROUNDS + MEASURED_ROUNDS; round++) {
                 long start = System.nanoTime();
-                var outcome = computation.calculate(input, TrinityPlanningProgressReporter.none());
-                long nanos = System.nanoTime() - start;
+                var selected = publication.reachableSubgraph(request.what());
+                long captureStart = System.nanoTime();
+                var captured = TrinityInventoryCapture.capture(selected, selected.sameItemPolicy(request.what()),
+                        storage, source, TrinityPlanningProgressReporter.none());
+                long capturedAt = System.nanoTime();
+                var input = new TrinityPlanningInput(1L, selected, request.what(), BigInteger.valueOf(request.amount()),
+                        CraftingQuantityMode.NET_NEW, captured.inventory(), LIMITS);
+                var attempt = new TrinityInitialPlanningRequest(round + 1L, input, capacity, TrinityPlanningProgressReporter.none());
+                long submitted = System.nanoTime();
+                var run = worker.submit(() -> {
+                    long entered = System.nanoTime();
+                    var timer = new TrinityPlanningStageTimer(attempt.progress());
+                    var computed = computation.calculate(attempt.input(), timer);
+                    return new MeasuredRun(entered, System.nanoTime(), computed, timer);
+                }).get();
+                long returned = System.nanoTime();
+                long nanos = run.completed() - run.entered();
+                var outcome = run.outcome();
+                Data_Energistics.LOGGER.info("TDS stages us round={} graph={} capture={} input={} handoff={} worker={} return={} total={}{}",
+                        round, (captureStart - start) / 1000, (capturedAt - captureStart) / 1000, (submitted - capturedAt) / 1000,
+                        (run.entered() - submitted) / 1000, nanos / 1000, (returned - run.completed()) / 1000,
+                        (returned - start) / 1000, run.timer().finish(run.completed()));
+                helper.assertTrue(attempt.input().inventory() == captured.inventory(), "Worker input must share the frozen inventory");
+                helper.assertTrue(selected.reachableSubgraph(request.what()) == selected, "Target closure must be stable");
+                helper.assertValueEqual(captured.inventory(), stockedSeeds, "Server capture must preserve exact TDS stock");
                 Data_Energistics.LOGGER.info("Trinity TDS cache {} round {} in {} us ({})",
                         round < WARMUP_ROUNDS ? "warmup" : "measured", round, TimeUnit.NANOSECONDS.toMicros(nanos), outcome.cachePath());
                 helper.assertTrue(outcome.cacheStatistics().targetStructureHit() == (round > 0), "Unexpected TDS cache hit state");
@@ -203,6 +247,8 @@ public final class TrinityTdsReplayGameTest {
                 "Variant order must not change the representative for each transition");
         helper.assertTrue(reversed.getFirst() == first, "Compaction must preserve caller order");
     }
+
+    private record MeasuredRun(long entered, long completed, TrinityPlanningComputationResult outcome, TrinityPlanningStageTimer timer) {}
 
     private static void verifyConfirmation(GameTestHelper helper, TrinityCraftingPlan plan) {
         var request = new CraftingPlanTreeRequest(UUID.randomUUID(), plan.finalOutput().what(), plan.exactFinalOutputAmount(),
@@ -285,14 +331,15 @@ public final class TrinityTdsReplayGameTest {
     }
 
     private static TrinityAlgorithmResult<TrinityCraftingPlan> planWithinBudget(
-                                                                                GameTestHelper helper, Snapshot snapshot,
+                                                                                GameTestHelper helper, TdsFixture fixture,
                                                                                 TrinityPlanningInventory inventory,
                                                                                 TrinityPlanningLimits limits, String scenario) {
-        GenericStack request = snapshot.request();
+        GenericStack request = fixture.request();
         long budgetNanos = TimeUnit.MILLISECONDS.toNanos(limits.planningBudgetMs());
+        var publication = new TrinityCraftingGraph(fixture.graph().revision(), fixture.graph().patterns());
         long start = System.nanoTime();
         var result = TrinityGraphPlanner.create().plan(
-                snapshot.graph(), request.what(), BigInteger.valueOf(request.amount()), CraftingQuantityMode.NET_NEW, inventory,
+                publication, request.what(), BigInteger.valueOf(request.amount()), CraftingQuantityMode.NET_NEW, inventory,
                 limits, TrinityPlanningControl.create(() -> false, System::nanoTime, budgetNanos));
         long elapsedNanos = System.nanoTime() - start;
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
@@ -344,12 +391,12 @@ public final class TrinityTdsReplayGameTest {
         return new TrinityPlanningInventory(FastUtilCollections.immutableMap(seeds), singleSeeds.unlimitedKeys());
     }
 
-    private static Snapshot readSnapshot(HolderLookup.Provider registries) {
-        try (var reader = new InputStreamReader(openResource(SNAPSHOT_RESOURCE), StandardCharsets.UTF_8)) {
-            Data_Energistics.LOGGER.info("Reading Trinity TDS snapshot from {}", SNAPSHOT_RESOURCE);
+    private static TdsFixture readFixture(HolderLookup.Provider registries) {
+        try (var reader = new InputStreamReader(openResource(TDS_RESOURCE), StandardCharsets.UTF_8)) {
+            Data_Energistics.LOGGER.info("Reading Trinity TDS fixture from {}", TDS_RESOURCE);
             JsonObject document = JsonParser.parseReader(reader).getAsJsonObject();
             if (GsonHelper.getAsBigDecimal(document, "formatVersion").intValueExact() != 1) {
-                throw new IllegalArgumentException("Expected a version 1 plan snapshot at " + SNAPSHOT_RESOURCE);
+                throw new IllegalArgumentException("Expected a version 1 plan fixture at " + TDS_RESOURCE);
             }
 
             Object2ObjectMap<LegacyItem, AEItemKey> keys = new Object2ObjectOpenHashMap<>();
@@ -372,7 +419,7 @@ public final class TrinityTdsReplayGameTest {
                 definition.putBoolean("craftable", GsonHelper.getAsBoolean(exportedPattern, "craftable"));
                 definition.putBoolean("can_substitute", GsonHelper.getAsBoolean(exportedPattern, "canSubstitute"));
                 definition.putInt("priority", GsonHelper.getAsBigDecimal(exportedPattern, "priority").intValueExact());
-                var publication = new TrinityPatternPublicationSignature(snapshotKey(definition), inputs, outputs, false);
+                var publication = new TrinityPatternPublicationSignature(fixtureKey(definition), inputs, outputs, false);
                 patterns.add(new TrinityCraftingGraphPattern(TrinityPatternIdentity.capture(publication, registries), publication));
             }
             Object2ObjectOpenHashMap<AEKey, BigInteger> stock = new Object2ObjectOpenHashMap<>();
@@ -384,9 +431,9 @@ public final class TrinityTdsReplayGameTest {
                     stock.merge(key, count, BigInteger::add);
                 }
             }
-            return new Snapshot(request, new TrinityCraftingGraph(1L, patterns), stock, readSeedOverrides(keys));
+            return new TdsFixture(request, new TrinityCraftingGraph(1L, patterns), stock, readSeedOverrides(keys));
         } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read the Trinity plan snapshot at " + SNAPSHOT_RESOURCE, exception);
+            throw new UncheckedIOException("Could not read the Trinity plan fixture at " + TDS_RESOURCE, exception);
         }
     }
 
@@ -417,7 +464,7 @@ public final class TrinityTdsReplayGameTest {
         String id = GsonHelper.getAsString(row, "id");
         long amount = GsonHelper.getAsBigDecimal(row, "count").longValueExact();
         if (id.isBlank() || amount <= 0L) {
-            throw new IllegalArgumentException("Snapshot stacks require an item id and positive count: " + id + " x " + amount);
+            throw new IllegalArgumentException("Fixture stacks require an item id and positive count: " + id + " x " + amount);
         }
         return new GenericStack(keys.computeIfAbsent(readLegacyItem(row), LegacyItem::toKey), amount);
     }
@@ -427,14 +474,14 @@ public final class TrinityTdsReplayGameTest {
                 GsonHelper.getAsString(row, "nbt", null));
     }
 
-    private static AEItemKey snapshotKey(CompoundTag identity) {
+    private static AEItemKey fixtureKey(CompoundTag identity) {
         ItemStack stack = new ItemStack(Items.PAPER);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(identity));
         return AEItemKey.of(stack);
     }
 
-    private record Snapshot(GenericStack request, TrinityCraftingGraph graph,
-                            Object2ObjectMap<AEKey, BigInteger> stock, Object2ObjectMap<AEKey, BigInteger> seedOverrides) {}
+    private record TdsFixture(GenericStack request, TrinityCraftingGraph graph,
+                              Object2ObjectMap<AEKey, BigInteger> stock, Object2ObjectMap<AEKey, BigInteger> seedOverrides) {}
 
     private record LegacyItem(String id, int metadata, @Nullable String nbt) {
 
@@ -445,7 +492,7 @@ public final class TrinityTdsReplayGameTest {
             if (this.nbt != null) {
                 identity.putString("legacy_nbt", this.nbt);
             }
-            return snapshotKey(identity);
+            return fixtureKey(identity);
         }
     }
 }

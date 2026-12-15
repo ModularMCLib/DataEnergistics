@@ -8,7 +8,7 @@ import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
 
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectSet;
+import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import org.jspecify.annotations.Nullable;
 
@@ -46,11 +46,11 @@ public interface FiniteNetworkStorageAccess {
     /** One capture's positive reports, indexed by mount identity and restricted to requested physical keys. */
     final class MountListings {
 
-        private final ObjectSet<AEKey> keys;
+        private final ObjectCollection<AEKey> keys;
         private final Reference2ObjectOpenHashMap<MEStorage, Object2LongOpenHashMap<AEKey>> reports = new Reference2ObjectOpenHashMap<>();
         private long revision;
 
-        public MountListings(ObjectSet<AEKey> keys) {
+        public MountListings(ObjectCollection<AEKey> keys) {
             this.keys = keys;
         }
 

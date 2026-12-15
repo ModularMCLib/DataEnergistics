@@ -7,14 +7,14 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.PlanningCachePath;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningCacheStatistics;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputationResult;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningInput;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanningStatistics;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningStageTimer;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
@@ -39,10 +39,10 @@ public final class TrinityInitialPlanCalculation {
         return new TrinityInitialPlanCalculation(gatewaySupplier);
     }
 
-    private final PlanningAlgorithm algorithm;
+    private final Supplier<TrinityPlanningGateway> gatewaySupplier;
 
     TrinityInitialPlanCalculation(Supplier<TrinityPlanningGateway> gatewaySupplier) {
-        this.algorithm = request -> gatewaySupplier.get().calculateTrinity(input(request), request.progress());
+        this.gatewaySupplier = gatewaySupplier;
     }
 
     /**
@@ -52,7 +52,13 @@ public final class TrinityInitialPlanCalculation {
      * @return executable plan or an explicit non-executable Trinity diagnostic
      */
     public TrinityPlanningAttempt calculate(TrinityInitialPlanningRequest request) throws Exception {
-        TrinityPlanningComputationResult computation = this.algorithm.calculate(request);
+        var timer = DataEnergisticsConfiguration.INSTANCE.dev.logging.trinityPlanningLogging ?
+                new TrinityPlanningStageTimer(request.progress()) : null;
+        TrinityPlanningComputationResult computation = this.gatewaySupplier.get().calculateTrinity(
+                request.input(), timer == null ? request.progress() : timer);
+        if (timer != null) {
+            Data_Energistics.LOGGER.info("Trinity worker stages us request={}{}", request.requestId(), timer.finish(System.nanoTime()));
+        }
         TrinityAlgorithmResult<TrinityCraftingPlan> result = computation.result();
         if (!result.successful()) {
             TrinityPlanningAttempt failedAttempt = failedAttempt(
@@ -93,9 +99,9 @@ public final class TrinityInitialPlanCalculation {
             Data_Energistics.LOGGER.info(
                     "Trinity planning selected request={} target={} mode={} revision={} cachePath={} quality={} scc={} variants={} planningNanos={} firstFeasibleNanos={} mipNanos={} scheduleStates={} solverPasses={} solverModels={} jointStates={} routeStates={} seedRetentionKinds={} seedRetentionRequired={} seedRetentionFinal={} seedRefinementPasses={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
                     request.requestId(),
-                    request.target(),
-                    request.quantityMode(),
-                    request.graph().revision(),
+                    request.input().target(),
+                    request.input().quantityMode(),
+                    request.input().graph().revision(),
                     computation.cachePath(),
                     statistics.quality(),
                     statistics.sccCount(),
@@ -137,9 +143,9 @@ public final class TrinityInitialPlanCalculation {
         try {
             return TrinityPlanningAttempt.authoritativeSimulation(TrinityDiagnosedCraftingPlan.forInputShortage(
                     new GenericStack(
-                            request.target(),
-                            TrinityAe2AmountProjection.toAe2Amount(request.requestedAmount())),
-                    request.requestedAmount(),
+                            request.input().target(),
+                            TrinityAe2AmountProjection.toAe2Amount(request.input().requestedAmount())),
+                    request.input().requestedAmount(),
                     diagnostic,
                     planningNanos));
         } catch (ArithmeticException exception) {
@@ -161,9 +167,9 @@ public final class TrinityInitialPlanCalculation {
         Data_Energistics.LOGGER.info(
                 "Trinity planning stopped request={} target={} mode={} revision={} cachePath={} reason={} metadata={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
                 request.requestId(),
-                request.target(),
-                request.quantityMode(),
-                request.graph().revision(),
+                request.input().target(),
+                request.input().quantityMode(),
+                request.input().graph().revision(),
                 cachePath,
                 diagnostic.code(),
                 diagnostic.metadata(),
@@ -175,22 +181,5 @@ public final class TrinityInitialPlanCalculation {
                 cache.cycleUnitProofHits(),
                 cache.mipTemplateHits(),
                 cache.requestInFlightShared());
-    }
-
-    private static TrinityPlanningInput input(TrinityInitialPlanningRequest request) {
-        return new TrinityPlanningInput(
-                request.gridScope(),
-                request.graph(),
-                request.target(),
-                request.requestedAmount(),
-                request.quantityMode(),
-                request.inventory(),
-                request.limits());
-    }
-
-    @FunctionalInterface
-    private interface PlanningAlgorithm {
-
-        TrinityPlanningComputationResult calculate(TrinityInitialPlanningRequest request) throws Exception;
     }
 }

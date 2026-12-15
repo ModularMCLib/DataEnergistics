@@ -65,8 +65,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityAvailableAmount;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityInventoryCapture;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
@@ -1091,13 +1091,13 @@ final class TrinityDataCoreCpuLogic {
     }
 
     private TrinityPlanningInventory captureReplanAvailability(
-                                                               TrinityCraftingGraph snapshot,
+                                                               TrinityCraftingGraph graph,
                                                                IGrid grid,
                                                                AEKey target) {
         var storageService = grid.getStorageService();
-        TrinitySameItemPolicy policy = snapshot.sameItemPolicy(target);
+        TrinitySameItemPolicy policy = graph.sameItemPolicy(target);
         return TrinityInventoryCapture.capture(
-                snapshot.keys(),
+                graph,
                 policy,
                 storageService.getInventory(),
                 this.cpu.actionSource(),

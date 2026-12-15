@@ -8,9 +8,11 @@ import appeng.api.stacks.KeyCounter;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
+import it.unimi.dsi.fastutil.objects.ObjectSets;
 
 import java.math.BigInteger;
 
@@ -57,6 +59,7 @@ public record TrinityPlanningInventory(
 
     /** Adds finite working inventory to a network capture; unlimited keys remain unlimited. */
     public TrinityPlanningInventory plus(KeyCounter localInventory) {
+        if (localInventory.isEmpty()) return this;
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> combined = new Object2ObjectLinkedOpenHashMap<>(
                 this.finiteAmounts);
         for (var entry : localInventory) {
@@ -64,11 +67,12 @@ public record TrinityPlanningInventory(
                 combined.merge(entry.getKey(), BigInteger.valueOf(entry.getLongValue()), BigInteger::add);
             }
         }
-        return frozen(combined, new ObjectOpenHashSet<>(this.unlimitedKeys));
+        return new TrinityPlanningInventory(Object2ObjectMaps.unmodifiable(combined), this.unlimitedKeys);
     }
 
     /** Adds exact finite CPU-owned overflow to a request-local network capture. */
     public TrinityPlanningInventory plus(Object2ObjectMap<AEKey, BigInteger> localInventory) {
+        if (localInventory.isEmpty()) return this;
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> combined = new Object2ObjectLinkedOpenHashMap<>(
                 this.finiteAmounts);
         localInventory.forEach((key, amount) -> {
@@ -76,7 +80,7 @@ public record TrinityPlanningInventory(
                 combined.merge(key, amount, BigInteger::add);
             }
         });
-        return frozen(combined, new ObjectOpenHashSet<>(this.unlimitedKeys));
+        return new TrinityPlanningInventory(Object2ObjectMaps.unmodifiable(combined), this.unlimitedKeys);
     }
 
     /**
@@ -84,7 +88,7 @@ public record TrinityPlanningInventory(
      * Unlimited membership wins over finite amounts for the same representative.
      */
     public TrinityPlanningInventory normalized(TrinitySameItemPolicy policy) {
-        if (policy.isEmpty()) {
+        if (policy.isEmpty() || alreadyNormalized(policy)) {
             return this;
         }
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> normalizedFinite = new Object2ObjectLinkedOpenHashMap<>();
@@ -99,6 +103,12 @@ public record TrinityPlanningInventory(
             }
         });
         return frozen(normalizedFinite, normalizedUnlimited);
+    }
+
+    private boolean alreadyNormalized(TrinitySameItemPolicy policy) {
+        for (AEKey key : this.unlimitedKeys) if (!key.equals(policy.normalizeKey(key))) return false;
+        for (AEKey key : this.finiteAmounts.keySet()) if (!key.equals(policy.normalizeKey(key))) return false;
+        return true;
     }
 
     /** Returns exact finite availability, or zero for absent and unlimited keys. */
@@ -121,11 +131,15 @@ public record TrinityPlanningInventory(
         return unlimited(key) || finiteAmount(key).compareTo(required) >= 0;
     }
 
+    /**
+     * Takes exclusive ownership of the two local builders. Never pass a live inventory or mutate them after
+     * publication.
+     */
     static TrinityPlanningInventory frozen(
                                            Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> finiteAmounts,
                                            ObjectOpenHashSet<AEKey> unlimitedKeys) {
         return new TrinityPlanningInventory(
-                FastUtilCollections.immutableMap(finiteAmounts),
-                FastUtilCollections.immutableSet(unlimitedKeys));
+                finiteAmounts.isEmpty() ? Object2ObjectMaps.emptyMap() : Object2ObjectMaps.unmodifiable(finiteAmounts),
+                unlimitedKeys.isEmpty() ? ObjectSets.emptySet() : ObjectSets.unmodifiable(unlimitedKeys));
     }
 }

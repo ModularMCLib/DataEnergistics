@@ -1,9 +1,10 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory;
 
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.integration.ae.ae2.grid.FiniteNetworkStorageAccess;
 
@@ -13,6 +14,7 @@ import appeng.api.stacks.AEKey;
 import appeng.api.storage.MEStorage;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
@@ -31,8 +33,15 @@ import java.util.Collection;
  * @param sentinelProbes number of high cached keys inspected across concrete mounts
  */
 public record TrinityInventoryCapture(
-                                               TrinityPlanningInventory inventory,
-                                               int sentinelProbes) {
+                                      TrinityPlanningInventory inventory,
+                                      int sentinelProbes) {
+
+    /** Server thread only. The graph already owns unique keys in stable order. */
+    public static TrinityInventoryCapture capture(TrinityCraftingGraph graph, TrinitySameItemPolicy policy,
+                                                  MEStorage storage, IActionSource source, TrinityPlanningProgressReporter progress) {
+        if (!policy.isEmpty()) return capture(graph.keys(), policy, storage, source, progress);
+        return probe(graph.keys(), policy, storage, source, progress);
+    }
 
     /**
      * Captures exact non-authorised keys and every currently visible physical variant of an authorised item domain.
@@ -46,13 +55,11 @@ public record TrinityInventoryCapture(
      * @throws CaptureException when an exact live availability probe cannot be completed safely
      */
     public static TrinityInventoryCapture capture(
-                                                           Collection<AEKey> keys,
-                                                           TrinitySameItemPolicy sameItemPolicy,
-                                                           MEStorage liveInventory,
-                                                           IActionSource actionSource,
-                                                           TrinityPlanningProgressReporter progress) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> finiteAmounts = new Object2ObjectLinkedOpenHashMap<>();
-        ObjectOpenHashSet<AEKey> unlimitedKeys = new ObjectOpenHashSet<>();
+                                                  Collection<AEKey> keys,
+                                                  TrinitySameItemPolicy sameItemPolicy,
+                                                  MEStorage liveInventory,
+                                                  IActionSource actionSource,
+                                                  TrinityPlanningProgressReporter progress) {
         ObjectLinkedOpenHashSet<AEKey> physicalKeys = new ObjectLinkedOpenHashSet<>(keys);
         if (!sameItemPolicy.isEmpty()) {
             for (var entry : liveInventory.getAvailableStacks()) {
@@ -61,6 +68,13 @@ public record TrinityInventoryCapture(
                 }
             }
         }
+        return probe(physicalKeys, sameItemPolicy, liveInventory, actionSource, progress);
+    }
+
+    private static TrinityInventoryCapture probe(ObjectCollection<AEKey> physicalKeys, TrinitySameItemPolicy sameItemPolicy,
+                                                 MEStorage liveInventory, IActionSource actionSource, TrinityPlanningProgressReporter progress) {
+        var finiteAmounts = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>();
+        var unlimitedKeys = new ObjectOpenHashSet<AEKey>();
         int totalKeys = physicalKeys.size();
         progress.publish(totalKeys == 0 ?
                 TrinityPlanningProgress.withoutUnits(

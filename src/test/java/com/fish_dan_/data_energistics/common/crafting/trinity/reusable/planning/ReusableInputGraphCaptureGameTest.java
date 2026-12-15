@@ -86,6 +86,11 @@ public final class ReusableInputGraphCaptureGameTest {
         helper.assertValueEqual(unchanged.value().patterns(), source.graph.patterns(), "An ineligible recipe must retain its original pattern semantics");
         helper.assertTrue(unchanged.value().reusableInputFallbacks().isEmpty(), "Unchanged capture must not report a fallback");
         helper.assertValueEqual(source.callbacks, 0, "Disabled reusable rules must not receive capture callbacks");
+        helper.assertValueEqual(source.inventoryReads, 0, "An exact recipe without tools must not enumerate network stock");
+        var repeated = service.submit(helper.getLevel(), actor, AEItemKey.of(Items.DIAMOND), ObjectList.of(), limits);
+        service.advance(1000L);
+        helper.assertTrue(repeated.isDone() && repeated.get().successful(), "An unchanged capture should finish in one sufficient slice");
+        helper.assertValueEqual(source.inventoryReads, 0, "A cached exact recipe must still skip network enumeration");
         source.enabled = true;
         source.epoch++;
         var capture = service.submit(helper.getLevel(), actor, AEItemKey.of(Items.DIAMOND), ObjectList.of(tool(1)), limits);
@@ -115,6 +120,7 @@ public final class ReusableInputGraphCaptureGameTest {
                     "A changed epoch must discard all model values captured before the restart");
         }
         helper.assertValueEqual(planningStarts.get(), 1, "Only the complete immutable graph starts planning");
+        helper.assertValueEqual(source.inventoryReads, 2, "Each tool capture generation needs one fresh inventory snapshot");
         var cancelledCapture = service.submit(helper.getLevel(), actor, AEItemKey.of(Items.DIAMOND), ObjectList.of(), limits);
         var cancelled = new CapturedPlanningFuture<>(cancelledCapture, ignored -> {
             throw new IllegalStateException("Cancelled capture must never start planning");
@@ -170,6 +176,7 @@ public final class ReusableInputGraphCaptureGameTest {
         private boolean enabled;
         private long epoch;
         private int callbacks;
+        private int inventoryReads;
 
         private TestSource(GameTestHelper helper, boolean aliasMaterial, boolean firstTargetUnchanged) {
             pattern = new TestPattern(aliasMaterial);
@@ -212,6 +219,7 @@ public final class ReusableInputGraphCaptureGameTest {
 
         @Override
         public ObjectList<AEItemKey> visibleItemKeys() {
+            inventoryReads++;
             return ObjectList.of(tool(0));
         }
 

@@ -110,6 +110,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceMap;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
 import org.jspecify.annotations.NullMarked;
@@ -126,8 +127,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import java.math.BigInteger;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -253,6 +252,7 @@ public abstract class CraftingServiceMixin
             return original.call(level, simRequester, what, amount, strategy);
         }
 
+        long requestStarted = System.nanoTime();
         TrinityCraftingSchema settings = DataEnergisticsConfiguration.INSTANCE.server.trinity.crafting;
         IActionSource actionSource = Objects.requireNonNull(
                 simRequester.getActionSource(),
@@ -317,11 +317,11 @@ public abstract class CraftingServiceMixin
                             new GenericStack(what, amount), captured.diagnostic()));
                 }
                 return dataEnergistics$beginCapturedTrinityCalculation(Optional.of(captured.value()), what, BigInteger.valueOf(amount),
-                        actionSource, quantityMode, maxTrinityCapacity.orElseThrow(), planningLimits, progress, nativeCalculation);
+                        actionSource, quantityMode, maxTrinityCapacity.orElseThrow(), planningLimits, progress, nativeCalculation, requestStarted);
             });
         }
         return dataEnergistics$beginCapturedTrinityCalculation(graph, what, BigInteger.valueOf(amount), actionSource, quantityMode,
-                maxTrinityCapacity.orElseThrow(), planningLimits, progress, nativeCalculation);
+                maxTrinityCapacity.orElseThrow(), planningLimits, progress, nativeCalculation, requestStarted);
     }
 
     @Override
@@ -338,6 +338,7 @@ public abstract class CraftingServiceMixin
                     "Exact Trinity crafting calculations must start on the server"));
         }
 
+        long requestStarted = System.nanoTime();
         TrinityCraftingSchema settings = DataEnergisticsConfiguration.INSTANCE.server.trinity.crafting;
         TrinityPlanningProgressReporter progress = TrinityPlanningProgressContext.resolve(actionSource)
                 .orElseGet(TrinityPlanningProgressReporter::none);
@@ -413,7 +414,7 @@ public abstract class CraftingServiceMixin
                         maxTrinityCapacity.orElseThrow(),
                         planningLimits,
                         progress,
-                        noNativeCalculation);
+                        noNativeCalculation, requestStarted);
             });
         }
         return dataEnergistics$beginCapturedTrinityCalculation(
@@ -425,7 +426,7 @@ public abstract class CraftingServiceMixin
                 maxTrinityCapacity.orElseThrow(),
                 planningLimits,
                 progress,
-                noNativeCalculation);
+                noNativeCalculation, requestStarted);
     }
 
     @Unique
@@ -433,7 +434,8 @@ public abstract class CraftingServiceMixin
                                                                                   Optional<TrinityCraftingGraphSnapshot> graph, AEKey what, BigInteger amount, IActionSource actionSource,
                                                                                   CraftingQuantityMode quantityMode, TrinityCpuStorageCapacity maxTrinityCapacity,
                                                                                   TrinityPlanningLimits planningLimits, TrinityPlanningProgressReporter progress,
-                                                                                  Supplier<Future<ICraftingPlan>> nativeCalculation) {
+                                                                                  Supplier<Future<ICraftingPlan>> nativeCalculation, long requestStarted) {
+        long inventoryStarted = System.nanoTime();
         CraftingProviderPublicationIndex publications = data_energistics$craftingProviderPublicationIndex();
         long requestId = DATA_ENERGISTICS_INITIAL_PLANNING_SEQUENCE.incrementAndGet();
         TrinityPlanningInventorySnapshot inventorySnapshot;
@@ -463,6 +465,7 @@ public abstract class CraftingServiceMixin
                     diagnostic));
         }
         TrinityPlanningInventory inventory = inventorySnapshot.inventory();
+        long inventoryFinished = System.nanoTime();
 
         long gridScope = publications.publicationScope();
         long graphRevision = graph
@@ -479,22 +482,21 @@ public abstract class CraftingServiceMixin
                     inventory.unlimitedKeys().size(),
                     inventorySnapshot.sentinelProbes());
         }
+        long submitted = System.nanoTime();
         return TrinityPlanningGatewayLifecycle.gateway().begin(
                 true,
                 gridScope,
                 graphRevision,
                 dataEnergistics$projectRequestedOutput(what, amount),
-                () -> dataEnergistics$calculateInitialTrinityPlan(
-                        gridScope,
-                        requestId,
-                        graph,
-                        what,
-                        amount,
-                        quantityMode,
-                        inventory,
-                        maxTrinityCapacity,
-                        planningLimits,
-                        progress),
+                () -> {
+                    if (DataEnergisticsConfiguration.INSTANCE.dev.logging.trinityPlanningLogging) {
+                        Data_Energistics.LOGGER.info(
+                                "Trinity timing request={} setupAndCaptureNanos={} inventoryNanos={} admissionAndQueueNanos={}",
+                                requestId, inventoryStarted - requestStarted, inventoryFinished - inventoryStarted, System.nanoTime() - submitted);
+                    }
+                    return dataEnergistics$calculateInitialTrinityPlan(gridScope, requestId, graph, what, amount,
+                            quantityMode, inventory, maxTrinityCapacity, planningLimits, progress);
+                },
                 nativeCalculation,
                 progress);
     }
@@ -581,8 +583,8 @@ public abstract class CraftingServiceMixin
     @Unique
     private boolean dataEnergistics$requiresTrinityDynamicOutputFromProviders(AEKey target) {
         ObjectArrayFIFOQueue<AEKey> pending = new ObjectArrayFIFOQueue<>();
-        Set<AEKey> visitedKeys = new ObjectOpenHashSet<>();
-        Set<AEKey> visitedPatterns = new ObjectOpenHashSet<>();
+        ObjectSet<AEKey> visitedKeys = new ObjectOpenHashSet<>();
+        ObjectSet<AEKey> visitedPatterns = new ObjectOpenHashSet<>();
         pending.enqueue(target);
         while (!pending.isEmpty()) {
             AEKey required = pending.dequeue();
@@ -1195,14 +1197,14 @@ public abstract class CraftingServiceMixin
                                                                              boolean includeNativeCpus,
                                                                              boolean delegateFirstNativeAttempt,
                                                                              Operation<ICraftingSubmitResult> original) {
-        Map<String, ICraftingCPU> submissionHandles = new Object2ObjectOpenHashMap<>();
+        Object2ObjectMap<String, ICraftingCPU> submissionHandles = new Object2ObjectOpenHashMap<>();
         CraftingCpuCandidateSelection selection = dataEnergistics$findSuitableCpuCandidates(
                 job,
                 prioritizePower,
                 source,
                 includeNativeCpus,
                 submissionHandles);
-        List<CraftingCpuCandidate> candidates = selection.candidates();
+        ObjectList<CraftingCpuCandidate> candidates = selection.candidates();
         if (candidates.isEmpty()) {
             if (delegateFirstNativeAttempt) {
                 ICraftingSubmitResult originalResult = original.call(
@@ -1259,7 +1261,7 @@ public abstract class CraftingServiceMixin
                                                                                     boolean prioritizePower,
                                                                                     IActionSource source,
                                                                                     boolean includeNativeCpus,
-                                                                                    Map<String, ICraftingCPU> submissionHandles) {
+                                                                                    Object2ObjectMap<String, ICraftingCPU> submissionHandles) {
         ObjectArrayList<CraftingCpuCandidate> candidateFacts = new ObjectArrayList<>();
         if (includeNativeCpus) {
             dataEnergistics$collectNativeCpuCandidates(candidateFacts, submissionHandles);
@@ -1316,8 +1318,8 @@ public abstract class CraftingServiceMixin
 
     @Unique
     private void dataEnergistics$collectNativeCpuCandidates(
-                                                            List<CraftingCpuCandidate> candidateFacts,
-                                                            Map<String, ICraftingCPU> submissionHandles) {
+                                                            ObjectList<CraftingCpuCandidate> candidateFacts,
+                                                            Object2ObjectMap<String, ICraftingCPU> submissionHandles) {
         for (CraftingCPUCluster cpu : this.craftingCPUClusters) {
             if (cpu.isDestroyed()) {
                 continue;
@@ -1346,10 +1348,10 @@ public abstract class CraftingServiceMixin
 
     @Unique
     private void dataEnergistics$collectTrinityCpuCandidates(
-                                                             List<CraftingCpuCandidate> candidateFacts,
-                                                             Map<String, ICraftingCPU> submissionHandles) {
+                                                             ObjectList<CraftingCpuCandidate> candidateFacts,
+                                                             Object2ObjectMap<String, ICraftingCPU> submissionHandles) {
         for (TrinityDataCoreCraftingRuntime runtime : dataEnergistics$trinityDataCoreRuntimes()) {
-            List<TrinityDataCoreVirtualCpu> publishedCpus = runtime.publishedCpus();
+            ObjectList<TrinityDataCoreVirtualCpu> publishedCpus = runtime.publishedCpus();
             if (publishedCpus.isEmpty()) {
                 continue;
             }
@@ -1382,8 +1384,8 @@ public abstract class CraftingServiceMixin
 
     @Unique
     private static void dataEnergistics$registerCpuCandidate(
-                                                             List<CraftingCpuCandidate> candidateFacts,
-                                                             Map<String, ICraftingCPU> submissionHandles,
+                                                             ObjectList<CraftingCpuCandidate> candidateFacts,
+                                                             Object2ObjectMap<String, ICraftingCPU> submissionHandles,
                                                              CraftingCpuCandidate candidate,
                                                              ICraftingCPU submissionHandle) {
         ICraftingCPU previous = submissionHandles.putIfAbsent(candidate.stableIdentity(), submissionHandle);
@@ -1467,7 +1469,7 @@ public abstract class CraftingServiceMixin
     @Unique
     private void dataEnergistics$advanceCpuSubmitStart(
                                                        CraftingCpuCandidate successfulCandidate,
-                                                       List<CraftingCpuCandidate> selectedCandidates,
+                                                       ObjectList<CraftingCpuCandidate> selectedCandidates,
                                                        boolean playerRequest) {
         CraftingCpuSelectionGroup successfulGroup = DATA_ENERGISTICS_CPU_SELECTOR.group(successfulCandidate, playerRequest);
         ObjectArrayList<String> groupIdentities = new ObjectArrayList<>();

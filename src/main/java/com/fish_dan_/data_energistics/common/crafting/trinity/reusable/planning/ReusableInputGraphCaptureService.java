@@ -48,7 +48,6 @@ import java.util.Comparator;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongSupplier;
-import java.util.function.Predicate;
 
 /** Per-grid fair queue of request-local rule captures. All world reads and future completion run on the server. */
 public final class ReusableInputGraphCaptureService {
@@ -74,7 +73,7 @@ public final class ReusableInputGraphCaptureService {
 
         /**
          * @return snapshot of visible physical item keys, without asserting available quantity or extraction rights
-         *         This enumeration occurs once per capture generation. Its current synchronous network-copy cost is
+         *         This enumeration occurs at most once per capture generation. Its synchronous network-copy cost is
          *         separate from the resumable rule-expansion cursor and must be included in provider budget audits.
          */
         ObjectList<AEItemKey> visibleItemKeys();
@@ -191,6 +190,7 @@ public final class ReusableInputGraphCaptureService {
             long remaining = slice;
             while (!future.isDone() && remaining > 0L) {
                 var beforeBase = base;
+                boolean beforeRecipeInputs = recipeInputsCaptured;
                 int beforePattern = patternIndex;
                 int beforeEndpoint = endpointIndex;
                 int beforeValidation = validationIndex;
@@ -198,7 +198,8 @@ public final class ReusableInputGraphCaptureService {
                 var beforeCursor = cursor;
                 step(remaining);
                 remaining = slice - (nanoClock.getAsLong() - started);
-                if (beforeBase == base && beforePattern == patternIndex && beforeEndpoint == endpointIndex &&
+                if (beforeBase == base && beforeRecipeInputs == recipeInputsCaptured &&
+                        beforePattern == patternIndex && beforeEndpoint == endpointIndex &&
                         beforeValidation == validationIndex && beforeEndpoints == endpoints && beforeCursor == cursor) {
                     return;
                 }
@@ -236,14 +237,8 @@ public final class ReusableInputGraphCaptureService {
                 return;
             }
             if (!recipeInputsCaptured) {
-                if (!inventoryCaptured) {
-                    ObjectLinkedOpenHashSet<AEItemKey> states = new ObjectLinkedOpenHashSet<>(source.visibleItemKeys());
-                    states.addAll(additionalStates);
-                    inventory = new ObjectImmutableList<>(states);
-                    inventoryCaptured = true;
-                }
                 if (recipeInputCursor == null) {
-                    recipeInputCursor = new TrinityRecipeInputCapture(base, capture.catalog(), inventory, level,
+                    recipeInputCursor = new TrinityRecipeInputCapture(base, capture.catalog(), this::inventoryStates, level,
                             source::patternsFor, source::recipeId, limits.maxBindingVariants(), control, capture.cache()::canonicalKey);
                 }
                 var captured = recipeInputCursor.advance(slice, nanoClock);
@@ -301,7 +296,7 @@ public final class ReusableInputGraphCaptureService {
                         .pattern(endpoint.pattern()).actualInput(actual.get(firstItem)).exactInputs(actual).inputSlot(firstItem)
                         .ownership(ReusableInputContext.Ownership.CPU_SUPPLIED).actionSource(actor).level(level)
                         .recipeId(endpoint.recipeId()).machineMode(endpoint.target().mode()).target(endpoint.target().route()).build(),
-                        inventory, rules, limits.maxBindingVariants(), control, pattern.reusableBindings());
+                        inventoryStates(), rules, limits.maxBindingVariants(), control, pattern.reusableBindings());
                 return;
             }
             if (!endpointsDiscovered) {
@@ -334,6 +329,16 @@ public final class ReusableInputGraphCaptureService {
             patternFallback = null;
         }
 
+        private ObjectList<AEItemKey> inventoryStates() {
+            if (!inventoryCaptured) {
+                var states = new ObjectLinkedOpenHashSet<>(source.visibleItemKeys());
+                states.addAll(additionalStates);
+                inventory = new ObjectImmutableList<>(states);
+                inventoryCaptured = true;
+            }
+            return inventory;
+        }
+
         private CaptureGeneration restart(TrinityCraftingGraphSnapshot graph) {
             base = null;
             rules = source.rules();
@@ -342,8 +347,8 @@ public final class ReusableInputGraphCaptureService {
                 cache = new TrinityCaptureCache(graph, rules, epoch, level.registryAccess());
             }
             boolean hasRules = source.hasRules();
-            Predicate<TrinityCraftingGraphPattern> ruleCandidate = hasRules ? this::mayHaveRule : ignored -> false;
-            generation = new CaptureGeneration(graph, new TrinityCaptureDependencies(graph, target, cache, ruleCandidate), cache, hasRules);
+            var dependencies = new TrinityCaptureDependencies(graph, target, cache, hasRules ? this::mayHaveRule : null);
+            generation = new CaptureGeneration(graph, dependencies, cache, hasRules);
             inventory = ObjectList.of();
             inventoryCaptured = false;
             recipeInputsCaptured = false;

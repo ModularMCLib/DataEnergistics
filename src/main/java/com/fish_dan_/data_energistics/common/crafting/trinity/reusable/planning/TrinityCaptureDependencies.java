@@ -30,10 +30,13 @@ final class TrinityCaptureDependencies {
     private final TrinitySameItemPolicy policy;
     private final TrinityCaptureProducers producers;
     private final TrinityCaptureCache cache;
-    private final Predicate<TrinityCraftingGraphPattern> ruleCandidate;
+    private final @Nullable Predicate<TrinityCraftingGraphPattern> ruleCandidate;
     private int ruleIndex;
     private boolean initialWave = true;
     private @Nullable TrinityCraftingGraphSnapshot cachedWave;
+    private @Nullable TrinityCraftingGraphSnapshot singleWave;
+    private @Nullable TrinityCraftingGraphSnapshot issuedWave;
+    private @Nullable TrinityCraftingGraphSnapshot emptyWave;
     private final ObjectOpenHashSet<TrinityPatternIdentity> selected = new ObjectOpenHashSet<>();
     private final ObjectArrayFIFOQueue<TrinityCraftingGraphPattern> pending = new ObjectArrayFIFOQueue<>();
     private final ObjectArrayList<TrinityCraftingGraphPattern> wave = new ObjectArrayList<>();
@@ -41,7 +44,7 @@ final class TrinityCaptureDependencies {
     private final Object2ObjectLinkedOpenHashMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> fallbacks = new Object2ObjectLinkedOpenHashMap<>();
 
     TrinityCaptureDependencies(TrinityCraftingGraphSnapshot catalog, AEKey target, TrinityCaptureCache cache,
-                               Predicate<TrinityCraftingGraphPattern> ruleCandidate) {
+                               @Nullable Predicate<TrinityCraftingGraphPattern> ruleCandidate) {
         this.catalog = catalog;
         this.target = target;
         this.cache = cache;
@@ -67,8 +70,10 @@ final class TrinityCaptureDependencies {
     @Nullable
     TrinityCraftingGraphSnapshot advance(long slice, LongSupplier clock, TrinityPlanningControl control) {
         if (control.cancellationRequested()) return null;
+        if (this.emptyWave != null) return this.emptyWave;
         if (this.cachedWave != null) {
             var result = this.cachedWave;
+            this.issuedWave = result;
             this.cachedWave = null;
             this.initialWave = false;
             return result;
@@ -76,7 +81,7 @@ final class TrinityCaptureDependencies {
         long started = clock.getAsLong();
         // Rules can expose outputs absent from the publication. Keep every possible rule producer,
         // but avoid recipe/provider/inventory expansion for unrelated ordinary patterns.
-        while (this.ruleIndex < this.catalog.patterns().size()) {
+        while (this.ruleCandidate != null && this.ruleIndex < this.catalog.patterns().size()) {
             if (control.cancellationRequested()) return null;
             var pattern = this.catalog.patterns().get(this.ruleIndex++);
             if (this.cache.mayHaveRule(pattern, this.ruleCandidate)) select(pattern);
@@ -90,9 +95,11 @@ final class TrinityCaptureDependencies {
             if (clock.getAsLong() - started >= slice) return null;
         }
         Object2ObjectLinkedOpenHashMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> diagnostics = new Object2ObjectLinkedOpenHashMap<>();
-        for (TrinityCraftingGraphPattern pattern : this.wave) {
-            TrinityPlanningDiagnostic diagnostic = this.catalog.reusableInputFallbacks().get(pattern.identity());
-            if (diagnostic != null) diagnostics.put(pattern.identity(), diagnostic);
+        if (!this.catalog.reusableInputFallbacks().isEmpty()) {
+            for (TrinityCraftingGraphPattern pattern : this.wave) {
+                TrinityPlanningDiagnostic diagnostic = this.catalog.reusableInputFallbacks().get(pattern.identity());
+                if (diagnostic != null) diagnostics.put(pattern.identity(), diagnostic);
+            }
         }
         TrinityCraftingGraphSnapshot result = new TrinityCraftingGraphSnapshot(this.catalog.revision(), this.wave, diagnostics);
         if (this.initialWave) {
@@ -100,16 +107,33 @@ final class TrinityCaptureDependencies {
             this.initialWave = false;
         }
         this.wave.clear();
+        if (result.patterns().isEmpty()) this.emptyWave = result;
+        this.issuedWave = result;
         return result;
     }
 
     void accept(TrinityCraftingGraphSnapshot completed) {
+        if (this.singleWave == null && this.captured.isEmpty()) {
+            this.singleWave = completed;
+        } else {
+            if (this.singleWave != null) {
+                append(this.singleWave);
+                this.singleWave = null;
+            }
+            append(completed);
+        }
+        // An unchanged wave already includes all dependencies, including when restored from a complete seed.
+        if (completed != this.issuedWave) completed.patterns().forEach(this::includeInputs);
+        this.issuedWave = null;
+    }
+
+    private void append(TrinityCraftingGraphSnapshot completed) {
         this.captured.addAll(completed.patterns());
         this.fallbacks.putAll(completed.reusableInputFallbacks());
-        completed.patterns().forEach(this::includeInputs);
     }
 
     TrinityCraftingGraphSnapshot result() {
+        if (this.singleWave != null) return this.singleWave.reachableSubgraph(this.target);
         return new TrinityCraftingGraphSnapshot(this.catalog.revision(), this.captured, this.fallbacks)
                 .reachableSubgraph(this.target);
     }

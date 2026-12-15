@@ -29,6 +29,14 @@ public interface FiniteNetworkStorageAccess {
      */
     TrinityAvailableAmount data_energistics$exactAvailability(AEKey what, IActionSource source);
 
+    /**
+     * Checks explicit unlimited supply for this key and action source on the server thread during reservation.
+     * Does not extract or grant permission for later operations. Mount failures propagate to the transaction.
+     */
+    default boolean data_energistics$hasUnlimitedSource(AEKey what, IActionSource source) {
+        return data_energistics$exactAvailability(what, source).unlimited();
+    }
+
     /** Shares only ordinary mount listings within one synchronous capture, never extraction permissions. */
     default TrinityAvailableAmount data_energistics$exactAvailability(AEKey what, IActionSource source,
                                                                       @Nullable MountListings listings) {

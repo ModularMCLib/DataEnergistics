@@ -107,7 +107,7 @@ public final class TrinityInitialInputExtractor {
                 for (AEKey physicalKey : candidates) {
                     if (remaining.signum() == 0) break;
                     if (network instanceof FiniteNetworkStorageAccess storageAccess &&
-                            storageAccess.data_energistics$exactAvailability(physicalKey, source).unlimited()) {
+                            storageAccess.data_energistics$hasUnlimitedSource(physicalKey, source)) {
                         exactInventory.deposit(physicalKey, remaining, cpuInventory);
                         unlimitedOwnership.merge(physicalKey, remaining, BigInteger::add);
                         remaining = BigInteger.ZERO;

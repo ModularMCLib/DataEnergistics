@@ -776,11 +776,13 @@ final class TrinityDataCoreCpuLogic {
                 return CraftingExecutionOutcome.NONE;
             }
         }
+        boolean exactBindings = !work.exactBindings().isEmpty();
+        boolean needsNetworkCandidates = !exactBindings && work.cycle() && !execution.sameItemPolicy().isEmpty();
         TrinitySameItemInputInventory sameItemInputs = new TrinitySameItemInputInventory(
                 execution.sameItemPolicy(), this.inventory.list,
-                work.cycle() ? network.getAvailableStacks() : new KeyCounter(),
+                needsNetworkCandidates ? network.getAvailableStacks() : new KeyCounter(),
                 key -> simulateNetworkExtraction(network, key));
-        TrinityPatternSelector.Result selection = !work.exactBindings().isEmpty() ? this.patternSelector.selectExact(
+        TrinityPatternSelector.Result selection = exactBindings ? this.patternSelector.selectExact(
                 pattern,
                 work.plannedVariantOrdinal(),
                 work.exactBindings(),

@@ -62,6 +62,7 @@ public abstract class ItemStackMixin {
         }
         T previous = original.call(type, value);
         if (type == DataComponents.ENCHANTMENTS && previous instanceof ItemEnchantments enchantments) {
+            ExpansionEnchantment.onEnchantmentsChanged(stack, enchantments);
             DurabilityConversion.onEnchantmentsChanged(stack, enchantments);
         }
         return previous;
@@ -73,6 +74,7 @@ public abstract class ItemStackMixin {
         if (EquipmentProtection.denyContents(stack, type, null)) return stack.get(type);
         T previous = original.call(type);
         if (type == DataComponents.ENCHANTMENTS && previous instanceof ItemEnchantments enchantments) {
+            ExpansionEnchantment.onEnchantmentsChanged(stack, enchantments);
             DurabilityConversion.onEnchantmentsChanged(stack, enchantments);
         }
         return previous;

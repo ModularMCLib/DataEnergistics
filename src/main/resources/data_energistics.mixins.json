@@ -31,6 +31,7 @@
 		"normal.appeng.helpers.InterfaceLogicAccessor",
 		"normal.appeng.helpers.externalstorage.GenericStackInvMixin",
 		"normal.appeng.helpers.patternprovider.PatternProviderLogicMixin",
+		"normal.appeng.items.tools.powered.powersink.ExpansionPoweredItemMixin",
 		"normal.appeng.me.GridMixin",
 		"normal.appeng.me.GridNodeMixin",
 		"normal.appeng.me.cells.BasicCellHandlerMixin",

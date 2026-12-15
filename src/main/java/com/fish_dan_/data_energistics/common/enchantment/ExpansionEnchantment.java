@@ -1,9 +1,15 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.item.carrier.RadixContainmentSphereItem;
+import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
+import com.fish_dan_.data_energistics.common.item.powered.PoweredEnergyItem;
 import com.fish_dan_.data_energistics.integration.ae.neoecoae.storage.MatrixExpansion;
 
+import appeng.api.ids.AEComponents;
+import appeng.api.implementations.items.IAEItemPowerStorage;
 import appeng.api.storage.cells.IBasicCellItem;
+import appeng.items.tools.powered.powersink.AEBasePoweredItem;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -45,8 +51,22 @@ public final class ExpansionEnchantment {
     }
 
     public static boolean supports(ItemStack stack) {
-        return stack.is(SUPPORTED_ITEMS) || isBasicStorageCell(stack) || isStorageMatrix(stack.getItem()) ||
+        return stack.is(SUPPORTED_ITEMS) || isAeTool(stack.getItem()) || isBasicStorageCell(stack) || isStorageMatrix(stack.getItem()) ||
                 stack.isDamageableItem() && stack.getMaxDamage() > 0;
+    }
+
+    private static boolean isAeTool(Item item) {
+        return item instanceof AEBasePoweredItem || item instanceof PoweredEnergyItem ||
+                item instanceof RadixContainmentSphereItem || item instanceof MatterConvergingCrossbowItem;
+    }
+
+    /** Called after replacing enchantments, when the new capacity can already be queried. */
+    public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
+        if (level(previous) <= level(stack.getTagEnchantments())) return;
+        if (isAeTool(stack.getItem()) && stack.getItem() instanceof IAEItemPowerStorage storage) {
+            double capacity = storage.getAEMaxPower(stack);
+            if (stack.getOrDefault(AEComponents.STORED_ENERGY, 0.0) > capacity) stack.set(AEComponents.STORED_ENERGY, capacity);
+        }
     }
 
     public static boolean isStorageMatrix(Item item) {

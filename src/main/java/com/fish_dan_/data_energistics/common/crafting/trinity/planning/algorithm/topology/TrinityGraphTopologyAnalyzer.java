@@ -31,7 +31,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 
-import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Comparator;
 
@@ -344,7 +343,7 @@ public final class TrinityGraphTopologyAnalyzer {
         private final int[] lowLinks;
         private final boolean[] onStack;
         private final IntArrayList stack = new IntArrayList();
-        private final ArrayDeque<TarjanFrame> frames = new ArrayDeque<>();
+        private final ObjectArrayList<TarjanFrame> frames = new ObjectArrayList<>();
         private final int[] componentByNode;
         private int componentCount;
         private int nextIndex;
@@ -382,7 +381,7 @@ public final class TrinityGraphTopologyAnalyzer {
                 if (state != StopState.RUNNING) {
                     return state;
                 }
-                TarjanFrame frame = frames.peek();
+                TarjanFrame frame = frames.top();
                 IntList successors = this.adjacency.get(frame.node);
                 if (frame.nextSuccessor < successors.size()) {
                     int successor = successors.getInt(frame.nextSuccessor++);

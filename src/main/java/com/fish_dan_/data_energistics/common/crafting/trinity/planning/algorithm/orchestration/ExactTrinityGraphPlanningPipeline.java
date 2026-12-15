@@ -39,16 +39,17 @@ import appeng.api.stacks.AEKey;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 import java.math.BigInteger;
-import java.util.ArrayDeque;
 import java.util.Optional;
 
 /**
@@ -391,12 +392,12 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
             var selected = new ObjectLinkedOpenHashSet<TrinityPatternVariant>();
             var expanded = new ObjectOpenHashSet<AEKey>();
             var stockedInputs = new ObjectOpenHashSet<AEKey>();
-            var pending = new ArrayDeque<AEKey>();
-            pending.add(target);
+            var pending = new ObjectArrayFIFOQueue<AEKey>();
+            pending.enqueue(target);
             expanded.add(target);
             while (!pending.isEmpty()) {
                 if (stopState(control) != StopState.RUNNING) return Optional.empty();
-                AEKey key = pending.removeFirst();
+                AEKey key = pending.dequeue();
                 for (TrinityPatternVariant variant : producers.getOrDefault(key, ObjectList.of())) {
                     if (!selected.add(variant)) continue;
                     if (selected.size() > routeLimit) return Optional.empty();
@@ -408,7 +409,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                         } else {
                             stockedInputs.remove(inputKey);
                             expanded.add(inputKey);
-                            pending.addLast(inputKey);
+                            pending.enqueue(inputKey);
                         }
                     }
                 }
@@ -500,11 +501,11 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     }
 
     private static boolean hasReachableCycle(TrinityCraftingTopology topology, int targetComponent) {
-        ArrayDeque<Integer> pending = new ArrayDeque<>();
+        var pending = new IntArrayFIFOQueue();
         IntSet visited = new IntOpenHashSet();
-        pending.add(targetComponent);
+        pending.enqueue(targetComponent);
         while (!pending.isEmpty()) {
-            int componentIndex = pending.removeFirst();
+            int componentIndex = pending.dequeueInt();
             if (!visited.add(componentIndex)) {
                 continue;
             }
@@ -512,7 +513,10 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
             if (component.cyclic()) {
                 return true;
             }
-            pending.addAll(component.predecessorIndexes());
+            var predecessors = component.predecessorIndexes();
+            for (int i = 0; i < predecessors.size(); i++) {
+                pending.enqueue(predecessors.getInt(i));
+            }
         }
         return false;
     }

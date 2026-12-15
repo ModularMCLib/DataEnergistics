@@ -529,12 +529,6 @@ final class TrinityDataCoreExecutingCraftingJob {
         }
 
         @Override
-        @SuppressWarnings("unchecked")
-        public ObjectSet<java.util.Map.Entry<IPatternDetails, TaskProgress>> entrySet() {
-            return (ObjectSet<java.util.Map.Entry<IPatternDetails, TaskProgress>>) (ObjectSet<?>) this.entries;
-        }
-
-        @Override
         public int size() {
             return this.index.size();
         }

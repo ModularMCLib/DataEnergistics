@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
@@ -18,6 +19,13 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
+import com.fish_dan_.data_energistics.common.menu.crafting.projection.TrinityCraftingPlanSummaryProjection;
+import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.TrinityCraftingCycleSummaryProjection;
+import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeRequest;
+import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeResult;
+import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeSession;
+import com.fish_dan_.data_energistics.common.network.packets.trinity.crafting.assembly.TrinityCraftConfirmCycleAssembler;
+import com.fish_dan_.data_energistics.common.network.packets.trinity.crafting.protocol.TrinityCraftConfirmCyclePayload;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature.Alternative;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature.Input;
@@ -26,13 +34,18 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
+import appeng.api.storage.ISubMenuHost;
+import appeng.menu.ISubMenu;
+import appeng.menu.locator.MenuLocators;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -49,6 +62,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -57,7 +71,8 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
-import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -72,7 +87,7 @@ public final class TrinityPlanSnapshotGameTest {
     private static final TrinityPlanningLimits LIMITS = new TrinityPlanningLimits(1_024, 32_768, 5_000_000, 500);
     private static final TrinityPlanningLimits SHORTAGE_LIMITS = new TrinityPlanningLimits(
             LIMITS.maxSccKeys(), LIMITS.maxBindingVariants(), LIMITS.maxScheduleStates(), 300);
-    private static final Set<TrinityPlanningDiagnosticCode> INFEASIBLE_RESULTS = Set.of(
+    private static final ObjectSet<TrinityPlanningDiagnosticCode> INFEASIBLE_RESULTS = ObjectSet.of(
             TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT,
             TrinityPlanningDiagnosticCode.NO_EXECUTABLE_ORDER,
             TrinityPlanningDiagnosticCode.MIP_NO_INTEGER_SOLUTION,
@@ -133,9 +148,69 @@ public final class TrinityPlanSnapshotGameTest {
                         round < WARMUP_ROUNDS ? "warmup" : "measured", round, TimeUnit.NANOSECONDS.toMicros(nanos), outcome.cachePath());
                 helper.assertTrue(outcome.cacheStatistics().targetStructureHit() == (round > 0), "Unexpected TDS cache hit state");
                 verifyPlan(helper, request, stockedSeeds, outcome.result());
+                if (round == WARMUP_ROUNDS + MEASURED_ROUNDS - 1) verifyConfirmation(helper, outcome.result().value());
             }
         }
-        helper.succeed();
+    }
+
+    private static void verifyConfirmation(GameTestHelper helper, TrinityCraftingPlan plan) {
+        var request = new CraftingPlanTreeRequest(UUID.randomUUID(), plan.finalOutput().what(), plan.exactFinalOutputAmount(),
+                true, plan.quantityMode(), MenuLocators.forInventorySlot(0), new ISubMenuHost() {
+
+                    @Override
+                    public void returnToMainMenu(Player player, ISubMenu menu) {
+                        throw new AssertionError("Projection must not navigate the live menu");
+                    }
+
+                    @Override
+                    public ItemStack getMainMenuIcon() {
+                        throw new AssertionError("Projection must not read the live host");
+                    }
+                }, null, null);
+        var available = plan.usedItems();
+        long start = System.nanoTime();
+        var summary = TrinityCraftingPlanSummaryProjection.create(plan);
+        var cycles = TrinityCraftingCycleSummaryProjection.create(plan, available);
+        long summarized = System.nanoTime();
+        var batches = TrinityCraftConfirmCyclePayload.batches(1, 1L, cycles);
+        long batched = System.nanoTime();
+        var result = CraftingPlanTreeResult.fromConfirmation(plan, request, summary, cycles, available, plan.statistics().planningNanos());
+        var owner = new Object();
+        var session = new CraftingPlanTreeSession(request, result, 1L, owner, null);
+        long submitted = System.nanoTime();
+        helper.assertTrue(result.pendingGraph() != null && result.graph() == null && !session.isPlanning(),
+                "The confirmation must be usable independently of tree completion");
+        var assembler = new TrinityCraftConfirmCycleAssembler();
+        for (int i = batches.size() - 1; i >= 0; i--) {
+            var assembled = assembler.accept(batches.get(i));
+            helper.assertTrue(assembled.isPresent() == (i == 0), "Only a complete summary may be published");
+            if (i == 0) {
+                var restored = assembled.orElseThrow().summary();
+                helper.assertValueEqual(restored.exactPlanAmounts(), cycles.exactPlanAmounts(), "Exact confirmation amounts");
+                var ordered = TrinityCraftingPlanSummaryProjection.orderMaterials(summary, restored);
+                helper.assertValueEqual(ordered.getEntries().size(), summary.getEntries().size(), "Confirmation row count");
+            }
+        }
+        Data_Energistics.LOGGER.info("Trinity TDS confirmation summary={} us, {} batches={} us, tree submission={} us, assembly and ordering={} us",
+                (summarized - start) / 1000, batches.size(), (batched - summarized) / 1000, (submitted - batched) / 1000,
+                (System.nanoTime() - submitted) / 1000);
+        var treeOwner = new Object();
+        session.transfer(owner, treeOwner);
+        session.closeIfOwnedBy(owner);
+        var pending = new CompletableFuture<CraftingPlanGraph>();
+        var stale = new CraftingPlanTreeResult(plan, summary, cycles, 0L, null, Component.empty(), pending);
+        var replaced = new CraftingPlanTreeSession(request, stale, 1L, owner, null);
+        replaced.beginPlanning(owner, CompletableFuture.completedFuture(plan));
+        helper.assertTrue(pending.isCancelled() && replaced.result() == null, "Replanning must discard the previous tree");
+        replaced.closeIfOwnedBy(owner);
+        helper.succeedWhen(() -> {
+            var ready = session.result();
+            helper.assertTrue(ready != null && ready.graph() != null, "Background plan tree must survive menu transfer");
+            helper.assertTrue(ready.plan() == plan && ready.summary() == summary, "Projection must preserve the original confirmation");
+            helper.assertValueEqual(ready.graph().header().target(), plan.finalOutput().what(), "Tree output");
+            helper.assertValueEqual(ready.graph().cycles().size(), plan.cycleRepeatBlocks().size(), "Tree cycles");
+            session.closeIfOwnedBy(treeOwner);
+        });
     }
 
     private static void verifyPlan(GameTestHelper helper, GenericStack request, TrinityPlanningInventory stockedSeeds,

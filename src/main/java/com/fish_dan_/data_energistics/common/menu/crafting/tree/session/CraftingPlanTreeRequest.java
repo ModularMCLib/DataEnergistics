@@ -8,10 +8,12 @@ import appeng.helpers.ICraftingGridMenu.AutoCraftEntry;
 import appeng.menu.locator.MenuHostLocator;
 
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Server-owned request context; the host and queue are never serialized into the display graph. */
@@ -25,7 +27,10 @@ public record CraftingPlanTreeRequest(UUID playerId, AEKey target, BigInteger am
         if (amount.signum() <= 0) {
             throw new IllegalArgumentException("A plan-tree request requires a positive amount");
         }
-        queue = queue == null ? null : List.copyOf(queue);
+        if (queue != null) {
+            queue = new ObjectImmutableList<>(queue);
+            queue.forEach(Objects::requireNonNull);
+        }
         requestedSlots = requestedSlots == null ? null : IntList.of(requestedSlots.toIntArray());
     }
 }

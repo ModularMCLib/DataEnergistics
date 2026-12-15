@@ -262,7 +262,7 @@ public final class TrinityRemainingPlanCalculation {
                 TrinityPlanningStatistics statistics = computation.result().successful() ?
                         computation.result().value().statistics() : TrinityPlanningStatistics.empty();
                 Data_Energistics.LOGGER.info(
-                        "Trinity remaining planning completed target={} mode={} revision={} cachePath={} outcome={} seedRetentionKinds={} seedRetentionRequired={} seedRetentionFinal={} seedRefinementPasses={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
+                        "Trinity remaining planning completed target={} mode={} revision={} cachePath={} outcome={} seedRetentionKinds={} seedRetentionRequired={} seedRetentionFinal={} seedRefinementPasses={} sharedPatterns={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
                         input.target(),
                         input.quantityMode(),
                         input.graph().revision(),
@@ -273,7 +273,7 @@ public final class TrinityRemainingPlanCalculation {
                         statistics.seedRetentionRequired(),
                         statistics.seedRetentionFinal(),
                         statistics.seedRefinementPasses(),
-                        cache.patternExpansionHits(),
+                        cache.sharedPatterns(), cache.patternExpansionHits(),
                         cache.patternExpansionMisses(),
                         cache.targetStructureHit(),
                         cache.dagRouteProofHits(),

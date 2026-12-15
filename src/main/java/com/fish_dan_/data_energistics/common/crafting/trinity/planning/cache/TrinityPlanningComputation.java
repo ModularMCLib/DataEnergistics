@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.TrinityCompiledGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.TrinityCompiledGraphProofView;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.TrinityGraphPlanningPipeline;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.TrinityTerminalExtension;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
@@ -53,7 +54,7 @@ import java.util.function.LongSupplier;
 public final class TrinityPlanningComputation {
 
     private static final int SOLVE_STRATEGY_VERSION = 3;
-    private static final int STRUCTURE_VERSION = 5;
+    private static final int STRUCTURE_VERSION = 6;
     private static final int PATTERN_EXPANSION_VERSION = 1;
     private static final int DAG_ROUTE_PROOF_VERSION = 1;
 
@@ -286,6 +287,63 @@ public final class TrinityPlanningComputation {
                 cacheTrace.statistics(solved.cacheHit()));
     }
 
+    private TrinityComputationValue<TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>>> expand(
+                                                                                                      long gridScope, TrinityCraftingGraphPattern pattern, TrinityPlanningLimits limits, TrinityPlanningControl control)
+                                                                                                                                                                                                                         throws InterruptedException, ExecutionException {
+        return this.cache.computeInline(gridScope, TrinityComputationNamespace.PATTERN_EXPANSION,
+                TrinityComputationCache.SEMANTIC_REVISION, new PatternExpansionKey(pattern, PATTERN_EXPANSION_VERSION),
+                () -> cacheSuccessful(this.pipeline.expandPattern(pattern, limits.maxBindingVariants(), control)));
+    }
+
+    private Optional<TrinityCompiledGraph> extendUpstream(long gridScope, TrinityCraftingGraph graph, AEKey target,
+                                                          TrinityPlanningLimits limits, TrinityPlanningControl control, CacheTrace trace, TrinityPlanningProgressReporter progress)
+                                                                                                                                                                                    throws InterruptedException, ExecutionException {
+        if (graph.hasMatchingRules() || graph.patterns().size() < 2) return Optional.empty();
+        var roots = graph.patternsProducing(target);
+        if (roots.size() != 1 || roots.getFirst().outputs().size() != 1) return Optional.empty();
+        var root = roots.getFirst();
+        var upstream = new ObjectArrayList<>(graph.patterns());
+        upstream.remove(root);
+        // Exact equality covers reusable bindings, tools and alternatives across publication revisions.
+        var key = new CompiledGraphKey(Optional.empty(), upstream, TrinitySameItemPolicy.empty(), STRUCTURE_VERSION);
+        Optional<TrinityAlgorithmResult<TrinityCompiledGraph>> cached = this.cache.getIfPresent(
+                gridScope, TrinityComputationNamespace.TARGET_STRUCTURE, TrinityComputationCache.SEMANTIC_REVISION, key);
+        TrinityCompiledGraph base;
+        boolean reused = cached.isPresent();
+        if (reused) {
+            base = cached.orElseThrow().value();
+        } else {
+            // A single exact finishing recipe can compile its input closure once even when the
+            // player has never requested that intermediate. Stop at one split, not one per depth.
+            if (root.inputs().size() != 1 || !root.reusableBindings().isEmpty() || !root.lifetimeTools().isEmpty()) return Optional.empty();
+            var alternatives = root.inputs().getFirst().alternatives();
+            if (alternatives.size() != 1 || alternatives.getFirst().remainingKey() != null) return Optional.empty();
+            var input = alternatives.getFirst().stack().what();
+            if (input.equals(target) || graph.patternsProducing(input).isEmpty()) return Optional.empty();
+            var parent = new TrinityCraftingGraph(graph.revision(), upstream);
+            if (parent.keys().contains(target)) return Optional.empty();
+            var built = this.cache.computeInline(gridScope, TrinityComputationNamespace.TARGET_STRUCTURE,
+                    TrinityComputationCache.SEMANTIC_REVISION, key, () -> cacheSuccessful(compileWhole(
+                            gridScope, parent, input, limits, control, trace, progress)));
+            if (!built.value().successful()) return Optional.empty();
+            base = built.value().value();
+            reused = built.cacheHit();
+        }
+        if (base.expandedVariantCount() >= limits.maxBindingVariants() || control.cancellationRequested() || control.deadlineExceeded()) {
+            return Optional.empty();
+        }
+        var timing = control.breakdown();
+        long started = timing.start();
+        var expansion = expand(gridScope, root, limits, control);
+        if (!expansion.value().successful() || expansion.value().value().size() != 1) return Optional.empty();
+        var extended = TrinityTerminalExtension.extend(base, graph, target, expansion.value().value().getFirst());
+        if (extended == null) return Optional.empty();
+        timing.record("extension", started);
+        trace.recordPatternExpansion(expansion.cacheHit());
+        if (reused) trace.sharedPatterns = upstream.size();
+        return Optional.of(extended);
+    }
+
     private TrinityAlgorithmResult<TrinityCompiledGraph> compileStructure(
                                                                           long gridScope,
                                                                           TrinityCraftingGraph reachable,
@@ -295,20 +353,24 @@ public final class TrinityPlanningComputation {
                                                                           CacheTrace cacheTrace,
                                                                           TrinityPlanningProgressReporter progress)
                                                                                                                     throws InterruptedException, ExecutionException {
-        ObjectArrayList<TrinityPatternVariant> expanded = new ObjectArrayList<>();
+        var extended = extendUpstream(gridScope, reachable, target, limits, control, cacheTrace, progress);
+        if (cacheTrace.sharedPatterns > 0) {
+            publishExactProgress(progress, TrinityPlanningProgressPhase.EXPANDING_PATTERNS, reachable.patterns().size(), reachable.patterns().size());
+        }
+        var compiled = extended.isPresent() ? TrinityAlgorithmResult.success(extended.orElseThrow()) :
+                compileWhole(gridScope, reachable, target, limits, control, cacheTrace, progress);
+        if (!compiled.successful() || compiled.value().reachableCycle()) return compiled;
+        return TrinityAlgorithmResult.success(attachRouteFamilies(gridScope, compiled.value(), cacheTrace, progress));
+    }
+
+    private TrinityAlgorithmResult<TrinityCompiledGraph> compileWhole(long gridScope, TrinityCraftingGraph reachable, AEKey target,
+                                                                      TrinityPlanningLimits limits, TrinityPlanningControl control, CacheTrace cacheTrace,
+                                                                      TrinityPlanningProgressReporter progress) throws InterruptedException, ExecutionException {
+        var expanded = new ObjectArrayList<TrinityPatternVariant>(reachable.patterns().size());
         int totalVariants = 0;
         int completedPatterns = 0;
         for (TrinityCraftingGraphPattern pattern : reachable.patterns()) {
-            TrinityComputationValue<TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>>> patternExpansion = this.cache
-                    .computeInline(
-                            gridScope,
-                            TrinityComputationNamespace.PATTERN_EXPANSION,
-                            TrinityComputationCache.SEMANTIC_REVISION,
-                            new PatternExpansionKey(pattern, PATTERN_EXPANSION_VERSION),
-                            () -> cacheSuccessful(this.pipeline.expandPattern(
-                                    pattern,
-                                    limits.maxBindingVariants(),
-                                    control)));
+            var patternExpansion = expand(gridScope, pattern, limits, control);
             cacheTrace.recordPatternExpansion(patternExpansion.cacheHit());
             if (!patternExpansion.value().successful()) {
                 return TrinityAlgorithmResult.failure(patternExpansion.value().diagnostic());
@@ -345,9 +407,7 @@ public final class TrinityPlanningComputation {
                 TrinityPlanningProgressPhase.ANALYZING_TOPOLOGY,
                 1,
                 1));
-        // The SCC solver does not use DAG hints. It requests proofs only when it reaches a cycle.
-        return compiled.value().reachableCycle() ? compiled :
-                TrinityAlgorithmResult.success(attachRouteFamilies(gridScope, compiled.value(), cacheTrace, progress));
+        return compiled;
     }
 
     private TrinityCompiledGraph attachRouteFamilies(
@@ -642,6 +702,7 @@ public final class TrinityPlanningComputation {
 
     private static final class CacheTrace {
 
+        private int sharedPatterns;
         private int patternExpansionHits;
         private int patternExpansionMisses;
         private int dagRouteProofHits;
@@ -663,7 +724,7 @@ public final class TrinityPlanningComputation {
         }
 
         private boolean anyHit() {
-            return this.targetStructureHit || this.patternExpansionHits > 0 || this.dagRouteProofHits > 0 ||
+            return this.targetStructureHit || this.sharedPatterns > 0 || this.patternExpansionHits > 0 || this.dagRouteProofHits > 0 ||
                     this.cycleUnitProofHits > 0 || this.mipTemplateHits > 0 || this.routeHintHits > 0;
         }
 
@@ -675,6 +736,7 @@ public final class TrinityPlanningComputation {
 
         private TrinityPlanningCacheStatistics statistics(boolean inFlightShared) {
             return new TrinityPlanningCacheStatistics(
+                    this.sharedPatterns,
                     this.patternExpansionHits,
                     this.patternExpansionMisses,
                     this.targetStructureHit,

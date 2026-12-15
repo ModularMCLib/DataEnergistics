@@ -101,7 +101,7 @@ public final class TrinityInitialPlanCalculation {
             TrinityPlanningStatistics statistics = plan.statistics();
             TrinityPlanningCacheStatistics cache = computation.cacheStatistics();
             Data_Energistics.LOGGER.info(
-                    "Trinity planning selected request={} target={} mode={} revision={} cachePath={} quality={} scc={} variants={} planningNanos={} firstFeasibleNanos={} mipNanos={} scheduleStates={} solverPasses={} solverModels={} jointStates={} routeStates={} seedRetentionKinds={} seedRetentionRequired={} seedRetentionFinal={} seedRefinementPasses={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
+                    "Trinity planning selected request={} target={} mode={} revision={} cachePath={} quality={} scc={} variants={} planningNanos={} firstFeasibleNanos={} mipNanos={} scheduleStates={} solverPasses={} solverModels={} jointStates={} routeStates={} seedRetentionKinds={} seedRetentionRequired={} seedRetentionFinal={} seedRefinementPasses={} sharedPatterns={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
                     request.requestId(),
                     request.input().target(),
                     request.input().quantityMode(),
@@ -122,7 +122,7 @@ public final class TrinityInitialPlanCalculation {
                     statistics.seedRetentionRequired(),
                     statistics.seedRetentionFinal(),
                     statistics.seedRefinementPasses(),
-                    cache.patternExpansionHits(),
+                    cache.sharedPatterns(), cache.patternExpansionHits(),
                     cache.patternExpansionMisses(),
                     cache.targetStructureHit(),
                     cache.dagRouteProofHits(),
@@ -169,7 +169,7 @@ public final class TrinityInitialPlanCalculation {
             return;
         }
         Data_Energistics.LOGGER.info(
-                "Trinity planning stopped request={} target={} mode={} revision={} cachePath={} reason={} metadata={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
+                "Trinity planning stopped request={} target={} mode={} revision={} cachePath={} reason={} metadata={} sharedPatterns={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
                 request.requestId(),
                 request.input().target(),
                 request.input().quantityMode(),
@@ -177,7 +177,7 @@ public final class TrinityInitialPlanCalculation {
                 cachePath,
                 diagnostic.code(),
                 diagnostic.metadata(),
-                cache.patternExpansionHits(),
+                cache.sharedPatterns(), cache.patternExpansionHits(),
                 cache.patternExpansionMisses(),
                 cache.targetStructureHit(),
                 cache.dagRouteProofHits(),

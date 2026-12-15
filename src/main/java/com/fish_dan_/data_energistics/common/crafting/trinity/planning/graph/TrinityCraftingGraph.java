@@ -243,6 +243,11 @@ public final class TrinityCraftingGraph {
         return this.lifetimeRules;
     }
 
+    /** Flexible aliases can change when the requested output changes. */
+    public boolean hasMatchingRules() {
+        return this.flexible;
+    }
+
     /** Returns the target-specific accounting policy derived from this complete graph. */
     public TrinitySameItemPolicy sameItemPolicy(AEKey target) {
         return this.flexible ? TrinitySameItemPolicy.fromGraph(this, target) : TrinitySameItemPolicy.empty();

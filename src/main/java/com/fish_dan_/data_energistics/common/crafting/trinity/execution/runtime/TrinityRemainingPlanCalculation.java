@@ -3,8 +3,10 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.execution.runtime
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnostic;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputationResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningInput;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityPlanningAttempt;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityPlanningGateway;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
@@ -16,6 +18,8 @@ import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration.TrinityCraftingSchema;
 
 import appeng.api.stacks.AEKey;
+
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.Optional;
@@ -68,7 +72,10 @@ public final class TrinityRemainingPlanCalculation {
     }
 
     private final Supplier<TrinityPlanningGateway> gatewaySupplier;
-    private Future<TrinityPlanningAttempt> pending;
+    private @Nullable Future<TrinityPlanningAttempt> pending;
+    // Shared immutable input: retained only while solving or waiting for a material change.
+    private @Nullable TrinityPlanningInput materialRequest;
+    private long attemptedScope;
     private long attemptedRevision = -1L;
     private long retryRevision = -1L;
     private long retryAtTick = -1L;
@@ -103,16 +110,18 @@ public final class TrinityRemainingPlanCalculation {
             throw new IllegalArgumentException(
                     "A Trinity remaining-plan calculation requires a positive Grid scope and non-negative tick");
         }
-        if (this.pending != null) {
-            return pollPending(currentTick, settings.dynamicRetryMaxTicks);
-        }
         if (snapshot.isEmpty()) {
+            cancel();
             return new Waiting();
         }
         TrinityCraftingGraphSnapshot graph = snapshot.orElseThrow();
-        if (graph.revision() != this.attemptedRevision) {
-            clearRetry();
+        if (gridScope != this.attemptedScope || graph.revision() != this.attemptedRevision) {
+            cancel();
+            this.attemptedScope = gridScope;
         } else {
+            if (this.pending != null) {
+                return pollPending(currentTick, settings.dynamicRetryMaxTicks);
+            }
             if (this.retryRevision != graph.revision() || currentTick < this.retryAtTick) {
                 return new Waiting();
             }
@@ -128,18 +137,16 @@ public final class TrinityRemainingPlanCalculation {
             scheduleRetry(graph.revision(), currentTick, settings.dynamicRetryMaxTicks);
             return new Fault(exception, graph.revision());
         }
-        TrinityPlanningLimits limits = TrinityPlanningLimits.capture(settings);
+        TrinityPlanningInput input = new TrinityPlanningInput(gridScope, graph, target, requestedAmount,
+                quantityMode, inventory, TrinityPlanningLimits.capture(settings));
+        if (input.equals(this.materialRequest)) {
+            scheduleRetry(graph.revision(), currentTick, settings.dynamicRetryMaxTicks);
+            return new Waiting();
+        }
         this.attemptedRevision = graph.revision();
+        this.materialRequest = input;
         TrinityPlanningGateway gateway = this.gatewaySupplier.get();
-        this.pending = gateway.beginTrinity(gridScope, graph.revision(), () -> calculate(
-                gateway,
-                gridScope,
-                graph,
-                target,
-                requestedAmount,
-                quantityMode,
-                inventory,
-                limits));
+        this.pending = gateway.beginTrinity(gridScope, graph.revision(), () -> calculate(gateway, input));
         return new Waiting();
     }
 
@@ -149,14 +156,21 @@ public final class TrinityRemainingPlanCalculation {
         }
         Future<TrinityPlanningAttempt> completed = this.pending;
         this.pending = null;
+        TrinityPlanningInput submitted = this.materialRequest;
+        this.materialRequest = null;
         try {
             TrinityPlanningAttempt attempt = completed.get();
-            if (!attempt.successful() && attempt.diagnostic().code().transientPlanningFailure) {
+            if (attempt.successful()) {
+                return new Ready(attempt.plan(), this.attemptedRevision);
+            }
+            TrinityPlanningDiagnostic diagnostic = attempt.diagnostic();
+            if (materialShortage(diagnostic)) {
+                this.materialRequest = submitted;
+                scheduleRetry(this.attemptedRevision, currentTick, maxRetryTicks);
+            } else if (diagnostic.code().transientPlanningFailure) {
                 scheduleRetry(this.attemptedRevision, currentTick, maxRetryTicks);
             }
-            return attempt.successful() ?
-                    new Ready(attempt.plan(), this.attemptedRevision) :
-                    new Rejected(attempt.diagnostic(), this.attemptedRevision);
+            return new Rejected(diagnostic, this.attemptedRevision);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             scheduleRetry(this.attemptedRevision, currentTick, maxRetryTicks);
@@ -165,6 +179,23 @@ public final class TrinityRemainingPlanCalculation {
             scheduleRetry(this.attemptedRevision, currentTick, maxRetryTicks);
             return new Fault(exception, this.attemptedRevision);
         }
+    }
+
+    /** An absent target also uses INSUFFICIENT_INPUT; only stock-sensitive failures should poll inventory. */
+    private static boolean materialShortage(TrinityPlanningDiagnostic diagnostic) {
+        if (diagnostic.code() != TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT) {
+            return false;
+        }
+        if (diagnostic.detail() instanceof TrinityPlanningDiagnostic.InputShortage shortage) {
+            return shortage.missing().signum() > 0;
+        }
+        var materials = diagnostic.partialPlan();
+        if (materials.isPresent()) {
+            return materials.orElseThrow().inputRequirements().values().stream().anyMatch(input -> input.missing().signum() > 0);
+        }
+        // The cycle reachability fast path has no solved allocation, unlike a normal DAG shortage.
+        return diagnostic.metadata().containsKey(TrinityDiagnosticField.TARGET) &&
+                diagnostic.metadata().get(TrinityDiagnosticField.REQUIRED) instanceof BigInteger amount && amount.signum() > 0;
     }
 
     /**
@@ -217,37 +248,24 @@ public final class TrinityRemainingPlanCalculation {
     }
 
     private void clearRetry() {
+        this.materialRequest = null;
         this.retryRevision = -1L;
         this.retryAtTick = -1L;
         this.nextRetryDelay = 1;
     }
 
-    private static TrinityPlanningAttempt calculate(TrinityPlanningGateway gateway,
-                                                    long gridScope,
-                                                    TrinityCraftingGraphSnapshot graph,
-                                                    AEKey target,
-                                                    BigInteger requestedAmount,
-                                                    CraftingQuantityMode quantityMode,
-                                                    TrinityPlanningInventory inventory,
-                                                    TrinityPlanningLimits limits) {
+    private static TrinityPlanningAttempt calculate(TrinityPlanningGateway gateway, TrinityPlanningInput input) {
         try {
-            TrinityPlanningComputationResult computation = gateway.calculateRemainingTrinity(new TrinityPlanningInput(
-                    gridScope,
-                    graph,
-                    target,
-                    requestedAmount,
-                    quantityMode,
-                    inventory,
-                    limits));
+            TrinityPlanningComputationResult computation = gateway.calculateRemainingTrinity(input);
             if (DataEnergisticsConfiguration.INSTANCE.dev.logging.trinityPlanningLogging) {
                 var cache = computation.cacheStatistics();
                 TrinityPlanningStatistics statistics = computation.result().successful() ?
                         computation.result().value().statistics() : TrinityPlanningStatistics.empty();
                 Data_Energistics.LOGGER.info(
                         "Trinity remaining planning completed target={} mode={} revision={} cachePath={} outcome={} seedRetentionKinds={} seedRetentionRequired={} seedRetentionFinal={} seedRefinementPasses={} patternExpansionHits={} patternExpansionMisses={} targetStructureHit={} dagRouteProofHits={} dagRouteHintHits={} cycleUnitProofHits={} mipTemplateHits={} requestInFlightShared={}",
-                        target,
-                        quantityMode,
-                        graph.revision(),
+                        input.target(),
+                        input.quantityMode(),
+                        input.graph().revision(),
                         computation.cachePath(),
                         computation.result().successful() ?
                                 "SELECTED" : computation.result().diagnostic().code(),
@@ -281,6 +299,7 @@ public final class TrinityRemainingPlanCalculation {
     public void cancel() {
         Future<TrinityPlanningAttempt> calculation = this.pending;
         this.pending = null;
+        this.attemptedScope = 0L;
         this.attemptedRevision = -1L;
         clearRetry();
         if (calculation != null) {

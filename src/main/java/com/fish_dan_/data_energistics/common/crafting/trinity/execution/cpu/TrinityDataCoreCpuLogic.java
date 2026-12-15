@@ -87,6 +87,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityReus
 import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityReusableStatus.Phase;
 import com.fish_dan_.data_energistics.common.crafting.virtual.VirtualCraftingOutputAdapters;
 import com.fish_dan_.data_energistics.common.crafting.virtual.VirtualCraftingOutputProjection;
+import com.fish_dan_.data_energistics.common.recipe.RecipeReloadEpoch;
 import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalAeNavigation;
 import com.fish_dan_.data_energistics.common.terminal.player.session.TerminalSessions;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
@@ -183,6 +184,7 @@ final class TrinityDataCoreCpuLogic {
     private final TrinityRemainingPlanCalculation remainingPlanCalculation = TrinityRemainingPlanCalculation.create(TrinityPlanningGatewayLifecycle::gateway);
     private final ReusableReplanGraphCapture reusableReplanCapture = new ReusableReplanGraphCapture();
     private @Nullable TrinityCraftingGraphSnapshot capturedReplanGraph;
+    private long replanRecipeEpoch;
     private @Nullable Object reportedReplanCaptureFailure;
     private final TrinityWorkerProposalCoordinator proposalCoordinator = TrinityWorkerProposalCoordinator.create(
             TrinityDispatchProposalLifecycle::scheduler);
@@ -274,8 +276,8 @@ final class TrinityDataCoreCpuLogic {
         CraftingLink linkCpu = new CraftingLink(
                 CraftingCpuHelper.generateLinkData(craftId, requester == null, false),
                 this.cpu);
-        BigInteger targetPrincipal = TrinityDataCoreExecutingCraftingJob.ownedTargetAmount(plan.finalOutput().what(),
-                plan instanceof TrinityCraftingPlan trinityPlan ? trinityPlan.sameItemPolicy() : TrinitySameItemPolicy.empty(), reusableOwnedInventory());
+        BigInteger targetPrincipal = this.exactWorkingInventory.totalAmount(plan.finalOutput().what(), this.inventory,
+                plan instanceof TrinityCraftingPlan trinityPlan ? trinityPlan.sameItemPolicy() : TrinitySameItemPolicy.empty());
         this.job = new TrinityDataCoreExecutingCraftingJob(plan, this::postChange, linkCpu, playerId, targetPrincipal);
         this.jobRevision = Math.incrementExact(this.jobRevision);
         this.capacitySliceCursor = CraftingDispatchCursor.initial();
@@ -940,7 +942,8 @@ final class TrinityDataCoreCpuLogic {
                 this.reusableLedger.hasUncertainOwnership() || !currentJob.waitingFor.isEmpty()) {
             return;
         }
-        var demand = currentJob.replanDemand(reusableOwnedInventory());
+        var demand = currentJob.replanDemand(this.exactWorkingInventory.totalAmount(
+                execution.finalOutput().what(), this.inventory, execution.sameItemPolicy()));
         if (demand.noProduction()) {
             Object2ObjectMap<AEKey, BigInteger> previous = execution.pendingOutputs();
             execution.finishReplanningWithoutProduction(currentTick);
@@ -952,13 +955,20 @@ final class TrinityDataCoreCpuLogic {
             return;
         }
         TrinityCraftingSchema settings = DataEnergisticsConfiguration.INSTANCE.server.trinity.crafting;
-        MEStorage network = activeGrid.getStorageService().getInventory();
+        var publications = craftingProviderPublications(craftingService);
         Optional<TrinityCraftingGraphSnapshot> published = graphAccess.data_energistics$trinityCraftingGraphSnapshot();
-        if (published.isEmpty()) {
+        // During a time-sliced rebuild the last published graph can trail the live provider model.
+        if (published.isEmpty() || published.orElseThrow().revision() != publications.planningRevision()) {
             cancelPendingReplan();
             return;
         }
-        long scope = craftingProviderPublications(craftingService).publicationScope();
+        long scope = publications.publicationScope();
+        // A recipe/tag reload can change bindings without changing the provider publication.
+        long epoch = RecipeReloadEpoch.current();
+        if (this.replanRecipeEpoch != epoch) {
+            cancelPendingReplan();
+            this.replanRecipeEpoch = epoch;
+        }
         ReusableReplanGraphCapture.Result capture = this.reusableReplanCapture.advance(scope, published.orElseThrow().revision(), currentTick,
                 settings.dynamicRetryMaxTicks, () -> captureAccess.data_energistics$captureReusableGraph((ServerLevel) this.cpu.level(),
                         this.cpu.actionSource(), execution.finalOutput().what(), reusableInventoryStates(), TrinityPlanningLimits.capture(settings)));
@@ -976,13 +986,10 @@ final class TrinityDataCoreCpuLogic {
             this.capturedReplanGraph = captured.snapshot();
             this.reportedReplanCaptureFailure = null;
         }
-        Optional<TrinityCraftingGraphSnapshot> graphSnapshot = Optional.of(captured.snapshot());
         TrinityRemainingPlanCalculation.Result result = this.remainingPlanCalculation.advance(
-                graphSnapshot,
-                craftingProviderPublications(craftingService).publicationScope(),
-                () -> graphSnapshot
-                        .map(snapshot -> captureReplanAvailability(snapshot, activeGrid, currentJob.finalOutput.what()))
-                        .orElseGet(TrinityPlanningInventory::empty),
+                Optional.of(captured.snapshot()),
+                captured.publicationScope(),
+                () -> captureReplanAvailability(captured.snapshot(), activeGrid, currentJob.finalOutput.what()),
                 execution.finalOutput().what(),
                 demand.requested(),
                 execution.quantityMode(),
@@ -1028,8 +1035,19 @@ final class TrinityDataCoreCpuLogic {
             return;
         }
 
+        MEStorage network = activeGrid.getStorageService().getInventory();
+        if (ready.revision() != captured.snapshot().revision() || ready.plan().catalogRevision() != ready.revision() ||
+                !currentReplanPublication(activeGrid, captured)) {
+            cancelPendingReplan();
+            return;
+        }
         boolean reserved = reserveReplacementInputs(currentJob, ready.plan(), network);
         if (this.job != currentJob) {
+            return;
+        }
+        // A storage callback may invalidate the model. The CPU still owns any withdrawn inputs and principal.
+        if (!currentReplanPublication(activeGrid, captured)) {
+            cancelPendingReplan();
             return;
         }
         if (!reserved) {
@@ -1057,6 +1075,19 @@ final class TrinityDataCoreCpuLogic {
         changedOutputKeys.forEach(this::postChange);
     }
 
+    private boolean currentReplanPublication(IGrid grid, ReusableReplanGraphCapture.Ready captured) {
+        if (!this.cpu.isActiveOnGrid(grid) || !(grid.getCraftingService() instanceof CraftingService service) ||
+                !(service instanceof TrinityCraftingGraphAccess access)) {
+            return false;
+        }
+        var publications = craftingProviderPublications(service);
+        long revision = captured.snapshot().revision();
+        var published = access.data_energistics$trinityCraftingGraphSnapshot();
+        return this.replanRecipeEpoch == RecipeReloadEpoch.current() &&
+                captured.publicationScope() == publications.publicationScope() && revision == publications.planningRevision() &&
+                published.isPresent() && published.orElseThrow().revision() == revision;
+    }
+
     private TrinityPlanningInventory captureReplanAvailability(
                                                                TrinityCraftingGraphSnapshot snapshot,
                                                                IGrid grid,
@@ -1080,14 +1111,10 @@ final class TrinityDataCoreCpuLogic {
         return new ObjectImmutableList<>(states);
     }
 
-    private Object2ObjectMap<AEKey, BigInteger> reusableOwnedInventory() {
-        return new Object2ObjectLinkedOpenHashMap<>(TrinityPlanningInventory.empty()
-                .plus(this.inventory.list).plus(this.exactWorkingInventory.snapshot()).finiteAmounts());
-    }
-
     private boolean reserveReplacementInputs(TrinityDataCoreExecutingCraftingJob currentJob, TrinityCraftingPlan replacement, MEStorage network) {
-        BigInteger previous = TrinityDataCoreExecutingCraftingJob.ownedTargetAmount(currentJob.finalOutput.what(),
-                currentJob.trinityExecution().sameItemPolicy(), reusableOwnedInventory());
+        AEKey target = currentJob.finalOutput.what();
+        TrinitySameItemPolicy policy = currentJob.trinityExecution().sameItemPolicy();
+        BigInteger previous = this.exactWorkingInventory.totalAmount(target, this.inventory, policy);
         beginReusableMutation();
         try {
             return TrinityInitialInputExtractor.reserveReplacement(
@@ -1096,8 +1123,7 @@ final class TrinityDataCoreCpuLogic {
         } finally {
             try {
                 // A failed rollback can leave new external assets in overflow; those are not produced output.
-                BigInteger after = TrinityDataCoreExecutingCraftingJob.ownedTargetAmount(currentJob.finalOutput.what(),
-                        currentJob.trinityExecution().sameItemPolicy(), reusableOwnedInventory());
+                BigInteger after = this.exactWorkingInventory.totalAmount(target, this.inventory, policy);
                 currentJob.recordAdditionalTargetPrincipal(after.subtract(previous));
             } finally {
                 endReusableMutation();

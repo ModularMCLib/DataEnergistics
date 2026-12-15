@@ -376,17 +376,21 @@ final class TrinityDataCoreExecutingCraftingJob {
         return amount;
     }
 
+    ReplanDemand replanDemand(Object2ObjectMap<AEKey, BigInteger> cpuOwned) {
+        TrinityPlanExecution execution = trinityExecution();
+        return replanDemand(ownedTargetAmount(execution.finalOutput().what(), execution.sameItemPolicy(), cpuOwned));
+    }
+
     /**
      * Computes demand only after accepted providers, ordinary output waits and sessions have settled.
      * NET_NEW preserves external target principal; FINAL_TOTAL may consume already owned target stock.
      * A legacy unknown principal deliberately retains the old full-delivery request without stock credit.
      */
-    ReplanDemand replanDemand(Object2ObjectMap<AEKey, BigInteger> cpuOwned) {
+    ReplanDemand replanDemand(BigInteger owned) {
         TrinityPlanExecution execution = trinityExecution();
         BigInteger delivery = execution.deliveryRemaining();
         TrinitySameItemPolicy policy = execution.sameItemPolicy();
         AEKey target = policy.normalizeKey(execution.finalOutput().what());
-        BigInteger owned = ownedTargetAmount(target, policy, cpuOwned);
         BigInteger completion = BigInteger.ZERO;
         for (BigInteger amount : execution.completionContents().values()) {
             completion = completion.add(amount);

@@ -27,8 +27,9 @@ public abstract class ExpansionItemMixin implements IItemExtension {
         return original == 0 && ExpansionEnchantment.supports(stack) ? 10 : original;
     }
 
-    @ModifyExpressionValue(method = { "getBarWidth", "getBarColor" }, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/item/Item;getMaxDamage(Lnet/minecraft/world/item/ItemStack;)I"))
+    @ModifyExpressionValue(method = { "getBarWidth", "getBarColor" },
+                           at = @At(value = "INVOKE",
+                                    target = "Lnet/minecraft/world/item/Item;getMaxDamage(Lnet/minecraft/world/item/ItemStack;)I"))
     private int dataEnergistics$useExpandedBarMaximum(int maximum, ItemStack stack) {
         return DurabilityConversion.expandedDurability(stack, maximum);
     }

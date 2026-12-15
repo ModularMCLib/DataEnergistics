@@ -17,8 +17,9 @@ import rearth.oritech.api.energy.containers.SimpleEnergyItemStorage;
 @Mixin(value = SimpleEnergyItemStorage.class, remap = false)
 public abstract class ExpansionSimpleEnergyItemStorageMixin {
 
-    @ModifyArgs(method = "<init>", at = @At(value = "INVOKE",
-            target = "Lrearth/oritech/api/energy/containers/SimpleEnergyStorage;<init>(JJJ)V"))
+    @ModifyArgs(method = "<init>",
+                at = @At(value = "INVOKE",
+                         target = "Lrearth/oritech/api/energy/containers/SimpleEnergyStorage;<init>(JJJ)V"))
     private static void dataEnergistics$expandLimits(Args args, long input, long output, long capacity, ItemStack stack) {
         int level = PortableEnergyExpansion.level(stack);
         if (level == 0) return;

@@ -34,11 +34,11 @@ public abstract class ExpansionEnergyCubeMixin implements ExpansionCapacity {
     }
 
     @ModifyArg(
-            method = "<init>",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lmekanism/common/tile/component/TileComponentEjector;<init>(Lmekanism/common/tile/base/TileEntityMekanism;Ljava/util/function/LongSupplier;Z)V"),
-            index = 1)
+               method = "<init>",
+               at = @At(
+                        value = "INVOKE",
+                        target = "Lmekanism/common/tile/component/TileComponentEjector;<init>(Lmekanism/common/tile/base/TileEntityMekanism;Ljava/util/function/LongSupplier;Z)V"),
+               index = 1)
     private LongSupplier dataEnergistics$expandEjectRate(LongSupplier rate) {
         return () -> ExpansionEnchantment.feLimit(rate.getAsLong(),
                 ((ExpansionLevel) this).dataEnergistics$getExpansionLevel());

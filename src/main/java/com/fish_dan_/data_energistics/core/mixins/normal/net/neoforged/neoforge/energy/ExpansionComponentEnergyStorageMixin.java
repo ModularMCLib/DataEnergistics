@@ -29,11 +29,13 @@ public abstract class ExpansionComponentEnergyStorageMixin implements ExpansionT
     @Shadow
     public abstract int getMaxEnergyStored();
 
-    @ModifyExpressionValue(method = { "getMaxEnergyStored", "getEnergyStored", "setEnergy", "receiveEnergy", "extractEnergy" }, at = {
-            @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;capacity:I"),
-            @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxReceive:I"),
-            @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxExtract:I")
-    }, require = 6)
+    @ModifyExpressionValue(method = { "getMaxEnergyStored", "getEnergyStored", "setEnergy", "receiveEnergy", "extractEnergy" },
+                           at = {
+                                   @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;capacity:I"),
+                                   @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxReceive:I"),
+                                   @At(value = "FIELD", target = "Lnet/neoforged/neoforge/energy/ComponentEnergyStorage;maxExtract:I")
+                           },
+                           require = 6)
     private int dataEnergistics$expandLimit(int amount) {
         if (!(parent instanceof ItemStack stack) || !dataEnergistics$supportsExpansion(stack)) return amount;
         return ExpansionEnchantment.feLimit(amount, PortableEnergyExpansion.level(stack));

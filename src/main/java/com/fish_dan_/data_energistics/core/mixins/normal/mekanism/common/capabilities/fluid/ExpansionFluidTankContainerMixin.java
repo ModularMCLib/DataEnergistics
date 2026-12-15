@@ -26,9 +26,9 @@ public abstract class ExpansionFluidTankContainerMixin extends BasicFluidTank im
     private int dataEnergistics$expansionLevel;
 
     protected ExpansionFluidTankContainerMixin(
-            int capacity, BiPredicate<FluidStack, AutomationType> canExtract,
-            BiPredicate<FluidStack, AutomationType> canInsert, Predicate<FluidStack> validator,
-            @Nullable IContentsListener listener) {
+                                               int capacity, BiPredicate<FluidStack, AutomationType> canExtract,
+                                               BiPredicate<FluidStack, AutomationType> canInsert, Predicate<FluidStack> validator,
+                                               @Nullable IContentsListener listener) {
         super(capacity, canExtract, canInsert, validator, listener);
     }
 

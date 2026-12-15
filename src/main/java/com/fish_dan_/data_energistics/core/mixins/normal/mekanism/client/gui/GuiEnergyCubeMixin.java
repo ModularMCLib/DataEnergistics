@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class GuiEnergyCubeMixin {
 
     @ModifyExpressionValue(
-            method = "lambda$addGuiElements$0()Ljava/util/List;",
-            at = @At(value = "INVOKE", target = "Lmekanism/common/tier/EnergyCubeTier;getOutput()J"))
+                           method = "lambda$addGuiElements$0()Ljava/util/List;",
+                           at = @At(value = "INVOKE", target = "Lmekanism/common/tier/EnergyCubeTier;getOutput()J"))
     private long dataEnergistics$displayExpandedOutput(long output) {
         var cube = ((GuiEnergyCube) (Object) this).getTileEntity();
         int level = ((ExpansionLevel) cube.getEnergyContainer()).dataEnergistics$getExpansionLevel();

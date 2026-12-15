@@ -20,8 +20,10 @@ public abstract class ExpansionPoweredItemMixin {
     }
 
     // AE2 stores the card-adjusted base and then clamps the charge against that same raw value.
-    @ModifyArg(method = "setAEMaxPower", at = @At(value = "INVOKE",
-            target = "Lappeng/items/tools/powered/powersink/AEBasePoweredItem;setAECurrentPower(Lnet/minecraft/world/item/ItemStack;D)V"), index = 1)
+    @ModifyArg(method = "setAEMaxPower",
+               at = @At(value = "INVOKE",
+                        target = "Lappeng/items/tools/powered/powersink/AEBasePoweredItem;setAECurrentPower(Lnet/minecraft/world/item/ItemStack;D)V"),
+               index = 1)
     private double dataEnergistics$keepExpandedCharge(ItemStack stack, double base) {
         var item = (AEBasePoweredItem) (Object) this;
         return Math.min(item.getAECurrentPower(stack), ExpansionEnchantment.aeCapacity(base, ExpansionEnchantment.level(stack)));

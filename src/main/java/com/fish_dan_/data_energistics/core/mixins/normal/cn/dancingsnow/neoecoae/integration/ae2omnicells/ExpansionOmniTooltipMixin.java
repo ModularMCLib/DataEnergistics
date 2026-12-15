@@ -25,8 +25,9 @@ public abstract class ExpansionOmniTooltipMixin {
         return ExpansionEnchantment.level(stack) > 0 ? 0 : threshold;
     }
 
-    @ModifyExpressionValue(method = "appendHoverText", at = @At(value = "INVOKE",
-            target = "Lcn/dancingsnow/neoecoae/integration/ae2omnicells/item/ECOUniversalStorageCellItem;getECOStorageTotalBytes()J"))
+    @ModifyExpressionValue(method = "appendHoverText",
+                           at = @At(value = "INVOKE",
+                                    target = "Lcn/dancingsnow/neoecoae/integration/ae2omnicells/item/ECOUniversalStorageCellItem;getECOStorageTotalBytes()J"))
     private long dataEnergistics$showMatrixBytes(long bytes, ItemStack stack) {
         return ExpansionEnchantment.aeStorageBytes(bytes, ExpansionEnchantment.level(stack));
     }

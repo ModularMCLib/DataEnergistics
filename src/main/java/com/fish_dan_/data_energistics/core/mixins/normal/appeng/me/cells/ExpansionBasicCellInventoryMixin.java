@@ -23,8 +23,9 @@ public abstract class ExpansionBasicCellInventoryMixin {
     private ItemStack i;
 
     // AE2 clamps the item limit before computing the equal distribution card's per-type allowance.
-    @ModifyExpressionValue(method = "<init>", at = @At(value = "INVOKE",
-                                                     target = "Lappeng/api/storage/cells/IBasicCellItem;getTotalTypes(Lnet/minecraft/world/item/ItemStack;)I"))
+    @ModifyExpressionValue(method = "<init>",
+                           at = @At(value = "INVOKE",
+                                    target = "Lappeng/api/storage/cells/IBasicCellItem;getTotalTypes(Lnet/minecraft/world/item/ItemStack;)I"))
     private int dataEnergistics$expandGenericTypeLimit(int types) {
         return ExpansionEnchantment.aeStorageTypes(types, ExpansionEnchantment.level(i));
     }

@@ -26,9 +26,9 @@ public abstract class ExpansionChemicalTankContainerMixin extends BasicChemicalT
     private int dataEnergistics$expansionLevel;
 
     protected ExpansionChemicalTankContainerMixin(
-            long capacity, BiPredicate<ChemicalStack, AutomationType> canExtract,
-            BiPredicate<ChemicalStack, AutomationType> canInsert, Predicate<ChemicalStack> validator,
-            @Nullable ChemicalAttributeValidator attributes, @Nullable IContentsListener listener) {
+                                                  long capacity, BiPredicate<ChemicalStack, AutomationType> canExtract,
+                                                  BiPredicate<ChemicalStack, AutomationType> canInsert, Predicate<ChemicalStack> validator,
+                                                  @Nullable ChemicalAttributeValidator attributes, @Nullable IContentsListener listener) {
         super(capacity, canExtract, canInsert, validator, attributes, listener, null);
     }
 

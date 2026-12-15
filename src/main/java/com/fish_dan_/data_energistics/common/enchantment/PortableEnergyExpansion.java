@@ -32,7 +32,8 @@ public final class PortableEnergyExpansion {
 
     static @Nullable ExpansionToolCapacity findStorage(ItemStack stack) {
         if (isPortable(stack) && stack.getCapability(Capabilities.EnergyStorage.ITEM) instanceof ExpansionToolCapacity storage &&
-                storage.dataEnergistics$supportsExpansion(stack)) return storage;
+                storage.dataEnergistics$supportsExpansion(stack))
+            return storage;
         return null;
     }
 

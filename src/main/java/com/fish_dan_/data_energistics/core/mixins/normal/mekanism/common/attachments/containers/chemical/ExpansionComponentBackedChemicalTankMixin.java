@@ -23,9 +23,9 @@ import java.util.function.Predicate;
 public abstract class ExpansionComponentBackedChemicalTankMixin extends ComponentBackedChemicalTank {
 
     protected ExpansionComponentBackedChemicalTankMixin(
-            ItemStack stack, int index, BiPredicate<ChemicalStack, AutomationType> canExtract,
-            BiPredicate<ChemicalStack, AutomationType> canInsert, Predicate<ChemicalStack> validator,
-            LongSupplier rate, LongSupplier capacity, @Nullable ChemicalAttributeValidator attributes) {
+                                                        ItemStack stack, int index, BiPredicate<ChemicalStack, AutomationType> canExtract,
+                                                        BiPredicate<ChemicalStack, AutomationType> canInsert, Predicate<ChemicalStack> validator,
+                                                        LongSupplier rate, LongSupplier capacity, @Nullable ChemicalAttributeValidator attributes) {
         super(stack, index, canExtract, canInsert, validator, rate, capacity, attributes);
     }
 

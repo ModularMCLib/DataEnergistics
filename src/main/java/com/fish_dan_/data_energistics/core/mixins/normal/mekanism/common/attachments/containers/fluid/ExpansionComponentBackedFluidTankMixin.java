@@ -21,9 +21,9 @@ import java.util.function.Predicate;
 public abstract class ExpansionComponentBackedFluidTankMixin extends ComponentBackedFluidTank {
 
     protected ExpansionComponentBackedFluidTankMixin(
-            ItemStack stack, int index, BiPredicate<FluidStack, AutomationType> canExtract,
-            BiPredicate<FluidStack, AutomationType> canInsert, Predicate<FluidStack> validator,
-            IntSupplier rate, IntSupplier capacity) {
+                                                     ItemStack stack, int index, BiPredicate<FluidStack, AutomationType> canExtract,
+                                                     BiPredicate<FluidStack, AutomationType> canInsert, Predicate<FluidStack> validator,
+                                                     IntSupplier rate, IntSupplier capacity) {
         super(stack, index, canExtract, canInsert, validator, rate, capacity);
     }
 

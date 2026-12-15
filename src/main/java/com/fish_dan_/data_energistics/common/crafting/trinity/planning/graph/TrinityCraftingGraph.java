@@ -16,30 +16,44 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
+import org.jspecify.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.Comparator;
 
 /**
  * Atomically published, read-only derivation of every crafting transition visible on one grid revision.
  *
  * <p>
- * The snapshot contains value objects only. It is safe to hand to planner threads because it never retains a grid,
+ * The graph contains value objects only. It is safe to hand to planner threads because it never retains a grid,
  * level, block entity, provider, decoded pattern implementation, or registry lookup.
  * </p>
  */
 public final class TrinityCraftingGraph {
 
     private final long revision;
+    private final boolean flexible;
+    private final boolean lifetimeRules;
+    private volatile @Nullable Selection lastSelection;
+
+    // Never retain another large graph just for this shortcut. Concurrent misses can compute the same pure result.
+    private record Selection(AEKey target, WeakReference<TrinityCraftingGraph> graph) {}
+
     private final ObjectList<TrinityCraftingGraphPattern> patterns;
     private final ObjectList<AEKey> keys;
     private final Object2ObjectMap<AEKey, ObjectList<TrinityCraftingGraphPattern>> patternsByOutput;
     private final Object2ObjectMap<Item, ObjectList<TrinityCraftingGraphPattern>> patternsByOutputItem;
-    private final Object2ObjectMap<Item, ObjectList<TrinityCraftingGraphPattern>> captureProducersByItem;
-    private final Object2ObjectMap<Item, ObjectList<AEItemKey>> captureKeysByItem;
+    private volatile @Nullable CaptureIndex captureIndex;
+
+    private record CaptureIndex(Object2ObjectMap<Item, ObjectList<TrinityCraftingGraphPattern>> producers,
+                                Object2ObjectMap<Item, ObjectList<AEItemKey>> keys) {}
+
     private final Object2ObjectMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> reusableInputFallbacks;
 
     /**
@@ -48,28 +62,31 @@ public final class TrinityCraftingGraph {
      * @param revision settled planning-model revision captured for the complete graph
      * @param patterns immutable pattern values captured for that revision
      */
-    public TrinityCraftingGraph(long revision, ObjectList<TrinityCraftingGraphPattern> patterns) {
+    public TrinityCraftingGraph(long revision, ObjectCollection<TrinityCraftingGraphPattern> patterns) {
         this(revision, patterns, FastUtilCollections.mapOf());
     }
 
     /** Captures immutable per-pattern fallback evidence separately from the graph's executable transitions. */
-    public TrinityCraftingGraph(long revision, ObjectList<TrinityCraftingGraphPattern> patterns,
-                                        Object2ObjectMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> reusableInputFallbacks) {
+    public TrinityCraftingGraph(long revision, ObjectCollection<TrinityCraftingGraphPattern> patterns,
+                                Object2ObjectMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> reusableInputFallbacks) {
         if (revision < 0L) {
             throw new IllegalArgumentException("A Trinity crafting graph revision cannot be negative");
         }
-        ObjectArrayList<TrinityCraftingGraphPattern> sortedPatterns = new ObjectArrayList<>(patterns);
-        sortedPatterns.sort(Comparator.comparing(TrinityCraftingGraphPattern::identity));
-        for (int index = 1; index < sortedPatterns.size(); index++) {
-            if (sortedPatterns.get(index - 1).identity().equals(sortedPatterns.get(index).identity())) {
+        var sortedPatterns = patterns.toArray(TrinityCraftingGraphPattern[]::new);
+        Arrays.sort(sortedPatterns, Comparator.comparing(TrinityCraftingGraphPattern::identity));
+        boolean hasRules = false;
+        for (int index = 0; index < sortedPatterns.length; index++) {
+            var pattern = sortedPatterns[index];
+            if (!hasRules && TrinitySameItemPolicy.hasMatchingRules(pattern)) hasRules = true;
+            if (index > 0 && sortedPatterns[index - 1].identity().equals(pattern.identity())) {
                 throw new IllegalArgumentException(
-                        "A Trinity crafting graph cannot contain duplicate pattern identity " + sortedPatterns.get(index).identity());
+                        "A Trinity crafting graph cannot contain duplicate pattern identity " + pattern.identity());
             }
         }
 
         this.revision = revision;
         // These builders are owned only by this constructor; wrapping them needs no second collection copy.
-        this.patterns = ObjectLists.unmodifiable(sortedPatterns);
+        this.patterns = new ObjectImmutableList<>(sortedPatterns);
         if (reusableInputFallbacks.isEmpty()) {
             this.reusableInputFallbacks = FastUtilCollections.mapOf();
         } else {
@@ -84,9 +101,10 @@ public final class TrinityCraftingGraph {
             this.reusableInputFallbacks = Object2ObjectMaps.unmodifiable(fallbacks);
         }
 
-        ObjectLinkedOpenHashSet<AEKey> encounteredKeys = new ObjectLinkedOpenHashSet<>();
-        Object2ObjectMap<AEKey, ObjectList<TrinityCraftingGraphPattern>> producerIndex = new Object2ObjectLinkedOpenHashMap<>();
+        ObjectLinkedOpenHashSet<AEKey> encounteredKeys = new ObjectLinkedOpenHashSet<>(patterns.size());
+        Object2ObjectMap<AEKey, ObjectList<TrinityCraftingGraphPattern>> producerIndex = new Object2ObjectLinkedOpenHashMap<>(patterns.size());
         Object2ObjectMap<Item, ObjectList<TrinityCraftingGraphPattern>> itemProducerIndex = new Object2ObjectLinkedOpenHashMap<>();
+        boolean hasLifetimeRules = false;
         for (TrinityCraftingGraphPattern pattern : this.patterns) {
             if (pattern.reusableBindings().isEmpty()) {
                 for (TrinityPatternPublicationSignature.Input input : pattern.inputs()) {
@@ -101,6 +119,7 @@ public final class TrinityCraftingGraph {
             } else {
                 for (ObjectList<TrinityBoundPatternInput> assignment : pattern.reusableBindings()) {
                     for (TrinityBoundPatternInput binding : assignment) {
+                        if (binding.lifetimeRule() != null) hasLifetimeRules = true;
                         encounteredKeys.add(binding.template().what());
                         if (binding.remainingKey() != null && !binding.retainsInput()) {
                             encounteredKeys.add(binding.remainingKey());
@@ -116,21 +135,29 @@ public final class TrinityCraftingGraph {
             for (GenericStack output : pattern.outputs()) {
                 encounteredKeys.add(output.what());
                 addProducer(producerIndex, output.what(), pattern);
-                if (output.what() instanceof AEItemKey itemOutput) {
+                if (hasRules && output.what() instanceof AEItemKey itemOutput) {
                     addProducer(itemProducerIndex, itemOutput.getItem(), pattern);
                 }
             }
         }
 
+        this.flexible = hasRules;
+        this.lifetimeRules = hasLifetimeRules;
         producerIndex.replaceAll((key, producers) -> ObjectLists.unmodifiable(producers));
         this.keys = new ObjectImmutableList<>(encounteredKeys);
         this.patternsByOutput = Object2ObjectMaps.unmodifiable(producerIndex);
         itemProducerIndex.replaceAll((item, producers) -> ObjectLists.unmodifiable(producers));
         this.patternsByOutputItem = Object2ObjectMaps.unmodifiable(itemProducerIndex);
+    }
+
+    // Only live capture needs the per-item indexes. Material-only subgraphs never pay for them.
+    private CaptureIndex captureIndex() {
+        var current = this.captureIndex;
+        if (current != null) return current;
         // Reuse the exact producer list until two physical keys for the same item actually need a union.
         Object2ObjectLinkedOpenHashMap<Item, ObjectList<TrinityCraftingGraphPattern>> captureIndex = new Object2ObjectLinkedOpenHashMap<>();
         Object2ObjectLinkedOpenHashMap<Item, ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern>> unions = new Object2ObjectLinkedOpenHashMap<>();
-        producerIndex.forEach((key, producers) -> {
+        this.patternsByOutput.forEach((key, producers) -> {
             if (key instanceof AEItemKey item) {
                 var first = captureIndex.putIfAbsent(item.getItem(), producers);
                 if (first != null) {
@@ -139,7 +166,6 @@ public final class TrinityCraftingGraph {
             }
         });
         unions.forEach((item, producers) -> captureIndex.put(item, new ObjectImmutableList<>(producers)));
-        this.captureProducersByItem = Object2ObjectMaps.unmodifiable(captureIndex);
         // encounteredKeys already deduplicated physical keys in publication order.
         Object2ObjectMap<Item, ObjectList<AEItemKey>> itemKeys = new Object2ObjectLinkedOpenHashMap<>();
         for (AEKey key : this.keys) {
@@ -148,7 +174,9 @@ public final class TrinityCraftingGraph {
             }
         }
         itemKeys.replaceAll((item, candidates) -> ObjectLists.unmodifiable(candidates));
-        this.captureKeysByItem = Object2ObjectMaps.unmodifiable(itemKeys);
+        var built = new CaptureIndex(captureIndex, itemKeys);
+        this.captureIndex = built;
+        return built;
     }
 
     private static <K> void addProducer(Object2ObjectMap<K, ObjectList<TrinityCraftingGraphPattern>> index,
@@ -161,7 +189,7 @@ public final class TrinityCraftingGraph {
     }
 
     /**
-     * @return planning-model revision represented by every value in this snapshot
+     * @return planning-model revision represented by every value in this graph
      */
     public long revision() {
         return this.revision;
@@ -199,20 +227,25 @@ public final class TrinityCraftingGraph {
     /**
      * Conservative producer candidates for request capture, including published remainders and byproducts.
      * Sharing an item type selects candidates only; live ingredient validation must still prove component matches.
-     * The immutable index is built once with this publication and is safe on both capture and planner threads.
+     * The immutable index is published on first use. A concurrent miss can independently derive the same values.
      */
     public ObjectList<TrinityCraftingGraphPattern> captureProducersForItem(Item item) {
-        return this.captureProducersByItem.getOrDefault(item, ObjectList.of());
+        return captureIndex().producers().getOrDefault(item, ObjectList.of());
     }
 
     /** Complete component candidate pool for one item, indexed once per immutable publication. */
     public ObjectList<AEItemKey> captureKeysForItem(Item item) {
-        return this.captureKeysByItem.getOrDefault(item, ObjectList.of());
+        return captureIndex().keys().getOrDefault(item, ObjectList.of());
+    }
+
+    /** True when at least one reachable binding needs the separate tool durability budget. */
+    public boolean hasLifetimeRules() {
+        return this.lifetimeRules;
     }
 
     /** Returns the target-specific accounting policy derived from this complete graph. */
     public TrinitySameItemPolicy sameItemPolicy(AEKey target) {
-        return TrinitySameItemPolicy.fromGraph(this, target);
+        return this.flexible ? TrinitySameItemPolicy.fromGraph(this, target) : TrinitySameItemPolicy.empty();
     }
 
     /**
@@ -226,9 +259,24 @@ public final class TrinityCraftingGraph {
      * </p>
      *
      * @param target requested output key
-     * @return immutable target-reachable snapshot with the same publication revision
+     * @return immutable target-reachable graph with the same publication revision
      */
     public TrinityCraftingGraph reachableSubgraph(AEKey target) {
+        // Tags and matching rules can change independently of this publication.
+        if (this.flexible) return select(target);
+        var previous = this.lastSelection;
+        if (previous != null && previous.target().equals(target)) {
+            var graph = previous.graph().get();
+            if (graph != null) return graph;
+        }
+        var graph = select(target);
+        var selection = new Selection(target, new WeakReference<>(graph));
+        graph.lastSelection = selection;
+        if (graph != this) this.lastSelection = selection;
+        return graph;
+    }
+
+    private TrinityCraftingGraph select(AEKey target) {
         var reachablePatterns = TrinityPatternReachability.find(target, sameItemPolicy(target),
                 this.patternsByOutput, this.patternsByOutputItem);
         if (reachablePatterns.size() == this.patterns.size()) {

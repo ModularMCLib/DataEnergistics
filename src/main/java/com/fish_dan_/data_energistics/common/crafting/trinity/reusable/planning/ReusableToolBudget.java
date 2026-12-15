@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning;
 
 import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputRule;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
@@ -56,8 +56,12 @@ public final class ReusableToolBudget {
         if (amounts.isEmpty() && graph.patterns().stream().allMatch(pattern -> pattern.lifetimeTools().isEmpty())) {
             return graph;
         }
-        var patterns = new ObjectArrayList<TrinityCraftingGraphPattern>();
+        var patterns = new ObjectArrayList<TrinityCraftingGraphPattern>(graph.patterns().size());
         for (var pattern : graph.patterns()) {
+            if (pattern.reusableBindings().isEmpty() && pattern.lifetimeTools().isEmpty()) {
+                patterns.add(pattern);
+                continue;
+            }
             var reserved = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>();
             for (var assignment : pattern.reusableBindings()) for (var binding : assignment) {
                 if (binding.lifetimeBudget()) {
@@ -66,7 +70,8 @@ public final class ReusableToolBudget {
                     if (amount != null) reserved.put(key, amount);
                 }
             }
-            patterns.add(new TrinityCraftingGraphPattern(pattern.identity(), pattern.publication(), pattern.reusableBindings(), reserved));
+            patterns.add(reserved.equals(pattern.lifetimeTools()) ? pattern :
+                    new TrinityCraftingGraphPattern(pattern.identity(), pattern.publication(), pattern.reusableBindings(), reserved));
         }
         return new TrinityCraftingGraph(graph.revision(), patterns, graph.reusableInputFallbacks());
     }

@@ -32,12 +32,13 @@ import java.util.function.Consumer;
  */
 final class BoundedTrinityComputationCache implements TrinityComputationCache {
 
-    private final Object cacheLock = new Object();
+    // Keep this a power of two. Each stripe guards its primitive map, Grid LRUs and subscriber leases.
+    private static final int STRIPE_COUNT = 16;
+    private final ObjectList<Long2ObjectOpenHashMap<GridPartition>> stripes = new ObjectArrayList<>(STRIPE_COUNT);
     private final Executor executor;
     private final int gridEntryLimit;
-    private final Long2ObjectOpenHashMap<GridPartition> partitions = new Long2ObjectOpenHashMap<>();
     private final ThreadLocal<@Nullable CacheEntry<?>> inlineOwnerEntry = new ThreadLocal<>();
-    private boolean closed;
+    private volatile boolean closed;
 
     BoundedTrinityComputationCache(Executor executor, int gridEntryLimit) {
         if (gridEntryLimit <= 0) {
@@ -45,6 +46,17 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
         }
         this.executor = executor;
         this.gridEntryLimit = gridEntryLimit;
+        for (int i = 0; i < STRIPE_COUNT; i++) {
+            this.stripes.add(new Long2ObjectOpenHashMap<>());
+        }
+    }
+
+    private static int stripeIndex(long gridScope) {
+        return Long.hashCode(gridScope) & (STRIPE_COUNT - 1);
+    }
+
+    private Long2ObjectOpenHashMap<GridPartition> stripe(long gridScope) {
+        return this.stripes.get(stripeIndex(gridScope));
     }
 
     @Override
@@ -59,73 +71,37 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
                                                                                                                                 throws InterruptedException, ExecutionException {
         validateKey(gridScope, namespace, revision);
 
-        CacheEntry<V> entry;
-        CacheEntry<?> parentEntry;
-        SubscriberLease<V> lease;
-        boolean cacheHit;
-        boolean registered;
-        boolean staleRevision;
-        ObjectList<CacheEntry<?>> cancelled = new ObjectArrayList<>();
-        synchronized (this.cacheLock) {
-            requireOpen();
-            if (!lifecycleActive.getAsBoolean()) {
-                return Optional.empty();
-            }
-            parentEntry = this.inlineOwnerEntry.get();
-            if (parentEntry != null) {
-                parentEntry.requireInlineAdmission();
-            }
-            GridPartition partition = this.partitions.computeIfAbsent(gridScope, GridPartition::new);
-            ScopedKey scopedKey = new ScopedKey(namespace, revision, key);
-            staleRevision = advanceRevision(partition, namespace, revision, cancelled);
-            CacheEntry<?> existing = partition.registeredEntry(scopedKey);
-            boolean existingRegistered = true;
-            if (existing == null) {
-                existing = partition.bypassEntry(scopedKey);
-                existingRegistered = false;
-            }
-            if (existing != null) {
-                entry = castEntry(existing);
-                cacheHit = true;
-                registered = existingRegistered;
-            } else if (staleRevision) {
-                entry = null;
-                cacheHit = false;
-                registered = false;
+        CacheEntry<?> parent = this.inlineOwnerEntry.get();
+        var scopedKey = new ScopedKey(namespace, revision, key);
+        int index = stripeIndex(gridScope);
+        int parentIndex = parent == null ? index : stripeIndex(parent.partition.gridScope);
+        var cancelled = new ObjectArrayList<CacheEntry<?>>();
+        InlineSelection<V> selection;
+        // A nested computation may belong to another Grid. Attach its lease under both stripes in fixed order.
+        synchronized (this.stripes.get(Math.min(index, parentIndex))) {
+            if (index == parentIndex) {
+                selection = admitInline(gridScope, scopedKey, lifecycleActive, calculation, parent, cancelled);
             } else {
-                cacheHit = false;
-                registered = reserveRegisteredSlot(partition);
-                entry = new CacheEntry<>(partition, scopedKey, calculation, registered, true);
-                if (registered) {
-                    partition.entries.put(scopedKey, entry);
-                } else {
-                    partition.bypassEntries.put(scopedKey, entry);
-                }
-            }
-            if (entry == null) {
-                lease = null;
-            } else {
-                lease = new SubscriberLease<>(entry);
-                if (parentEntry != null) {
-                    parentEntry.attachInline(lease, !cacheHit);
+                synchronized (this.stripes.get(Math.max(index, parentIndex))) {
+                    selection = admitInline(gridScope, scopedKey, lifecycleActive, calculation, parent, cancelled);
                 }
             }
         }
         cancelled.forEach(CacheEntry::cancelObsolete);
+        if (selection == null) return Optional.empty();
 
-        if (entry == null) {
-            throw new CancellationException("The Trinity computation revision is obsolete");
-        }
-
+        CacheEntry<V> entry = selection.entry();
+        SubscriberLease<V> lease = selection.lease();
         V value;
+        boolean interrupted = false;
         try {
-            cacheSelection.accept(cacheHit);
-            if (!cacheHit) {
+            cacheSelection.accept(selection.hit());
+            if (!selection.hit()) {
                 entry.execution.run();
             }
             value = entry.result.get();
         } catch (InterruptedException exception) {
-            lease.release(true);
+            interrupted = true;
             throw exception;
         } catch (ExecutionException exception) {
             if (exception.getCause() instanceof Error error) {
@@ -133,17 +109,52 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
             }
             throw exception;
         } finally {
-            if (parentEntry != null) {
-                synchronized (this.cacheLock) {
-                    parentEntry.clearInline(lease);
+            if (lease != null) {
+                if (parent != null && index != parentIndex) {
+                    synchronized (this.stripes.get(parentIndex)) {
+                        parent.clearInline(lease);
+                    }
                 }
+                lease.release(interrupted, index == parentIndex ? parent : null);
             }
-            lease.release(false);
         }
-        if (parentEntry != null && parentEntry.state.get() != CacheEntryState.ACTIVE) {
+        if (parent != null && parent.state.get() != CacheEntryState.ACTIVE) {
             throw new CancellationException("The owning Trinity planning request was cancelled");
         }
-        return Optional.of(new TrinityComputationValue<>(value, cacheHit, registered));
+        return Optional.of(new TrinityComputationValue<>(value, selection.hit(), entry.registered));
+    }
+
+    private record InlineSelection<V>(CacheEntry<V> entry, boolean hit, @Nullable SubscriberLease<V> lease) {}
+
+    private <V> @Nullable InlineSelection<V> admitInline(long gridScope, ScopedKey scopedKey, BooleanSupplier lifecycleActive,
+                                                         Callable<TrinityCachedComputation<V>> calculation,
+                                                         @Nullable CacheEntry<?> parent,
+                                                         ObjectList<CacheEntry<?>> cancelled) {
+        requireOpen();
+        if (!lifecycleActive.getAsBoolean()) return null;
+        if (parent != null) parent.requireInlineAdmission();
+        GridPartition partition = stripe(gridScope).computeIfAbsent(gridScope, GridPartition::new);
+        boolean stale = advanceRevision(partition, scopedKey.namespace(), scopedKey.revision(), cancelled);
+        CacheEntry<?> existing = partition.registeredEntry(scopedKey);
+        if (existing == null) existing = partition.bypassEntry(scopedKey);
+        CacheEntry<V> entry;
+        if (existing != null) {
+            entry = castEntry(existing);
+            // Completed entries need neither a cancellation subscription nor a second trip through the lock.
+            if (entry.result.isDone()) return new InlineSelection<>(entry, true, null);
+        } else {
+            if (stale) throw new CancellationException("The Trinity computation revision is obsolete");
+            boolean registered = reserveRegisteredSlot(partition);
+            entry = new CacheEntry<>(partition, scopedKey, calculation, registered, true);
+            if (registered) {
+                partition.entries.put(scopedKey, entry);
+            } else {
+                partition.bypassEntries.put(scopedKey, entry);
+            }
+        }
+        var lease = new SubscriberLease<>(entry);
+        if (parent != null) parent.attachInline(lease, existing == null);
+        return new InlineSelection<>(entry, existing != null, lease);
     }
 
     @Override
@@ -153,13 +164,15 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
                                            long revision,
                                            K key) {
         validateKey(gridScope, namespace, revision);
-        synchronized (this.cacheLock) {
+        var scopedKey = new ScopedKey(namespace, revision, key);
+        var partitions = stripe(gridScope);
+        synchronized (partitions) {
             requireOpen();
-            if (!this.partitions.containsKey(gridScope)) {
+            GridPartition partition = partitions.get(gridScope);
+            if (partition == null) {
                 return Optional.empty();
             }
-            GridPartition partition = this.partitions.get(gridScope);
-            CacheEntry<?> existing = partition.registeredEntry(new ScopedKey(namespace, revision, key));
+            CacheEntry<?> existing = partition.registeredEntry(scopedKey);
             if (existing == null || existing.state.get() != CacheEntryState.PUBLISHED ||
                     !existing.result.isDone() ||
                     existing.result.isCancelled() || existing.result.isCompletedExceptionally()) {
@@ -178,11 +191,12 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
                                        K key,
                                        V value) {
         validateKey(gridScope, namespace, revision);
+        var scopedKey = new ScopedKey(namespace, revision, key);
         ObjectList<CacheEntry<?>> cancelled = new ObjectArrayList<>();
-        synchronized (this.cacheLock) {
+        var partitions = stripe(gridScope);
+        synchronized (partitions) {
             requireOpen();
-            GridPartition partition = this.partitions.computeIfAbsent(gridScope, GridPartition::new);
-            ScopedKey scopedKey = new ScopedKey(namespace, revision, key);
+            GridPartition partition = partitions.computeIfAbsent(gridScope, GridPartition::new);
             boolean staleRevision = advanceRevision(partition, namespace, revision, cancelled);
             if (!staleRevision && !partition.entries.containsKey(scopedKey) &&
                     !partition.bypassEntries.containsKey(scopedKey) && reserveRegisteredSlot(partition)) {
@@ -212,9 +226,10 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
         }
         CacheEntry<V> entry;
         CallerFuture<V> callerFuture;
-        synchronized (this.cacheLock) {
+        var partitions = stripe(gridScope);
+        synchronized (partitions) {
             requireOpen();
-            GridPartition partition = this.partitions.computeIfAbsent(gridScope, GridPartition::new);
+            GridPartition partition = partitions.computeIfAbsent(gridScope, GridPartition::new);
             ScopedKey scopedKey = new ScopedKey(
                     TrinityComputationNamespace.PLANNING_REQUEST,
                     SEMANTIC_REVISION,
@@ -247,9 +262,10 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
             throw new IllegalArgumentException("Trinity revision invalidation requires non-negative scope and revision");
         }
         ObjectList<CacheEntry<?>> cancelled = new ObjectArrayList<>();
-        synchronized (this.cacheLock) {
+        var partitions = stripe(gridScope);
+        synchronized (partitions) {
             requireOpen();
-            GridPartition partition = this.partitions.computeIfAbsent(gridScope, GridPartition::new);
+            GridPartition partition = partitions.computeIfAbsent(gridScope, GridPartition::new);
             advanceRevision(
                     partition,
                     TrinityComputationNamespace.REQUEST_IN_FLIGHT,
@@ -265,12 +281,13 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
             throw new IllegalArgumentException("A Trinity Grid scope must be non-negative");
         }
         ObjectList<CacheEntry<?>> cancelled;
-        synchronized (this.cacheLock) {
+        var partitions = stripe(gridScope);
+        synchronized (partitions) {
             requireOpen();
-            if (!this.partitions.containsKey(gridScope)) {
+            GridPartition partition = partitions.remove(gridScope);
+            if (partition == null) {
                 return;
             }
-            GridPartition partition = this.partitions.remove(gridScope);
             cancelled = partition.allEntries();
             cancelled.forEach(CacheEntry::markCancellation);
             partition.clear();
@@ -281,18 +298,22 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
     @Override
     public void close() {
         ObjectList<CacheEntry<?>> cancelled = new ObjectArrayList<>();
-        synchronized (this.cacheLock) {
+        synchronized (this) {
             if (this.closed) {
                 return;
             }
             this.closed = true;
-            for (GridPartition partition : this.partitions.values()) {
-                ObjectList<CacheEntry<?>> partitionEntries = partition.allEntries();
-                partitionEntries.forEach(CacheEntry::markCancellation);
-                cancelled.addAll(partitionEntries);
-                partition.clear();
+        }
+        for (var partitions : this.stripes) {
+            synchronized (partitions) {
+                for (GridPartition partition : partitions.values()) {
+                    ObjectList<CacheEntry<?>> partitionEntries = partition.allEntries();
+                    partitionEntries.forEach(CacheEntry::markCancellation);
+                    cancelled.addAll(partitionEntries);
+                    partition.clear();
+                }
+                partitions.clear();
             }
-            this.partitions.clear();
         }
         cancelled.forEach(CacheEntry::cancelUnderlying);
     }
@@ -381,7 +402,7 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
 
     private void removeEmptyPartition(long gridScope, GridPartition partition) {
         if (partition.currentRevisions.isEmpty() && partition.entries.isEmpty() && partition.bypassEntries.isEmpty()) {
-            this.partitions.remove(gridScope, partition);
+            stripe(gridScope).remove(gridScope, partition);
         }
     }
 
@@ -453,8 +474,13 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
         }
 
         private boolean release(boolean interrupt) {
+            return release(interrupt, null);
+        }
+
+        private boolean release(boolean interrupt, @Nullable CacheEntry<?> parent) {
             CancellationAction action = null;
-            synchronized (BoundedTrinityComputationCache.this.cacheLock) {
+            synchronized (stripe(this.entry.partition.gridScope)) {
+                if (parent != null) parent.clearInline(this);
                 if (this.released) {
                     return false;
                 }
@@ -540,12 +566,12 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
                 return;
             }
             if (!computed.cacheable() || !this.registered) {
-                synchronized (BoundedTrinityComputationCache.this.cacheLock) {
+                synchronized (stripe(this.partition.gridScope)) {
                     removeFromPartition();
                 }
             } else if (this.key.namespace() == TrinityComputationNamespace.TARGET_STRUCTURE) {
                 // Nested expansions can fill the LRU while this structure is pinned. Its first use is publication.
-                synchronized (BoundedTrinityComputationCache.this.cacheLock) {
+                synchronized (stripe(this.partition.gridScope)) {
                     this.partition.entries.getAndMoveToLast(this.key);
                 }
             }
@@ -556,7 +582,7 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
             if (!this.state.compareAndSet(CacheEntryState.ACTIVE, CacheEntryState.PUBLISHED)) {
                 return;
             }
-            synchronized (BoundedTrinityComputationCache.this.cacheLock) {
+            synchronized (stripe(this.partition.gridScope)) {
                 removeFromPartition();
             }
             this.result.completeExceptionally(failure);
@@ -617,7 +643,7 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
 
         private void finishCancellation(boolean interrupt) {
             CancellationAction action;
-            synchronized (BoundedTrinityComputationCache.this.cacheLock) {
+            synchronized (stripe(this.partition.gridScope)) {
                 markCancellation();
                 action = cancellationAction(interrupt);
             }
@@ -693,17 +719,11 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
 
         @Nullable
         private CacheEntry<?> registeredEntry(ScopedKey key) {
-            if (!this.entries.containsKey(key)) {
-                return null;
-            }
             return this.entries.getAndMoveToLast(key);
         }
 
         @Nullable
         private CacheEntry<?> bypassEntry(ScopedKey key) {
-            if (!this.bypassEntries.containsKey(key)) {
-                return null;
-            }
             return this.bypassEntries.get(key);
         }
 
@@ -720,5 +740,16 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
         }
     }
 
-    private record ScopedKey(TrinityComputationNamespace namespace, long revision, Object value) {}
+    // Semantic keys can include the entire immutable pattern list. Hash it once, outside the LRU lock.
+    private record ScopedKey(TrinityComputationNamespace namespace, long revision, Object value, int hash) {
+
+        private ScopedKey(TrinityComputationNamespace namespace, long revision, Object value) {
+            this(namespace, revision, value, 31 * (31 * namespace.hashCode() + Long.hashCode(revision)) + value.hashCode());
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+    }
 }

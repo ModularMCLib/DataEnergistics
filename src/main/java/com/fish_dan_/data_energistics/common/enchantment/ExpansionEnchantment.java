@@ -101,9 +101,9 @@ public final class ExpansionEnchantment {
         return Math.max(bytes, (groups * numerator + remainder) * 8);
     }
 
-    /** Only the standard type budget grows. Smaller, specialized limits stay fixed. */
+    /** Scales the standard type budget after AE2's native ceiling has been applied. */
     public static int aeStorageTypes(int types, int level) {
-        return types >= 63 && level > 0 ? 63 * (5 + 6 * level) / 5 : types;
+        return types * (5 + 6 * level) / 5;
     }
 
     /** Both tank families gain 200% per level, limited by their native integer range. */

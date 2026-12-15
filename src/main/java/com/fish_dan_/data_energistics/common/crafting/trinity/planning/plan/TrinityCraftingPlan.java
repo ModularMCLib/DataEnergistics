@@ -13,6 +13,7 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -84,27 +85,21 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
                 "initial expected input");
         this.physicalInitialInputs = this.initialExpectedInputs;
         this.patternFirings = validatePatternFirings(builder.patternFirings);
-        this.stages = validateStages(builder.stages);
-        this.stageOrder = validateStageOrder(builder.stageOrder, this.stages);
-        this.cycleRepeatBlocks = validateRepeatBlocks(builder.cycleRepeatBlocks, this.stages);
-        this.plannedOutputs = calculatePlannedOutputs(
-                this.stages,
-                this.cycleRepeatBlocks,
-                this.sameItemPolicy);
+        var byIndex = new Int2ObjectOpenHashMap<TrinityPlanStage>(builder.stages.size());
+        var blocksByStage = new Int2ObjectOpenHashMap<TrinityCycleRepeatBlock>(builder.cycleRepeatBlocks.size());
+        this.stages = validateStages(builder.stages, byIndex);
+        this.stageOrder = validateStageOrder(builder.stageOrder, byIndex);
+        this.cycleRepeatBlocks = validateRepeatBlocks(builder.cycleRepeatBlocks, this.stages, blocksByStage);
+        this.plannedOutputs = validateFiringsAndCollectOutputs(this.patternFirings, this.stages, blocksByStage, this.sameItemPolicy);
         this.minimumSeed = TrinityPlanAmounts.validatePositive(builder.minimumSeed, "minimum seed");
         this.targetNetChange = TrinityPlanAmounts.validateSignedNonZero(builder.targetNetChange, "target net change");
         this.diagnostics = validateDiagnostics(builder.diagnostics);
         this.statistics = builder.statistics;
 
         validateLogicalBalances();
-        validateFiringAggregation(this.patternFirings, this.stages, this.cycleRepeatBlocks);
-        validateNetChange(this.targetNetChange, this.stages, this.cycleRepeatBlocks);
+        validateNetChange(this.targetNetChange, this.stages, this.cycleRepeatBlocks, byIndex);
         validateGlobalMinimumSeed(this.minimumSeed, this.cycleRepeatBlocks);
-        validateExecutionBalances(
-                this.initialExpectedInputs,
-                this.stages,
-                this.stageOrder,
-                this.cycleRepeatBlocks);
+        validateExecutionBalances(this.initialExpectedInputs, byIndex, this.stageOrder, blocksByStage);
         validateTargetSemantics();
         if (!this.plannedOutputs.containsKey(this.finalOutput.what())) {
             throw new IllegalArgumentException("A Trinity plan must schedule its final output");
@@ -160,37 +155,31 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
         return FastUtilCollections.immutableMap(sorted);
     }
 
-    private static ObjectList<TrinityPlanStage> validateStages(ObjectList<TrinityPlanStage> source) {
+    private static ObjectList<TrinityPlanStage> validateStages(ObjectList<TrinityPlanStage> source, Int2ObjectMap<TrinityPlanStage> byIndex) {
         if (source.isEmpty()) {
             throw new IllegalStateException("A Trinity plan requires at least one stage");
         }
-        IntSet indexes = new IntOpenHashSet();
         for (TrinityPlanStage stage : source) {
-            if (!indexes.add(stage.index())) {
+            if (byIndex.put(stage.index(), stage) != null) {
                 throw new IllegalArgumentException("A Trinity plan requires unique stage indexes");
             }
         }
         for (TrinityPlanStage stage : source) {
-            if (!indexes.containsAll(stage.dependencies())) {
+            if (!byIndex.keySet().containsAll(stage.dependencies())) {
                 throw new IllegalArgumentException("A Trinity stage dependency is absent from the plan");
             }
         }
         return FastUtilCollections.immutableList(source);
     }
 
-    private static IntList validateStageOrder(IntList source, ObjectList<TrinityPlanStage> stages) {
-        if (source.size() != stages.size()) {
+    private static IntList validateStageOrder(IntList source, Int2ObjectMap<TrinityPlanStage> byIndex) {
+        if (source.size() != byIndex.size()) {
             throw new IllegalStateException("A Trinity plan stage order must contain every stage");
         }
-        Int2ObjectOpenHashMap<TrinityPlanStage> byIndex = new Int2ObjectOpenHashMap<>();
-        stages.forEach(stage -> byIndex.put(stage.index(), stage));
-        IntSet completed = new IntOpenHashSet();
+        IntSet completed = new IntOpenHashSet(source.size());
         for (int index : source) {
-            if (!byIndex.containsKey(index)) {
-                throw new IllegalArgumentException("A Trinity plan stage order must be complete and topological");
-            }
             TrinityPlanStage stage = byIndex.get(index);
-            if (!completed.add(index) || !completed.containsAll(stage.dependencies())) {
+            if (stage == null || !completed.add(index) || !completed.containsAll(stage.dependencies())) {
                 throw new IllegalArgumentException("A Trinity plan stage order must be complete and topological");
             }
         }
@@ -199,10 +188,9 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
 
     private static ObjectList<TrinityCycleRepeatBlock> validateRepeatBlocks(
                                                                             ObjectList<TrinityCycleRepeatBlock> source,
-                                                                            ObjectList<TrinityPlanStage> stages) {
+                                                                            ObjectList<TrinityPlanStage> stages, Int2ObjectMap<TrinityCycleRepeatBlock> blocksByStage) {
         IntSet cycleStages = new IntOpenHashSet();
         stages.stream().filter(TrinityPlanStage::cycleStage).forEach(stage -> cycleStages.add(stage.index()));
-        IntSet usedStages = new IntOpenHashSet();
         IntSet blockIndexes = new IntOpenHashSet();
         for (TrinityCycleRepeatBlock block : source) {
             if (!blockIndexes.add(block.index()) ||
@@ -210,12 +198,12 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
                 throw new IllegalArgumentException("A Trinity repeat block must reference unique cycle stages");
             }
             for (int stage : block.stageOrder()) {
-                if (!usedStages.add(stage)) {
+                if (blocksByStage.put(stage, block) != null) {
                     throw new IllegalArgumentException("A Trinity cycle stage cannot belong to multiple repeat blocks");
                 }
             }
         }
-        if (!usedStages.equals(cycleStages)) {
+        if (!blocksByStage.keySet().equals(cycleStages)) {
             throw new IllegalArgumentException("Every Trinity cycle stage must belong to exactly one repeat block");
         }
         return FastUtilCollections.immutableList(source);
@@ -225,51 +213,25 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
         return FastUtilCollections.immutableList(source);
     }
 
-    private static void validateFiringAggregation(
-                                                  Object2ObjectMap<TrinityPatternIdentity, BigInteger> expected,
-                                                  ObjectList<TrinityPlanStage> stages,
-                                                  ObjectList<TrinityCycleRepeatBlock> repeatBlocks) {
-        Int2ObjectOpenHashMap<BigInteger> stageMultipliers = new Int2ObjectOpenHashMap<>();
-        stages.forEach(stage -> stageMultipliers.put(stage.index(), BigInteger.ONE));
-        for (TrinityCycleRepeatBlock block : repeatBlocks) {
-            for (int stage : block.stageOrder()) {
-                stageMultipliers.put(stage, block.repetitions());
-            }
-        }
-        Object2ObjectAVLTreeMap<TrinityPatternIdentity, BigInteger> actual = new Object2ObjectAVLTreeMap<>();
+    private static Object2ObjectMap<AEKey, BigInteger> validateFiringsAndCollectOutputs(
+                                                                                        Object2ObjectMap<TrinityPatternIdentity, BigInteger> expected,
+                                                                                        ObjectList<TrinityPlanStage> stages, Int2ObjectMap<TrinityCycleRepeatBlock> blocksByStage,
+                                                                                        TrinitySameItemPolicy sameItemPolicy) {
+        var actual = new Object2ObjectLinkedOpenHashMap<TrinityPatternIdentity, BigInteger>(expected.size());
+        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> outputs = new Object2ObjectLinkedOpenHashMap<>();
         for (TrinityPlanStage stage : stages) {
+            var block = blocksByStage.get(stage.index());
             for (TrinityPlanPatternFiring firing : stage.firings()) {
-                BigInteger total = firing.count().multiply(stageMultipliers.get(stage.index()));
-                actual.merge(firing.patternIdentity(), total, BigInteger::add);
+                BigInteger totalFirings = block == null ? firing.count() : firing.count().multiply(block.repetitions());
+                actual.merge(firing.patternIdentity(), totalFirings, BigInteger::add);
+                firing.outputs().forEach((key, amount) -> outputs.merge(
+                        sameItemPolicy.normalizeKey(key),
+                        BigInteger.ONE.equals(totalFirings) ? amount : amount.multiply(totalFirings),
+                        BigInteger::add));
             }
         }
         if (!expected.equals(actual)) {
             throw new IllegalArgumentException("Trinity aggregate pattern firings do not match stage firings");
-        }
-    }
-
-    private static Object2ObjectMap<AEKey, BigInteger> calculatePlannedOutputs(
-                                                                               ObjectList<TrinityPlanStage> stages,
-                                                                               ObjectList<TrinityCycleRepeatBlock> repeatBlocks,
-                                                                               TrinitySameItemPolicy sameItemPolicy) {
-        Int2ObjectOpenHashMap<BigInteger> stageMultipliers = new Int2ObjectOpenHashMap<>();
-        stages.forEach(stage -> stageMultipliers.put(stage.index(), BigInteger.ONE));
-        for (TrinityCycleRepeatBlock block : repeatBlocks) {
-            for (int stage : block.stageOrder()) {
-                stageMultipliers.put(stage, block.repetitions());
-            }
-        }
-
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> outputs = new Object2ObjectLinkedOpenHashMap<>();
-        for (TrinityPlanStage stage : stages) {
-            BigInteger stageMultiplier = stageMultipliers.get(stage.index());
-            for (TrinityPlanPatternFiring firing : stage.firings()) {
-                BigInteger totalFirings = firing.count().multiply(stageMultiplier);
-                firing.outputs().forEach((key, amount) -> outputs.merge(
-                        sameItemPolicy.normalizeKey(key),
-                        amount.multiply(totalFirings),
-                        BigInteger::add));
-            }
         }
         return TrinityPlanAmounts.validatePositive(outputs, "planned output");
     }
@@ -277,9 +239,7 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
     private static void validateNetChange(
                                           Object2ObjectMap<AEKey, BigInteger> expected,
                                           ObjectList<TrinityPlanStage> stages,
-                                          ObjectList<TrinityCycleRepeatBlock> repeatBlocks) {
-        Int2ObjectOpenHashMap<TrinityPlanStage> stagesByIndex = new Int2ObjectOpenHashMap<>();
-        stages.forEach(stage -> stagesByIndex.put(stage.index(), stage));
+                                          ObjectList<TrinityCycleRepeatBlock> repeatBlocks, Int2ObjectMap<TrinityPlanStage> stagesByIndex) {
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> actual = new Object2ObjectLinkedOpenHashMap<>();
         stages.stream()
                 .filter(stage -> !stage.cycleStage())
@@ -308,7 +268,7 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
                                  BigInteger multiplier) {
         change.forEach((key, amount) -> target.merge(
                 key,
-                amount.multiply(multiplier),
+                BigInteger.ONE.equals(multiplier) ? amount : amount.multiply(multiplier),
                 BigInteger::add));
     }
 
@@ -326,17 +286,9 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
 
     private static void validateExecutionBalances(
                                                   Object2ObjectMap<AEKey, BigInteger> initialInputs,
-                                                  ObjectList<TrinityPlanStage> stages,
+                                                  Int2ObjectMap<TrinityPlanStage> stagesByIndex,
                                                   IntList stageOrder,
-                                                  ObjectList<TrinityCycleRepeatBlock> repeatBlocks) {
-        Int2ObjectOpenHashMap<TrinityPlanStage> stagesByIndex = new Int2ObjectOpenHashMap<>();
-        stages.forEach(stage -> stagesByIndex.put(stage.index(), stage));
-        Int2ObjectOpenHashMap<TrinityCycleRepeatBlock> blockByStage = new Int2ObjectOpenHashMap<>();
-        for (TrinityCycleRepeatBlock block : repeatBlocks) {
-            for (int stage : block.stageOrder()) {
-                blockByStage.put(stage, block);
-            }
-        }
+                                                  Int2ObjectMap<TrinityCycleRepeatBlock> blockByStage) {
         IntSet completedBlocks = new IntOpenHashSet();
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> balances = new Object2ObjectLinkedOpenHashMap<>(
                 initialInputs);

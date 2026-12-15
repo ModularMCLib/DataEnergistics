@@ -7,7 +7,6 @@ dependencies {
 
     // Test dependencies
     testImplementation(libs.testframework)
-    testImplementation(forge.eco)
     testCompileOnly(libs.jspecify)
     testCompileOnly(forge.ae2)
     testCompileOnly(forge.brandonscore)

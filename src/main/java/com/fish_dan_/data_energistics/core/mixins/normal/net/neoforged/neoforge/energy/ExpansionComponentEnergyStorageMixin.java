@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.core.mixins.normal.net.neoforged.neoforge
 
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionToolCapacity;
+import com.fish_dan_.data_energistics.common.enchantment.PortableEnergyExpansion;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.ItemStack;
@@ -47,8 +48,12 @@ public abstract class ExpansionComponentEnergyStorageMixin implements ExpansionT
     }
 
     private int dataEnergistics$toolLevel() {
-        return parent instanceof ItemStack stack && ExpansionEnchantment.isComponentTool(stack) ?
-                ExpansionEnchantment.level(stack.getTagEnchantments()) : 0;
+        return parent instanceof ItemStack stack && dataEnergistics$supportsExpansion(stack) ? PortableEnergyExpansion.level(stack) : 0;
+    }
+
+    @Override
+    public boolean dataEnergistics$supportsExpansion(ItemStack stack) {
+        return parent == stack && stack.getMaxStackSize() == 1;
     }
 
     @Override

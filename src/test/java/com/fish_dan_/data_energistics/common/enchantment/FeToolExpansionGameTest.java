@@ -30,7 +30,8 @@ public final class FeToolExpansionGameTest {
     @GameTest(template = "empty_5x5")
     public static void feExpansionScalesRealToolCapacityAndChargeRates(GameTestHelper helper) {
         var expansion = helper.getLevel().registryAccess().holderOrThrow(ExpansionEnchantment.KEY);
-        for (String id : List.of("mekanism:atomic_disassembler", "mekanism:energy_tablet", "mekanism:meka_tool", "oritech:hand_drill")) {
+        for (String id : List.of("mekanism:atomic_disassembler", "mekanism:energy_tablet", "mekanism:meka_tool",
+                "mekanism:basic_energy_cube", "oritech:hand_drill", "oritech:small_storage_block")) {
             var stack = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(id)).orElseThrow().getDefaultInstance();
             helper.assertTrue(stack.supportsEnchantment(expansion), "Expansion on " + id);
             var original = stack.getCapability(Capabilities.EnergyStorage.ITEM);
@@ -42,10 +43,11 @@ public final class FeToolExpansionGameTest {
             stack.enchant(expansion, 5);
             var storage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
             helper.assertValueEqual(storage.getMaxEnergyStored(), (int) Math.min(Integer.MAX_VALUE, capacity * 13L), "Capacity V on " + id);
-            helper.assertValueEqual(storage.receiveEnergy(Integer.MAX_VALUE, false), input * 13, "Actual expanded input on " + id);
+            int expectedInput = (int) Math.min(Integer.MAX_VALUE, input * 13L);
+            helper.assertValueEqual(storage.receiveEnergy(Integer.MAX_VALUE, false), expectedInput, "Actual expanded input on " + id);
             helper.assertValueEqual(storage.canExtract(), extract, "Transfer permissions on " + id);
             if (id.equals("mekanism:energy_tablet")) {
-                helper.assertValueEqual(storage.extractEnergy(Integer.MAX_VALUE, false), input * 13, "Tablet output");
+                helper.assertValueEqual(storage.extractEnergy(Integer.MAX_VALUE, false), expectedInput, "Tablet output");
             }
         }
         helper.succeed();
@@ -67,6 +69,39 @@ public final class FeToolExpansionGameTest {
         stack.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         helper.assertValueEqual(storage.getMaxEnergyStored(), 100, "Capacity after disenchanting");
         helper.assertValueEqual(storage.getEnergyStored(), 100, "Read after capacity decrease");
+        helper.succeed();
+    }
+
+    @TestHolder("portable_fe_expansion_persists_native_charge_and_clamps_after_removal")
+    @EmptyTemplate("5")
+    @GameTest(template = "empty_5x5")
+    public static void portableFeExpansionPersistsNativeChargeAndClampsAfterRemoval(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        var expansion = registries.holderOrThrow(ExpansionEnchantment.KEY);
+        for (String id : List.of("mekanism:energy_tablet", "mekanism:basic_energy_cube", "oritech:hand_drill", "oritech:small_storage_block")) {
+            var stack = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(id)).orElseThrow().getDefaultInstance();
+            int capacity = stack.getCapability(Capabilities.EnergyStorage.ITEM).getMaxEnergyStored();
+            stack.enchant(expansion, 1);
+
+            int target = capacity * 2;
+            int stored = 0;
+            for (int transfer = 0; transfer < 4096 && stored < target; transfer++) {
+                var storage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+                int accepted = storage.receiveEnergy(target - stored, false);
+                helper.assertTrue(accepted > 0, "Expanded capacity remains writable on " + id);
+                stored += accepted;
+            }
+            helper.assertValueEqual(stored, target, "Charged beyond original capacity on " + id);
+            var reloaded = ItemStack.parse(registries, stack.save(registries)).orElseThrow();
+            helper.assertValueEqual(reloaded.getCapability(Capabilities.EnergyStorage.ITEM).getEnergyStored(), target,
+                    "Expanded charge survives serialization on " + id);
+            reloaded.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            helper.assertValueEqual(reloaded.getCapability(Capabilities.EnergyStorage.ITEM).getEnergyStored(), capacity,
+                    "Excess charge is clamped on " + id);
+            reloaded.enchant(expansion, 1);
+            helper.assertValueEqual(reloaded.getCapability(Capabilities.EnergyStorage.ITEM).getEnergyStored(), capacity,
+                    "Reapplying expansion does not restore excess charge on " + id);
+        }
         helper.succeed();
     }
 }

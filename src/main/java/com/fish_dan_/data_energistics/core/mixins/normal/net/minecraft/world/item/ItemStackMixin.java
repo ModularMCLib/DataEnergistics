@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.PortableEnergyExpansion;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.CraftingToolWear;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentMutation;
@@ -39,6 +40,11 @@ public abstract class ItemStackMixin {
     @ModifyReturnValue(method = "getMaxDamage", at = @At("RETURN"))
     private int dataEnergistics$expandToolDurability(int maximum) {
         return DurabilityConversion.expandedDurability((ItemStack) (Object) this, maximum);
+    }
+
+    @ModifyReturnValue(method = "getBarWidth", at = @At("RETURN"))
+    private int dataEnergistics$syncExpandedEnergyBar(int width) {
+        return PortableEnergyExpansion.barWidth((ItemStack) (Object) this, width);
     }
 
     @Inject(method = { "split", "copyAndClear" }, at = @At("HEAD"), cancellable = true)

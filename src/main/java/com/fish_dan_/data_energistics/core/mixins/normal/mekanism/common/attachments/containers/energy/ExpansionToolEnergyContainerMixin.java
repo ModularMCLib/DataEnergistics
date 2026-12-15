@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.mekanism.common.attachments.containers.energy;
 
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
-import com.fish_dan_.data_energistics.common.enchantment.ExpansionToolCapacity;
+import com.fish_dan_.data_energistics.common.enchantment.PortableEnergyExpansion;
 
 import net.minecraft.world.item.ItemStack;
 
@@ -24,13 +24,11 @@ public abstract class ExpansionToolEnergyContainerMixin extends ComponentBackedC
 
     @ModifyReturnValue(method = "getMaxEnergy", at = @At("RETURN"))
     private long dataEnergistics$expandCapacity(long capacity) {
-        return attachedTo.getItem() instanceof ExpansionToolCapacity ?
-                ExpansionEnchantment.feCapacity(capacity, ExpansionEnchantment.level(attachedTo)) : capacity;
+        return ExpansionEnchantment.feCapacity(capacity, PortableEnergyExpansion.level(attachedTo));
     }
 
     @ModifyReturnValue(method = { "getInsertRate", "getExtractRate" }, at = @At("RETURN"))
     private long dataEnergistics$expandRate(long rate) {
-        return attachedTo.getItem() instanceof ExpansionToolCapacity ?
-                ExpansionEnchantment.feTransferRate(rate, ExpansionEnchantment.level(attachedTo)) : rate;
+        return ExpansionEnchantment.feTransferRate(rate, PortableEnergyExpansion.level(attachedTo));
     }
 }

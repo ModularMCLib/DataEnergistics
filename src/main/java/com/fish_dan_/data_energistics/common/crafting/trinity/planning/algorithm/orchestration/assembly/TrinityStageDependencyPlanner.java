@@ -15,7 +15,6 @@ import it.unimi.dsi.fastutil.ints.IntSets;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
@@ -64,10 +63,15 @@ final class TrinityStageDependencyPlanner {
 
         ObjectArrayList<TrinityPlanStage> planned = new ObjectArrayList<>(stages.size());
         for (TrinityPlanStage stage : stages) {
+            var dependencies = dependenciesByEntry.getOrDefault(stage.index(), IntSets.emptySet());
+            if (stage.dependencies().equals(dependencies)) {
+                planned.add(stage);
+                continue;
+            }
             planned.add(new TrinityPlanStage(
                     stage.index(),
                     stage.cycleStage(),
-                    dependenciesByEntry.getOrDefault(stage.index(), IntSets.emptySet()),
+                    dependencies,
                     stage.firings(),
                     stage.requiredAtStart(),
                     stage.netChange()));
@@ -151,37 +155,33 @@ final class TrinityStageDependencyPlanner {
                     .addLast(new TokenLot(amount, null));
         });
 
-        Int2ObjectLinkedOpenHashMap<IntSet> dependencies = new Int2ObjectLinkedOpenHashMap<>();
+        Int2ObjectLinkedOpenHashMap<IntSet> dependencies = new Int2ObjectLinkedOpenHashMap<>(units.size());
         for (ExecutionUnit unit : units) {
-            IntOpenHashSet unitDependencies = new IntOpenHashSet();
-            Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> requirements = reservationRequirements(unit);
-            ObjectLinkedOpenHashSet<AEKey> touchedKeys = new ObjectLinkedOpenHashSet<>(requirements.keySet());
-            touchedKeys.addAll(unit.netChange().keySet());
-            for (AEKey key : touchedKeys) {
-                BigInteger required = requirements.getOrDefault(key, BigInteger.ZERO);
+            var unitDependencies = new IntOpenHashSet(unit.requiredAtStart().size());
+            // Reserve the greater of the startup balance and net consumption, once per key.
+            for (var entry : unit.requiredAtStart().object2ObjectEntrySet()) {
+                var key = entry.getKey();
+                var change = unit.netChange().getOrDefault(key, BigInteger.ZERO);
+                var required = change.signum() < 0 ? entry.getValue().max(change.negate()) : entry.getValue();
                 consumeLots(balances, key, required, unitDependencies);
-                BigInteger returned = required.add(unit.netChange().getOrDefault(key, BigInteger.ZERO));
-                if (returned.signum() < 0) {
-                    throw new IllegalStateException("A Trinity dependency unit returned a negative material balance");
-                }
+                var returned = required.add(change);
                 if (returned.signum() > 0) {
-                    balances.computeIfAbsent(key, ignored -> new ArrayDeque<>())
-                            .addLast(new TokenLot(returned, unit.completionStage()));
+                    balances.computeIfAbsent(key, ignored -> new ArrayDeque<>(1)).addLast(new TokenLot(returned, unit.completionStage()));
+                }
+            }
+            for (var entry : unit.netChange().object2ObjectEntrySet()) {
+                var key = entry.getKey();
+                if (unit.requiredAtStart().containsKey(key)) continue;
+                var change = entry.getValue();
+                if (change.signum() < 0) {
+                    consumeLots(balances, key, change.negate(), unitDependencies);
+                } else if (change.signum() > 0) {
+                    balances.computeIfAbsent(key, ignored -> new ArrayDeque<>(1)).addLast(new TokenLot(change, unit.completionStage()));
                 }
             }
             dependencies.put(unit.entryStage(), IntSets.unmodifiable(unitDependencies));
         }
         return dependencies;
-    }
-
-    private static Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> reservationRequirements(ExecutionUnit unit) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> requirements = new Object2ObjectLinkedOpenHashMap<>(unit.requiredAtStart());
-        unit.netChange().forEach((key, change) -> {
-            if (change.signum() < 0) {
-                requirements.merge(key, change.negate(), BigInteger::max);
-            }
-        });
-        return requirements;
     }
 
     private static void consumeLots(

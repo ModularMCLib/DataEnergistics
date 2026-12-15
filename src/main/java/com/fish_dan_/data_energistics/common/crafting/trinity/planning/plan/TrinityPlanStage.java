@@ -40,20 +40,26 @@ public record TrinityPlanStage(
         if (index < 0 || firings.isEmpty()) {
             throw new IllegalArgumentException("A Trinity stage requires an index, dependencies and firings");
         }
-        IntSortedSet sortedDependencies = new IntAVLTreeSet();
-        for (int dependency : dependencies) {
-            if (dependency < 0 || dependency == index) {
-                throw new IllegalArgumentException("A Trinity stage dependency must reference another stage");
+        if (dependencies.isEmpty()) {
+            dependencies = IntSortedSets.EMPTY_SET;
+        } else {
+            IntSortedSet sortedDependencies = new IntAVLTreeSet();
+            for (int dependency : dependencies) {
+                if (dependency < 0 || dependency == index) {
+                    throw new IllegalArgumentException("A Trinity stage dependency must reference another stage");
+                }
+                sortedDependencies.add(dependency);
             }
-            sortedDependencies.add(dependency);
+            dependencies = IntSortedSets.unmodifiable(sortedDependencies);
         }
-        dependencies = IntSortedSets.unmodifiable(sortedDependencies);
         firings = FastUtilCollections.immutableList(firings);
-        ObjectSet<String> bindings = new ObjectOpenHashSet<>();
-        for (TrinityPlanPatternFiring firing : firings) {
-            String binding = firing.patternIdentity().publicationEncoding() + '#' + firing.variantOrdinal();
-            if (!bindings.add(binding)) {
-                throw new IllegalArgumentException("A Trinity stage must aggregate duplicate pattern bindings");
+        if (firings.size() > 1) {
+            ObjectSet<String> bindings = new ObjectOpenHashSet<>();
+            for (TrinityPlanPatternFiring firing : firings) {
+                String binding = firing.patternIdentity().publicationEncoding() + '#' + firing.variantOrdinal();
+                if (!bindings.add(binding)) {
+                    throw new IllegalArgumentException("A Trinity stage must aggregate duplicate pattern bindings");
+                }
             }
         }
         requiredAtStart = TrinityPlanAmounts.validatePositive(requiredAtStart, "stage start");

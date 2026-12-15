@@ -211,10 +211,13 @@ public final class TrinityGraphTopologyAnalyzer {
                 cyclicOwnerByVariant.put(variant, component.index());
             }
         }
+        var order = topologicalOrder(predecessors, successors);
+        var positions = new int[order.size()];
+        for (int i = 0; i < order.size(); i++) positions[order.getInt(i)] = i;
         return new TrinityCraftingTopology(
                 components,
                 mapping,
-                topologicalOrder(predecessors, successors),
+                order, new IntImmutableList(positions),
                 variantsByOutputComponent,
                 variantsByOutputKey,
                 cyclicOwnerByVariant);

@@ -22,6 +22,7 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
  * @param components                stable components
  * @param componentByKey            exact key-to-component lookup
  * @param topologicalOrder          input-to-output condensation order
+ * @param positions                 inverse lookup from dense component index to its schedule position
  * @param variantsByOutputComponent explicit transition ownership for every output-side component
  * @param variantsByOutputKey       exact pre-sorted producer index for reverse demand propagation
  * @param cyclicOwnerByVariant      unique cyclic component that owns a transition with internal feedback
@@ -30,16 +31,22 @@ public record TrinityCraftingTopology(
                                       ObjectList<TrinityStronglyConnectedComponent> components,
                                       Object2IntMap<AEKey> componentByKey,
                                       IntList topologicalOrder,
+                                      IntImmutableList positions,
                                       Int2ObjectMap<ObjectList<TrinityPatternVariant>> variantsByOutputComponent,
                                       Object2ObjectMap<AEKey, ObjectList<TrinityPatternVariant>> variantsByOutputKey,
                                       Object2IntMap<TrinityPatternVariant> cyclicOwnerByVariant) {
+
+    /** Missing boundary keys have no position and precede all scheduled components. */
+    public int position(int component) {
+        return component < 0 ? -1 : positions.getInt(component);
+    }
 
     /**
      * Takes ownership of the analyzer's private indexes. Producer lists are already immutable and sorted.
      * The analyzer must not retain mutable references to the indexes after this handoff.
      */
     public TrinityCraftingTopology {
-        if (components.isEmpty() || components.size() != topologicalOrder.size()) {
+        if (components.isEmpty() || components.size() != topologicalOrder.size() || positions.size() != components.size()) {
             throw new IllegalArgumentException("A Trinity crafting topology requires complete components and order");
         }
         components = FastUtilCollections.immutableList(components);
@@ -88,19 +95,15 @@ public record TrinityCraftingTopology(
         }
         cyclicOwnerByVariant = Object2IntMaps.unmodifiable(cyclicOwnerByVariant);
         if (!(topologicalOrder instanceof IntImmutableList)) topologicalOrder = new IntImmutableList(topologicalOrder);
-        boolean[] seen = new boolean[components.size()];
-        int[] positions = new int[components.size()];
         for (int position = 0; position < topologicalOrder.size(); position++) {
             int index = topologicalOrder.getInt(position);
-            if (index < 0 || index >= components.size() || seen[index]) {
+            if (index < 0 || index >= components.size() || positions.getInt(index) != position) {
                 throw new IllegalArgumentException("A Trinity condensation order must contain every component once");
             }
-            seen[index] = true;
-            positions[index] = position;
         }
         for (TrinityStronglyConnectedComponent component : components) {
             for (int successor : component.successorIndexes()) {
-                if (positions[component.index()] >= positions[successor]) {
+                if (positions.getInt(component.index()) >= positions.getInt(successor)) {
                     throw new IllegalArgumentException("A Trinity condensation order must be topological");
                 }
             }

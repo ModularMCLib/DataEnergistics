@@ -37,21 +37,21 @@ public final class DurabilityConversion {
     }
 
     public static boolean canConvert(ItemStack stack) {
-        return isTool(stack) && stack.getMaxDamage() > 0;
+        return supportsConversion(stack.getItem()) && stack.isDamageableItem() && stack.getMaxDamage() > 0;
     }
 
-    private static boolean isTool(ItemStack stack) {
-        var item = stack.getItem();
-        return stack.isDamageableItem() &&
-                !(item instanceof ArmorItem || item instanceof ElytraItem || item instanceof IAEItemPowerStorage);
+    private static boolean supportsConversion(Item item) {
+        return !(item instanceof ArmorItem || item instanceof ElytraItem || item instanceof IAEItemPowerStorage);
     }
 
     /** Called inside getMaxDamage. Never query the stack's maximum or capabilities from here. */
     public static int expandedDurability(ItemStack stack, int maximum) {
-        if (maximum <= 0 || !stack.isDamageableItem()) return maximum;
+        if (maximum <= 0) return maximum;
         var enchantments = stack.getTagEnchantments();
         int level = ExpansionEnchantment.level(enchantments);
-        if (level == 0 || isTool(stack) && conversionRate(enchantments) != 0) return maximum;
+        // getMaxDamage is called during mod initialization, before other mods' durability components are bound.
+        if (level == 0 || !stack.isDamageableItem()) return maximum;
+        if (supportsConversion(stack.getItem()) && conversionRate(enchantments) != 0) return maximum;
         return durability(maximum, level);
     }
 
@@ -64,7 +64,8 @@ public final class DurabilityConversion {
     }
 
     static int conversionRate(ItemStack stack) {
-        return canConvert(stack) ? conversionRate(stack.getTagEnchantments()) : 0;
+        int rate = conversionRate(stack.getTagEnchantments());
+        return rate != 0 && canConvert(stack) ? rate : 0;
     }
 
     private static int conversionRate(ItemEnchantments enchantments) {
@@ -141,14 +142,14 @@ public final class DurabilityConversion {
     }
 
     public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
-        if (!stack.isDamageableItem()) return;
         var current = stack.getTagEnchantments();
-        boolean convertible = isTool(stack);
+        boolean convertible = supportsConversion(stack.getItem());
         int oldRate = convertible ? conversionRate(previous) : 0;
         int newRate = convertible ? conversionRate(current) : 0;
         int oldLevel = ExpansionEnchantment.level(previous);
         int newLevel = ExpansionEnchantment.level(current);
         if (oldRate == newRate && oldLevel == newLevel) return;
+        if (!stack.isDamageableItem()) return;
 
         // The new enchantments are already installed. Read the item's native maximum and the unclipped old damage.
         int base = stack.getItem().getMaxDamage(stack);

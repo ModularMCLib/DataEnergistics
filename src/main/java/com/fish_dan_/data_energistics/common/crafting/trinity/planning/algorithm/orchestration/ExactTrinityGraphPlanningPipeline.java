@@ -247,9 +247,11 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
 
         int targetComponent = analyzed.value().componentByKey().getInt(target);
         boolean reachableCycle = hasReachableCycle(analyzed.value(), targetComponent);
-        ObjectList<AEKey> relevantInventoryKeys = sameItemPolicy.normalizeKeys(reachableSnapshot.keys()).stream()
-                .filter(analyzed.value().componentByKey()::containsKey)
-                .collect(ObjectArrayList.toList());
+        // The topology starts with every distinct snapshot key. Only aliases can change this projection.
+        ObjectList<AEKey> relevantInventoryKeys = sameItemPolicy.isEmpty() ? reachableSnapshot.keys() :
+                sameItemPolicy.normalizeKeys(reachableSnapshot.keys()).stream()
+                        .filter(analyzed.value().componentByKey()::containsKey)
+                        .collect(ObjectArrayList.toList());
         return TrinityAlgorithmResult.success(new TrinityCompiledGraph(
                 target,
                 reachableSnapshot.patterns().stream().map(TrinityCraftingGraphPattern::identity).collect(ObjectArrayList.toList()),

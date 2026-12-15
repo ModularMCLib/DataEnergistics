@@ -20,6 +20,8 @@ import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 import java.util.Comparator;
 
@@ -127,14 +129,18 @@ public final class TrinityCraftingGraphSnapshot {
         this.patternsByOutput = Object2ObjectMaps.unmodifiable(producerIndex);
         itemProducerIndex.replaceAll((item, producers) -> ObjectLists.unmodifiable(producers));
         this.patternsByOutputItem = Object2ObjectMaps.unmodifiable(itemProducerIndex);
-        Object2ObjectLinkedOpenHashMap<Item, ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern>> captureProducers = new Object2ObjectLinkedOpenHashMap<>();
+        // Reuse the exact producer list until two physical keys for the same item actually need a union.
+        Object2ObjectLinkedOpenHashMap<Item, ObjectList<TrinityCraftingGraphPattern>> captureIndex = new Object2ObjectLinkedOpenHashMap<>();
+        Object2ObjectLinkedOpenHashMap<Item, ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern>> unions = new Object2ObjectLinkedOpenHashMap<>();
         producerIndex.forEach((key, producers) -> {
             if (key instanceof AEItemKey item) {
-                captureProducers.computeIfAbsent(item.getItem(), ignored -> new ObjectLinkedOpenHashSet<>()).addAll(producers);
+                var first = captureIndex.putIfAbsent(item.getItem(), producers);
+                if (first != null) {
+                    unions.computeIfAbsent(item.getItem(), ignored -> new ObjectLinkedOpenHashSet<>(first)).addAll(producers);
+                }
             }
         });
-        Object2ObjectLinkedOpenHashMap<Item, ObjectList<TrinityCraftingGraphPattern>> captureIndex = new Object2ObjectLinkedOpenHashMap<>();
-        captureProducers.forEach((item, producers) -> captureIndex.put(item, new ObjectImmutableList<>(producers)));
+        unions.forEach((item, producers) -> captureIndex.put(item, new ObjectImmutableList<>(producers)));
         this.captureProducersByItem = Object2ObjectMaps.unmodifiable(captureIndex);
         // encounteredKeys already deduplicated physical keys in publication order.
         Object2ObjectMap<Item, ObjectList<AEItemKey>> itemKeys = new Object2ObjectLinkedOpenHashMap<>();
@@ -227,18 +233,17 @@ public final class TrinityCraftingGraphSnapshot {
     public TrinityCraftingGraphSnapshot reachableSubgraph(AEKey target) {
         TrinitySameItemPolicy sameItemPolicy = sameItemPolicy(target);
         ObjectArrayFIFOQueue<AEKey> pending = new ObjectArrayFIFOQueue<>();
-        ObjectLinkedOpenHashSet<AEKey> visitedKeys = new ObjectLinkedOpenHashSet<>();
-        ObjectLinkedOpenHashSet<AEKey> expandedDomains = new ObjectLinkedOpenHashSet<>();
-        ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern> reachablePatterns = new ObjectLinkedOpenHashSet<>();
+        var visitedKeys = new ObjectOpenHashSet<AEKey>();
+        var expandedDomains = new ObjectOpenHashSet<AEKey>();
+        // Both producer indexes point to the same unique pattern instances owned by this snapshot.
+        var reachablePatterns = new ReferenceOpenHashSet<TrinityCraftingGraphPattern>();
+        visitedKeys.add(target);
         pending.enqueue(target);
         while (!pending.isEmpty()) {
             AEKey required = pending.dequeue();
-            if (!visitedKeys.add(required)) {
-                continue;
-            }
             ObjectList<TrinityCraftingGraphPattern> producers = patternsProducing(required);
             if (sameItemPolicy.allowsSameItem(required) && expandedDomains.add(sameItemPolicy.normalizeKey(required))) {
-                // reachablePatterns already deduplicates exact and equivalent producers in encounter order.
+                // reachablePatterns deduplicates exact and equivalent producers.
                 producers = new ObjectArrayList<>(producers);
                 var logical = sameItemPolicy.normalizeKey(required);
                 for (var entry : this.patternsByOutputItem.entrySet()) {
@@ -252,13 +257,15 @@ public final class TrinityCraftingGraphSnapshot {
                 if (pattern.reusableBindings().isEmpty()) {
                     for (TrinityPatternPublicationSignature.Input input : pattern.inputs()) {
                         for (TrinityPatternPublicationSignature.Alternative alternative : input.alternatives()) {
-                            pending.enqueue(alternative.stack().what());
+                            AEKey inputKey = alternative.stack().what();
+                            if (visitedKeys.add(inputKey)) pending.enqueue(inputKey);
                         }
                     }
                 } else {
                     for (ObjectList<TrinityBoundPatternInput> assignment : pattern.reusableBindings()) {
                         for (TrinityBoundPatternInput binding : assignment) {
-                            pending.enqueue(binding.template().what());
+                            AEKey inputKey = binding.template().what();
+                            if (visitedKeys.add(inputKey)) pending.enqueue(inputKey);
                         }
                     }
                 }
@@ -268,12 +275,21 @@ public final class TrinityCraftingGraphSnapshot {
             return this;
         }
         Object2ObjectLinkedOpenHashMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> reachableFallbacks = new Object2ObjectLinkedOpenHashMap<>();
-        for (TrinityCraftingGraphPattern pattern : reachablePatterns) {
-            TrinityPlanningDiagnostic fallback = this.reusableInputFallbacks.get(pattern.identity());
-            if (fallback != null) {
-                reachableFallbacks.put(pattern.identity(), fallback);
+        if (!this.reusableInputFallbacks.isEmpty()) {
+            for (TrinityCraftingGraphPattern pattern : reachablePatterns) {
+                TrinityPlanningDiagnostic fallback = this.reusableInputFallbacks.get(pattern.identity());
+                if (fallback != null) reachableFallbacks.put(pattern.identity(), fallback);
             }
         }
-        return new TrinityCraftingGraphSnapshot(this.revision, FastUtilCollections.immutableList(reachablePatterns), reachableFallbacks);
+        // A dense closure can preserve publication order with at most two visits per selected pattern.
+        var selected = new ObjectArrayList<TrinityCraftingGraphPattern>(reachablePatterns.size());
+        if (reachablePatterns.size() >= this.patterns.size() - reachablePatterns.size()) {
+            for (var pattern : this.patterns) {
+                if (reachablePatterns.contains(pattern)) selected.add(pattern);
+            }
+        } else {
+            selected.addAll(reachablePatterns);
+        }
+        return new TrinityCraftingGraphSnapshot(this.revision, selected, reachableFallbacks);
     }
 }

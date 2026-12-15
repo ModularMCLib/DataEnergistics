@@ -136,15 +136,15 @@ public final class TrinityCraftingGraphSnapshot {
         Object2ObjectLinkedOpenHashMap<Item, ObjectList<TrinityCraftingGraphPattern>> captureIndex = new Object2ObjectLinkedOpenHashMap<>();
         captureProducers.forEach((item, producers) -> captureIndex.put(item, new ObjectImmutableList<>(producers)));
         this.captureProducersByItem = Object2ObjectMaps.unmodifiable(captureIndex);
-        Object2ObjectLinkedOpenHashMap<Item, ObjectLinkedOpenHashSet<AEItemKey>> itemKeys = new Object2ObjectLinkedOpenHashMap<>();
+        // encounteredKeys already deduplicated physical keys in publication order.
+        Object2ObjectMap<Item, ObjectList<AEItemKey>> itemKeys = new Object2ObjectLinkedOpenHashMap<>();
         for (AEKey key : this.keys) {
             if (key instanceof AEItemKey item) {
-                itemKeys.computeIfAbsent(item.getItem(), ignored -> new ObjectLinkedOpenHashSet<>()).add(item);
+                itemKeys.computeIfAbsent(item.getItem(), ignored -> new ObjectArrayList<>(1)).add(item);
             }
         }
-        Object2ObjectLinkedOpenHashMap<Item, ObjectList<AEItemKey>> keyIndex = new Object2ObjectLinkedOpenHashMap<>();
-        itemKeys.forEach((item, candidates) -> keyIndex.put(item, new ObjectImmutableList<>(candidates)));
-        this.captureKeysByItem = Object2ObjectMaps.unmodifiable(keyIndex);
+        itemKeys.replaceAll((item, candidates) -> ObjectLists.unmodifiable(candidates));
+        this.captureKeysByItem = Object2ObjectMaps.unmodifiable(itemKeys);
     }
 
     private static <K> void addProducer(Object2ObjectMap<K, ObjectList<TrinityCraftingGraphPattern>> index,

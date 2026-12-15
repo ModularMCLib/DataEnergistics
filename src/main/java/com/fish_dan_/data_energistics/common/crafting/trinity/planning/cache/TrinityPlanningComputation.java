@@ -54,10 +54,8 @@ import java.util.function.LongSupplier;
  */
 public final class TrinityPlanningComputation {
 
-    private static final int SOLVE_STRATEGY_VERSION = 3;
-    private static final int STRUCTURE_VERSION = 6;
-    private static final int PATTERN_EXPANSION_VERSION = 1;
-    private static final int DAG_ROUTE_PROOF_VERSION = 1;
+    // Each probe hashes the remaining semantic publication list. Bound that work on a cold linear chain.
+    private static final int MAX_UPSTREAM_PROBES = 8;
 
     /**
      * Creates a planning computation from an owned cache and the exact graph pipeline.
@@ -181,8 +179,7 @@ public final class TrinityPlanningComputation {
         CompiledGraphKey compiledKey = new CompiledGraphKey(
                 reachable.value().patternsProducing(input.target()).isEmpty() ? Optional.of(input.target()) : Optional.empty(),
                 reachable.value().patterns(),
-                sameItemPolicy,
-                STRUCTURE_VERSION);
+                sameItemPolicy);
         TrinityComputationValue<TrinityAlgorithmResult<TrinityCompiledGraph>> compiled = this.cache.computeInline(
                 input.gridScope(),
                 TrinityComputationNamespace.TARGET_STRUCTURE,
@@ -248,8 +245,7 @@ public final class TrinityPlanningComputation {
                 input.quantityMode(),
                 projectedInventory,
                 limits.maxScheduleStates(),
-                limits.planningBudgetMs(),
-                SOLVE_STRATEGY_VERSION);
+                limits.planningBudgetMs());
         TrinityComputationValue<TrinityAlgorithmResult<TrinityCraftingPlan>> solved = this.cache.computeInlineObserved(
                 input.gridScope(),
                 TrinityComputationNamespace.REQUEST_IN_FLIGHT,
@@ -292,7 +288,7 @@ public final class TrinityPlanningComputation {
                                                                                                       long gridScope, TrinityCraftingGraphPattern pattern, TrinityPlanningLimits limits, TrinityPlanningControl control)
                                                                                                                                                                                                                          throws InterruptedException, ExecutionException {
         return this.cache.computeInline(gridScope, TrinityComputationNamespace.PATTERN_EXPANSION,
-                TrinityComputationCache.SEMANTIC_REVISION, new PatternExpansionKey(pattern, PATTERN_EXPANSION_VERSION),
+                TrinityComputationCache.SEMANTIC_REVISION, pattern,
                 () -> cacheSuccessful(this.pipeline.expandPattern(pattern, limits.maxBindingVariants(), control)));
     }
 
@@ -300,47 +296,82 @@ public final class TrinityPlanningComputation {
                                                           TrinityPlanningLimits limits, TrinityPlanningControl control, CacheTrace trace, TrinityPlanningProgressReporter progress)
                                                                                                                                                                                     throws InterruptedException, ExecutionException {
         if (graph.hasMatchingRules() || graph.patterns().size() < 2) return Optional.empty();
-        var roots = graph.patternsProducing(target);
-        if (roots.size() != 1 || roots.getFirst().outputs().size() != 1) return Optional.empty();
-        var root = roots.getFirst();
         var upstream = new ObjectArrayList<>(graph.patterns());
-        upstream.remove(root);
-        // Exact equality covers reusable bindings, tools and alternatives across publication revisions.
-        var key = new CompiledGraphKey(Optional.empty(), upstream, TrinitySameItemPolicy.empty(), STRUCTURE_VERSION);
-        Optional<TrinityAlgorithmResult<TrinityCompiledGraph>> cached = this.cache.getIfPresent(
-                gridScope, TrinityComputationNamespace.TARGET_STRUCTURE, TrinityComputationCache.SEMANTIC_REVISION, key);
+        var suffix = new ObjectArrayList<TrinityCraftingGraphPattern>();
+        var output = target;
+        Optional<TrinityAlgorithmResult<TrinityCompiledGraph>> cached = Optional.empty();
+        while (upstream.size() > 1 && suffix.size() < MAX_UPSTREAM_PROBES) {
+            if (control.cancellationRequested() || control.deadlineExceeded()) return Optional.empty();
+            var roots = graph.patternsProducing(output);
+            if (roots.size() != 1) break;
+            var root = roots.getFirst();
+            if (root.outputs().size() != 1 || !root.outputs().getFirst().what().equals(output)) break;
+            // Follow one produced input. Other inputs can be new leaves. A merge or feedback
+            // boundary stays in the independently compiled parent.
+            AEKey parent = null;
+            boolean simple = root.reusableBindings().isEmpty() && root.lifetimeTools().isEmpty();
+            for (var slot : root.inputs()) {
+                var alternatives = slot.alternatives();
+                if (alternatives.size() != 1 || alternatives.getFirst().remainingKey() != null) {
+                    simple = false;
+                    break;
+                }
+                var input = alternatives.getFirst().stack().what();
+                if (graph.patternsProducing(input).isEmpty()) continue;
+                if (input.equals(output) || parent != null && !parent.equals(input)) {
+                    simple = false;
+                    break;
+                }
+                parent = input;
+            }
+            // Multi-input joins may still extend an already cached union of their parents.
+            if ((!simple || parent == null) && !suffix.isEmpty()) break;
+            if (!upstream.remove(root)) return Optional.empty();
+            suffix.add(root);
+            // This lookup never retains the temporary list. Freeze the key before publication.
+            cached = this.cache.getIfPresent(gridScope, TrinityComputationNamespace.TARGET_STRUCTURE,
+                    TrinityComputationCache.SEMANTIC_REVISION,
+                    new CompiledGraphKey(Optional.empty(), upstream, TrinitySameItemPolicy.empty()));
+            if (cached.isPresent()) break;
+            if (!simple || parent == null) return Optional.empty();
+            output = parent;
+        }
+        if (suffix.isEmpty()) return Optional.empty();
         TrinityCompiledGraph base;
         boolean reused = cached.isPresent();
         if (reused) {
             base = cached.orElseThrow().value();
         } else {
-            // A single exact finishing recipe can compile its input closure once even when the
-            // player has never requested that intermediate. Stop at one split, not one per depth.
-            if (root.inputs().size() != 1 || !root.reusableBindings().isEmpty() || !root.lifetimeTools().isEmpty()) return Optional.empty();
-            var alternatives = root.inputs().getFirst().alternatives();
-            if (alternatives.size() != 1 || alternatives.getFirst().remainingKey() != null) return Optional.empty();
-            var input = alternatives.getFirst().stack().what();
-            if (input.equals(target) || graph.patternsProducing(input).isEmpty()) return Optional.empty();
             var parent = new TrinityCraftingGraph(graph.revision(), upstream);
-            if (parent.keys().contains(target)) return Optional.empty();
+            for (var pattern : suffix) {
+                if (parent.keys().contains(pattern.outputs().getFirst().what())) return Optional.empty();
+            }
+            var key = new CompiledGraphKey(Optional.empty(), parent.patterns(), TrinitySameItemPolicy.empty());
+            AEKey parentTarget = output;
             var built = this.cache.computeInline(gridScope, TrinityComputationNamespace.TARGET_STRUCTURE,
                     TrinityComputationCache.SEMANTIC_REVISION, key, () -> cacheSuccessful(compileWhole(
-                            gridScope, parent, input, limits, control, trace, progress)));
+                            gridScope, parent, parentTarget, limits, control, trace, progress)));
             if (!built.value().successful()) return Optional.empty();
             base = built.value().value();
             reused = built.cacheHit();
         }
-        if (base.expandedVariantCount() >= limits.maxBindingVariants() || control.cancellationRequested() || control.deadlineExceeded()) {
-            return Optional.empty();
-        }
+        if (base.expandedVariantCount() > limits.maxBindingVariants() - suffix.size()) return Optional.empty();
         var timing = control.breakdown();
         long started = timing.start();
-        var expansion = expand(gridScope, root, limits, control);
-        if (!expansion.value().successful() || expansion.value().value().size() != 1) return Optional.empty();
-        var extended = TrinityTerminalExtension.extend(base, graph, target, expansion.value().value().getFirst());
+        var additions = new ObjectArrayList<TrinityPatternVariant>(suffix.size());
+        int hits = 0;
+        for (int i = suffix.size() - 1; i >= 0; i--) {
+            if (control.cancellationRequested() || control.deadlineExceeded()) return Optional.empty();
+            var expansion = expand(gridScope, suffix.get(i), limits, control);
+            if (!expansion.value().successful() || expansion.value().value().size() != 1) return Optional.empty();
+            if (expansion.cacheHit()) hits++;
+            additions.add(expansion.value().value().getFirst());
+        }
+        var extended = TrinityTerminalExtension.extend(base, graph, target, additions);
         if (extended == null) return Optional.empty();
         timing.record(TrinitySubstage.EXTENSION, started);
-        trace.recordPatternExpansion(expansion.cacheHit());
+        trace.patternExpansionHits += hits;
+        trace.patternExpansionMisses += suffix.size() - hits;
         if (reused) trace.sharedPatterns = upstream.size();
         return Optional.of(extended);
     }
@@ -444,7 +475,7 @@ public final class TrinityPlanningComputation {
                         gridScope,
                         TrinityComputationNamespace.DAG_ROUTE_PROOF,
                         TrinityComputationCache.SEMANTIC_REVISION,
-                        new RouteFamilyKey(output, candidates, DAG_ROUTE_PROOF_VERSION),
+                        new RouteKey(output, candidates),
                         () -> TrinityCachedComputation.cacheable(TrinityAcyclicRouteFamily.fromTopology(output, candidates)));
                 cacheTrace.recordDagRouteProof(family.cacheHit());
                 routeFamilies.put(output, family.value());
@@ -483,7 +514,7 @@ public final class TrinityPlanningComputation {
                     gridScope,
                     TrinityComputationNamespace.DAG_ROUTE_HINT,
                     TrinityComputationCache.SEMANTIC_REVISION,
-                    new RouteHintKey(family.output(), family.candidates(), DAG_ROUTE_PROOF_VERSION));
+                    new RouteKey(family.output(), family.candidates()));
             if (cached.isPresent()) {
                 cacheTrace.routeHintHits++;
                 hints.put(family.output(), cached.orElseThrow());
@@ -522,7 +553,7 @@ public final class TrinityPlanningComputation {
                     gridScope,
                     TrinityComputationNamespace.DAG_ROUTE_HINT,
                     TrinityComputationCache.SEMANTIC_REVISION,
-                    new RouteHintKey(family.output(), family.candidates(), DAG_ROUTE_PROOF_VERSION),
+                    new RouteKey(family.output(), family.candidates()),
                     hint);
         }
     }
@@ -676,20 +707,9 @@ public final class TrinityPlanningComputation {
     private record CompiledGraphKey(
                                     Optional<AEKey> unresolvedTarget,
                                     ObjectList<TrinityCraftingGraphPattern> patterns,
-                                    TrinitySameItemPolicy sameItemPolicy,
-                                    int structureVersion) {}
+                                    TrinitySameItemPolicy sameItemPolicy) {}
 
-    private record PatternExpansionKey(TrinityCraftingGraphPattern pattern, int expansionVersion) {}
-
-    private record RouteFamilyKey(
-                                  AEKey output,
-                                  ObjectList<TrinityPatternVariant> candidates,
-                                  int proofVersion) {}
-
-    private record RouteHintKey(
-                                AEKey output,
-                                ObjectList<TrinityPatternVariant> candidates,
-                                int hintVersion) {}
+    private record RouteKey(AEKey output, ObjectList<TrinityPatternVariant> candidates) {}
 
     private record InFlightRequestKey(
                                       CompiledGraphKey compiledGraph,
@@ -698,8 +718,7 @@ public final class TrinityPlanningComputation {
                                       CraftingQuantityMode quantityMode,
                                       TrinityPlanningInventory relevantInventory,
                                       int maxScheduleStates,
-                                      int planningBudgetMs,
-                                      int strategyVersion) {}
+                                      int planningBudgetMs) {}
 
     private static final class CacheTrace {
 

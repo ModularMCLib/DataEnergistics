@@ -395,6 +395,50 @@ public final class TrinityTdsReplayGameTest {
         helper.assertValueEqual(outcome.result().value().finalOutput().what(), target, "New downstream target");
         helper.assertTrue(stats.sharedPatterns() == 3025 && stats.patternExpansionHits() == 0 && stats.patternExpansionMisses() == 1,
                 "Reuse upstream topology without looking up every expansion");
+        verifyPartialOverlap(helper, graph, request, stock, computation);
+    }
+
+    private static void verifyPartialOverlap(GameTestHelper helper, TrinityCraftingGraph graph, GenericStack request,
+                                             TrinityPlanningInventory stock, TrinityPlanningComputation computation) throws ExecutionException, InterruptedException {
+        var first = AEItemKey.of(Items.COMMAND_BLOCK);
+        var second = AEItemKey.of(Items.REPEATING_COMMAND_BLOCK);
+        var catalyst = AEItemKey.of(Items.BARRIER);
+        var branches = ObjectList.of(first, second);
+        var patterns = new ObjectArrayList<>(graph.patterns());
+        for (var output : branches) {
+            var intermediate = AEItemKey.of(output.equals(first) ? Items.STRUCTURE_BLOCK : Items.JIGSAW);
+            var publication = new TrinityPatternPublicationSignature(AEItemKey.of(Items.PAPER),
+                    ObjectList.of(new Input(1L, ObjectList.of(new Alternative(request, null))),
+                            new Input(1L, ObjectList.of(new Alternative(new GenericStack(catalyst, output.equals(first) ? 1L : 2L), null)))),
+                    ObjectList.of(new GenericStack(intermediate, 1L)), false);
+            patterns.add(new TrinityCraftingGraphPattern(TrinityPatternIdentity.capture(publication, helper.getLevel().registryAccess()), publication));
+            patterns.add(downstream(helper, intermediate, output));
+        }
+        var catalog = new TrinityCraftingGraph(graph.revision() + 2, patterns);
+        var amounts = new Object2ObjectLinkedOpenHashMap<>(stock.finiteAmounts());
+        amounts.put(catalyst, BigInteger.TWO);
+        var available = new TrinityPlanningInventory(FastUtilCollections.immutableMap(amounts), stock.unlimitedKeys());
+        for (int i = 0; i < branches.size(); i++) {
+            var output = branches.get(i);
+            var timer = new TrinityPlanningStageTimer(TrinityPlanningProgressReporter.none());
+            var result = computation.calculate(new TrinityPlanningInput(1L, catalog, output, BigInteger.ONE,
+                    CraftingQuantityMode.NET_NEW, available, LIMITS), timer);
+            var stats = result.cacheStatistics();
+            Data_Energistics.LOGGER.info("TDS partial branch={} shared={} hits={} misses={}{}", i, stats.sharedPatterns(),
+                    stats.patternExpansionHits(), stats.patternExpansionMisses(), timer.finish(System.nanoTime()));
+            helper.assertTrue(result.result().successful(), "Distinct downstream branches must remain feasible");
+            helper.assertTrue(stats.sharedPatterns() == 3025 && stats.patternExpansionHits() == 0 && stats.patternExpansionMisses() == 2,
+                    "Reuse the shared topology and expand only the two branch patterns");
+            var plan = result.result().value();
+            helper.assertValueEqual(plan.finalOutput().what(), output, "Distinct terminal");
+            helper.assertValueEqual(plan.initialExpectedInputs().get(catalyst), BigInteger.valueOf(i + 1), "Branch input amount");
+            helper.assertTrue(plan.patternFirings().containsKey(catalog.patternsProducing(output).getFirst().identity()) &&
+                    !plan.patternFirings().containsKey(catalog.patternsProducing(branches.get(1 - i)).getFirst().identity()),
+                    "Only the requested branch should be scheduled");
+        }
+        var shortage = computation.calculate(new TrinityPlanningInput(1L, catalog, second, BigInteger.ONE,
+                CraftingQuantityMode.NET_NEW, stock, LIMITS), TrinityPlanningProgressReporter.none());
+        helper.assertTrue(!shortage.result().successful(), "A compiled branch must still require its extra material");
     }
 
     private static void verifyConfirmation(GameTestHelper helper, TrinityCraftingPlan plan) {
@@ -567,10 +611,6 @@ public final class TrinityTdsReplayGameTest {
         try (var reader = new InputStreamReader(openResource(TDS_RESOURCE), StandardCharsets.UTF_8)) {
             Data_Energistics.LOGGER.info("Reading Trinity TDS fixture from {}", TDS_RESOURCE);
             JsonObject document = JsonParser.parseReader(reader).getAsJsonObject();
-            if (GsonHelper.getAsBigDecimal(document, "formatVersion").intValueExact() != 1) {
-                throw new IllegalArgumentException("Expected a version 1 plan fixture at " + TDS_RESOURCE);
-            }
-
             Object2ObjectMap<LegacyItem, AEItemKey> keys = new Object2ObjectOpenHashMap<>();
             GenericStack request = readStack(GsonHelper.getAsJsonObject(document, "root"), keys);
             var exportedPatterns = GsonHelper.getAsJsonArray(document, "patterns");

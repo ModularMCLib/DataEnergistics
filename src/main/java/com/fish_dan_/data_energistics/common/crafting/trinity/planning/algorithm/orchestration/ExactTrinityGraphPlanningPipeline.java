@@ -99,6 +99,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
             if (initialState == StopState.DEADLINE_EXCEEDED) {
                 return deadlineExceeded();
             }
+            control.beginProgressPhase(TrinityPlanningProgressPhase.REACHABLE_SUBGRAPH, 0);
             TrinityCraftingGraph reachableGraph = catalog.reachableSubgraph(target);
             TrinityAlgorithmResult<TrinityCompiledGraph> compiled = compileExact(
                     reachableGraph,
@@ -106,17 +107,17 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                     limits.maxBindingVariants(),
                     limits.maxSccKeys(),
                     control);
-            return compiled.successful() ?
-                    solveExact(
-                            new TrinityCompiledGraphProofView(compiled.value(), FastUtilCollections.mapOf(), null),
-                            catalog.revision(),
-                            requestedAmount,
-                            quantityMode,
-                            inventory,
-                            limits,
-                            TrinityPlanningMode.FIRST_FEASIBLE,
-                            control) :
-                    TrinityAlgorithmResult.failure(compiled.diagnostic());
+            if (!compiled.successful()) return TrinityAlgorithmResult.failure(compiled.diagnostic());
+            control.beginProgressPhase(TrinityPlanningProgressPhase.SOLVING_BOUNDED, limits.maxScheduleStates());
+            return solveExact(
+                    new TrinityCompiledGraphProofView(compiled.value(), FastUtilCollections.mapOf(), null),
+                    catalog.revision(),
+                    requestedAmount,
+                    quantityMode,
+                    inventory,
+                    limits,
+                    TrinityPlanningMode.FIRST_FEASIBLE,
+                    control);
         } catch (ArithmeticException exception) {
             return failure(
                     TrinityPlanningDiagnosticCode.ARITHMETIC_OVERFLOW,
@@ -189,6 +190,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                     TARGET_ABSENT_KEY,
                     FastUtilCollections.mapOf(TrinityDiagnosticField.TARGET, target));
         }
+        control.beginProgressPhase(TrinityPlanningProgressPhase.EXPANDING_PATTERNS, 0);
         TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expanded = this.variantExpander.expand(
                 reachableGraph,
                 maxBindingVariants,
@@ -196,6 +198,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         if (!expanded.successful()) {
             return TrinityAlgorithmResult.failure(expanded.diagnostic());
         }
+        control.beginProgressPhase(TrinityPlanningProgressPhase.COMPACTING_VARIANTS, 0);
         return compileExpandedExact(reachableGraph, target, expanded.value(), maxSccKeys, control);
     }
 

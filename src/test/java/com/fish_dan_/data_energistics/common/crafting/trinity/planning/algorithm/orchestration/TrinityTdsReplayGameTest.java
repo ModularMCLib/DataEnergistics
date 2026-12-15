@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQ
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningSession;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.search.TrinityTargetReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityCraftingTopology;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityGraphTopologyAnalyzer;
@@ -554,10 +555,13 @@ public final class TrinityTdsReplayGameTest {
         long budgetNanos = TimeUnit.MILLISECONDS.toNanos(limits.planningBudgetMs());
         var publication = new TrinityCraftingGraph(fixture.graph().revision(), fixture.graph().patterns());
         long start = System.nanoTime();
+        var timer = new TrinityPlanningStageTimer(TrinityPlanningProgressReporter.none());
         var result = TrinityGraphPlanner.create().plan(
                 publication, request.what(), BigInteger.valueOf(request.amount()), CraftingQuantityMode.NET_NEW, inventory,
-                limits, TrinityPlanningControl.create(() -> false, System::nanoTime, budgetNanos));
-        long elapsedNanos = System.nanoTime() - start;
+                limits, TrinityPlanningSession.create(() -> false, System::nanoTime, budgetNanos, timer).feasibilityControl());
+        long end = System.nanoTime();
+        long elapsedNanos = end - start;
+        Data_Energistics.LOGGER.info("TDS direct {} totalUs={}{}", scenario, elapsedNanos / 1000, timer.finish(end));
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
         if (result.successful()) {
             var plan = result.value();

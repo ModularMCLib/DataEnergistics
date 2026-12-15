@@ -21,7 +21,6 @@ import it.unimi.dsi.fastutil.ints.IntHeapPriorityQueue;
 import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntList;
-import it.unimi.dsi.fastutil.ints.IntLists;
 import it.unimi.dsi.fastutil.ints.IntPriorityQueue;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
@@ -120,9 +119,9 @@ public final class TrinityGraphTopologyAnalyzer {
             successors.add(new IntLinkedOpenHashSet(2));
         }
         boolean[] selfEdges = new boolean[rawComponents.size()];
-        for (int input = 0; input < graph.adjacency().size(); input++) {
+        for (int input = 0; input < graph.adjacency().length; input++) {
             int inputComponent = componentByNode[input];
-            for (int output : graph.adjacency().get(input)) {
+            for (int output : graph.adjacency()[input]) {
                 int outputComponent = componentByNode[output];
                 if (inputComponent == outputComponent) {
                     if (input == output) {
@@ -280,7 +279,7 @@ public final class TrinityGraphTopologyAnalyzer {
         };
     }
 
-    private record Graph(ObjectList<AEKey> keys, int[][] inputs, int[][] outputs, ObjectList<IntList> adjacency) {
+    private record Graph(ObjectList<AEKey> keys, int[][] inputs, int[][] outputs, int[][] adjacency) {
 
         private static Graph create(ObjectList<AEKey> publishedKeys,
                                     ObjectList<TrinityPatternVariant> variants,
@@ -318,18 +317,39 @@ public final class TrinityGraphTopologyAnalyzer {
                 }
                 outputs[i] = targetCount == targets.length ? targets : Arrays.copyOf(targets, targetCount);
             }
-            var edges = new IntLinkedOpenHashSet[keys.size()];
+            // Group consumers first so duplicate input-output edges never require a full Cartesian buffer.
+            int[] counts = new int[keys.size()];
             for (int i = 0; i < inputs.length; i++) {
-                for (int input : inputs[i]) {
-                    if (edges[input] == null) edges[input] = new IntLinkedOpenHashSet(2);
-                    for (int output : outputs[i]) {
-                        edges[input].add(output);
+                for (int input : inputs[i]) counts[input]++;
+            }
+            int[][] adjacency = new int[keys.size()][];
+            for (int i = 0; i < counts.length; i++) {
+                adjacency[i] = counts[i] == 0 ? IntArrays.EMPTY_ARRAY : new int[counts[i]];
+            }
+            Arrays.fill(counts, 0);
+            for (int i = 0; i < inputs.length; i++) {
+                for (int input : inputs[i]) adjacency[input][counts[input]++] = i;
+            }
+            Arrays.fill(counts, -1);
+            // Reuse the row table and the count array as output stamps. A single consumer
+            // can share its already unique output row with all its inputs.
+            var unique = new IntArrayList();
+            for (int input = 0; input < adjacency.length; input++) {
+                int[] consumers = adjacency[input];
+                if (consumers.length == 0) continue;
+                if (consumers.length == 1) {
+                    adjacency[input] = outputs[consumers[0]];
+                    continue;
+                }
+                unique.clear();
+                for (int consumer : consumers) {
+                    for (int output : outputs[consumer]) {
+                        if (counts[output] == input) continue;
+                        counts[output] = input;
+                        unique.add(output);
                     }
                 }
-            }
-            var adjacency = new ObjectArrayList<IntList>(keys.size());
-            for (var outgoing : edges) {
-                adjacency.add(outgoing == null ? IntLists.emptyList() : new IntArrayList(outgoing));
+                adjacency[input] = unique.toIntArray();
             }
             return new Graph(keys, inputs, outputs, adjacency);
         }
@@ -344,7 +364,7 @@ public final class TrinityGraphTopologyAnalyzer {
 
     private static final class TarjanState {
 
-        private final ObjectList<IntList> adjacency;
+        private final int[][] adjacency;
         private final int[] indexes;
         private final int[] lowLinks;
         private final boolean[] onStack;
@@ -354,17 +374,17 @@ public final class TrinityGraphTopologyAnalyzer {
         private int componentCount;
         private int nextIndex;
 
-        private TarjanState(ObjectList<IntList> adjacency) {
+        private TarjanState(int[][] adjacency) {
             this.adjacency = adjacency;
-            this.indexes = new int[adjacency.size()];
-            this.lowLinks = new int[adjacency.size()];
-            this.onStack = new boolean[adjacency.size()];
-            this.componentByNode = new int[adjacency.size()];
+            this.indexes = new int[adjacency.length];
+            this.lowLinks = new int[adjacency.length];
+            this.onStack = new boolean[adjacency.length];
+            this.componentByNode = new int[adjacency.length];
             Arrays.fill(this.indexes, -1);
         }
 
         private StopState traverse(TrinityPlanningControl control) {
-            for (int node = 0; node < this.adjacency.size(); node++) {
+            for (int node = 0; node < this.adjacency.length; node++) {
                 StopState state = stopState(control);
                 if (state != StopState.RUNNING) {
                     return state;
@@ -388,9 +408,9 @@ public final class TrinityGraphTopologyAnalyzer {
                     return state;
                 }
                 TarjanFrame frame = frames.top();
-                IntList successors = this.adjacency.get(frame.node);
-                if (frame.nextSuccessor < successors.size()) {
-                    int successor = successors.getInt(frame.nextSuccessor++);
+                int[] successors = this.adjacency[frame.node];
+                if (frame.nextSuccessor < successors.length) {
+                    int successor = successors[frame.nextSuccessor++];
                     if (this.indexes[successor] < 0) {
                         discover(successor);
                         frames.push(new TarjanFrame(successor, frame.node));

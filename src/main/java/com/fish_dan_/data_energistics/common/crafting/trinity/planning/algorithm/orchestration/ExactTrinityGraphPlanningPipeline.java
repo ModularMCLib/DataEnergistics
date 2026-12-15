@@ -15,11 +15,11 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.assembly.TrinityGraphPlanAssembly;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.demand.TrinityGraphDemandAggregator;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.demand.TrinityGraphDemandSolution;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.demand.availability.TrinityUnavailableProducers;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.search.TrinityStockedRouteSearch;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.search.TrinityTargetReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityCraftingTopology;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityGraphTopologyAnalyzer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityPatternVariantExpander;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityStronglyConnectedComponent;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityTransitionEffectCompactor;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
@@ -28,7 +28,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.Tri
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanQuality;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
@@ -39,15 +38,9 @@ import appeng.api.stacks.AEKey;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
-import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 import java.math.BigInteger;
 import java.util.Optional;
@@ -61,13 +54,12 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     private static final String TARGET_ABSENT_KEY = "gui.data_energistics.trinity_planning.diagnostic.target_absent";
     private static final String CANCELLED_KEY = "gui.data_energistics.trinity_planning.diagnostic.cancelled";
     private static final String TIMEOUT_KEY = "gui.data_energistics.trinity_planning.diagnostic.timeout";
-    private static final int STOCK_ROUTE_SEARCH_STATES = 256;
-    private static final int STOCK_ROUTE_ATTEMPTS = 2;
 
     private final TrinityPatternVariantExpander variantExpander;
     private final TrinityTransitionEffectCompactor effectCompactor;
     private final TrinityGraphTopologyAnalyzer topologyAnalyzer;
     private final TrinityAcyclicDemandPropagator acyclicDemandPropagator;
+    private final TrinityStockedRouteSearch stockedRouteSearch;
     private final TrinityGraphDemandAggregator demandAggregator;
     private final TrinityGraphPlanAssembler planAssembler;
 
@@ -81,6 +73,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         this.effectCompactor = effectCompactor;
         this.topologyAnalyzer = topologyAnalyzer;
         this.acyclicDemandPropagator = acyclicDemandPropagator;
+        this.stockedRouteSearch = new TrinityStockedRouteSearch(topologyAnalyzer, acyclicDemandPropagator);
         this.demandAggregator = demandAggregator;
         this.planAssembler = planAssembler;
     }
@@ -226,10 +219,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                     FastUtilCollections.mapOf(TrinityDiagnosticField.TARGET, target));
         }
         TrinitySameItemPolicy sameItemPolicy = reachableSnapshot.sameItemPolicy(target);
-        ObjectList<TrinityPatternVariant> normalizedVariants = expandedVariants.stream()
-                .map(variant -> variant.normalized(sameItemPolicy))
-                .collect(ObjectArrayList.toList());
-        ObjectList<TrinityPatternVariant> compacted = this.effectCompactor.compact(normalizedVariants);
+        ObjectList<TrinityPatternVariant> compacted = this.effectCompactor.compact(expandedVariants, sameItemPolicy);
         control.beginProgressPhase(TrinityPlanningProgressPhase.ANALYZING_TOPOLOGY, 0);
         TrinityAlgorithmResult<TrinityCraftingTopology> analyzed = this.topologyAnalyzer.analyze(
                 reachableSnapshot,
@@ -247,7 +237,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         }
 
         int targetComponent = analyzed.value().componentByKey().getInt(target);
-        boolean reachableCycle = hasReachableCycle(analyzed.value(), targetComponent);
+        boolean reachableCycle = TrinityTargetReachability.hasReachableCycle(analyzed.value(), targetComponent);
         // The topology starts with every distinct snapshot key. Only aliases can change this projection.
         ObjectList<AEKey> relevantInventoryKeys = sameItemPolicy.isEmpty() ? reachableSnapshot.keys() :
                 sameItemPolicy.normalizeKeys(reachableSnapshot.keys()).stream()
@@ -316,12 +306,13 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         Optional<TrinityGraphPlanAssembly> stockedRoute = compiled.reachableCycle() &&
                 mode == TrinityPlanningMode.FIRST_FEASIBLE &&
                 quantityMode == CraftingQuantityMode.NET_NEW ?
-                        tryStockedRoute(compiled, requestedAmount, inventory, limits, control) :
+                        this.stockedRouteSearch.find(compiled.topology(), compiled.variants().size(), compiled.target(),
+                                requestedAmount, inventory, limits, control).map(this.planAssembler::assembleAcyclic) :
                         Optional.empty();
         // Requests for a cycle's own output keep the cycle solver's seed diagnostics.
         boolean unreachable = stockedRoute.isEmpty() && compiled.reachableCycle() && quantityMode == CraftingQuantityMode.NET_NEW &&
                 !compiled.topology().components().get(compiled.targetComponent()).cyclic() &&
-                TrinityUnavailableProducers.provesTargetUnreachable(
+                TrinityTargetReachability.provesTargetUnreachable(
                         compiled.topology(), compiled.variants(), inventory, compiled.target(), control);
         StopState state = stopState(control);
         if (state == StopState.CANCELLED) {
@@ -376,69 +367,6 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                         startedNanos),
                 assembled.value());
         return TrinityAlgorithmResult.success(plan);
-    }
-
-    private Optional<TrinityGraphPlanAssembly> tryStockedRoute(
-                                                               TrinityCompiledGraph compiled,
-                                                               BigInteger requestedAmount,
-                                                               TrinityPlanningInventory inventory,
-                                                               TrinityPlanningLimits limits,
-                                                               TrinityPlanningControl control) {
-        AEKey target = compiled.target();
-        var producers = compiled.topology().variantsByOutputKey();
-        var requireProducers = new ObjectOpenHashSet<AEKey>();
-        int routeLimit = Math.min(limits.maxScheduleStates(), STOCK_ROUTE_SEARCH_STATES);
-        for (int attempt = 0; attempt < STOCK_ROUTE_ATTEMPTS; attempt++) {
-            var selected = new ObjectLinkedOpenHashSet<TrinityPatternVariant>();
-            var expanded = new ObjectOpenHashSet<AEKey>();
-            var stockedInputs = new ObjectOpenHashSet<AEKey>();
-            var pending = new ObjectArrayFIFOQueue<AEKey>();
-            pending.enqueue(target);
-            expanded.add(target);
-            while (!pending.isEmpty()) {
-                if (stopState(control) != StopState.RUNNING) return Optional.empty();
-                AEKey key = pending.dequeue();
-                for (TrinityPatternVariant variant : producers.getOrDefault(key, ObjectList.of())) {
-                    if (!selected.add(variant)) continue;
-                    if (selected.size() > routeLimit) return Optional.empty();
-                    for (var input : variant.inputs().object2ObjectEntrySet()) {
-                        AEKey inputKey = input.getKey();
-                        if (expanded.contains(inputKey) || !producers.containsKey(inputKey)) continue;
-                        if (!requireProducers.contains(inputKey) && inventory.covers(inputKey, input.getValue())) {
-                            stockedInputs.add(inputKey);
-                        } else {
-                            stockedInputs.remove(inputKey);
-                            expanded.add(inputKey);
-                            pending.enqueue(inputKey);
-                        }
-                    }
-                }
-            }
-            if (selected.isEmpty() || stockedInputs.isEmpty() && selected.size() == compiled.variants().size()) {
-                return Optional.empty();
-            }
-            var variants = new ObjectArrayList<>(selected);
-            var analyzed = this.topologyAnalyzer.analyzeVariants(variants, stockedInputs, limits.maxSccKeys(), control);
-            if (!analyzed.successful()) return Optional.empty();
-            var topology = analyzed.value();
-            if (hasReachableCycle(topology, topology.componentByKey().getInt(target))) return Optional.empty();
-            var solved = this.acyclicDemandPropagator.tryStockedRoute(
-                    topology, variants, target, requestedAmount, inventory, stockedInputs, control);
-            if (solved.successful()) {
-                var plan = solved.value();
-                control.recordRouteStates(plan.statesVisited());
-                return Optional.of(this.planAssembler.assembleAcyclic(plan.withQuality(TrinityPlanQuality.VERIFIED_FEASIBLE)));
-            }
-            var partial = solved.diagnostic().partialPlan();
-            if (solved.diagnostic().code() != TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT || partial.isEmpty()) {
-                return Optional.empty();
-            }
-            stockedInputs.retainAll(partial.orElseThrow().inputRequirements().keySet());
-            if (stockedInputs.isEmpty()) return Optional.empty();
-            // The first pass can identify a shared or scaled demand that one firing's stock check cannot see.
-            requireProducers.addAll(stockedInputs);
-        }
-        return Optional.empty();
     }
 
     private TrinityAlgorithmResult<TrinityGraphPlanAssembly> solveWithCycles(
@@ -498,27 +426,6 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
             control.recordRouteStates(propagated.value().statesVisited());
         }
         return TrinityAlgorithmResult.success(this.planAssembler.assembleAcyclic(propagated.value()));
-    }
-
-    private static boolean hasReachableCycle(TrinityCraftingTopology topology, int targetComponent) {
-        var pending = new IntArrayFIFOQueue();
-        IntSet visited = new IntOpenHashSet();
-        pending.enqueue(targetComponent);
-        while (!pending.isEmpty()) {
-            int componentIndex = pending.dequeueInt();
-            if (!visited.add(componentIndex)) {
-                continue;
-            }
-            TrinityStronglyConnectedComponent component = topology.components().get(componentIndex);
-            if (component.cyclic()) {
-                return true;
-            }
-            var predecessors = component.predecessorIndexes();
-            for (int i = 0; i < predecessors.size(); i++) {
-                pending.enqueue(predecessors.getInt(i));
-            }
-        }
-        return false;
     }
 
     private static StopState stopState(TrinityPlanningControl control) {

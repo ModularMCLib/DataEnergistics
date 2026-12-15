@@ -2,12 +2,14 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorith
 
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityBoundPatternInput;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.math.BigInteger;
@@ -30,14 +32,24 @@ public final class TrinityTransitionEffectCompactor {
     /**
      * Returns stable representatives in the natural variant order used by the final identity objective.
      */
-    public ObjectList<TrinityPatternVariant> compact(ObjectList<TrinityPatternVariant> variants) {
+    public ObjectList<TrinityPatternVariant> compact(ObjectList<TrinityPatternVariant> variants,
+                                                     TrinitySameItemPolicy policy) {
         if (variants == null) {
             throw new IllegalArgumentException("Trinity transition compaction requires variants");
         }
         Object2ObjectLinkedOpenHashMap<TransitionEffect, TrinityPatternVariant> representatives = new Object2ObjectLinkedOpenHashMap<>(variants.size());
-        variants.stream().sorted().forEach(variant -> representatives.putIfAbsent(
-                TransitionEffect.from(variant),
-                variant));
+        // Normalization preserves identity and ordinal. Only unordered expansions need a private sorted copy.
+        for (int i = 1; i < variants.size(); i++) {
+            if (variants.get(i - 1).compareTo(variants.get(i)) > 0) {
+                variants = new ObjectArrayList<>(variants);
+                variants.sort(null);
+                break;
+            }
+        }
+        for (var variant : variants) {
+            var normalized = variant.normalized(policy);
+            representatives.putIfAbsent(TransitionEffect.from(normalized), normalized);
+        }
         return FastUtilCollections.immutableList(representatives.values());
     }
 

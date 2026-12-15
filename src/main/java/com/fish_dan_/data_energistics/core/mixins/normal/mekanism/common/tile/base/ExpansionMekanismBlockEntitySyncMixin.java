@@ -18,19 +18,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Restriction(require = @Condition("mekanism"))
 @Mixin(value = TileEntityMekanism.class, remap = false)
-public abstract class ExpansionMekanismBlockEntitySyncMixin {
+public abstract class ExpansionMekanismBlockEntitySyncMixin implements ExpansionCapacity {
+
+    @Override
+    public void dataEnergistics$updateExpansionCapacity(int level) {
+        for (var container : ((TileEntityMekanism) (Object) this).getEnergyContainers(null)) {
+            if (container instanceof ExpansionLevel expanded) expanded.dataEnergistics$setExpansionLevel(level);
+        }
+    }
 
     @Inject(method = "getReducedUpdateTag", at = @At("RETURN"))
     private void dataEnergistics$syncExpansionLevel(HolderLookup.Provider provider, CallbackInfoReturnable<CompoundTag> cir) {
-        if (this instanceof ExpansionCapacity) {
-            cir.getReturnValue().putInt(ExpansionEnchantment.LEVEL_TAG, ((ExpansionLevel) this).dataEnergistics$getExpansionLevel());
-        }
+        int level = ((ExpansionLevel) this).dataEnergistics$getExpansionLevel();
+        if (level > 0) cir.getReturnValue().putInt(ExpansionEnchantment.LEVEL_TAG, level);
     }
 
     @Inject(method = "handleUpdateTag", at = @At("HEAD"))
     private void dataEnergistics$receiveExpansionLevel(CompoundTag tag, HolderLookup.Provider provider, CallbackInfo ci) {
-        if (this instanceof ExpansionCapacity) {
-            ((ExpansionLevel) this).dataEnergistics$setExpansionLevel(tag.getInt(ExpansionEnchantment.LEVEL_TAG));
-        }
+        ((ExpansionLevel) this).dataEnergistics$setExpansionLevel(tag.getInt(ExpansionEnchantment.LEVEL_TAG));
     }
 }

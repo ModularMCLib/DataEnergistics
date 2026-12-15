@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning
 
 import com.fish_dan_.data_energistics.api.crafting.reusable.ReusableInputRule;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
@@ -27,7 +27,7 @@ public final class ReusableToolBudget {
     private final Object2ObjectLinkedOpenHashMap<AEKey, ReusableInputRule> rules = new Object2ObjectLinkedOpenHashMap<>();
     private final TrinityPlanningInventory inventory;
 
-    public ReusableToolBudget(TrinityCraftingGraphSnapshot graph, TrinityPlanningInventory inventory) {
+    public ReusableToolBudget(TrinityCraftingGraph graph, TrinityPlanningInventory inventory) {
         this.inventory = inventory;
         for (var pattern : graph.patterns()) {
             for (var assignment : pattern.reusableBindings()) {
@@ -51,7 +51,7 @@ public final class ReusableToolBudget {
         return rules.isEmpty();
     }
 
-    public TrinityCraftingGraphSnapshot reserve(TrinityCraftingGraphSnapshot graph, Object2ObjectMap<AEKey, BigInteger> amounts) {
+    public TrinityCraftingGraph reserve(TrinityCraftingGraph graph, Object2ObjectMap<AEKey, BigInteger> amounts) {
         // The first pass needs no copy unless the supplied graph already carries a reservation.
         if (amounts.isEmpty() && graph.patterns().stream().allMatch(pattern -> pattern.lifetimeTools().isEmpty())) {
             return graph;
@@ -68,7 +68,7 @@ public final class ReusableToolBudget {
             }
             patterns.add(new TrinityCraftingGraphPattern(pattern.identity(), pattern.publication(), pattern.reusableBindings(), reserved));
         }
-        return new TrinityCraftingGraphSnapshot(graph.revision(), patterns, graph.reusableInputFallbacks());
+        return new TrinityCraftingGraph(graph.revision(), patterns, graph.reusableInputFallbacks());
     }
 
     public TrinityPlanningInventory planningInventory() {

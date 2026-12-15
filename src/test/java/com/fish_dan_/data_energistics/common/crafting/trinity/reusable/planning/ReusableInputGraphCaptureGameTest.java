@@ -17,8 +17,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.provider.
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticReason;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
@@ -170,7 +170,7 @@ public final class ReusableInputGraphCaptureGameTest {
 
         private final TestPattern pattern;
         private final IdentityCraftingProviderPublicationIndex publications = new IdentityCraftingProviderPublicationIndex();
-        private final TrinityCraftingGraphSnapshot graph;
+        private final TrinityCraftingGraph graph;
         private final ReusableInputRules rules;
         private final ObjectOpenHashSet<ResourceLocation> modes = new ObjectOpenHashSet<>();
         private boolean enabled;
@@ -182,7 +182,7 @@ public final class ReusableInputGraphCaptureGameTest {
             pattern = new TestPattern(aliasMaterial);
             publications.publish(new TestProvider(pattern), ObjectList.of(pattern));
             var publication = TrinityPatternPublicationSignature.capture(pattern);
-            graph = new TrinityCraftingGraphSnapshot(publications.publicationRevision(), ObjectList.of(new TrinityCraftingGraphPattern(
+            graph = new TrinityCraftingGraph(publications.publicationRevision(), ObjectList.of(new TrinityCraftingGraphPattern(
                     TrinityPatternIdentity.capture(publication, helper.getLevel().registryAccess()), publication)));
             rules = context -> {
                 helper.assertTrue(helper.getLevel().getServer().isSameThread(), "All rule callbacks must remain on the server");
@@ -203,7 +203,7 @@ public final class ReusableInputGraphCaptureGameTest {
         }
 
         @Override
-        public Optional<TrinityCraftingGraphSnapshot> graph() {
+        public Optional<TrinityCraftingGraph> graph() {
             return Optional.of(graph);
         }
 

@@ -15,7 +15,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.Tri
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputation;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningInput;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.search.TrinityPatternReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
@@ -84,7 +84,7 @@ import java.util.concurrent.TimeUnit;
 
 @GameTestHolder(Data_Energistics.MOD_ID)
 @PrefixGameTestTemplate(false)
-public final class TrinityPlanSnapshotGameTest {
+public final class TrinityTdsReplayGameTest {
 
     private static final String SNAPSHOT_RESOURCE = "/fixtures/trinity/plansnapshot_tds.json";
     private static final String SEED_STOCK_RESOURCE = "/fixtures/trinity/plansnapshot_tds_seeds.json";
@@ -99,7 +99,7 @@ public final class TrinityPlanSnapshotGameTest {
             TrinityPlanningDiagnosticCode.MIP_NO_INTEGER_SOLUTION,
             TrinityPlanningDiagnosticCode.NO_PRODUCTIVE_CYCLE);
 
-    private TrinityPlanSnapshotGameTest() {}
+    private TrinityTdsReplayGameTest() {}
 
     @TestHolder("trinity_pattern_reachability_domains")
     @EmptyTemplate("5")
@@ -141,8 +141,8 @@ public final class TrinityPlanSnapshotGameTest {
     public static void replayTdsSnapshot(GameTestHelper helper) throws ExecutionException, InterruptedException {
         Snapshot snapshot = readSnapshot(helper.getLevel().registryAccess());
         GenericStack request = snapshot.request();
-        TrinityCraftingGraphSnapshot graph = snapshot.graph();
-        TrinityCraftingGraphSnapshot reachable = graph.reachableSubgraph(request.what());
+        TrinityCraftingGraph graph = snapshot.graph();
+        TrinityCraftingGraph reachable = graph.reachableSubgraph(request.what());
 
         var expansion = TrinityPatternVariantExpander.create().expand(reachable, LIMITS.maxBindingVariants());
         if (!expansion.successful()) {
@@ -311,7 +311,7 @@ public final class TrinityPlanSnapshotGameTest {
         return result;
     }
 
-    private static TrinityPlanningInventory initialInventory(TrinityCraftingGraphSnapshot reachable, TrinityCraftingTopology topology) {
+    private static TrinityPlanningInventory initialInventory(TrinityCraftingGraph reachable, TrinityCraftingTopology topology) {
         ObjectOpenHashSet<AEKey> leaves = new ObjectOpenHashSet<>(reachable.keys());
         leaves.removeAll(topology.variantsByOutputKey().keySet());
 
@@ -384,7 +384,7 @@ public final class TrinityPlanSnapshotGameTest {
                     stock.merge(key, count, BigInteger::add);
                 }
             }
-            return new Snapshot(request, new TrinityCraftingGraphSnapshot(1L, patterns), stock, readSeedOverrides(keys));
+            return new Snapshot(request, new TrinityCraftingGraph(1L, patterns), stock, readSeedOverrides(keys));
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read the Trinity plan snapshot at " + SNAPSHOT_RESOURCE, exception);
         }
@@ -406,7 +406,7 @@ public final class TrinityPlanSnapshotGameTest {
     }
 
     private static InputStream openResource(String path) {
-        var resource = TrinityPlanSnapshotGameTest.class.getResourceAsStream(path);
+        var resource = TrinityTdsReplayGameTest.class.getResourceAsStream(path);
         if (resource == null) {
             throw new IllegalStateException("Missing Trinity GameTest fixture " + path);
         }
@@ -433,7 +433,7 @@ public final class TrinityPlanSnapshotGameTest {
         return AEItemKey.of(stack);
     }
 
-    private record Snapshot(GenericStack request, TrinityCraftingGraphSnapshot graph,
+    private record Snapshot(GenericStack request, TrinityCraftingGraph graph,
                             Object2ObjectMap<AEKey, BigInteger> stock, Object2ObjectMap<AEKey, BigInteger> seedOverrides) {}
 
     private record LegacyItem(String id, int metadata, @Nullable String nbt) {

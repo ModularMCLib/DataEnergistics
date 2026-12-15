@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway;
 
 import com.fish_dan_.data_energistics.common.crafting.trinity.capacity.TrinityCpuStorageCapacity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
@@ -23,7 +23,7 @@ import java.math.BigInteger;
  */
 public final class TrinityInitialPlanningRequest {
 
-    private final TrinityCraftingGraphSnapshot graph;
+    private final TrinityCraftingGraph graph;
     private final long gridScope;
     private final long requestId;
     private final AEKey target;
@@ -64,7 +64,7 @@ public final class TrinityInitialPlanningRequest {
         return new Builder();
     }
 
-    public TrinityCraftingGraphSnapshot graph() {
+    public TrinityCraftingGraph graph() {
         return this.graph;
     }
 
@@ -113,7 +113,7 @@ public final class TrinityInitialPlanningRequest {
      */
     public static final class Builder {
 
-        private @Nullable TrinityCraftingGraphSnapshot graph;
+        private @Nullable TrinityCraftingGraph graph;
         private long gridScope;
         private long requestId;
         private @Nullable AEKey target;
@@ -126,7 +126,7 @@ public final class TrinityInitialPlanningRequest {
 
         private Builder() {}
 
-        public Builder graph(TrinityCraftingGraphSnapshot graph) {
+        public Builder graph(TrinityCraftingGraph graph) {
             this.graph = graph;
             return this;
         }

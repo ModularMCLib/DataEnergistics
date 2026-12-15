@@ -2,8 +2,8 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning
 
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnostic;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.cache.TrinityCaptureCache;
@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  */
 final class TrinityCaptureDependencies {
 
-    private final TrinityCraftingGraphSnapshot catalog;
+    private final TrinityCraftingGraph catalog;
     private final AEKey target;
     private final TrinitySameItemPolicy policy;
     private final TrinityCaptureProducers producers;
@@ -33,17 +33,17 @@ final class TrinityCaptureDependencies {
     private final @Nullable Predicate<TrinityCraftingGraphPattern> ruleCandidate;
     private int ruleIndex;
     private boolean initialWave = true;
-    private @Nullable TrinityCraftingGraphSnapshot cachedWave;
-    private @Nullable TrinityCraftingGraphSnapshot singleWave;
-    private @Nullable TrinityCraftingGraphSnapshot issuedWave;
-    private @Nullable TrinityCraftingGraphSnapshot emptyWave;
+    private @Nullable TrinityCraftingGraph cachedWave;
+    private @Nullable TrinityCraftingGraph singleWave;
+    private @Nullable TrinityCraftingGraph issuedWave;
+    private @Nullable TrinityCraftingGraph emptyWave;
     private final ObjectOpenHashSet<TrinityPatternIdentity> selected = new ObjectOpenHashSet<>();
     private final ObjectArrayFIFOQueue<TrinityCraftingGraphPattern> pending = new ObjectArrayFIFOQueue<>();
     private final ObjectArrayList<TrinityCraftingGraphPattern> wave = new ObjectArrayList<>();
     private final ObjectArrayList<TrinityCraftingGraphPattern> captured = new ObjectArrayList<>();
     private final Object2ObjectLinkedOpenHashMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> fallbacks = new Object2ObjectLinkedOpenHashMap<>();
 
-    TrinityCaptureDependencies(TrinityCraftingGraphSnapshot catalog, AEKey target, TrinityCaptureCache cache,
+    TrinityCaptureDependencies(TrinityCraftingGraph catalog, AEKey target, TrinityCaptureCache cache,
                                @Nullable Predicate<TrinityCraftingGraphPattern> ruleCandidate) {
         this.catalog = catalog;
         this.target = target;
@@ -68,7 +68,7 @@ final class TrinityCaptureDependencies {
 
     /** Null means the tick slice expired, while an empty graph means the dependency closure is complete. */
     @Nullable
-    TrinityCraftingGraphSnapshot advance(long slice, LongSupplier clock, TrinityPlanningControl control) {
+    TrinityCraftingGraph advance(long slice, LongSupplier clock, TrinityPlanningControl control) {
         if (control.cancellationRequested()) return null;
         if (this.emptyWave != null) return this.emptyWave;
         if (this.cachedWave != null) {
@@ -101,7 +101,7 @@ final class TrinityCaptureDependencies {
                 if (diagnostic != null) diagnostics.put(pattern.identity(), diagnostic);
             }
         }
-        TrinityCraftingGraphSnapshot result = new TrinityCraftingGraphSnapshot(this.catalog.revision(), this.wave, diagnostics);
+        TrinityCraftingGraph result = new TrinityCraftingGraph(this.catalog.revision(), this.wave, diagnostics);
         if (this.initialWave) {
             this.cache.remember(this.target, result, this.policy);
             this.initialWave = false;
@@ -112,7 +112,7 @@ final class TrinityCaptureDependencies {
         return result;
     }
 
-    void accept(TrinityCraftingGraphSnapshot completed) {
+    void accept(TrinityCraftingGraph completed) {
         if (this.singleWave == null && this.captured.isEmpty()) {
             this.singleWave = completed;
         } else {
@@ -127,14 +127,14 @@ final class TrinityCaptureDependencies {
         this.issuedWave = null;
     }
 
-    private void append(TrinityCraftingGraphSnapshot completed) {
+    private void append(TrinityCraftingGraph completed) {
         this.captured.addAll(completed.patterns());
         this.fallbacks.putAll(completed.reusableInputFallbacks());
     }
 
-    TrinityCraftingGraphSnapshot result() {
+    TrinityCraftingGraph result() {
         if (this.singleWave != null) return this.singleWave.reachableSubgraph(this.target);
-        return new TrinityCraftingGraphSnapshot(this.catalog.revision(), this.captured, this.fallbacks)
+        return new TrinityCraftingGraph(this.catalog.revision(), this.captured, this.fallbacks)
                 .reachableSubgraph(this.target);
     }
 

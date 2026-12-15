@@ -6,7 +6,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
@@ -52,7 +52,7 @@ public final class TrinityGraphTopologyAnalyzer {
      * Analyzes topology while observing the request-wide cancellation and deadline boundary.
      */
     public TrinityAlgorithmResult<TrinityCraftingTopology> analyze(
-                                                                   TrinityCraftingGraphSnapshot snapshot,
+                                                                   TrinityCraftingGraph snapshot,
                                                                    ObjectList<TrinityPatternVariant> variants,
                                                                    int maxSccKeys,
                                                                    TrinityPlanningControl control) {

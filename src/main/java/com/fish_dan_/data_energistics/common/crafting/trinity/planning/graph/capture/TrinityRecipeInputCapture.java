@@ -7,8 +7,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityBoundPatternInput;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.trinity.pattern.RoutedCraftingPatternDetails;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
@@ -56,7 +56,7 @@ import java.util.function.Supplier;
  */
 public final class TrinityRecipeInputCapture {
 
-    private final TrinityCraftingGraphSnapshot graph;
+    private final TrinityCraftingGraph graph;
     private final ServerLevel level;
     private final Function<AEKey, ObjectList<IPatternDetails>> patternsFor;
     private final Function<IPatternDetails, Optional<ResourceLocation>> recipeId;
@@ -64,7 +64,7 @@ public final class TrinityRecipeInputCapture {
     private final int limit;
     private final Function<AEItemKey, String> canonicalKey;
     private final Thread owner = Thread.currentThread();
-    private final TrinityCraftingGraphSnapshot catalog;
+    private final TrinityCraftingGraph catalog;
     private final Supplier<ObjectList<AEItemKey>> visibleKeys;
     private @Nullable Iterator<AEItemKey> inventory;
     private Iterator<AEItemKey> graphKeys = ObjectList.<AEItemKey>of().iterator();
@@ -87,10 +87,10 @@ public final class TrinityRecipeInputCapture {
     private int patternIndex;
     private int slot;
     private int templateIndex;
-    private @Nullable TrinityAlgorithmResult<TrinityCraftingGraphSnapshot> result;
+    private @Nullable TrinityAlgorithmResult<TrinityCraftingGraph> result;
 
     /** Shares only exact-key encoding work; candidate membership and recipe validation remain request-local. */
-    public TrinityRecipeInputCapture(TrinityCraftingGraphSnapshot graph, TrinityCraftingGraphSnapshot catalog,
+    public TrinityRecipeInputCapture(TrinityCraftingGraph graph, TrinityCraftingGraph catalog,
                                      ObjectList<AEItemKey> inventory, ServerLevel level,
                                      Function<AEKey, ObjectList<IPatternDetails>> patternsFor,
                                      Function<IPatternDetails, Optional<ResourceLocation>> recipeId,
@@ -99,7 +99,7 @@ public final class TrinityRecipeInputCapture {
     }
 
     /** Reads visible keys on the owner thread only when a live recipe actually accepts substitutions. */
-    public TrinityRecipeInputCapture(TrinityCraftingGraphSnapshot graph, TrinityCraftingGraphSnapshot catalog,
+    public TrinityRecipeInputCapture(TrinityCraftingGraph graph, TrinityCraftingGraph catalog,
                                      Supplier<ObjectList<AEItemKey>> visibleKeys, ServerLevel level,
                                      Function<AEKey, ObjectList<IPatternDetails>> patternsFor,
                                      Function<IPatternDetails, Optional<ResourceLocation>> recipeId,
@@ -118,7 +118,7 @@ public final class TrinityRecipeInputCapture {
     }
 
     /** Returns null when the tick budget expires; callers must discard this cursor if the publication changes. */
-    public @Nullable TrinityAlgorithmResult<TrinityCraftingGraphSnapshot> advance(long sliceNanos, LongSupplier nanoClock) {
+    public @Nullable TrinityAlgorithmResult<TrinityCraftingGraph> advance(long sliceNanos, LongSupplier nanoClock) {
         if (Thread.currentThread() != this.owner || sliceNanos <= 0) {
             throw new IllegalStateException("Recipe input capture requires its server thread and a positive tick budget");
         }
@@ -135,7 +135,7 @@ public final class TrinityRecipeInputCapture {
     private void step() {
         if (this.patternIndex == this.graph.patterns().size()) {
             this.result = TrinityAlgorithmResult.success(this.graphChanged ?
-                    new TrinityCraftingGraphSnapshot(this.graph.revision(), this.completed, this.fallbacks) : this.graph);
+                    new TrinityCraftingGraph(this.graph.revision(), this.completed, this.fallbacks) : this.graph);
             return;
         }
         var pattern = this.graph.patterns().get(this.patternIndex);
@@ -316,7 +316,7 @@ public final class TrinityRecipeInputCapture {
         finish(pattern);
     }
 
-    private TrinityAlgorithmResult<TrinityCraftingGraphSnapshot> fail(TrinityPlanningDiagnosticCode code) {
+    private TrinityAlgorithmResult<TrinityCraftingGraph> fail(TrinityPlanningDiagnosticCode code) {
         this.result = TrinityAlgorithmResult.failure(new TrinityPlanningDiagnostic(code,
                 Component.translatable(code.translationKey),
                 FastUtilCollections.mapOf(TrinityDiagnosticField.PHASE, TrinityDiagnosticPhase.RECIPE_INPUT_CAPTURE, TrinityDiagnosticField.LIMIT, this.limit)));

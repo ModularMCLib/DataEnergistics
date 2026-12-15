@@ -2,8 +2,8 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning
 
 import com.fish_dan_.data_energistics.api.registry.reusable.ReusableInputRules;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCanonicalNbt;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 
@@ -30,7 +30,7 @@ public final class TrinityCaptureCache {
     private static final int KEY_LIMIT = 8192;
     private static final int ENCODING_CHARACTER_LIMIT = 1048576;
 
-    private final TrinityCraftingGraphSnapshot catalog;
+    private final TrinityCraftingGraph catalog;
     private final ReusableInputRules rules;
     private final long epoch;
     private final RegistryAccess registries;
@@ -40,7 +40,7 @@ public final class TrinityCaptureCache {
     private int patternReferences;
     private int encodingCharacters;
 
-    public TrinityCaptureCache(TrinityCraftingGraphSnapshot catalog, ReusableInputRules rules, long epoch,
+    public TrinityCaptureCache(TrinityCraftingGraph catalog, ReusableInputRules rules, long epoch,
                                RegistryAccess registries) {
         this.catalog = catalog;
         this.rules = rules;
@@ -49,7 +49,7 @@ public final class TrinityCaptureCache {
     }
 
     /** Identity checks prevent sharing values across replacement publications or registry reloads. */
-    public boolean matches(TrinityCraftingGraphSnapshot catalog, ReusableInputRules rules, long epoch,
+    public boolean matches(TrinityCraftingGraph catalog, ReusableInputRules rules, long epoch,
                            RegistryAccess registries) {
         return this.catalog == catalog && this.rules == rules && this.epoch == epoch && this.registries == registries;
     }
@@ -59,7 +59,7 @@ public final class TrinityCaptureCache {
     }
 
     /** Only a fully traversed, pre-validation closure may be published; no partial or inventory-specific graph. */
-    public void remember(AEKey target, TrinityCraftingGraphSnapshot graph, TrinitySameItemPolicy policy) {
+    public void remember(AEKey target, TrinityCraftingGraph graph, TrinitySameItemPolicy policy) {
         int size = graph.patterns().size();
         if (size > PATTERN_REFERENCE_LIMIT || this.targets.containsKey(target)) return;
         while (this.targets.size() >= TARGET_LIMIT || this.patternReferences + size > PATTERN_REFERENCE_LIMIT) {
@@ -92,5 +92,5 @@ public final class TrinityCaptureCache {
     }
 
     /** Immutable initial closure, before inventory-dependent component or reusable-input expansion. */
-    public record Seed(TrinityCraftingGraphSnapshot graph, TrinitySameItemPolicy policy) {}
+    public record Seed(TrinityCraftingGraph graph, TrinitySameItemPolicy policy) {}
 }

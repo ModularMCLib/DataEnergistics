@@ -3,7 +3,7 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventor
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.integration.ae.ae2.grid.FiniteNetworkStorageAccess;
 
@@ -30,7 +30,7 @@ import java.util.Collection;
  * @param inventory      exact finite/unlimited inventory
  * @param sentinelProbes number of high cached keys inspected across concrete mounts
  */
-public record TrinityPlanningInventorySnapshot(
+public record TrinityInventoryCapture(
                                                TrinityPlanningInventory inventory,
                                                int sentinelProbes) {
 
@@ -45,7 +45,7 @@ public record TrinityPlanningInventorySnapshot(
      * @return detached immutable planning inventory
      * @throws CaptureException when an exact live availability probe cannot be completed safely
      */
-    public static TrinityPlanningInventorySnapshot capture(
+    public static TrinityInventoryCapture capture(
                                                            Collection<AEKey> keys,
                                                            TrinitySameItemPolicy sameItemPolicy,
                                                            MEStorage liveInventory,
@@ -63,10 +63,10 @@ public record TrinityPlanningInventorySnapshot(
         }
         int totalKeys = physicalKeys.size();
         progress.publish(totalKeys == 0 ?
-                TrinityPlanningProgressSnapshot.withoutUnits(
+                TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.CAPTURING_INPUT,
                         TrinityPlanningProgressMeasure.NONE) :
-                TrinityPlanningProgressSnapshot.exact(TrinityPlanningProgressPhase.CAPTURING_INPUT, 0, totalKeys));
+                TrinityPlanningProgress.exact(TrinityPlanningProgressPhase.CAPTURING_INPUT, 0, totalKeys));
         int sentinelProbes = 0;
         var listings = totalKeys > 1 ? new FiniteNetworkStorageAccess.MountListings(physicalKeys) : null;
         for (AEKey key : physicalKeys) {
@@ -90,13 +90,13 @@ public record TrinityPlanningInventorySnapshot(
                 throw new CaptureException(key, exception);
             }
             if ((sentinelProbes & 31) == 0 || sentinelProbes == totalKeys) {
-                progress.publish(TrinityPlanningProgressSnapshot.exact(
+                progress.publish(TrinityPlanningProgress.exact(
                         TrinityPlanningProgressPhase.CAPTURING_INPUT,
                         sentinelProbes,
                         totalKeys));
             }
         }
-        return new TrinityPlanningInventorySnapshot(
+        return new TrinityInventoryCapture(
                 TrinityPlanningInventory.frozen(finiteAmounts, unlimitedKeys),
                 sentinelProbes);
     }
@@ -104,8 +104,8 @@ public record TrinityPlanningInventorySnapshot(
     /**
      * @return empty detached capture used while no immutable crafting graph is published
      */
-    public static TrinityPlanningInventorySnapshot empty() {
-        return new TrinityPlanningInventorySnapshot(TrinityPlanningInventory.empty(), 0);
+    public static TrinityInventoryCapture empty() {
+        return new TrinityInventoryCapture(TrinityPlanningInventory.empty(), 0);
     }
 
     /**

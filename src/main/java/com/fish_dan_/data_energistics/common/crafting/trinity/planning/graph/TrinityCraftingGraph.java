@@ -31,7 +31,7 @@ import java.util.Comparator;
  * level, block entity, provider, decoded pattern implementation, or registry lookup.
  * </p>
  */
-public final class TrinityCraftingGraphSnapshot {
+public final class TrinityCraftingGraph {
 
     private final long revision;
     private final ObjectList<TrinityCraftingGraphPattern> patterns;
@@ -48,12 +48,12 @@ public final class TrinityCraftingGraphSnapshot {
      * @param revision settled planning-model revision captured for the complete graph
      * @param patterns immutable pattern values captured for that revision
      */
-    public TrinityCraftingGraphSnapshot(long revision, ObjectList<TrinityCraftingGraphPattern> patterns) {
+    public TrinityCraftingGraph(long revision, ObjectList<TrinityCraftingGraphPattern> patterns) {
         this(revision, patterns, FastUtilCollections.mapOf());
     }
 
     /** Captures immutable per-pattern fallback evidence separately from the graph's executable transitions. */
-    public TrinityCraftingGraphSnapshot(long revision, ObjectList<TrinityCraftingGraphPattern> patterns,
+    public TrinityCraftingGraph(long revision, ObjectList<TrinityCraftingGraphPattern> patterns,
                                         Object2ObjectMap<TrinityPatternIdentity, TrinityPlanningDiagnostic> reusableInputFallbacks) {
         if (revision < 0L) {
             throw new IllegalArgumentException("A Trinity crafting graph revision cannot be negative");
@@ -228,7 +228,7 @@ public final class TrinityCraftingGraphSnapshot {
      * @param target requested output key
      * @return immutable target-reachable snapshot with the same publication revision
      */
-    public TrinityCraftingGraphSnapshot reachableSubgraph(AEKey target) {
+    public TrinityCraftingGraph reachableSubgraph(AEKey target) {
         var reachablePatterns = TrinityPatternReachability.find(target, sameItemPolicy(target),
                 this.patternsByOutput, this.patternsByOutputItem);
         if (reachablePatterns.size() == this.patterns.size()) {
@@ -250,6 +250,6 @@ public final class TrinityCraftingGraphSnapshot {
         } else {
             selected.addAll(reachablePatterns);
         }
-        return new TrinityCraftingGraphSnapshot(this.revision, selected, reachableFallbacks);
+        return new TrinityCraftingGraph(this.revision, selected, reachableFallbacks);
     }
 }

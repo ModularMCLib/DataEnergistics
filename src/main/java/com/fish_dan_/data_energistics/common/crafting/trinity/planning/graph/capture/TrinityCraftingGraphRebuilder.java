@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.ca
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
@@ -26,7 +26,7 @@ import java.util.function.LongSupplier;
  *
  * <p>
  * Runtime pattern references exist only inside the active server-thread build. Planner threads can read
- * {@link #publishedSnapshot()} and receive value objects only.
+ * {@link #publishedGraph()} and receive value objects only.
  * </p>
  */
 public final class TrinityCraftingGraphRebuilder {
@@ -75,7 +75,7 @@ public final class TrinityCraftingGraphRebuilder {
 
     private final TrinityCraftingGraphCaptureSource source;
     private final LongSupplier nanoTime;
-    private final AtomicReference<TrinityCraftingGraphSnapshot> published = new AtomicReference<>();
+    private final AtomicReference<TrinityCraftingGraph> published = new AtomicReference<>();
 
     @Nullable
     private Thread captureThread;
@@ -114,7 +114,7 @@ public final class TrinityCraftingGraphRebuilder {
 
     private AdvanceResult advanceCapture(long budgetNanos) {
         long observedRevision = checkedRevision();
-        TrinityCraftingGraphSnapshot current = this.published.get();
+        TrinityCraftingGraph current = this.published.get();
         if (this.build == null && current != null && current.revision() == observedRevision) {
             return new AdvanceResult(AdvanceStatus.CURRENT, observedRevision, current.patterns().size());
         }
@@ -208,7 +208,7 @@ public final class TrinityCraftingGraphRebuilder {
      *
      * @return empty before the first complete publication
      */
-    public Optional<TrinityCraftingGraphSnapshot> publishedSnapshot() {
+    public Optional<TrinityCraftingGraph> publishedGraph() {
         return Optional.ofNullable(this.published.get());
     }
 
@@ -217,7 +217,7 @@ public final class TrinityCraftingGraphRebuilder {
         if (currentRevision != completed.revision) {
             return restartAt(currentRevision);
         }
-        TrinityCraftingGraphSnapshot snapshot = new TrinityCraftingGraphSnapshot(completed.revision, FastUtilCollections.immutableList(completed.patterns.values()));
+        TrinityCraftingGraph snapshot = new TrinityCraftingGraph(completed.revision, FastUtilCollections.immutableList(completed.patterns.values()));
         currentRevision = checkedRevision();
         if (currentRevision != completed.revision) {
             return restartAt(currentRevision);

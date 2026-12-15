@@ -43,16 +43,16 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityInitialPlanningRequest;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityPlanningAttempt;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityPlanningGatewayLifecycle;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.capture.NetworkCraftingGraphCaptureSource;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.capture.TrinityCraftingGraphRebuilder;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventorySnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityInventoryCapture;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityCraftingRequestContext;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningProgressContext;
@@ -262,7 +262,7 @@ public abstract class CraftingServiceMixin
         CraftingQuantityMode quantityMode = TrinityCraftingRequestContext.resolve(
                 actionSource,
                 settings.defaultQuantityMode);
-        Optional<TrinityCraftingGraphSnapshot> graph = data_energistics$trinityCraftingGraphSnapshot();
+        Optional<TrinityCraftingGraph> graph = data_energistics$trinityCraftingGraph();
         CraftingProviderPublicationIndex publications = data_energistics$craftingProviderPublicationIndex();
         long planningRevision;
         try {
@@ -287,7 +287,7 @@ public abstract class CraftingServiceMixin
                 requiresTrinity = true;
             }
             if (requiresTrinity) {
-                progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+                progress.publish(TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                         TrinityPlanningProgressMeasure.NONE));
                 return dataEnergistics$noEligibleTrinityCpuDynamicOutputPlan(
@@ -295,7 +295,7 @@ public abstract class CraftingServiceMixin
                         amount,
                         planningRevision);
             }
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.DELEGATED_TO_AE2,
                     TrinityPlanningProgressMeasure.NONE));
             return original.call(level, simRequester, what, amount, strategy);
@@ -304,13 +304,13 @@ public abstract class CraftingServiceMixin
         TrinityPlanningLimits planningLimits = TrinityPlanningLimits.capture(settings);
         Supplier<Future<ICraftingPlan>> nativeCalculation = () -> original.call(level, simRequester, what, amount, strategy);
         if (!FrozenReusableInputRules.registered().isEmpty()) {
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.CAPTURING_INPUT,
                     TrinityPlanningProgressMeasure.NONE));
             var capture = data_energistics$captureReusableGraph((ServerLevel) level, actionSource, what, ObjectList.of(), planningLimits);
             return new CapturedPlanningFuture<>(capture, captured -> {
                 if (!captured.successful()) {
-                    progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+                    progress.publish(TrinityPlanningProgress.withoutUnits(
                             TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                             TrinityPlanningProgressMeasure.NONE));
                     return CompletableFuture.completedFuture(TrinityDiagnosedCraftingPlan.forDiagnostic(
@@ -345,7 +345,7 @@ public abstract class CraftingServiceMixin
         CraftingQuantityMode quantityMode = TrinityCraftingRequestContext.resolve(
                 actionSource,
                 settings.defaultQuantityMode);
-        Optional<TrinityCraftingGraphSnapshot> graph = data_energistics$trinityCraftingGraphSnapshot();
+        Optional<TrinityCraftingGraph> graph = data_energistics$trinityCraftingGraph();
         CraftingProviderPublicationIndex publications = data_energistics$craftingProviderPublicationIndex();
         long planningRevision;
         try {
@@ -365,7 +365,7 @@ public abstract class CraftingServiceMixin
                             TrinityDiagnosticField.GRAPH_REVISION, planningRevision,
                             TrinityDiagnosticField.TARGET, what,
                             TrinityDiagnosticField.REQUESTED_AMOUNT, amount));
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                     TrinityPlanningProgressMeasure.NONE));
             return CompletableFuture.completedFuture(TrinityDiagnosedCraftingPlan.forDiagnostic(
@@ -386,7 +386,7 @@ public abstract class CraftingServiceMixin
                 return CompletableFuture.failedFuture(new IllegalStateException(
                         "Exact Trinity crafting with reusable input rules requires a server level"));
             }
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.CAPTURING_INPUT,
                     TrinityPlanningProgressMeasure.NONE));
             var capture = data_energistics$captureReusableGraph(
@@ -397,7 +397,7 @@ public abstract class CraftingServiceMixin
                     planningLimits);
             return new CapturedPlanningFuture<>(capture, captured -> {
                 if (!captured.successful()) {
-                    progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+                    progress.publish(TrinityPlanningProgress.withoutUnits(
                             TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                             TrinityPlanningProgressMeasure.NONE));
                     return CompletableFuture.completedFuture(TrinityDiagnosedCraftingPlan.forDiagnostic(
@@ -431,19 +431,19 @@ public abstract class CraftingServiceMixin
 
     @Unique
     private Future<ICraftingPlan> dataEnergistics$beginCapturedTrinityCalculation(
-                                                                                  Optional<TrinityCraftingGraphSnapshot> graph, AEKey what, BigInteger amount, IActionSource actionSource,
+                                                                                  Optional<TrinityCraftingGraph> graph, AEKey what, BigInteger amount, IActionSource actionSource,
                                                                                   CraftingQuantityMode quantityMode, TrinityCpuStorageCapacity maxTrinityCapacity,
                                                                                   TrinityPlanningLimits planningLimits, TrinityPlanningProgressReporter progress,
                                                                                   Supplier<Future<ICraftingPlan>> nativeCalculation, long requestStarted) {
         long inventoryStarted = System.nanoTime();
         CraftingProviderPublicationIndex publications = data_energistics$craftingProviderPublicationIndex();
         long requestId = DATA_ENERGISTICS_INITIAL_PLANNING_SEQUENCE.incrementAndGet();
-        TrinityPlanningInventorySnapshot inventorySnapshot;
+        TrinityInventoryCapture inventorySnapshot;
         try {
             inventorySnapshot = graph
                     .map(snapshot -> dataEnergistics$capturePlanningInventory(snapshot, what, actionSource, progress))
-                    .orElseGet(TrinityPlanningInventorySnapshot::empty);
-        } catch (TrinityPlanningInventorySnapshot.CaptureException exception) {
+                    .orElseGet(TrinityInventoryCapture::empty);
+        } catch (TrinityInventoryCapture.CaptureException exception) {
             Data_Energistics.LOGGER.error(
                     "Failed to capture Trinity planning inventory for request {} and key {}",
                     requestId,
@@ -456,7 +456,7 @@ public abstract class CraftingServiceMixin
                             TrinityDiagnosticField.KEY, exception.key(),
                             TrinityDiagnosticField.PHASE, TrinityDiagnosticPhase.INVENTORY_CAPTURE,
                             TrinityDiagnosticField.REASON, exception.getCause().getClass()));
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                     TrinityPlanningProgressMeasure.NONE));
             return CompletableFuture.completedFuture(TrinityDiagnosedCraftingPlan.forDiagnostic(
@@ -469,7 +469,7 @@ public abstract class CraftingServiceMixin
 
         long gridScope = publications.publicationScope();
         long graphRevision = graph
-                .map(TrinityCraftingGraphSnapshot::revision)
+                .map(TrinityCraftingGraph::revision)
                 .orElseGet(publications::planningRevision);
         if (DataEnergisticsConfiguration.INSTANCE.dev.logging.craftingServiceLogging) {
             Data_Energistics.LOGGER.info(
@@ -502,15 +502,15 @@ public abstract class CraftingServiceMixin
     }
 
     @Override
-    public CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> data_energistics$captureReusableGraph(
+    public CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> data_energistics$captureReusableGraph(
                                                                                                                          ServerLevel level, IActionSource source, AEKey target, ObjectList<AEItemKey> additionalInventoryStates,
                                                                                                                          TrinityPlanningLimits limits) {
         if (this.dataEnergistics$reusableGraphCapture == null) {
             this.dataEnergistics$reusableGraphCapture = new ReusableInputGraphCaptureService(new ReusableInputGraphCaptureService.Source() {
 
                 @Override
-                public Optional<TrinityCraftingGraphSnapshot> graph() {
-                    return data_energistics$trinityCraftingGraphSnapshot();
+                public Optional<TrinityCraftingGraph> graph() {
+                    return data_energistics$trinityCraftingGraph();
                 }
 
                 @Override
@@ -568,7 +568,7 @@ public abstract class CraftingServiceMixin
      */
     @Unique
     private static boolean dataEnergistics$requiresTrinityDynamicOutput(
-                                                                        TrinityCraftingGraphSnapshot graph,
+                                                                        TrinityCraftingGraph graph,
                                                                         AEKey target) {
         return graph.reachableSubgraph(target)
                 .patterns()
@@ -633,7 +633,7 @@ public abstract class CraftingServiceMixin
     private TrinityPlanningAttempt dataEnergistics$calculateInitialTrinityPlan(
                                                                                long gridScope,
                                                                                long requestId,
-                                                                               Optional<TrinityCraftingGraphSnapshot> graph,
+                                                                               Optional<TrinityCraftingGraph> graph,
                                                                                AEKey target,
                                                                                BigInteger amount,
                                                                                CraftingQuantityMode quantityMode,
@@ -679,13 +679,13 @@ public abstract class CraftingServiceMixin
     }
 
     @Unique
-    private TrinityPlanningInventorySnapshot dataEnergistics$capturePlanningInventory(
-                                                                                      TrinityCraftingGraphSnapshot graph,
+    private TrinityInventoryCapture dataEnergistics$capturePlanningInventory(
+                                                                                      TrinityCraftingGraph graph,
                                                                                       AEKey target,
                                                                                       IActionSource actionSource,
                                                                                       TrinityPlanningProgressReporter progress) {
         var storageService = this.grid.getStorageService();
-        return TrinityPlanningInventorySnapshot.capture(
+        return TrinityInventoryCapture.capture(
                 graph.keys(),
                 graph.sameItemPolicy(target),
                 storageService.getInventory(),
@@ -738,9 +738,9 @@ public abstract class CraftingServiceMixin
     }
 
     @Override
-    public Optional<TrinityCraftingGraphSnapshot> data_energistics$trinityCraftingGraphSnapshot() {
+    public Optional<TrinityCraftingGraph> data_energistics$trinityCraftingGraph() {
         TrinityCraftingGraphRebuilder rebuilder = this.dataEnergistics$trinityCraftingGraphRebuilder;
-        return rebuilder == null ? Optional.empty() : rebuilder.publishedSnapshot();
+        return rebuilder == null ? Optional.empty() : rebuilder.publishedGraph();
     }
 
     @Inject(method = "addNode", at = @At("RETURN"))

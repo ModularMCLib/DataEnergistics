@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm;
 
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
 
 import org.jspecify.annotations.Nullable;
 
@@ -122,7 +122,7 @@ final class TrinityPlanningMetrics {
                 this.solverModels == this.publishedSolverModels) {
             return;
         }
-        this.progress.publish(TrinityPlanningProgressSnapshot.solving(
+        this.progress.publish(TrinityPlanningProgress.solving(
                 phase,
                 this.routeStates,
                 this.routeStateLimit,

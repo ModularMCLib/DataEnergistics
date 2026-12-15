@@ -5,7 +5,7 @@ import com.fish_dan_.data_energistics.api.crafting.matching.ProcessingMatchMode;
 import com.fish_dan_.data_energistics.common.crafting.pattern.matching.EncodedPatternMatching;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityBoundPatternInput;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.ids.AEComponents;
@@ -71,7 +71,7 @@ public final class TrinitySameItemPolicy {
      * Captures all marker-authorised items from the complete graph and chooses deterministic request representatives.
      * The exact requested key is preferred for its own item so final-output accounting keeps the requested key.
      */
-    public static TrinitySameItemPolicy fromGraph(TrinityCraftingGraphSnapshot graph, AEKey target) {
+    public static TrinitySameItemPolicy fromGraph(TrinityCraftingGraph graph, AEKey target) {
         // Without a marker no slot can widen its exact key. Mixed graphs still need every exact constraint.
         if (graph.patterns().stream().noneMatch(pattern -> pattern.definition().get(AEComponents.ENCODED_PROCESSING_PATTERN) != null &&
                 EncodedPatternMatching.flexible(pattern.definition()))) {

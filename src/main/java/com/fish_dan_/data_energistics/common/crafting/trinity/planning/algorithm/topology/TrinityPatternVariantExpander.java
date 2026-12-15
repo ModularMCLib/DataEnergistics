@@ -9,8 +9,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityBoundPatternInput;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
@@ -43,33 +43,33 @@ public final class TrinityPatternVariantExpander {
     private final TrinityPatternBindingEnumerator bindingEnumerator = TrinityPatternBindingEnumerator.create();
 
     /**
-     * @param snapshot    immutable graph revision
+     * @param catalog     immutable graph revision
      * @param maxVariants hard cap for one Cartesian product and for all deduplicated variants materialized across the
      *                    request graph
      * @return complete identity-ordered variants or {@code VARIANT_LIMIT}
      */
     public TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expand(
-                                                                            TrinityCraftingGraphSnapshot snapshot,
+                                                                            TrinityCraftingGraph catalog,
                                                                             int maxVariants) {
-        return expand(snapshot, maxVariants, TrinityPlanningControl.unbounded());
+        return expand(catalog, maxVariants, TrinityPlanningControl.unbounded());
     }
 
     /**
      * Expands bindings while observing the request-wide cancellation and deadline boundary.
      */
     public TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expand(
-                                                                            TrinityCraftingGraphSnapshot snapshot,
+                                                                            TrinityCraftingGraph catalog,
                                                                             int maxVariants,
                                                                             TrinityPlanningControl control) {
-        if (snapshot == null || maxVariants <= 0 || control == null) {
+        if (catalog == null || maxVariants <= 0 || control == null) {
             throw new IllegalArgumentException(
-                    "A Trinity variant expansion requires a snapshot and a positive variant limit");
+                    "A Trinity variant expansion requires a catalog and a positive variant limit");
         }
 
         BigInteger limit = BigInteger.valueOf(maxVariants);
         BigInteger materializedVariants = BigInteger.ZERO;
         ObjectArrayList<TrinityPatternVariant> variants = new ObjectArrayList<>();
-        for (TrinityCraftingGraphPattern pattern : snapshot.patterns()) {
+        for (TrinityCraftingGraphPattern pattern : catalog.patterns()) {
             TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expanded = expandPattern(
                     pattern,
                     maxVariants,

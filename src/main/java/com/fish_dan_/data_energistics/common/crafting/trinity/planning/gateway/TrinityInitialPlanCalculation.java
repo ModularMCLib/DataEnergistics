@@ -14,7 +14,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
@@ -60,14 +60,14 @@ public final class TrinityInitialPlanCalculation {
                     result.diagnostic(),
                     computation.planningNanos());
             logFailure(request, failedAttempt.diagnostic(), computation.cachePath(), computation.cacheStatistics());
-            request.progress().publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            request.progress().publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                     TrinityPlanningProgressMeasure.NONE));
             return failedAttempt;
         }
 
         TrinityCraftingPlan plan = result.value();
-        request.progress().publish(TrinityPlanningProgressSnapshot.withoutUnits(
+        request.progress().publish(TrinityPlanningProgress.withoutUnits(
                 TrinityPlanningProgressPhase.VALIDATING_CPU_CAPACITY,
                 TrinityPlanningProgressMeasure.INDETERMINATE));
         if (!request.maxTrinityCapacity().accepts(plan.exactBytes())) {
@@ -81,7 +81,7 @@ public final class TrinityInitialPlanCalculation {
                             TrinityDiagnosticField.PLAN_BYTES, plan.exactBytes(),
                             TrinityDiagnosticField.MAX_TRINITY_BYTES, request.maxTrinityCapacity()));
             logFailure(request, diagnostic, computation.cachePath(), computation.cacheStatistics());
-            request.progress().publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            request.progress().publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                     TrinityPlanningProgressMeasure.NONE));
             return TrinityPlanningAttempt.failure(diagnostic);
@@ -121,7 +121,7 @@ public final class TrinityInitialPlanCalculation {
                     cache.mipTemplateHits(),
                     cache.requestInFlightShared());
         }
-        request.progress().publish(TrinityPlanningProgressSnapshot.withoutUnits(
+        request.progress().publish(TrinityPlanningProgress.withoutUnits(
                 TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                 TrinityPlanningProgressMeasure.NONE));
         return TrinityPlanningAttempt.success(plan);

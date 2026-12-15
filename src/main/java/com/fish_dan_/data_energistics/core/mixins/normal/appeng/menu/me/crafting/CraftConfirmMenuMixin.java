@@ -10,10 +10,10 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanStage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningElapsedTime;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressChannel;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityCraftingRequestContext;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningProgressContext;
 import com.fish_dan_.data_energistics.common.menu.crafting.TrinityCraftAmountMenuState;
@@ -207,7 +207,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     private @Nullable TrinityPlanningProgressChannel dataEnergistics$planningProgressChannel;
 
     @Unique
-    private @Nullable TrinityPlanningProgressSnapshot dataEnergistics$clientPlanningProgress;
+    private @Nullable TrinityPlanningProgress dataEnergistics$clientPlanningProgress;
 
     @Unique
     private long dataEnergistics$clientPlanningProgressRevision = -1L;
@@ -222,7 +222,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     private long dataEnergistics$lastPlanningProgressTick = Long.MIN_VALUE;
 
     @Unique
-    private @Nullable TrinityPlanningProgressSnapshot dataEnergistics$lastSentPlanningProgress;
+    private @Nullable TrinityPlanningProgress dataEnergistics$lastSentPlanningProgress;
 
     protected CraftConfirmMenuMixin(MenuType<?> menuType, int id, Inventory playerInventory, Object host) {
         super(menuType, id, playerInventory, host);
@@ -648,7 +648,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     @Override
     public void data_energistics$receivePlanningProgress(long revision,
                                                          long sequence,
-                                                         TrinityPlanningProgressSnapshot snapshot) {
+                                                         TrinityPlanningProgress update) {
         if (revision != this.dataEnergistics$planRevision ||
                 this.dataEnergistics$clientPlanningProgressRevision == revision &&
                         sequence <= this.dataEnergistics$clientPlanningProgressSequence) {
@@ -656,11 +656,11 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
         }
         this.dataEnergistics$clientPlanningProgressRevision = revision;
         this.dataEnergistics$clientPlanningProgressSequence = sequence;
-        this.dataEnergistics$clientPlanningProgress = snapshot;
+        this.dataEnergistics$clientPlanningProgress = update;
     }
 
     @Override
-    public @Nullable TrinityPlanningProgressSnapshot data_energistics$planningProgress() {
+    public @Nullable TrinityPlanningProgress data_energistics$planningProgress() {
         return this.dataEnergistics$clientPlanningProgressRevision == this.dataEnergistics$planRevision ?
                 this.dataEnergistics$clientPlanningProgress : null;
     }
@@ -680,16 +680,16 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
                     this.result instanceof TrinityDiagnosedCraftingPlan ?
                             TrinityPlanningProgressPhase.DIAGNOSTIC :
                             TrinityPlanningProgressPhase.DELEGATED_TO_AE2;
-            channel.publish(TrinityPlanningProgressSnapshot.withoutUnits(phase, TrinityPlanningProgressMeasure.NONE));
+            channel.publish(TrinityPlanningProgress.withoutUnits(phase, TrinityPlanningProgressMeasure.NONE));
         }
-        TrinityPlanningProgressSnapshot snapshot = channel.latest();
-        if (snapshot == null || snapshot == this.dataEnergistics$lastSentPlanningProgress) {
+        TrinityPlanningProgress update = channel.latest();
+        if (update == null || update == this.dataEnergistics$lastSentPlanningProgress) {
             return;
         }
         long currentTick = this.getPlayer().level().getGameTime();
         boolean phaseChanged = this.dataEnergistics$lastSentPlanningProgress == null ||
-                this.dataEnergistics$lastSentPlanningProgress.phase() != snapshot.phase();
-        boolean terminal = dataEnergistics$terminalPlanningPhase(snapshot);
+                this.dataEnergistics$lastSentPlanningProgress.phase() != update.phase();
+        boolean terminal = dataEnergistics$terminalPlanningPhase(update);
         if (!phaseChanged && !terminal && currentTick - this.dataEnergistics$lastPlanningProgressTick < 2L) {
             return;
         }
@@ -698,14 +698,14 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
                 this.containerId,
                 this.dataEnergistics$planRevision,
                 this.dataEnergistics$planningProgressSequence,
-                snapshot));
-        this.dataEnergistics$lastSentPlanningProgress = snapshot;
+                update));
+        this.dataEnergistics$lastSentPlanningProgress = update;
         this.dataEnergistics$lastPlanningProgressTick = currentTick;
     }
 
     @Unique
-    private static boolean dataEnergistics$terminalPlanningPhase(@Nullable TrinityPlanningProgressSnapshot snapshot) {
-        return snapshot != null && snapshot.phase().terminal;
+    private static boolean dataEnergistics$terminalPlanningPhase(@Nullable TrinityPlanningProgress update) {
+        return update != null && update.phase().terminal;
     }
 
     @Unique

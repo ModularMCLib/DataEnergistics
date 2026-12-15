@@ -5,8 +5,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.proof.TrinityAcyclicRouteHint;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
@@ -37,7 +37,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
      * Compacts already expanded variants and analyzes one target closure without repeating binding enumeration.
      */
     TrinityAlgorithmResult<TrinityCompiledGraph> compileExpanded(
-                                                                 TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                                 TrinityCraftingGraph reachableGraph,
                                                                  AEKey target,
                                                                  ObjectList<TrinityPatternVariant> expandedVariants,
                                                                  int maxSccKeys,
@@ -46,7 +46,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
     /**
      * Expands bindings and analyzes topology for one already target-reachable graph.
      *
-     * @param reachableSnapshot  target-reachable immutable graph
+     * @param reachableGraph     target-reachable immutable graph
      * @param target             requested output
      * @param maxBindingVariants binding expansion bound
      * @param maxSccKeys         SCC key bound
@@ -54,7 +54,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
      * @return revision-independent compiled structure or deterministic structural rejection
      */
     TrinityAlgorithmResult<TrinityCompiledGraph> compile(
-                                                         TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                         TrinityCraftingGraph reachableGraph,
                                                          AEKey target,
                                                          int maxBindingVariants,
                                                          int maxSccKeys,

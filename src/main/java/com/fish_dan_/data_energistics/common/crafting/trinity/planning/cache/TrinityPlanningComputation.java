@@ -18,7 +18,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
@@ -27,7 +27,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableToolBudget;
@@ -147,12 +147,12 @@ public final class TrinityPlanningComputation {
         }
     }
 
-    private TrinityComputationValue<TrinityCraftingGraphSnapshot> reachableGraph(
+    private TrinityComputationValue<TrinityCraftingGraph> reachableGraph(
                                                                                  TrinityPlanningInput input,
                                                                                  TrinityPlanningProgressReporter progress)
                                                                                                                            throws InterruptedException, ExecutionException {
         this.cache.invalidateRevision(input.gridScope(), input.graph().revision());
-        progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+        progress.publish(TrinityPlanningProgress.withoutUnits(
                 TrinityPlanningProgressPhase.REACHABLE_SUBGRAPH,
                 TrinityPlanningProgressMeasure.INDETERMINATE));
         return this.cache.computeInline(
@@ -167,17 +167,17 @@ public final class TrinityPlanningComputation {
                                                                TrinityPlanningProgressReporter progress,
                                                                TrinityPlanningSession session,
                                                                long startedNanos,
-                                                               TrinityComputationValue<TrinityCraftingGraphSnapshot> reachable)
+                                                               TrinityComputationValue<TrinityCraftingGraph> reachable)
                                                                                                                                 throws InterruptedException, ExecutionException {
         TrinityPlanningLimits limits = input.limits();
         TrinityPlanningControl feasibilityControl = session.feasibilityControl();
         CacheTrace cacheTrace = new CacheTrace();
         int patternCount = reachable.value().patterns().size();
         progress.publish(patternCount == 0 ?
-                TrinityPlanningProgressSnapshot.withoutUnits(
+                TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.EXPANDING_PATTERNS,
                         TrinityPlanningProgressMeasure.NONE) :
-                TrinityPlanningProgressSnapshot.exact(TrinityPlanningProgressPhase.EXPANDING_PATTERNS, 0, patternCount));
+                TrinityPlanningProgress.exact(TrinityPlanningProgressPhase.EXPANDING_PATTERNS, 0, patternCount));
         TrinitySameItemPolicy sameItemPolicy = reachable.value().sameItemPolicy(input.target());
         CompiledGraphKey compiledKey = new CompiledGraphKey(
                 input.target(),
@@ -223,15 +223,15 @@ public final class TrinityPlanningComputation {
         TrinityCompiledGraphProofView requestStructure = attachRouteHints(input.gridScope(), structure, cacheTrace, progress);
         int inventoryKeyCount = requestStructure.structure().relevantInventoryKeys().size();
         progress.publish(inventoryKeyCount == 0 ?
-                TrinityPlanningProgressSnapshot.withoutUnits(
+                TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.PROJECTING_REQUEST,
                         TrinityPlanningProgressMeasure.NONE) :
-                TrinityPlanningProgressSnapshot.exact(TrinityPlanningProgressPhase.PROJECTING_REQUEST, 0, inventoryKeyCount));
+                TrinityPlanningProgress.exact(TrinityPlanningProgressPhase.PROJECTING_REQUEST, 0, inventoryKeyCount));
         TrinityPlanningInventory projectedInventory = input.inventory()
                 .normalized(requestStructure.structure().sameItemPolicy())
                 .project(requestStructure.structure().relevantInventoryKeys());
         if (inventoryKeyCount > 0) {
-            progress.publish(TrinityPlanningProgressSnapshot.exact(
+            progress.publish(TrinityPlanningProgress.exact(
                     TrinityPlanningProgressPhase.PROJECTING_REQUEST,
                     inventoryKeyCount,
                     inventoryKeyCount));
@@ -251,7 +251,7 @@ public final class TrinityPlanningComputation {
                 inFlightKey,
                 cacheHit -> {
                     if (cacheHit) {
-                        progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+                        progress.publish(TrinityPlanningProgress.withoutUnits(
                                 TrinityPlanningProgressPhase.WAITING_FOR_SHARED_RESULT,
                                 TrinityPlanningProgressMeasure.INDETERMINATE));
                     }
@@ -277,7 +277,7 @@ public final class TrinityPlanningComputation {
 
     private TrinityAlgorithmResult<TrinityCompiledGraph> compileStructure(
                                                                           long gridScope,
-                                                                          TrinityCraftingGraphSnapshot reachable,
+                                                                          TrinityCraftingGraph reachable,
                                                                           AEKey target,
                                                                           TrinityPlanningLimits limits,
                                                                           TrinityPlanningControl control,
@@ -318,7 +318,7 @@ public final class TrinityPlanningComputation {
                     completedPatterns,
                     reachable.patterns().size());
         }
-        progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+        progress.publish(TrinityPlanningProgress.withoutUnits(
                 TrinityPlanningProgressPhase.COMPACTING_VARIANTS,
                 TrinityPlanningProgressMeasure.INDETERMINATE));
         TrinityAlgorithmResult<TrinityCompiledGraph> compiled = this.pipeline.compileExpanded(
@@ -330,7 +330,7 @@ public final class TrinityPlanningComputation {
         if (!compiled.successful()) {
             return compiled;
         }
-        progress.publish(TrinityPlanningProgressSnapshot.exact(
+        progress.publish(TrinityPlanningProgress.exact(
                 TrinityPlanningProgressPhase.ANALYZING_TOPOLOGY,
                 1,
                 1));
@@ -356,10 +356,10 @@ public final class TrinityPlanningComputation {
                 .filter(TrinityStronglyConnectedComponent::cyclic)
                 .count()), 2));
         progress.publish(proofCount == 0 ?
-                TrinityPlanningProgressSnapshot.withoutUnits(
+                TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.BUILDING_STRUCTURAL_PROOFS,
                         TrinityPlanningProgressMeasure.NONE) :
-                TrinityPlanningProgressSnapshot.exact(TrinityPlanningProgressPhase.BUILDING_STRUCTURAL_PROOFS, 0, proofCount));
+                TrinityPlanningProgress.exact(TrinityPlanningProgressPhase.BUILDING_STRUCTURAL_PROOFS, 0, proofCount));
         int completedProofs = 0;
         Object2ObjectLinkedOpenHashMap<AEKey, TrinityAcyclicRouteFamily> routeFamilies = new Object2ObjectLinkedOpenHashMap<>();
         for (Object2ObjectMap.Entry<AEKey, ObjectList<TrinityPatternVariant>> indexed : compiled.topology()
@@ -449,10 +449,10 @@ public final class TrinityPlanningComputation {
                 .filter(family -> family.provedUniqueProducer().isEmpty())
                 .count());
         progress.publish(totalHints == 0 ?
-                TrinityPlanningProgressSnapshot.withoutUnits(
+                TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.LOADING_ROUTE_HINTS,
                         TrinityPlanningProgressMeasure.NONE) :
-                TrinityPlanningProgressSnapshot.exact(TrinityPlanningProgressPhase.LOADING_ROUTE_HINTS, 0, totalHints));
+                TrinityPlanningProgress.exact(TrinityPlanningProgressPhase.LOADING_ROUTE_HINTS, 0, totalHints));
         int completedHints = 0;
         for (TrinityAcyclicRouteFamily family : compiled.routeFamilies().values()) {
             if (family.provedUniqueProducer().isPresent()) {
@@ -577,7 +577,7 @@ public final class TrinityPlanningComputation {
                                              int completed,
                                              int total) {
         if ((completed & 31) == 0 || completed == total) {
-            progress.publish(TrinityPlanningProgressSnapshot.exact(phase, completed, total));
+            progress.publish(TrinityPlanningProgress.exact(phase, completed, total));
         }
     }
 

@@ -9,7 +9,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.Tri
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityPlanningAttempt;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.TrinityPlanningGateway;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanningStatistics;
@@ -88,7 +88,7 @@ public final class TrinityRemainingPlanCalculation {
     /**
      * Polls a pending calculation or starts one for a newer immutable graph revision.
      *
-     * @param snapshot          current immutable graph, if one has been published
+     * @param publication       current immutable graph, if one has been published
      * @param gridScope         owning Grid publication scope
      * @param availableSupplier server-thread capture of CPU and network material
      * @param target            remaining requested key
@@ -98,7 +98,7 @@ public final class TrinityRemainingPlanCalculation {
      * @param currentTick       current server tick used by bounded same-revision retries
      * @return current advancement result
      */
-    public Result advance(Optional<TrinityCraftingGraphSnapshot> snapshot,
+    public Result advance(Optional<TrinityCraftingGraph> publication,
                           long gridScope,
                           Supplier<TrinityPlanningInventory> availableSupplier,
                           AEKey target,
@@ -110,11 +110,11 @@ public final class TrinityRemainingPlanCalculation {
             throw new IllegalArgumentException(
                     "A Trinity remaining-plan calculation requires a positive Grid scope and non-negative tick");
         }
-        if (snapshot.isEmpty()) {
+        if (publication.isEmpty()) {
             cancel();
             return new Waiting();
         }
-        TrinityCraftingGraphSnapshot graph = snapshot.orElseThrow();
+        TrinityCraftingGraph graph = publication.orElseThrow();
         if (gridScope != this.attemptedScope || graph.revision() != this.attemptedRevision) {
             cancel();
             this.attemptedScope = gridScope;

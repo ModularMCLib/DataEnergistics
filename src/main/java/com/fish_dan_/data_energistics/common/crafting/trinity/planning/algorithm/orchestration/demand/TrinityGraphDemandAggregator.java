@@ -1087,7 +1087,7 @@ public final class TrinityGraphDemandAggregator {
             TrinityDiagnosticMaterialAccumulator accumulator = TrinityDiagnosticMaterialAccumulator.create(
                     accumulated);
             accumulator.add(nested);
-            return accumulator.snapshot();
+            return accumulator.toPartialPlan();
         }
 
         private TrinityPlanningDiagnostic.PartialPlan partialPlan() {
@@ -1145,7 +1145,7 @@ public final class TrinityGraphDemandAggregator {
                     selectedFirings);
             TrinityDiagnosticMaterialAccumulator accumulator = TrinityDiagnosticMaterialAccumulator.create(base);
             this.diagnosticMaterials.forEach(accumulator::add);
-            return accumulator.snapshot();
+            return accumulator.toPartialPlan();
         }
 
         private TrinityAlgorithmResult<TrinityGraphDemandSolution> diagnosticFailure() {

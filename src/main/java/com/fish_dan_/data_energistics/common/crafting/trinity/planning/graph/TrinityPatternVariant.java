@@ -67,11 +67,13 @@ public record TrinityPatternVariant(
                 throw new IllegalArgumentException("A Trinity pattern variant binding order is inconsistent");
             }
         }
+        boolean sharedInputs = physicalInputs == inputs;
+        boolean sharedOutputs = physicalOutputs == outputs;
         inputs = copyPositive(inputs, "inputs");
         declaredOutputs = copyPositive(declaredOutputs, "declared outputs");
         outputs = copyPositive(outputs, "outputs");
-        physicalInputs = copyPositive(physicalInputs, "physical inputs");
-        physicalOutputs = copyPositive(physicalOutputs, "physical outputs");
+        physicalInputs = sharedInputs ? inputs : copyPositive(physicalInputs, "physical inputs");
+        physicalOutputs = sharedOutputs ? outputs : copyPositive(physicalOutputs, "physical outputs");
         lifetimeTools = copyPositive(lifetimeTools, "lifetime tool reservations");
         if (!declaredOutputs.containsKey(primaryOutput)) {
             throw new IllegalArgumentException("A Trinity pattern variant must retain its primary output");
@@ -150,8 +152,9 @@ public record TrinityPatternVariant(
             merge(declared, output.what(), amount);
             merge(outputs, output.what(), amount);
         }
-        var physicalInputs = new Object2ObjectLinkedOpenHashMap<>(inputs);
-        var physicalOutputs = new Object2ObjectLinkedOpenHashMap<>(outputs);
+        // Only tool reservations change solver balances after physical amounts have been collected.
+        var physicalInputs = tools.isEmpty() ? inputs : new Object2ObjectLinkedOpenHashMap<>(inputs);
+        var physicalOutputs = tools.isEmpty() ? outputs : new Object2ObjectLinkedOpenHashMap<>(outputs);
         tools.replaceAll((key, held) -> held.max(reservations.getOrDefault(key, BigInteger.ZERO)));
         tools.forEach((key, held) -> {
             merge(inputs, key, held);
@@ -282,25 +285,23 @@ public record TrinityPatternVariant(
     }
 
     private static Object2ObjectMap<AEKey, BigInteger> copyPositive(Object2ObjectMap<AEKey, BigInteger> source, String role) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> copied = new Object2ObjectLinkedOpenHashMap<>();
-        source.forEach((key, amount) -> {
+        var copied = FastUtilCollections.immutableMap(source);
+        copied.forEach((key, amount) -> {
             if (key == null || amount == null || amount.signum() <= 0) {
                 throw new IllegalArgumentException("Trinity pattern variant " + role + " must be positive");
             }
-            copied.put(key, amount);
         });
-        return FastUtilCollections.immutableMap(copied);
+        return copied;
     }
 
     private static Object2ObjectMap<AEKey, BigInteger> copySignedNonZero(Object2ObjectMap<AEKey, BigInteger> source) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> copied = new Object2ObjectLinkedOpenHashMap<>();
-        source.forEach((key, amount) -> {
+        var copied = FastUtilCollections.immutableMap(source);
+        copied.forEach((key, amount) -> {
             if (key == null || amount == null || amount.signum() == 0) {
                 throw new IllegalArgumentException("Trinity pattern variant net change must be non-zero");
             }
-            copied.put(key, amount);
         });
-        return FastUtilCollections.immutableMap(copied);
+        return copied;
     }
 
     private static Object2ObjectMap<AEKey, BigInteger> calculateNetChange(Object2ObjectMap<AEKey, BigInteger> inputs,

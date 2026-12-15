@@ -8,11 +8,15 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityCraftingTopology;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityGraphTopologyAnalyzer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityPatternVariantExpander;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityComputationCache;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputation;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningInput;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature.Alternative;
@@ -54,6 +58,7 @@ import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 @GameTestHolder(Data_Energistics.MOD_ID)
@@ -62,8 +67,11 @@ public final class TrinityPlanSnapshotGameTest {
 
     private static final String SNAPSHOT_RESOURCE = "/fixtures/trinity/plansnapshot_tds.json";
     private static final String SEED_STOCK_RESOURCE = "/fixtures/trinity/plansnapshot_tds_seeds.json";
-    private static final TrinityPlanningLimits LIMITS = new TrinityPlanningLimits(1_024, 32_768, 5_000_000, 1_000);
-    private static final long BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(LIMITS.planningBudgetMs());
+    private static final int WARMUP_ROUNDS = 4;
+    private static final int MEASURED_ROUNDS = 10;
+    private static final TrinityPlanningLimits LIMITS = new TrinityPlanningLimits(1_024, 32_768, 5_000_000, 500);
+    private static final TrinityPlanningLimits SHORTAGE_LIMITS = new TrinityPlanningLimits(
+            LIMITS.maxSccKeys(), LIMITS.maxBindingVariants(), LIMITS.maxScheduleStates(), 300);
     private static final Set<TrinityPlanningDiagnosticCode> INFEASIBLE_RESULTS = Set.of(
             TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT,
             TrinityPlanningDiagnosticCode.NO_EXECUTABLE_ORDER,
@@ -75,7 +83,7 @@ public final class TrinityPlanSnapshotGameTest {
     @TestHolder("trinity_plan_snapshot_tds")
     @EmptyTemplate("5")
     @GameTest(template = "empty_5x5")
-    public static void replayTdsSnapshot(GameTestHelper helper) {
+    public static void replayTdsSnapshot(GameTestHelper helper) throws ExecutionException, InterruptedException {
         Snapshot snapshot = readSnapshot(helper.getLevel().registryAccess());
         GenericStack request = snapshot.request();
         TrinityCraftingGraphSnapshot graph = snapshot.graph();
@@ -105,7 +113,33 @@ public final class TrinityPlanSnapshotGameTest {
                 graph.patterns().size(), reachable.patterns().size(), singleSeeds.unlimitedKeys().size(),
                 singleSeeds.finiteAmounts().size());
 
-        var result = planWithinBudget(helper, snapshot, stockedSeeds, "stocked cycles");
+        // Each direct call rebuilds the graph. Keep JVM warmup separate from structural cache hits.
+        for (int round = 0; round < WARMUP_ROUNDS + MEASURED_ROUNDS; round++) {
+            String phase = round < WARMUP_ROUNDS ? "warmup" : "measured";
+            var result = planWithinBudget(helper, snapshot, stockedSeeds, LIMITS, phase + " stocked " + round);
+            verifyPlan(helper, request, stockedSeeds, result);
+            var shortage = planWithinBudget(helper, snapshot, singleSeeds, SHORTAGE_LIMITS, phase + " shortage " + round);
+            verifyShortage(helper, shortage);
+        }
+        try (var cache = TrinityComputationCache.create(Runnable::run, TrinityComputationCache.DEFAULT_GRID_ENTRY_LIMIT)) {
+            var computation = TrinityPlanningComputation.create(cache, TrinityGraphPlanner.pipeline());
+            var input = new TrinityPlanningInput(1L, graph, request.what(), BigInteger.valueOf(request.amount()),
+                    CraftingQuantityMode.NET_NEW, stockedSeeds, LIMITS);
+            for (int round = 0; round < WARMUP_ROUNDS + MEASURED_ROUNDS; round++) {
+                long start = System.nanoTime();
+                var outcome = computation.calculate(input, TrinityPlanningProgressReporter.none());
+                long nanos = System.nanoTime() - start;
+                Data_Energistics.LOGGER.info("Trinity TDS cache {} round {} in {} us ({})",
+                        round < WARMUP_ROUNDS ? "warmup" : "measured", round, TimeUnit.NANOSECONDS.toMicros(nanos), outcome.cachePath());
+                helper.assertTrue(outcome.cacheStatistics().targetStructureHit() == (round > 0), "Unexpected TDS cache hit state");
+                verifyPlan(helper, request, stockedSeeds, outcome.result());
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void verifyPlan(GameTestHelper helper, GenericStack request, TrinityPlanningInventory stockedSeeds,
+                                   TrinityAlgorithmResult<TrinityCraftingPlan> result) {
         if (!result.successful()) {
             helper.fail("TDS with stocked cycles must produce an executable plan, got " + result.diagnostic().code());
         }
@@ -114,24 +148,26 @@ public final class TrinityPlanSnapshotGameTest {
         helper.assertTrue(!plan.cycleRepeatBlocks().isEmpty(), "TDS plan must execute at least one seeded cycle");
         plan.initialExpectedInputs().forEach((key, amount) -> helper.assertTrue(stockedSeeds.covers(key, amount),
                 "TDS plan requires " + amount + " of " + key + " outside the starting inventory"));
+    }
 
-        var undersupplied = planWithinBudget(helper, snapshot, singleSeeds, "one unit per seed");
+    private static void verifyShortage(GameTestHelper helper, TrinityAlgorithmResult<TrinityCraftingPlan> undersupplied) {
         if (undersupplied.successful()) {
             helper.fail("TDS with one unit per seed cannot start the required conversions");
         }
         helper.assertTrue(INFEASIBLE_RESULTS.contains(undersupplied.diagnostic().code()),
                 "TDS with one unit per seed must report infeasibility, got " + undersupplied.diagnostic().code());
-        helper.succeed();
     }
 
     private static TrinityAlgorithmResult<TrinityCraftingPlan> planWithinBudget(
                                                                                 GameTestHelper helper, Snapshot snapshot,
-                                                                                TrinityPlanningInventory inventory, String scenario) {
+                                                                                TrinityPlanningInventory inventory,
+                                                                                TrinityPlanningLimits limits, String scenario) {
         GenericStack request = snapshot.request();
+        long budgetNanos = TimeUnit.MILLISECONDS.toNanos(limits.planningBudgetMs());
         long start = System.nanoTime();
         var result = TrinityGraphPlanner.create().plan(
                 snapshot.graph(), request.what(), BigInteger.valueOf(request.amount()), CraftingQuantityMode.NET_NEW, inventory,
-                LIMITS, TrinityPlanningControl.create(() -> false, System::nanoTime, BUDGET_NANOS));
+                limits, TrinityPlanningControl.create(() -> false, System::nanoTime, budgetNanos));
         long elapsedNanos = System.nanoTime() - start;
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
         if (result.successful()) {
@@ -144,8 +180,8 @@ public final class TrinityPlanSnapshotGameTest {
             Data_Energistics.LOGGER.info("Trinity TDS replay with {} returned {} in {} ms ({})",
                     scenario, diagnostic.code(), elapsedMs, diagnostic.message().getString());
         }
-        helper.assertTrue(elapsedNanos <= BUDGET_NANOS,
-                "TDS planning with " + scenario + " must finish within 1 second, but took " + elapsedNanos + " ns");
+        helper.assertTrue(elapsedNanos <= budgetNanos,
+                "TDS planning with " + scenario + " exceeded " + limits.planningBudgetMs() + " ms, took " + elapsedNanos + " ns");
         return result;
     }
 

@@ -135,8 +135,8 @@ public final class TrinityGraphTopologyAnalyzer {
         ObjectArrayList<IntSet> predecessors = new ObjectArrayList<>(rawComponents.size());
         ObjectArrayList<IntSet> successors = new ObjectArrayList<>(rawComponents.size());
         for (int index = 0; index < rawComponents.size(); index++) {
-            predecessors.add(new IntLinkedOpenHashSet());
-            successors.add(new IntLinkedOpenHashSet());
+            predecessors.add(new IntLinkedOpenHashSet(2));
+            successors.add(new IntLinkedOpenHashSet(2));
         }
         boolean[] selfEdges = new boolean[rawComponents.size()];
         for (int input = 0; input < graph.adjacency().size(); input++) {
@@ -160,36 +160,46 @@ public final class TrinityGraphTopologyAnalyzer {
             cycleVariants.add(new ObjectArrayList<>());
             outputVariants.add(new ObjectArrayList<>());
         }
+        var producerLists = new ObjectArrayList<ObjectArrayList<TrinityPatternVariant>>(graph.keys().size());
+        for (int node = 0; node < graph.keys().size(); node++) {
+            producerLists.add(new ObjectArrayList<>());
+        }
+        // Component indexes are dense. A one-based stamp deduplicates each side without two sets per variant.
+        int[] inputStamp = new int[rawComponents.size()];
+        int[] outputStamp = new int[rawComponents.size()];
+        int stamp = 0;
         for (TrinityPatternVariant variant : variants) {
-            IntSet inputComponents = new IntLinkedOpenHashSet();
-            IntSet outputComponents = new IntLinkedOpenHashSet();
+            stamp++;
             // Retained inputs are physical reservations, not production dependencies. Removing only those
             // reservations keeps ordinary input/output overlap visible while preventing an unchanged tool from
             // connecting every recipe that uses it into one artificial SCC.
-            graphInputs(variant).keySet().forEach(key -> {
+            for (AEKey key : graphInputs(variant).keySet()) {
                 int component = componentByNode[graph.indexByKey().getInt(key)];
-                inputComponents.add(component);
-            });
-            graphOutputs(variant).keySet().forEach(key -> {
-                if (stockedInputs.contains(key)) return;
-                int component = componentByNode[graph.indexByKey().getInt(key)];
-                outputComponents.add(component);
-            });
-            for (int outputComponent : outputComponents) {
+                inputStamp[component] = stamp;
+            }
+            for (AEKey key : graphOutputs(variant).keySet()) {
+                if (stockedInputs.contains(key)) continue;
+                int outputNode = graph.indexByKey().getInt(key);
+                producerLists.get(outputNode).add(variant);
+                int outputComponent = componentByNode[outputNode];
+                if (outputStamp[outputComponent] == stamp) continue;
+                outputStamp[outputComponent] = stamp;
                 outputVariants.get(outputComponent).add(variant);
-                if (inputComponents.contains(outputComponent)) {
+                if (inputStamp[outputComponent] == stamp) {
                     cycleVariants.get(outputComponent).add(variant);
                 }
             }
         }
 
         ObjectArrayList<TrinityStronglyConnectedComponent> components = new ObjectArrayList<>(rawComponents.size());
-        Object2IntLinkedOpenHashMap<AEKey> mapping = new Object2IntLinkedOpenHashMap<>();
+        Object2IntLinkedOpenHashMap<AEKey> mapping = new Object2IntLinkedOpenHashMap<>(graph.keys().size());
         for (int componentIndex = 0; componentIndex < rawComponents.size(); componentIndex++) {
             IntArrayList nodes = new IntArrayList(rawComponents.get(componentIndex));
             IntArrays.quickSort(nodes.elements(), 0, nodes.size());
-            ObjectList<AEKey> keys = nodes.intStream().mapToObj(graph.keys()::get).collect(ObjectArrayList.toList());
-            for (AEKey key : keys) {
+            ObjectList<AEKey> keys = new ObjectArrayList<>(nodes.size());
+            for (int i = 0; i < nodes.size(); i++) {
+                AEKey key = graph.keys().get(nodes.getInt(i));
+                keys.add(key);
                 mapping.put(key, componentIndex);
             }
             cycleVariants.get(componentIndex).sort(Comparator.naturalOrder());
@@ -207,19 +217,11 @@ public final class TrinityGraphTopologyAnalyzer {
             variantsByOutputComponent.put(componentIndex, FastUtilCollections.immutableList(outputVariants.get(componentIndex)));
         }
         Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityPatternVariant>> variantsByOutputKey = new Object2ObjectLinkedOpenHashMap<>();
-        Object2ObjectLinkedOpenHashMap<AEKey, ObjectArrayList<TrinityPatternVariant>> producerLists = new Object2ObjectLinkedOpenHashMap<>();
-        for (TrinityPatternVariant variant : variants) {
-            for (AEKey key : graphOutputs(variant).keySet()) {
-                if (!stockedInputs.contains(key)) {
-                    producerLists.computeIfAbsent(key, ignored -> new ObjectArrayList<>()).add(variant);
-                }
-            }
-        }
-        for (AEKey key : graph.keys()) {
-            ObjectArrayList<TrinityPatternVariant> producers = producerLists.get(key);
-            if (producers != null) {
+        for (int node = 0; node < producerLists.size(); node++) {
+            var producers = producerLists.get(node);
+            if (!producers.isEmpty()) {
                 producers.sort(Comparator.naturalOrder());
-                variantsByOutputKey.put(key, FastUtilCollections.immutableList(producers));
+                variantsByOutputKey.put(graph.keys().get(node), FastUtilCollections.immutableList(producers));
             }
         }
         Object2IntLinkedOpenHashMap<TrinityPatternVariant> cyclicOwnerByVariant = new Object2IntLinkedOpenHashMap<>();
@@ -316,13 +318,13 @@ public final class TrinityGraphTopologyAnalyzer {
                 orderedKeys.addAll(variant.outputs().keySet());
             }
             ObjectList<AEKey> keys = FastUtilCollections.immutableList(orderedKeys);
-            Object2IntLinkedOpenHashMap<AEKey> indexByKey = new Object2IntLinkedOpenHashMap<>();
+            Object2IntLinkedOpenHashMap<AEKey> indexByKey = new Object2IntLinkedOpenHashMap<>(keys.size());
             for (int index = 0; index < keys.size(); index++) {
                 indexByKey.put(keys.get(index), index);
             }
             ObjectArrayList<IntLinkedOpenHashSet> edges = new ObjectArrayList<>(keys.size());
             for (int index = 0; index < keys.size(); index++) {
-                edges.add(new IntLinkedOpenHashSet());
+                edges.add(new IntLinkedOpenHashSet(2));
             }
             for (TrinityPatternVariant variant : variants) {
                 var outputs = graphOutputs(variant).keySet();
@@ -359,7 +361,8 @@ public final class TrinityGraphTopologyAnalyzer {
         private final int[] indexes;
         private final int[] lowLinks;
         private final boolean[] onStack;
-        private final ArrayDeque<Integer> stack = new ArrayDeque<>();
+        private final IntArrayList stack = new IntArrayList();
+        private final ArrayDeque<TarjanFrame> frames = new ArrayDeque<>();
         private final ObjectArrayList<IntList> components = new ObjectArrayList<>();
         private int nextIndex;
 
@@ -388,7 +391,6 @@ public final class TrinityGraphTopologyAnalyzer {
         }
 
         private StopState traverseFrom(int start, TrinityPlanningControl control) {
-            ArrayDeque<TarjanFrame> frames = new ArrayDeque<>();
             discover(start);
             frames.push(new TarjanFrame(start, -1));
             while (!frames.isEmpty()) {
@@ -434,10 +436,10 @@ public final class TrinityGraphTopologyAnalyzer {
             if (this.lowLinks[node] != this.indexes[node]) {
                 return;
             }
-            IntArrayList component = new IntArrayList();
+            IntArrayList component = new IntArrayList(1);
             int member;
             do {
-                member = this.stack.pop();
+                member = this.stack.popInt();
                 this.onStack[member] = false;
                 component.add(member);
             } while (member != node);

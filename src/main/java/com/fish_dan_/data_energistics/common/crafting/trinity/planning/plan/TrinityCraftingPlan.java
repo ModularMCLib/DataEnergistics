@@ -398,11 +398,14 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
                                     Object2ObjectMap<AEKey, BigInteger> balances,
                                     Object2ObjectMap<AEKey, BigInteger> change,
                                     String step) {
-        change.forEach((key, amount) -> balances.merge(key, amount, BigInteger::add));
-        if (balances.values().stream().anyMatch(amount -> amount.signum() < 0)) {
-            throw new IllegalArgumentException("Trinity " + step + " produces a negative balance");
-        }
-        removeZeros(balances);
+        // Initial inputs are positive. Only the keys changed by this step can violate that invariant.
+        change.forEach((key, amount) -> {
+            int sign = balances.merge(key, amount, BigInteger::add).signum();
+            if (sign < 0) {
+                throw new IllegalArgumentException("Trinity " + step + " produces a negative balance");
+            }
+            if (sign == 0) balances.remove(key);
+        });
     }
 
     private void validateTargetSemantics() {

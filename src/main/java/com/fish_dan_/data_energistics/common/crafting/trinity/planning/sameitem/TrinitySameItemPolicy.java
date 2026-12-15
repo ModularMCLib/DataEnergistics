@@ -72,6 +72,11 @@ public final class TrinitySameItemPolicy {
      * The exact requested key is preferred for its own item so final-output accounting keeps the requested key.
      */
     public static TrinitySameItemPolicy fromGraph(TrinityCraftingGraphSnapshot graph, AEKey target) {
+        // Without a marker no slot can widen its exact key. Mixed graphs still need every exact constraint.
+        if (graph.patterns().stream().noneMatch(pattern -> pattern.definition().get(AEComponents.ENCODED_PROCESSING_PATTERN) != null &&
+                EncodedPatternMatching.flexible(pattern.definition()))) {
+            return EMPTY;
+        }
         var domains = new ObjectArrayList<Domain>();
         var outputRepresentatives = new Object2ObjectLinkedOpenHashMap<Item, AEItemKey>();
         var exact = new ObjectLinkedOpenHashSet<Item>();

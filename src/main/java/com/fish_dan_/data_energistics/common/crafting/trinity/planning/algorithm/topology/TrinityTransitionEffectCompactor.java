@@ -34,7 +34,7 @@ public final class TrinityTransitionEffectCompactor {
         if (variants == null) {
             throw new IllegalArgumentException("Trinity transition compaction requires variants");
         }
-        Object2ObjectLinkedOpenHashMap<TransitionEffect, TrinityPatternVariant> representatives = new Object2ObjectLinkedOpenHashMap<>();
+        Object2ObjectLinkedOpenHashMap<TransitionEffect, TrinityPatternVariant> representatives = new Object2ObjectLinkedOpenHashMap<>(variants.size());
         variants.stream().sorted().forEach(variant -> representatives.putIfAbsent(
                 TransitionEffect.from(variant),
                 variant));
@@ -49,6 +49,13 @@ public final class TrinityTransitionEffectCompactor {
                                     Object2ObjectMap<AEKey, BigInteger> physicalInputs,
                                     Object2ObjectMap<AEKey, BigInteger> physicalOutputs,
                                     ObjectList<TrinityBoundPatternInput> exactBindings) {
+
+        @Override
+        public int hashCode() {
+            // Physical and declared amounts often duplicate these maps. Record equality still checks every field.
+            int effect = 31 * (31 * primaryOutput.hashCode() + inputs.hashCode()) + outputs.hashCode();
+            return exactBindings.isEmpty() ? effect : 31 * effect + exactBindings.hashCode();
+        }
 
         private static TransitionEffect from(TrinityPatternVariant variant) {
             if (variant == null) {

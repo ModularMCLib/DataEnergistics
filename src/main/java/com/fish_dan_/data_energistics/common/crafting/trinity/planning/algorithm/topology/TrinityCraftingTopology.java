@@ -17,6 +17,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 /**
  * Deterministic Tarjan partition and condensation DAG for one immutable variant graph.
@@ -45,7 +46,7 @@ public record TrinityCraftingTopology(
         }
         components = FastUtilCollections.immutableList(components);
         int componentCount = components.size();
-        Object2IntLinkedOpenHashMap<AEKey> copiedMapping = new Object2IntLinkedOpenHashMap<>();
+        Object2IntLinkedOpenHashMap<AEKey> copiedMapping = new Object2IntLinkedOpenHashMap<>(componentByKey.size());
         Object2IntMaps.fastForEach(componentByKey, entry -> {
             int index = entry.getIntValue();
             if (index < 0 || index >= componentCount) {
@@ -80,14 +81,21 @@ public record TrinityCraftingTopology(
             copiedProducers.put(key, FastUtilCollections.immutableList(variants));
         });
         variantsByOutputKey = FastUtilCollections.immutableMap(copiedProducers);
-        Object2IntLinkedOpenHashMap<TrinityPatternVariant> copiedOwners = new Object2IntLinkedOpenHashMap<>();
-        for (Object2IntMap.Entry<TrinityPatternVariant> owner : cyclicOwnerByVariant.object2IntEntrySet()) {
-            TrinityPatternVariant variant = owner.getKey();
-            int index = owner.getIntValue();
-            if (index < 0 || index >= componentCount || !components.get(index).cyclic() || !components.get(index).cycleVariants().contains(variant)) {
-                throw new IllegalArgumentException("A Trinity cyclic transition owner must reference its feedback component");
+        // Check membership once per component instead of scanning a large feedback loop for every owner.
+        var verified = new ObjectOpenHashSet<TrinityPatternVariant>(cyclicOwnerByVariant.size());
+        for (int index = 0; index < componentCount; index++) {
+            var component = components.get(index);
+            if (!component.cyclic()) continue;
+            for (var variant : component.cycleVariants()) {
+                if (cyclicOwnerByVariant.getOrDefault(variant, -1) == index) verified.add(variant);
             }
-            copiedOwners.put(variant, index);
+        }
+        if (verified.size() != cyclicOwnerByVariant.size()) {
+            throw new IllegalArgumentException("A Trinity cyclic transition owner must reference its feedback component");
+        }
+        Object2IntLinkedOpenHashMap<TrinityPatternVariant> copiedOwners = new Object2IntLinkedOpenHashMap<>(cyclicOwnerByVariant.size());
+        for (Object2IntMap.Entry<TrinityPatternVariant> owner : cyclicOwnerByVariant.object2IntEntrySet()) {
+            copiedOwners.put(owner.getKey(), owner.getIntValue());
         }
         cyclicOwnerByVariant = Object2IntMaps.unmodifiable(copiedOwners);
         componentByKey = Object2IntMaps.unmodifiable(copiedMapping);

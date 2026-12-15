@@ -85,8 +85,8 @@ public final class TrinityCraftingGraphSnapshot {
         }
 
         ObjectLinkedOpenHashSet<AEKey> encounteredKeys = new ObjectLinkedOpenHashSet<>();
-        Object2ObjectLinkedOpenHashMap<AEKey, ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern>> producerSets = new Object2ObjectLinkedOpenHashMap<>();
-        Object2ObjectLinkedOpenHashMap<Item, ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern>> itemProducerSets = new Object2ObjectLinkedOpenHashMap<>();
+        Object2ObjectMap<AEKey, ObjectList<TrinityCraftingGraphPattern>> producerIndex = new Object2ObjectLinkedOpenHashMap<>();
+        Object2ObjectMap<Item, ObjectList<TrinityCraftingGraphPattern>> itemProducerIndex = new Object2ObjectLinkedOpenHashMap<>();
         for (TrinityCraftingGraphPattern pattern : this.patterns) {
             if (pattern.reusableBindings().isEmpty()) {
                 for (TrinityPatternPublicationSignature.Input input : pattern.inputs()) {
@@ -94,9 +94,7 @@ public final class TrinityCraftingGraphSnapshot {
                         encounteredKeys.add(alternative.stack().what());
                         if (alternative.remainingKey() != null) {
                             encounteredKeys.add(alternative.remainingKey());
-                            producerSets
-                                    .computeIfAbsent(alternative.remainingKey(), ignored -> new ObjectLinkedOpenHashSet<>())
-                                    .add(pattern);
+                            addProducer(producerIndex, alternative.remainingKey(), pattern);
                         }
                     }
                 }
@@ -106,35 +104,31 @@ public final class TrinityCraftingGraphSnapshot {
                         encounteredKeys.add(binding.template().what());
                         if (binding.remainingKey() != null && !binding.retainsInput()) {
                             encounteredKeys.add(binding.remainingKey());
-                            producerSets.computeIfAbsent(binding.remainingKey(), ignored -> new ObjectLinkedOpenHashSet<>()).add(pattern);
+                            addProducer(producerIndex, binding.remainingKey(), pattern);
                         }
                         for (GenericStack byproduct : binding.byproducts()) {
                             encounteredKeys.add(byproduct.what());
-                            producerSets.computeIfAbsent(byproduct.what(), ignored -> new ObjectLinkedOpenHashSet<>()).add(pattern);
+                            addProducer(producerIndex, byproduct.what(), pattern);
                         }
                     }
                 }
             }
             for (GenericStack output : pattern.outputs()) {
                 encounteredKeys.add(output.what());
-                producerSets.computeIfAbsent(output.what(), ignored -> new ObjectLinkedOpenHashSet<>()).add(pattern);
+                addProducer(producerIndex, output.what(), pattern);
                 if (output.what() instanceof AEItemKey itemOutput) {
-                    itemProducerSets
-                            .computeIfAbsent(itemOutput.getItem(), ignored -> new ObjectLinkedOpenHashSet<>())
-                            .add(pattern);
+                    addProducer(itemProducerIndex, itemOutput.getItem(), pattern);
                 }
             }
         }
 
-        Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityCraftingGraphPattern>> producerIndex = new Object2ObjectLinkedOpenHashMap<>();
-        producerSets.forEach((key, producers) -> producerIndex.put(key, new ObjectImmutableList<>(producers)));
+        producerIndex.replaceAll((key, producers) -> ObjectLists.unmodifiable(producers));
         this.keys = new ObjectImmutableList<>(encounteredKeys);
         this.patternsByOutput = Object2ObjectMaps.unmodifiable(producerIndex);
-        Object2ObjectLinkedOpenHashMap<Item, ObjectList<TrinityCraftingGraphPattern>> itemProducerIndex = new Object2ObjectLinkedOpenHashMap<>();
-        itemProducerSets.forEach((item, producers) -> itemProducerIndex.put(item, new ObjectImmutableList<>(producers)));
+        itemProducerIndex.replaceAll((item, producers) -> ObjectLists.unmodifiable(producers));
         this.patternsByOutputItem = Object2ObjectMaps.unmodifiable(itemProducerIndex);
         Object2ObjectLinkedOpenHashMap<Item, ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern>> captureProducers = new Object2ObjectLinkedOpenHashMap<>();
-        producerSets.forEach((key, producers) -> {
+        producerIndex.forEach((key, producers) -> {
             if (key instanceof AEItemKey item) {
                 captureProducers.computeIfAbsent(item.getItem(), ignored -> new ObjectLinkedOpenHashSet<>()).addAll(producers);
             }
@@ -151,6 +145,15 @@ public final class TrinityCraftingGraphSnapshot {
         Object2ObjectLinkedOpenHashMap<Item, ObjectList<AEItemKey>> keyIndex = new Object2ObjectLinkedOpenHashMap<>();
         itemKeys.forEach((item, candidates) -> keyIndex.put(item, new ObjectImmutableList<>(candidates)));
         this.captureKeysByItem = Object2ObjectMaps.unmodifiable(keyIndex);
+    }
+
+    private static <K> void addProducer(Object2ObjectMap<K, ObjectList<TrinityCraftingGraphPattern>> index,
+                                        K key, TrinityCraftingGraphPattern pattern) {
+        // Unique patterns are processed in identity order, so repeated outputs can only repeat the last entry.
+        var producers = index.computeIfAbsent(key, ignored -> new ObjectArrayList<>(1));
+        if (producers.isEmpty() || producers.get(producers.size() - 1) != pattern) {
+            producers.add(pattern);
+        }
     }
 
     /**
@@ -233,8 +236,10 @@ public final class TrinityCraftingGraphSnapshot {
             if (!visitedKeys.add(required)) {
                 continue;
             }
-            ObjectLinkedOpenHashSet<TrinityCraftingGraphPattern> producers = new ObjectLinkedOpenHashSet<>(patternsProducing(required));
+            ObjectList<TrinityCraftingGraphPattern> producers = patternsProducing(required);
             if (sameItemPolicy.allowsSameItem(required) && expandedDomains.add(sameItemPolicy.normalizeKey(required))) {
+                // reachablePatterns already deduplicates exact and equivalent producers in encounter order.
+                producers = new ObjectArrayList<>(producers);
                 var logical = sameItemPolicy.normalizeKey(required);
                 for (var entry : this.patternsByOutputItem.entrySet()) {
                     if (sameItemPolicy.normalizeKey(AEItemKey.of(entry.getKey())).equals(logical)) producers.addAll(entry.getValue());

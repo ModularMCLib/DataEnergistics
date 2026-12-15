@@ -38,6 +38,18 @@ public final class TrinityUnavailableProducers {
                                                         TrinityCraftingTopology topology,
                                                         TrinityPlanningInventory inventory,
                                                         TrinityPlanningControl control) {
+        // Exclusion needs a missing leaf to start. Remainders can only add producers to this index.
+        boolean missingLeaf = false;
+        for (AEKey key : topology.componentByKey().keySet()) {
+            if (control.cancellationRequested() || control.deadlineExceeded()) return ObjectSets.emptySet();
+            if (topology.variantsByOutputKey().getOrDefault(key, ObjectLists.emptyList()).isEmpty() &&
+                    hasNoInventorySource(inventory, key)) {
+                missingLeaf = true;
+                break;
+            }
+        }
+        if (!missingLeaf) return ObjectSets.emptySet();
+
         ObjectOpenHashSet<TrinityPatternVariant> variants = new ObjectOpenHashSet<>();
         Object2IntOpenHashMap<AEKey> remainingProducers = new Object2IntOpenHashMap<>();
         for (var entry : topology.variantsByOutputKey().entrySet()) {

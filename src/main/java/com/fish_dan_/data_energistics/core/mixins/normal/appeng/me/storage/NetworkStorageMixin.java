@@ -18,6 +18,7 @@ import appeng.me.storage.NetworkStorage;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -107,6 +108,12 @@ public abstract class NetworkStorageMixin implements FiniteNetworkStorageAccess,
 
     @Override
     public TrinityAvailableAmount data_energistics$exactAvailability(AEKey what, IActionSource source) {
+        return data_energistics$exactAvailability(what, source, null);
+    }
+
+    @Override
+    public TrinityAvailableAmount data_energistics$exactAvailability(AEKey what, IActionSource source,
+                                                                     @Nullable MountListings listings) {
         if (this.mountsInUse) {
             throw new IllegalStateException("AE network mounts are already in use during exact inventory capture");
         }
@@ -130,9 +137,15 @@ public abstract class NetworkStorageMixin implements FiniteNetworkStorageAccess,
                         finite = finite.add(amount);
                         continue;
                     }
-                    this.dataEnergistics$storageContribution.clear();
-                    inventory.getAvailableStacks(this.dataEnergistics$storageContribution);
-                    long reported = this.dataEnergistics$storageContribution.get(what);
+                    long reported;
+                    if (listings == null) {
+                        this.dataEnergistics$storageContribution.clear();
+                        inventory.getAvailableStacks(this.dataEnergistics$storageContribution);
+                        reported = this.dataEnergistics$storageContribution.get(what);
+                    } else {
+                        reported = listings.reported(inventory, what, this.dataEnergistics$storageStructureRevision,
+                                this.dataEnergistics$storageContribution);
+                    }
                     if (reported <= 0L) {
                         continue;
                     }

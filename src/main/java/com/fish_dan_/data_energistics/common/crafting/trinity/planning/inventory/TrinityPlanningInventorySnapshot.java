@@ -68,13 +68,14 @@ public record TrinityPlanningInventorySnapshot(
                         TrinityPlanningProgressMeasure.NONE) :
                 TrinityPlanningProgressSnapshot.exact(TrinityPlanningProgressPhase.CAPTURING_INPUT, 0, totalKeys));
         int sentinelProbes = 0;
+        var listings = totalKeys > 1 ? new FiniteNetworkStorageAccess.MountListings(physicalKeys) : null;
         for (AEKey key : physicalKeys) {
             sentinelProbes = Math.incrementExact(sentinelProbes);
             try {
                 if (!(liveInventory instanceof FiniteNetworkStorageAccess storageAccess)) {
                     throw new IllegalStateException("AE network storage does not expose exact mount availability");
                 }
-                TrinityAvailableAmount exact = storageAccess.data_energistics$exactAvailability(key, actionSource);
+                TrinityAvailableAmount exact = storageAccess.data_energistics$exactAvailability(key, actionSource, listings);
                 AEKey planningKey = sameItemPolicy.normalizeKey(key);
                 if (exact.unlimited()) {
                     unlimitedKeys.add(planningKey);

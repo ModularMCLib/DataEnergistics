@@ -25,15 +25,12 @@ import it.unimi.dsi.fastutil.ints.IntPriorityQueue;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import it.unimi.dsi.fastutil.objects.Object2IntMaps;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 
-import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -97,15 +94,7 @@ public final class TrinityGraphTopologyAnalyzer {
         if (traversalState != StopState.RUNNING) {
             return stopped(traversalState);
         }
-        ObjectArrayList<IntList> rawComponents = tarjan.components();
-        rawComponents.sort(Comparator.comparingInt(component -> {
-            int minimum = Integer.MAX_VALUE;
-            for (int index : component) {
-                minimum = Math.min(minimum, index);
-            }
-            return minimum;
-        }));
-
+        ObjectList<IntList> rawComponents = tarjan.orderedComponents();
         for (IntList component : rawComponents) {
             if (component.size() > maxSccKeys) {
                 return TrinityAlgorithmResult.failure(new TrinityPlanningDiagnostic(
@@ -116,22 +105,14 @@ public final class TrinityGraphTopologyAnalyzer {
                                 TrinityDiagnosticField.REQUIRED, component.size())));
             }
         }
-        return TrinityAlgorithmResult.success(buildTopology(graph, variants, rawComponents, stockedInputs));
+        return TrinityAlgorithmResult.success(buildTopology(graph, variants, rawComponents, tarjan.componentByNode));
     }
 
     private static TrinityCraftingTopology buildTopology(
                                                          Graph graph,
                                                          ObjectList<TrinityPatternVariant> variants,
                                                          ObjectList<IntList> rawComponents,
-                                                         ObjectSet<AEKey> stockedInputs) {
-        int[] componentByNode = new int[graph.keys().size()];
-        Arrays.fill(componentByNode, -1);
-        for (int componentIndex = 0; componentIndex < rawComponents.size(); componentIndex++) {
-            for (int node : rawComponents.get(componentIndex)) {
-                componentByNode[node] = componentIndex;
-            }
-        }
-
+                                                         int[] componentByNode) {
         ObjectArrayList<IntSet> predecessors = new ObjectArrayList<>(rawComponents.size());
         ObjectArrayList<IntSet> successors = new ObjectArrayList<>(rawComponents.size());
         for (int index = 0; index < rawComponents.size(); index++) {
@@ -167,19 +148,13 @@ public final class TrinityGraphTopologyAnalyzer {
         // Component indexes are dense. A one-based stamp deduplicates each side without two sets per variant.
         int[] inputStamp = new int[rawComponents.size()];
         int[] outputStamp = new int[rawComponents.size()];
-        int stamp = 0;
-        for (TrinityPatternVariant variant : variants) {
-            stamp++;
-            // Retained inputs are physical reservations, not production dependencies. Removing only those
-            // reservations keeps ordinary input/output overlap visible while preventing an unchanged tool from
-            // connecting every recipe that uses it into one artificial SCC.
-            for (AEKey key : graphInputs(variant).keySet()) {
-                int component = componentByNode[graph.indexByKey().getInt(key)];
-                inputStamp[component] = stamp;
+        for (int index = 0; index < variants.size(); index++) {
+            int stamp = index + 1;
+            TrinityPatternVariant variant = variants.get(index);
+            for (int inputNode : graph.inputs()[index]) {
+                inputStamp[componentByNode[inputNode]] = stamp;
             }
-            for (AEKey key : graphOutputs(variant).keySet()) {
-                if (stockedInputs.contains(key)) continue;
-                int outputNode = graph.indexByKey().getInt(key);
+            for (int outputNode : graph.outputs()[index]) {
                 producerLists.get(outputNode).add(variant);
                 int outputComponent = componentByNode[outputNode];
                 if (outputStamp[outputComponent] == stamp) continue;
@@ -194,8 +169,7 @@ public final class TrinityGraphTopologyAnalyzer {
         ObjectArrayList<TrinityStronglyConnectedComponent> components = new ObjectArrayList<>(rawComponents.size());
         Object2IntLinkedOpenHashMap<AEKey> mapping = new Object2IntLinkedOpenHashMap<>(graph.keys().size());
         for (int componentIndex = 0; componentIndex < rawComponents.size(); componentIndex++) {
-            IntArrayList nodes = new IntArrayList(rawComponents.get(componentIndex));
-            IntArrays.quickSort(nodes.elements(), 0, nodes.size());
+            IntList nodes = rawComponents.get(componentIndex);
             ObjectList<AEKey> keys = new ObjectArrayList<>(nodes.size());
             for (int i = 0; i < nodes.size(); i++) {
                 AEKey key = graph.keys().get(nodes.getInt(i));
@@ -301,58 +275,66 @@ public final class TrinityGraphTopologyAnalyzer {
         };
     }
 
-    private record Graph(
-                         ObjectList<AEKey> keys,
-                         Object2IntMap<AEKey> indexByKey,
-                         ObjectList<IntList> adjacency) {
+    private record Graph(ObjectList<AEKey> keys, int[][] inputs, int[][] outputs, ObjectList<IntList> adjacency) {
 
         private static Graph create(ObjectList<AEKey> keysFromSnapshot,
                                     ObjectList<TrinityPatternVariant> variants,
                                     ObjectSet<AEKey> stockedInputs) {
-            ObjectLinkedOpenHashSet<AEKey> orderedKeys = new ObjectLinkedOpenHashSet<>(keysFromSnapshot);
-            for (TrinityPatternVariant variant : variants) {
+            var keys = new ObjectArrayList<AEKey>(keysFromSnapshot.size());
+            var indexes = new Object2IntOpenHashMap<AEKey>(keysFromSnapshot.size());
+            indexes.defaultReturnValue(-1);
+            for (AEKey key : keysFromSnapshot) {
+                indexOf(key, indexes, keys);
+            }
+
+            // Resolve each endpoint once for both Tarjan traversal and the per-component producer indexes.
+            int[][] inputs = new int[variants.size()][];
+            int[][] outputs = new int[variants.size()][];
+            for (int i = 0; i < variants.size(); i++) {
+                var variant = variants.get(i);
                 if (variant == null) {
                     throw new IllegalArgumentException("A Trinity topology cannot contain a null variant");
                 }
-                orderedKeys.addAll(variant.inputs().keySet());
-                orderedKeys.addAll(variant.outputs().keySet());
+                int[] sources = new int[variant.inputs().size()];
+                int sourceCount = 0;
+                for (AEKey key : variant.inputs().keySet()) {
+                    sources[sourceCount++] = indexOf(key, indexes, keys);
+                }
+                inputs[i] = sources;
+                // Retained tools remain graph nodes and inputs. Their unchanged returns create no producer edges.
+                var dependencies = variant.dependencyOutputs();
+                int[] targets = new int[dependencies.size()];
+                int targetCount = 0;
+                for (AEKey key : variant.outputs().keySet()) {
+                    int node = indexOf(key, indexes, keys);
+                    if ((dependencies == variant.outputs() || dependencies.containsKey(key)) && !stockedInputs.contains(key)) {
+                        targets[targetCount++] = node;
+                    }
+                }
+                outputs[i] = targetCount == targets.length ? targets : Arrays.copyOf(targets, targetCount);
             }
-            ObjectList<AEKey> keys = FastUtilCollections.immutableList(orderedKeys);
-            Object2IntLinkedOpenHashMap<AEKey> indexByKey = new Object2IntLinkedOpenHashMap<>(keys.size());
-            for (int index = 0; index < keys.size(); index++) {
-                indexByKey.put(keys.get(index), index);
-            }
-            ObjectArrayList<IntLinkedOpenHashSet> edges = new ObjectArrayList<>(keys.size());
-            for (int index = 0; index < keys.size(); index++) {
-                edges.add(new IntLinkedOpenHashSet(2));
-            }
-            for (TrinityPatternVariant variant : variants) {
-                var outputs = graphOutputs(variant).keySet();
-                for (AEKey input : graphInputs(variant).keySet()) {
-                    int inputIndex = indexByKey.getInt(input);
-                    for (AEKey output : outputs) {
-                        if (!stockedInputs.contains(output)) edges.get(inputIndex).add(indexByKey.getInt(output));
+            var edges = new IntLinkedOpenHashSet[keys.size()];
+            for (int i = 0; i < inputs.length; i++) {
+                for (int input : inputs[i]) {
+                    if (edges[input] == null) edges[input] = new IntLinkedOpenHashSet(2);
+                    for (int output : outputs[i]) {
+                        edges[input].add(output);
                     }
                 }
             }
-            ObjectArrayList<IntList> adjacency = new ObjectArrayList<>(keys.size());
-            edges.forEach(nodeEdges -> adjacency.add(IntLists.unmodifiable(new IntArrayList(nodeEdges))));
-            return new Graph(
-                    keys,
-                    Object2IntMaps.unmodifiable(indexByKey),
-                    FastUtilCollections.immutableList(adjacency));
+            var adjacency = new ObjectArrayList<IntList>(keys.size());
+            for (var outgoing : edges) {
+                adjacency.add(outgoing == null ? IntLists.emptyList() : new IntArrayList(outgoing));
+            }
+            return new Graph(keys, inputs, outputs, adjacency);
         }
-    }
 
-    private static Object2ObjectMap<AEKey, BigInteger> graphInputs(TrinityPatternVariant variant) {
-        // Retained tools are still required inputs. Keeping them in the dependency graph preserves
-        // the producer order for recipes that need an existing tool, while graphOutputs filters the
-        // unchanged remainder so the tool does not become a producer of every material recipe.
-        return variant.inputs();
-    }
-
-    private static Object2ObjectMap<AEKey, BigInteger> graphOutputs(TrinityPatternVariant variant) {
-        return variant.dependencyOutputs();
+        private static int indexOf(AEKey key, Object2IntMap<AEKey> indexes, ObjectList<AEKey> keys) {
+            int existing = indexes.putIfAbsent(key, keys.size());
+            if (existing >= 0) return existing;
+            keys.add(key);
+            return keys.size() - 1;
+        }
     }
 
     private static final class TarjanState {
@@ -363,7 +345,8 @@ public final class TrinityGraphTopologyAnalyzer {
         private final boolean[] onStack;
         private final IntArrayList stack = new IntArrayList();
         private final ArrayDeque<TarjanFrame> frames = new ArrayDeque<>();
-        private final ObjectArrayList<IntList> components = new ObjectArrayList<>();
+        private final int[] componentByNode;
+        private int componentCount;
         private int nextIndex;
 
         private TarjanState(ObjectList<IntList> adjacency) {
@@ -371,6 +354,7 @@ public final class TrinityGraphTopologyAnalyzer {
             this.indexes = new int[adjacency.size()];
             this.lowLinks = new int[adjacency.size()];
             this.onStack = new boolean[adjacency.size()];
+            this.componentByNode = new int[adjacency.size()];
             Arrays.fill(this.indexes, -1);
         }
 
@@ -436,18 +420,30 @@ public final class TrinityGraphTopologyAnalyzer {
             if (this.lowLinks[node] != this.indexes[node]) {
                 return;
             }
-            IntArrayList component = new IntArrayList(1);
             int member;
             do {
                 member = this.stack.popInt();
                 this.onStack[member] = false;
-                component.add(member);
+                this.componentByNode[member] = this.componentCount;
             } while (member != node);
-            this.components.add(component);
+            this.componentCount++;
         }
 
-        private ObjectArrayList<IntList> components() {
-            return this.components;
+        // Visiting nodes in index order numbers components by their minimum node and sorts members in one pass.
+        private ObjectList<IntList> orderedComponents() {
+            var ordered = new ObjectArrayList<IntList>(this.componentCount);
+            int[] remap = new int[this.componentCount];
+            Arrays.fill(remap, -1);
+            for (int node = 0; node < this.componentByNode.length; node++) {
+                int raw = this.componentByNode[node];
+                if (remap[raw] < 0) {
+                    remap[raw] = ordered.size();
+                    ordered.add(new IntArrayList(1));
+                }
+                this.componentByNode[node] = remap[raw];
+                ordered.get(remap[raw]).add(node);
+            }
+            return ordered;
         }
     }
 

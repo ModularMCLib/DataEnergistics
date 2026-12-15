@@ -328,15 +328,15 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
                                                                    ICraftingPlan job,
                                                                    Operation<CraftingPlanSummary> original) {
         if (job instanceof TrinityCraftingPlan trinityPlan) {
-            CraftingPlanSummary planSummary = TrinityCraftingPlanSummaryProjection.create(trinityPlan);
             var stock = new KeyCounter();
             if (!trinityPlan.initialExpectedInputs().isEmpty()) {
                 var available = grid.getStorageService().getInventory().getAvailableStacks();
                 trinityPlan.initialExpectedInputs().keySet().forEach(key -> stock.add(key, available.get(key)));
             }
             this.dataEnergistics$treeStock = stock;
-            dataEnergistics$syncCycleSummary(TrinityCraftingCycleSummaryProjection.create(trinityPlan, stock));
-            return planSummary;
+            var confirmation = TrinityCraftingPlanSummaryProjection.create(trinityPlan, stock);
+            dataEnergistics$syncCycleSummary(confirmation.cycles());
+            return confirmation.nativeSummary();
         }
         if (job instanceof TrinityDiagnosedCraftingPlan diagnosed) {
             if (diagnosed.ae2FallbackEstimate()) {

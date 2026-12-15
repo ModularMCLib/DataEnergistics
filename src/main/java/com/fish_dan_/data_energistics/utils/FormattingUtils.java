@@ -27,6 +27,9 @@ public final class FormattingUtils {
             "Dtt", "Ctt", "Btt", "Att"
     };
     private static final BigDecimal SCIENTIFIC_THRESHOLD = new BigDecimal(UNIT_BASE.pow(COMPACT_UNITS.length));
+    // DecimalFormat is mutable. Reuse the two fixed ROOT formats only on their owning thread.
+    private static final ThreadLocal<DecimalFormat> COMPACT = ThreadLocal.withInitial(() -> decimalFormat("#,##0.#"));
+    private static final ThreadLocal<DecimalFormat> SCIENTIFIC = ThreadLocal.withInitial(() -> decimalFormat("0.00E00"));
 
     private FormattingUtils() {}
 
@@ -136,12 +139,11 @@ public final class FormattingUtils {
     }
 
     private static String formatScientific(BigDecimal amount) {
-        DecimalFormat format = decimalFormat("0.00E00");
-        return format.format(amount);
+        return SCIENTIFIC.get().format(amount);
     }
 
     private static DecimalFormat compactFormat() {
-        return decimalFormat("#,##0.#");
+        return COMPACT.get();
     }
 
     private static DecimalFormat decimalFormat(String pattern) {

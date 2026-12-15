@@ -46,8 +46,9 @@ public record CraftingPlanTreeResult(ICraftingPlan plan, CraftingPlanSummary sum
         TrinityCraftingCycleSummary cycles = null;
         long nanos = plan instanceof CraftingPlanTiming timing ? timing.dataEnergistics$calculationNanos() : 0L;
         if (plan instanceof TrinityCraftingPlan trinity) {
-            summary = TrinityCraftingPlanSummaryProjection.create(trinity);
-            cycles = TrinityCraftingCycleSummaryProjection.create(trinity, available);
+            var confirmation = TrinityCraftingPlanSummaryProjection.create(trinity, available);
+            summary = confirmation.nativeSummary();
+            cycles = confirmation.cycles();
             nanos = trinity.statistics().planningNanos();
         } else if (plan instanceof TrinityDiagnosedCraftingPlan diagnosed) {
             nanos = diagnosed.calculationNanos();

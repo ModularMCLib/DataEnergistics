@@ -52,7 +52,8 @@ public final class TrinityCraftingCycleSummaryProjection {
      * @param availableInventory current ME inventory snapshot used as the percentage denominator
      * @return cycle headers, material contributions and plan-wide inventory usage percentages
      */
-    public static TrinityCraftingCycleSummary create(TrinityCraftingPlan plan, KeyCounter availableInventory) {
+    public static TrinityCraftingCycleSummary create(TrinityCraftingPlan plan, KeyCounter availableInventory,
+                                                     ObjectList<TrinityCraftingExactPlanAmounts> exactRows) {
         Int2ObjectMap<TrinityPlanStage> stagesByIndex = plan.cycleRepeatBlocks().isEmpty() ?
                 new Int2ObjectOpenHashMap<>(0) : indexStages(plan.stages());
         ObjectArrayList<TrinityCycleRepeatBlock> blocks = new ObjectArrayList<>(plan.cycleRepeatBlocks());
@@ -73,7 +74,7 @@ public final class TrinityCraftingCycleSummaryProjection {
                 contributions,
                 ObjectList.of(),
                 ObjectList.of(),
-                exactPlanAmounts(plan.initialExpectedInputs(), Object2ObjectMaps.emptyMap(), plan.plannedOutputs()),
+                exactRows,
                 Optional.of(CraftingDisplayAmount.of(plan.exactBytes())));
     }
 

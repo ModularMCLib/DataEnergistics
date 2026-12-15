@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.crafting.display.CraftingDisplayAmount;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.capacity.TrinityCpuStorageCapacity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
@@ -24,12 +25,12 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.sea
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityInventoryCapture;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningStageTimer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.TrinityCraftingPlanSummaryProjection;
-import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.TrinityCraftingCycleSummaryProjection;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeRequest;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeResult;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanTreeSession;
@@ -266,8 +267,9 @@ public final class TrinityTdsReplayGameTest {
                 }, null, null);
         var available = plan.usedItems();
         long start = System.nanoTime();
-        var summary = TrinityCraftingPlanSummaryProjection.create(plan);
-        var cycles = TrinityCraftingCycleSummaryProjection.create(plan, available);
+        var confirmation = TrinityCraftingPlanSummaryProjection.create(plan, available);
+        var summary = confirmation.nativeSummary();
+        var cycles = confirmation.cycles();
         long summarized = System.nanoTime();
         var batches = TrinityCraftConfirmCyclePayload.batches(1, 1L, cycles);
         long batched = System.nanoTime();
@@ -290,7 +292,7 @@ public final class TrinityTdsReplayGameTest {
         }
         Data_Energistics.LOGGER.info("Trinity TDS confirmation summary={} us, {} batches={} us, tree submission={} us, assembly and ordering={} us",
                 (summarized - start) / 1000, batches.size(), (batched - summarized) / 1000, (submitted - batched) / 1000,
-                (System.nanoTime() - submitted) / 1000);
+                (System.nanoTime() - assemblyStarted) / 1000);
         var treeOwner = new Object();
         session.transfer(owner, treeOwner);
         session.closeIfOwnedBy(owner);
@@ -359,8 +361,20 @@ public final class TrinityTdsReplayGameTest {
     }
 
     private static TrinityPlanningInventory initialInventory(TrinityCraftingGraph reachable, TrinityCraftingTopology topology) {
+        helper.assertValueEqual(cycles.exactPlanAmounts().size(), summary.getEntries().size(), "One exact row per native entry");
+        for (var entry : summary.getEntries()) {
+            var key = entry.getWhat();
+            var stored = plan.initialExpectedInputs().getOrDefault(key, BigInteger.ZERO);
+            var crafted = plan.plannedOutputs().getOrDefault(key, BigInteger.ZERO);
+            var row = cycles.exactPlanAmounts(key).orElseThrow();
+            helper.assertValueEqual(row.stored(), CraftingDisplayAmount.of(stored), "Exact stored amount");
+            helper.assertValueEqual(row.crafting(), CraftingDisplayAmount.of(crafted), "Exact crafting amount");
+            helper.assertValueEqual(entry.getStoredAmount(), TrinityAe2AmountProjection.toAe2Amount(stored), "Native stored amount");
+            helper.assertValueEqual(entry.getCraftAmount(), TrinityAe2AmountProjection.toAe2Amount(crafted), "Native crafting amount");
+        }
         ObjectOpenHashSet<AEKey> leaves = new ObjectOpenHashSet<>(reachable.keys());
         leaves.removeAll(topology.variantsByOutputKey().keySet());
+        long assemblyStarted = System.nanoTime();
 
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> seeds = new Object2ObjectLinkedOpenHashMap<>();
         for (var component : topology.components()) {

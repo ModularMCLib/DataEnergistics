@@ -915,6 +915,10 @@ public final class TrinityGraphDemandAggregator {
                                                                AEKey key,
                                                                int outputComponent,
                                                                boolean crossBoundaryOnly) {
+            // The topology already owns the ordered immutable list. Only filtered results need a request cache.
+            if (!crossBoundaryOnly && (this.diagnosticMode || this.unavailableProducers.isEmpty())) {
+                return this.topology.variantsByOutputKey().getOrDefault(key, ObjectList.of());
+            }
             if (this.diagnosticMode) {
                 return selectProducers(key, outputComponent, crossBoundaryOnly);
             }
@@ -929,12 +933,21 @@ public final class TrinityGraphDemandAggregator {
                                                                   int outputComponent,
                                                                   boolean crossBoundaryOnly) {
             int outputPosition = this.topologicalPositions.get(outputComponent);
-            return this.topology.variantsByOutputKey()
-                    .getOrDefault(key, ObjectList.of())
-                    .stream()
-                    .filter(variant -> this.diagnosticMode || !this.unavailableProducers.contains(variant))
-                    .filter(variant -> !crossBoundaryOnly || variant.inputs().keySet().stream().allMatch(input -> this.topologicalPositions.get(this.topology.componentByKey().getOrDefault(input, -1)) < outputPosition))
-                    .collect(ObjectArrayList.toList());
+            var candidates = this.topology.variantsByOutputKey().getOrDefault(key, ObjectList.of());
+            var selected = new ObjectArrayList<TrinityPatternVariant>(candidates.size());
+            for (var variant : candidates) {
+                if (!this.diagnosticMode && this.unavailableProducers.contains(variant)) continue;
+                if (!crossBoundaryOnly || inputsPrecede(variant, outputPosition)) selected.add(variant);
+            }
+            return selected;
+        }
+
+        private boolean inputsPrecede(TrinityPatternVariant variant, int position) {
+            for (AEKey input : variant.inputs().keySet()) {
+                int component = this.topology.componentByKey().getOrDefault(input, -1);
+                if (this.topologicalPositions.get(component) >= position) return false;
+            }
+            return true;
         }
 
         private ObjectSet<AEKey> producibleInputs(TrinityStronglyConnectedComponent component) {
@@ -943,14 +956,12 @@ public final class TrinityGraphDemandAggregator {
             component.cycleVariants().forEach(variant -> inputs.addAll(variant.inputs().keySet()));
             ObjectLinkedOpenHashSet<AEKey> producible = new ObjectLinkedOpenHashSet<>();
             for (AEKey key : inputs) {
-                boolean hasEarlierProducer = this.topology.variantsByOutputKey()
-                        .getOrDefault(key, ObjectList.of())
-                        .stream()
-                        .filter(variant -> this.diagnosticMode || !this.unavailableProducers.contains(variant))
-                        .anyMatch(variant -> variant.inputs().keySet().stream().allMatch(input -> this.topologicalPositions.get(this.topology.componentByKey().getOrDefault(input, -1)) <
-                                cyclePosition));
-                if (hasEarlierProducer) {
-                    producible.add(key);
+                for (var variant : this.topology.variantsByOutputKey().getOrDefault(key, ObjectList.of())) {
+                    if (!this.diagnosticMode && this.unavailableProducers.contains(variant)) continue;
+                    if (inputsPrecede(variant, cyclePosition)) {
+                        producible.add(key);
+                        break;
+                    }
                 }
             }
             inputs.stream().filter(this.unlimitedInventory::contains).forEach(producible::add);
@@ -1439,7 +1450,7 @@ public final class TrinityGraphDemandAggregator {
     }
 
     private static Int2IntMap topologicalPositions(TrinityCraftingTopology topology) {
-        Int2IntMap positions = new Int2IntOpenHashMap();
+        Int2IntMap positions = new Int2IntOpenHashMap(topology.topologicalOrder().size());
         positions.defaultReturnValue(-1);
         for (int position = 0; position < topology.topologicalOrder().size(); position++) {
             positions.put(topology.topologicalOrder().getInt(position), position);

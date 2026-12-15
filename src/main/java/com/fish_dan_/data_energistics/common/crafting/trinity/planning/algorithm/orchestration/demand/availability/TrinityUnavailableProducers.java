@@ -110,7 +110,7 @@ public final class TrinityUnavailableProducers {
             return false;
         }
 
-        var waitingForInput = new Object2ObjectOpenHashMap<AEKey, IntArrayList>();
+        var waitingForInput = new Object2ObjectOpenHashMap<AEKey, IntArrayList>(topology.variantsByOutputKey().size());
         int[] unavailableInputs = new int[variants.size()];
         IntArrayList runnable = new IntArrayList(variants.size());
         for (int index = 0; index < variants.size(); index++) {
@@ -120,7 +120,7 @@ public final class TrinityUnavailableProducers {
             for (var requirement : variants.get(index).inputs().object2ObjectEntrySet()) {
                 AEKey input = requirement.getKey();
                 if (topology.variantsByOutputKey().containsKey(input) && !inventory.covers(input, requirement.getValue())) {
-                    waitingForInput.computeIfAbsent(input, ignored -> new IntArrayList()).add(index);
+                    waitingForInput.computeIfAbsent(input, ignored -> new IntArrayList(1)).add(index);
                     unavailableInputs[index]++;
                 }
             }
@@ -134,7 +134,8 @@ public final class TrinityUnavailableProducers {
                 return false;
             }
             TrinityPatternVariant variant = variants.get(runnable.getInt(next));
-            if (variant.netChange().containsKey(target) && variant.netChange().get(target).signum() > 0) {
+            var produced = variant.netChange().get(target);
+            if (produced != null && produced.signum() > 0) {
                 return false;
             }
             for (AEKey output : variant.outputs().keySet()) {

@@ -25,6 +25,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnosti
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanQuality;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
@@ -146,6 +147,8 @@ public final class TrinityJointCycleSearch {
         private final TrinityPlanningMode mode;
         private final TrinityPlanningControl control;
         private final TrinityMipCoefficientTemplate coefficientTemplate;
+        private final TrinityFiringBox rootBox;
+        private final TrinityCycleFeasibilityRequest rootRequest;
         private final TrinityCycleFeasibilitySession feasibilitySession;
         private final SolverMetrics metrics = new SolverMetrics();
         private final ObjectSet<FeasibilityKey> infeasibleBoxes = new ObjectLinkedOpenHashSet<>();
@@ -177,18 +180,24 @@ public final class TrinityJointCycleSearch {
             this.mode = mode;
             this.control = control;
             this.coefficientTemplate = coefficientTemplate;
-            this.feasibilitySession = feasibilityModel.openSession(request(TrinityFiringBox.full(this.variants)));
+            long started = control.breakdown().start();
+            this.rootBox = TrinityFiringBox.full(this.variants);
+            this.rootRequest = request(rootBox);
+            this.feasibilitySession = feasibilityModel.openSession(rootRequest);
+            control.breakdown().record(TrinitySubstage.JOINT_SETUP, started);
         }
 
         private TrinityAlgorithmResult<TrinityJointCyclePlan> search() {
-            TrinityFiringBox rootBox = TrinityFiringBox.full(this.variants);
             if (!this.budget.consume(1)) {
                 return searchLimit();
             }
+            var timing = this.control.breakdown();
+            long started = timing.start();
             TrinityAlgorithmResult<TrinityCycleFeasibilitySolution> rootSolved = this.feasibilitySession.solve(
-                    request(rootBox),
+                    rootRequest,
                     this.mode,
                     this.control);
+            timing.record(TrinitySubstage.JOINT_ROOT, started);
             if (!rootSolved.successful()) {
                 TrinityAlgorithmResult<TrinityJointCyclePlan> interrupted = interruption();
                 if (interrupted != null) return interrupted;
@@ -196,7 +205,7 @@ public final class TrinityJointCycleSearch {
                 // A timeout or exhausted search budget does not prove a material shortage. Preserve that
                 // result without starting another MIP. Request cancellation and exhausted budgets take precedence.
                 if (rootSolved.diagnostic().code() == TrinityPlanningDiagnosticCode.MIP_NO_INTEGER_SOLUTION) {
-                    return diagnoseRootShortage(rootBox, rootSolved.diagnostic());
+                    return diagnoseRootShortage(rootSolved.diagnostic());
                 }
                 return failed(rootSolved.diagnostic());
             }
@@ -204,15 +213,15 @@ public final class TrinityJointCycleSearch {
 
             ObjectHeapPriorityQueue<SearchNode> pending = new ObjectHeapPriorityQueue<>(Comparator
                     .comparing(SearchNode::lowerBound)
-                    .thenComparingLong(SearchNode::sequence));
-            pending.enqueue(node(rootBox, rootSolved.value(), Optional.empty()));
+                    .thenComparingLong(node -> node.sequence));
+            pending.enqueue(new SearchNode(rootBox, rootSolved.value(), Optional.empty()));
             while (!pending.isEmpty()) {
                 TrinityAlgorithmResult<TrinityJointCyclePlan> interrupted = interruption();
                 if (interrupted != null) {
                     return interrupted;
                 }
                 SearchNode current = pending.dequeue();
-                if (!current.lowerBound().canImprove(this.incumbentObjective)) {
+                if (this.incumbentObjective != null && !current.lowerBound().canImprove(this.incumbentObjective)) {
                     continue;
                 }
                 TrinityAlgorithmResult<Boolean> leadingCut = applyExternalCut(current, pending);
@@ -229,31 +238,34 @@ public final class TrinityJointCycleSearch {
                     return completedOrSearchLimit();
                 }
 
+                started = timing.start();
                 TrinityAlgorithmResult<TrinityJointCandidateEvaluation> evaluated = candidateEvaluator.evaluate(
                         this.variants,
                         this.internalKeys,
                         this.demand,
                         this.available,
                         this.producibleInputs,
-                        current.solution(),
+                        current.solution,
                         this.budget.remaining(),
                         this.metrics.passes,
                         this.metrics.nanos,
                         this.control);
+                timing.record(TrinitySubstage.JOINT_EVALUATE, started);
                 if (evaluated.successful()) {
                     TrinityJointCandidateEvaluation candidate = evaluated.value();
                     if (!this.budget.consume(candidate.statesVisited())) {
                         return completedOrSearchLimit();
                     }
-                    if (this.incumbentObjective == null ||
-                            candidate.objective().compareTo(this.incumbentObjective) < 0) {
+                    if (this.mode == TrinityPlanningMode.FIRST_FEASIBLE) {
                         this.incumbent = candidate.plan();
-                        this.incumbentObjective = candidate.objective();
-                    }
-                    if (this.mode == TrinityPlanningMode.FIRST_FEASIBLE ||
-                            current.solution().quality() == TrinityPlanQuality.VERIFIED_FEASIBLE) {
                         return completedIncumbent();
                     }
+                    var objective = candidate.objective(this.variants);
+                    if (this.incumbentObjective == null || objective.compareTo(this.incumbentObjective) < 0) {
+                        this.incumbent = candidate.plan();
+                        this.incumbentObjective = objective;
+                    }
+                    if (current.solution.quality() == TrinityPlanQuality.VERIFIED_FEASIBLE) return completedIncumbent();
                     TrinityAlgorithmResult<Boolean> candidateCut = applyExternalCut(current, pending);
                     if (!candidateCut.successful()) {
                         if (recoverableStop(candidateCut.diagnostic()) && this.incumbent != null) {
@@ -264,7 +276,7 @@ public final class TrinityJointCycleSearch {
                     if (candidateCut.value()) {
                         continue;
                     }
-                    if (current.lowerBound().provenBy(candidate.objective())) {
+                    if (current.lowerBound().provenBy(objective)) {
                         continue;
                     }
                 } else if (evaluated.diagnostic().code() == TrinityPlanningDiagnosticCode.NO_EXECUTABLE_ORDER) {
@@ -278,10 +290,10 @@ public final class TrinityJointCycleSearch {
                     return failed(evaluated.diagnostic());
                 }
 
-                for (TrinityFiringBox child : current.box().excluding(current.solution().firings())) {
+                for (TrinityFiringBox child : current.box.excluding(current.solution.firings())) {
                     TrinityAlgorithmResult<Optional<SearchNode>> childSolved = solveChild(
                             child,
-                            current.fixedExternalLevel());
+                            current.fixedExternalLevel);
                     if (!childSolved.successful()) {
                         TrinityPlanningDiagnosticCode code = childSolved.diagnostic().code();
                         if ((code == TrinityPlanningDiagnosticCode.MIP_TIMEOUT ||
@@ -291,7 +303,7 @@ public final class TrinityJointCycleSearch {
                         return failed(childSolved.diagnostic());
                     }
                     childSolved.value()
-                            .filter(next -> next.lowerBound().canImprove(this.incumbentObjective))
+                            .filter(next -> this.incumbentObjective == null || next.lowerBound().canImprove(this.incumbentObjective))
                             .ifPresent(pending::enqueue);
                 }
             }
@@ -318,7 +330,7 @@ public final class TrinityJointCycleSearch {
             }
             BigInteger cap = this.incumbentObjective.externalInput().subtract(BigInteger.ONE);
             Optional<TrinityExternalPrefixPartition> partition = externalPrefixCut.partition(
-                    current.box(),
+                    current.box,
                     this.internalKeys,
                     cap);
             if (partition.isEmpty()) {
@@ -383,7 +395,7 @@ public final class TrinityJointCycleSearch {
                 return failed(solved.diagnostic());
             }
             this.metrics.add(solved.value());
-            return TrinityAlgorithmResult.success(Optional.of(node(box, solved.value(), fixedExternalLevel)));
+            return TrinityAlgorithmResult.success(Optional.of(new SearchNode(box, solved.value(), fixedExternalLevel)));
         }
 
         private TrinityCycleFeasibilityRequest request(TrinityFiringBox box) {
@@ -408,16 +420,25 @@ public final class TrinityJointCycleSearch {
                     this.coefficientTemplate);
         }
 
-        private SearchNode node(
-                                TrinityFiringBox box,
-                                TrinityCycleFeasibilitySolution solution,
-                                Optional<BigInteger> fixedExternalLevel) {
-            return new SearchNode(
-                    box,
-                    solution,
-                    TrinityJointSearchLowerBound.from(this.variants, solution),
-                    fixedExternalLevel,
-                    this.sequence++);
+        /** A root witness needs no ordering vector until a comparison actually occurs. */
+        private final class SearchNode {
+
+            private final TrinityFiringBox box;
+            private final TrinityCycleFeasibilitySolution solution;
+            private final Optional<BigInteger> fixedExternalLevel;
+            private final long sequence = SearchSession.this.sequence++;
+            private @Nullable TrinityJointSearchLowerBound bound;
+
+            private SearchNode(TrinityFiringBox box, TrinityCycleFeasibilitySolution solution, Optional<BigInteger> fixedExternalLevel) {
+                this.box = box;
+                this.solution = solution;
+                this.fixedExternalLevel = fixedExternalLevel;
+            }
+
+            private TrinityJointSearchLowerBound lowerBound() {
+                if (this.bound == null) this.bound = TrinityJointSearchLowerBound.from(variants, this.solution);
+                return this.bound;
+            }
         }
 
         private @Nullable TrinityAlgorithmResult<TrinityJointCyclePlan> interruption() {
@@ -484,7 +505,7 @@ public final class TrinityJointCycleSearch {
         }
 
         private TrinityAlgorithmResult<TrinityJointCyclePlan> diagnoseRootShortage(
-                                                                                   TrinityFiringBox rootBox, TrinityPlanningDiagnostic rootFailure) {
+                                                                                   TrinityPlanningDiagnostic rootFailure) {
             if (this.control.cancellationRequested()) {
                 return failed(TrinityPlanningDiagnosticCode.CALCULATION_CANCELLED, CANCELLED_KEY,
                         FastUtilCollections.mapOf(TrinityDiagnosticField.STATES, this.budget.used));
@@ -493,7 +514,7 @@ public final class TrinityJointCycleSearch {
             int remainingStates = this.budget.remaining();
             if (remainingStates <= 0) return failed(withShortageStop(rootFailure, TrinityPlanningDiagnosticCode.ORDER_SEARCH_LIMIT, 0, null));
             TrinityAlgorithmResult<TrinityCycleFeasibilitySolution> diagnosed = feasibilityModel.solve(
-                    request(rootBox).forShortageDiagnosis(remainingStates), TrinityPlanningMode.FIRST_FEASIBLE, this.control);
+                    rootRequest.forShortageDiagnosis(remainingStates), TrinityPlanningMode.FIRST_FEASIBLE, this.control);
             int diagnosisStates = diagnosed.successful() ? diagnosed.value().diagnosticStates() : diagnosed.diagnostic().work().states();
             if (!this.budget.consume(diagnosisStates)) {
                 throw new IllegalStateException("A bounded Trinity shortage diagnosis exceeded its reserved states");
@@ -644,13 +665,6 @@ public final class TrinityJointCycleSearch {
                 Component.translatable(translationKey),
                 metadata));
     }
-
-    private record SearchNode(
-                              TrinityFiringBox box,
-                              TrinityCycleFeasibilitySolution solution,
-                              TrinityJointSearchLowerBound lowerBound,
-                              Optional<BigInteger> fixedExternalLevel,
-                              long sequence) {}
 
     private record FeasibilityKey(
                                   TrinityFiringBox box,

@@ -20,6 +20,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -225,13 +226,17 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
                     false,
                     false);
             partition.bypassEntries.put(scopedKey, entry);
-            callerFuture = new CallerFuture<>(entry);
+            callerFuture = new CallerFuture<>(entry, executionLane);
         }
         try {
             executionLane.execute(entry.execution);
         } catch (RejectedExecutionException exception) {
             entry.reject(exception);
             throw exception;
+        }
+        // clearGrid or close can cancel the entry before execute actually enqueues it.
+        if (entry.result.isCancelled()) {
+            entry.removeQueuedExecution(executionLane);
         }
         return callerFuture;
     }
@@ -391,12 +396,13 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
         private final SubscriberLease<V> lease;
         private final CompletableFuture<V> delegate = new CompletableFuture<>();
 
-        private CallerFuture(CacheEntry<V> entry) {
+        private CallerFuture(CacheEntry<V> entry, Executor executionLane) {
             this.lease = new SubscriberLease<>(entry);
             entry.result.whenComplete((value, failure) -> {
                 if (failure == null) {
                     this.delegate.complete(value);
                 } else if (failure instanceof CancellationException) {
+                    entry.removeQueuedExecution(executionLane);
                     this.delegate.cancel(false);
                 } else {
                     this.delegate.completeExceptionally(failure);
@@ -537,6 +543,11 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
                 synchronized (BoundedTrinityComputationCache.this.cacheLock) {
                     removeFromPartition();
                 }
+            } else if (this.key.namespace() == TrinityComputationNamespace.TARGET_STRUCTURE) {
+                // Nested expansions can fill the LRU while this structure is pinned. Its first use is publication.
+                synchronized (BoundedTrinityComputationCache.this.cacheLock) {
+                    this.partition.entries.getAndMoveToLast(this.key);
+                }
             }
             this.result.complete(computed.value());
         }
@@ -554,6 +565,12 @@ final class BoundedTrinityComputationCache implements TrinityComputationCache {
         private void reject(RejectedExecutionException failure) {
             fail(failure);
             this.execution.cancel(false);
+        }
+
+        private void removeQueuedExecution(Executor executionLane) {
+            if (executionLane instanceof ThreadPoolExecutor pool) {
+                pool.remove(this.execution);
+            }
         }
 
         private void removeFromPartition() {

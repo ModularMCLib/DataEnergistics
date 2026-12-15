@@ -104,15 +104,17 @@ public final class TrinityPlanningComputation {
         TrinityPlanningSession session = TrinityPlanningSession.create(() -> false, this.nanoClock,
                 TimeUnit.MILLISECONDS.toNanos(input.limits().planningBudgetMs()), progress);
         try {
-            var budget = new ReusableToolBudget(input.graph().reachableSubgraph(input.target()), input.inventory());
-            if (budget.isEmpty()) return calculateMaterial(input, progress, session);
+            var reachable = reachableGraph(input, progress);
+            var budget = new ReusableToolBudget(reachable.value(), input.inventory());
+            if (budget.isEmpty()) return calculateMaterial(input, progress, session, started, reachable);
             var inventory = budget.planningInventory();
             var reservations = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>();
             long chargedStates = 0L;
             while (chargedStates < input.limits().maxScheduleStates()) {
                 var material = new TrinityPlanningInput(input.gridScope(), budget.reserve(input.graph(), reservations),
                         input.target(), input.requestedAmount(), input.quantityMode(), inventory, input.limits());
-                var result = calculateMaterial(material, progress, session);
+                var result = calculateMaterial(material, progress, session, started,
+                        material.graph() == input.graph() ? reachable : reachableGraph(material, progress));
                 if (!result.result().successful()) return new TrinityPlanningComputationResult(result.result(),
                         result.cachePath(), elapsedSince(started), result.cacheStatistics());
                 var plan = result.result().value();
@@ -145,24 +147,31 @@ public final class TrinityPlanningComputation {
         }
     }
 
-    private TrinityPlanningComputationResult calculateMaterial(TrinityPlanningInput input,
-                                                               TrinityPlanningProgressReporter progress,
-                                                               TrinityPlanningSession session)
-                                                                                               throws InterruptedException, ExecutionException {
-        long startedNanos = this.nanoClock.getAsLong();
+    private TrinityComputationValue<TrinityCraftingGraphSnapshot> reachableGraph(
+                                                                                 TrinityPlanningInput input,
+                                                                                 TrinityPlanningProgressReporter progress)
+                                                                                                                           throws InterruptedException, ExecutionException {
         this.cache.invalidateRevision(input.gridScope(), input.graph().revision());
-        TrinityPlanningLimits limits = input.limits();
-        TrinityPlanningControl feasibilityControl = session.feasibilityControl();
-        CacheTrace cacheTrace = new CacheTrace();
         progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
                 TrinityPlanningProgressPhase.REACHABLE_SUBGRAPH,
                 TrinityPlanningProgressMeasure.INDETERMINATE));
-        TrinityComputationValue<TrinityCraftingGraphSnapshot> reachable = this.cache.computeInline(
+        return this.cache.computeInline(
                 input.gridScope(),
                 TrinityComputationNamespace.REACHABLE_GRAPH,
                 input.graph().revision(),
                 new ReachableGraphKey(input.target(), input.graph().patterns(), input.graph().reusableInputFallbacks()),
                 () -> TrinityCachedComputation.cacheable(input.graph().reachableSubgraph(input.target())));
+    }
+
+    private TrinityPlanningComputationResult calculateMaterial(TrinityPlanningInput input,
+                                                               TrinityPlanningProgressReporter progress,
+                                                               TrinityPlanningSession session,
+                                                               long startedNanos,
+                                                               TrinityComputationValue<TrinityCraftingGraphSnapshot> reachable)
+                                                                                                                                throws InterruptedException, ExecutionException {
+        TrinityPlanningLimits limits = input.limits();
+        TrinityPlanningControl feasibilityControl = session.feasibilityControl();
+        CacheTrace cacheTrace = new CacheTrace();
         int patternCount = reachable.value().patterns().size();
         progress.publish(patternCount == 0 ?
                 TrinityPlanningProgressSnapshot.withoutUnits(

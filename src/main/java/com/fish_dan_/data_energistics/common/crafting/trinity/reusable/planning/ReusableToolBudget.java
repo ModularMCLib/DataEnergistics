@@ -52,6 +52,10 @@ public final class ReusableToolBudget {
     }
 
     public TrinityCraftingGraphSnapshot reserve(TrinityCraftingGraphSnapshot graph, Object2ObjectMap<AEKey, BigInteger> amounts) {
+        // The first pass needs no copy unless the supplied graph already carries a reservation.
+        if (amounts.isEmpty() && graph.patterns().stream().allMatch(pattern -> pattern.lifetimeTools().isEmpty())) {
+            return graph;
+        }
         var patterns = new ObjectArrayList<TrinityCraftingGraphPattern>();
         for (var pattern : graph.patterns()) {
             var reserved = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>();

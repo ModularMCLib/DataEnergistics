@@ -14,16 +14,18 @@ import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Set;
 
 /**
  * Immutable, network-friendly cycle and material statistics projected from one executable or diagnosed Trinity plan.
@@ -41,15 +43,15 @@ public final class TrinityCraftingCycleSummary {
     public static final int MAX_INVENTORY_USAGE_BASIS_POINTS = 10_000;
 
     private final Object2IntMap<AEKey> inventoryUsageBasisPoints;
-    private final List<TrinityCraftingCycleHeader> cycles;
-    private final List<TrinityCraftingCycleMaterialContribution> contributions;
-    private final Map<AEKey, List<TrinityCraftingCycleMaterialContribution>> contributionsByKey;
-    private final List<TrinityCraftingExactShortage> exactShortages;
-    private final Map<AEKey, TrinityCraftingExactShortage> exactShortagesByKey;
-    private final List<TrinityCraftingUnresolvedDemand> unresolvedDemands;
-    private final Map<AEKey, TrinityCraftingUnresolvedDemand> unresolvedDemandsByKey;
-    private final List<TrinityCraftingExactPlanAmounts> exactPlanAmounts;
-    private final Map<AEKey, TrinityCraftingExactPlanAmounts> exactPlanAmountsByKey;
+    private final ObjectList<TrinityCraftingCycleHeader> cycles;
+    private final ObjectList<TrinityCraftingCycleMaterialContribution> contributions;
+    private final Object2ObjectMap<AEKey, ObjectList<TrinityCraftingCycleMaterialContribution>> contributionsByKey;
+    private final ObjectList<TrinityCraftingExactShortage> exactShortages;
+    private final Object2ObjectMap<AEKey, TrinityCraftingExactShortage> exactShortagesByKey;
+    private final ObjectList<TrinityCraftingUnresolvedDemand> unresolvedDemands;
+    private final Object2ObjectMap<AEKey, TrinityCraftingUnresolvedDemand> unresolvedDemandsByKey;
+    private final ObjectList<TrinityCraftingExactPlanAmounts> exactPlanAmounts;
+    private final Object2ObjectMap<AEKey, TrinityCraftingExactPlanAmounts> exactPlanAmountsByKey;
     private final Optional<CraftingDisplayAmount> exactBytes;
 
     private TrinityCraftingCycleSummary(Object2IntMap<AEKey> inventoryUsageBasisPoints,
@@ -67,7 +69,7 @@ public final class TrinityCraftingCycleSummary {
         this.exactShortagesByKey = indexExactShortages(this.exactShortages);
         this.unresolvedDemands = copyUnresolvedDemands(unresolvedDemands, this.exactShortagesByKey.keySet());
         this.unresolvedDemandsByKey = indexUnresolvedDemands(this.unresolvedDemands);
-        this.exactPlanAmounts = copyExactPlanAmounts(exactPlanAmounts);
+        this.exactPlanAmounts = new ObjectImmutableList<>(exactPlanAmounts);
         this.exactPlanAmountsByKey = indexExactPlanAmounts(this.exactPlanAmounts);
         this.exactBytes = exactBytes;
     }
@@ -87,9 +89,9 @@ public final class TrinityCraftingCycleSummary {
                 inventoryUsageBasisPoints,
                 cycles,
                 contributions,
-                List.of(),
-                List.of(),
-                List.of(),
+                ObjectList.of(),
+                ObjectList.of(),
+                ObjectList.of(),
                 Optional.empty());
     }
 
@@ -189,11 +191,11 @@ public final class TrinityCraftingCycleSummary {
      * @return immutable contributions sorted by cycle display ordinal
      */
     public List<TrinityCraftingCycleMaterialContribution> contributionsFor(AEKey key) {
-        return this.contributionsByKey.getOrDefault(key, List.of());
+        return this.contributionsByKey.getOrDefault(key, ObjectList.of());
     }
 
     private static Object2IntMap<AEKey> copyInventoryUsage(Object2IntMap<AEKey> source) {
-        Object2IntLinkedOpenHashMap<AEKey> copied = new Object2IntLinkedOpenHashMap<>();
+        Object2IntLinkedOpenHashMap<AEKey> copied = new Object2IntLinkedOpenHashMap<>(source.size());
         Object2IntMaps.fastForEach(source, entry -> {
             int basisPoints = entry.getIntValue();
             if (basisPoints < 0 || basisPoints > MAX_INVENTORY_USAGE_BASIS_POINTS) {
@@ -204,8 +206,8 @@ public final class TrinityCraftingCycleSummary {
         return Object2IntMaps.unmodifiable(copied);
     }
 
-    private static List<TrinityCraftingCycleHeader> copyAndValidateCycles(
-                                                                          List<TrinityCraftingCycleHeader> source) {
+    private static ObjectList<TrinityCraftingCycleHeader> copyAndValidateCycles(
+                                                                                List<TrinityCraftingCycleHeader> source) {
         ObjectArrayList<TrinityCraftingCycleHeader> copied = new ObjectArrayList<>(source);
         copied.sort(Comparator.comparingInt(TrinityCraftingCycleHeader::blockIndex));
         IntSet blockIndexes = new IntOpenHashSet();
@@ -219,16 +221,16 @@ public final class TrinityCraftingCycleSummary {
                         "Trinity cycle summary display ordinals must follow sorted block indexes");
             }
         }
-        return List.copyOf(copied);
+        return new ObjectImmutableList<>(copied);
     }
 
-    private static List<TrinityCraftingCycleMaterialContribution> copyAndValidateContributions(
-                                                                                               List<TrinityCraftingCycleMaterialContribution> source,
-                                                                                               List<TrinityCraftingCycleHeader> cycles) {
+    private static ObjectList<TrinityCraftingCycleMaterialContribution> copyAndValidateContributions(
+                                                                                                     List<TrinityCraftingCycleMaterialContribution> source,
+                                                                                                     ObjectList<TrinityCraftingCycleHeader> cycles) {
         Int2ObjectMap<TrinityCraftingCycleHeader> cyclesByBlockIndex = new Int2ObjectOpenHashMap<>();
         cycles.forEach(cycle -> cyclesByBlockIndex.put(cycle.blockIndex(), cycle));
         ObjectArrayList<TrinityCraftingCycleMaterialContribution> copied = new ObjectArrayList<>(source.size());
-        Set<BlockMaterial> seen = new ObjectOpenHashSet<>();
+        ObjectSet<BlockMaterial> seen = new ObjectOpenHashSet<>();
         for (TrinityCraftingCycleMaterialContribution contribution : source) {
             TrinityCraftingCycleHeader cycle = cyclesByBlockIndex.get(contribution.blockIndex());
             if (cycle == null || cycle.displayOrdinal() != contribution.displayOrdinal()) {
@@ -241,22 +243,21 @@ public final class TrinityCraftingCycleSummary {
             copied.add(contribution);
         }
         copied.sort(Comparator.comparingInt(TrinityCraftingCycleMaterialContribution::displayOrdinal));
-        return List.copyOf(copied);
+        return new ObjectImmutableList<>(copied);
     }
 
-    private static Map<AEKey, List<TrinityCraftingCycleMaterialContribution>> indexContributions(
-                                                                                                 List<TrinityCraftingCycleMaterialContribution> contributions) {
-        Object2ObjectLinkedOpenHashMap<AEKey, List<TrinityCraftingCycleMaterialContribution>> mutable = new Object2ObjectLinkedOpenHashMap<>();
+    private static Object2ObjectMap<AEKey, ObjectList<TrinityCraftingCycleMaterialContribution>> indexContributions(
+                                                                                                                    ObjectList<TrinityCraftingCycleMaterialContribution> contributions) {
+        Object2ObjectLinkedOpenHashMap<AEKey, ObjectList<TrinityCraftingCycleMaterialContribution>> mutable = new Object2ObjectLinkedOpenHashMap<>();
         for (TrinityCraftingCycleMaterialContribution contribution : contributions) {
             mutable.computeIfAbsent(contribution.key(), ignored -> new ObjectArrayList<>()).add(contribution);
         }
-        Object2ObjectLinkedOpenHashMap<AEKey, List<TrinityCraftingCycleMaterialContribution>> copied = new Object2ObjectLinkedOpenHashMap<>();
-        mutable.forEach((key, values) -> copied.put(key, List.copyOf(values)));
-        return Collections.unmodifiableMap(copied);
+        mutable.replaceAll((key, values) -> new ObjectImmutableList<>(values));
+        return Object2ObjectMaps.unmodifiable(mutable);
     }
 
-    private static List<TrinityCraftingExactShortage> copyExactShortages(
-                                                                         List<TrinityCraftingExactShortage> source) {
+    private static ObjectList<TrinityCraftingExactShortage> copyExactShortages(
+                                                                               List<TrinityCraftingExactShortage> source) {
         ObjectArrayList<TrinityCraftingExactShortage> copied = new ObjectArrayList<>(source.size());
         ObjectOpenHashSet<AEKey> keys = new ObjectOpenHashSet<>();
         for (TrinityCraftingExactShortage shortage : source) {
@@ -265,19 +266,19 @@ public final class TrinityCraftingCycleSummary {
             }
             copied.add(shortage);
         }
-        return List.copyOf(copied);
+        return new ObjectImmutableList<>(copied);
     }
 
-    private static Map<AEKey, TrinityCraftingExactShortage> indexExactShortages(
-                                                                                List<TrinityCraftingExactShortage> shortages) {
+    private static Object2ObjectMap<AEKey, TrinityCraftingExactShortage> indexExactShortages(
+                                                                                             ObjectList<TrinityCraftingExactShortage> shortages) {
         Object2ObjectLinkedOpenHashMap<AEKey, TrinityCraftingExactShortage> indexed = new Object2ObjectLinkedOpenHashMap<>();
         shortages.forEach(shortage -> indexed.put(shortage.key(), shortage));
-        return Collections.unmodifiableMap(indexed);
+        return Object2ObjectMaps.unmodifiable(indexed);
     }
 
-    private static List<TrinityCraftingUnresolvedDemand> copyUnresolvedDemands(
-                                                                               List<TrinityCraftingUnresolvedDemand> source,
-                                                                               Set<AEKey> exactShortageKeys) {
+    private static ObjectList<TrinityCraftingUnresolvedDemand> copyUnresolvedDemands(
+                                                                                     List<TrinityCraftingUnresolvedDemand> source,
+                                                                                     ObjectSet<AEKey> exactShortageKeys) {
         ObjectArrayList<TrinityCraftingUnresolvedDemand> copied = new ObjectArrayList<>(source.size());
         ObjectOpenHashSet<AEKey> keys = new ObjectOpenHashSet<>();
         for (TrinityCraftingUnresolvedDemand unresolved : source) {
@@ -287,34 +288,25 @@ public final class TrinityCraftingCycleSummary {
             }
             copied.add(unresolved);
         }
-        return List.copyOf(copied);
+        return new ObjectImmutableList<>(copied);
     }
 
-    private static Map<AEKey, TrinityCraftingUnresolvedDemand> indexUnresolvedDemands(
-                                                                                      List<TrinityCraftingUnresolvedDemand> unresolvedDemands) {
+    private static Object2ObjectMap<AEKey, TrinityCraftingUnresolvedDemand> indexUnresolvedDemands(
+                                                                                                   ObjectList<TrinityCraftingUnresolvedDemand> unresolvedDemands) {
         Object2ObjectLinkedOpenHashMap<AEKey, TrinityCraftingUnresolvedDemand> indexed = new Object2ObjectLinkedOpenHashMap<>();
         unresolvedDemands.forEach(unresolved -> indexed.put(unresolved.key(), unresolved));
-        return Collections.unmodifiableMap(indexed);
+        return Object2ObjectMaps.unmodifiable(indexed);
     }
 
-    private static List<TrinityCraftingExactPlanAmounts> copyExactPlanAmounts(
-                                                                              List<TrinityCraftingExactPlanAmounts> source) {
-        ObjectArrayList<TrinityCraftingExactPlanAmounts> copied = new ObjectArrayList<>(source.size());
-        ObjectOpenHashSet<AEKey> keys = new ObjectOpenHashSet<>();
-        for (TrinityCraftingExactPlanAmounts amounts : source) {
-            if (!keys.add(amounts.key())) {
+    private static Object2ObjectMap<AEKey, TrinityCraftingExactPlanAmounts> indexExactPlanAmounts(
+                                                                                                  ObjectList<TrinityCraftingExactPlanAmounts> amounts) {
+        Object2ObjectLinkedOpenHashMap<AEKey, TrinityCraftingExactPlanAmounts> indexed = new Object2ObjectLinkedOpenHashMap<>(amounts.size());
+        for (var entry : amounts) {
+            if (indexed.put(entry.key(), entry) != null) {
                 throw new IllegalArgumentException("Trinity crafting confirmation cannot repeat an exact plan row");
             }
-            copied.add(amounts);
         }
-        return List.copyOf(copied);
-    }
-
-    private static Map<AEKey, TrinityCraftingExactPlanAmounts> indexExactPlanAmounts(
-                                                                                     List<TrinityCraftingExactPlanAmounts> amounts) {
-        Object2ObjectLinkedOpenHashMap<AEKey, TrinityCraftingExactPlanAmounts> indexed = new Object2ObjectLinkedOpenHashMap<>();
-        amounts.forEach(entry -> indexed.put(entry.key(), entry));
-        return Collections.unmodifiableMap(indexed);
+        return Object2ObjectMaps.unmodifiable(indexed);
     }
 
     private record BlockMaterial(int blockIndex, AEKey key) {}

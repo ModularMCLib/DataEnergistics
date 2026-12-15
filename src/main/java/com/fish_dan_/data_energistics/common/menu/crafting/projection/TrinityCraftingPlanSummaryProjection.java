@@ -10,13 +10,12 @@ import appeng.api.stacks.AEKey;
 import appeng.menu.me.crafting.CraftingPlanSummary;
 import appeng.menu.me.crafting.CraftingPlanSummaryEntry;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 
 import java.math.BigInteger;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
 
 /**
  * Projects Trinity plans and standalone diagnostics into AE2's native confirmation counters.
@@ -32,14 +31,19 @@ public final class TrinityCraftingPlanSummaryProjection {
      * @return native AE2 confirmation summary
      */
     public static CraftingPlanSummary create(TrinityCraftingPlan plan) {
-        Object2ObjectLinkedOpenHashMap<AEKey, Amounts> amounts = new Object2ObjectLinkedOpenHashMap<>();
-        plan.initialExpectedInputs().forEach((key, amount) -> amounts
-                .computeIfAbsent(key, ignored -> new Amounts())
-                .addStored(amount));
-        plan.plannedOutputs().forEach((key, amount) -> amounts
-                .computeIfAbsent(key, ignored -> new Amounts())
-                .addCrafting(amount));
-        return summarize(plan.bytes(), false, amounts);
+        var stored = plan.initialExpectedInputs();
+        var crafted = plan.plannedOutputs();
+        var entries = new ObjectArrayList<CraftingPlanSummaryEntry>(stored.size() + crafted.size());
+        stored.forEach((key, amount) -> entries.add(new CraftingPlanSummaryEntry(key, 0L,
+                TrinityAe2AmountProjection.toAe2Amount(amount),
+                TrinityAe2AmountProjection.toAe2Amount(crafted.getOrDefault(key, BigInteger.ZERO)))));
+        crafted.forEach((key, amount) -> {
+            if (!stored.containsKey(key)) {
+                entries.add(new CraftingPlanSummaryEntry(key, 0L, 0L, TrinityAe2AmountProjection.toAe2Amount(amount)));
+            }
+        });
+        entries.sort(null);
+        return new CraftingPlanSummary(plan.bytes(), false, new ObjectImmutableList<>(entries));
     }
 
     /**
@@ -83,18 +87,27 @@ public final class TrinityCraftingPlanSummaryProjection {
      * Groups material rows by diagnostic and earliest related cycle, preserving the existing order within each group.
      */
     public static CraftingPlanSummary orderMaterials(CraftingPlanSummary plan, TrinityCraftingCycleSummary summary) {
-        var entries = new ObjectArrayList<>(plan.getEntries());
-        entries.sort(Comparator.comparingInt(entry -> {
+        var groups = new Int2ObjectAVLTreeMap<ObjectArrayList<CraftingPlanSummaryEntry>>();
+        for (var entry : plan.getEntries()) {
             var key = entry.getWhat();
             var exact = summary.exactPlanAmounts(key).orElse(null);
             boolean missing = exact == null ?
                     entry.getMissingAmount() > 0 || summary.exactShortage(key).isPresent() : exact.missing().signum() > 0;
-            if (missing) return -2;
-            if (summary.unresolvedDemand(key).isPresent()) return -1;
-            var cycles = summary.contributionsFor(key);
-            return cycles.isEmpty() ? Integer.MAX_VALUE : cycles.getFirst().displayOrdinal();
-        }));
-        return new CraftingPlanSummary(plan.getUsedBytes(), plan.isSimulation(), List.copyOf(entries));
+            int group;
+            if (missing) {
+                group = -2;
+            } else if (summary.unresolvedDemand(key).isPresent()) {
+                group = -1;
+            } else {
+                var cycles = summary.contributionsFor(key);
+                group = cycles.isEmpty() ? Integer.MAX_VALUE : cycles.getFirst().displayOrdinal();
+            }
+            groups.computeIfAbsent(group, ignored -> new ObjectArrayList<>()).add(entry);
+        }
+        if (groups.size() <= 1) return plan;
+        var entries = new ObjectArrayList<CraftingPlanSummaryEntry>(plan.getEntries().size());
+        groups.values().forEach(entries::addAll);
+        return new CraftingPlanSummary(plan.getUsedBytes(), plan.isSimulation(), new ObjectImmutableList<>(entries));
     }
 
     private static CraftingPlanSummary summarize(long bytes,
@@ -106,8 +119,8 @@ public final class TrinityCraftingPlanSummaryProjection {
                 TrinityAe2AmountProjection.toAe2Amount(value.missing),
                 TrinityAe2AmountProjection.toAe2Amount(value.stored),
                 TrinityAe2AmountProjection.toAe2Amount(value.crafting))));
-        Collections.sort(entries);
-        return new CraftingPlanSummary(bytes, simulation, List.copyOf(entries));
+        entries.sort(null);
+        return new CraftingPlanSummary(bytes, simulation, new ObjectImmutableList<>(entries));
     }
 
     private static final class Amounts {

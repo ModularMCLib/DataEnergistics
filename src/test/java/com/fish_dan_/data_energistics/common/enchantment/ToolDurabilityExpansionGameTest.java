@@ -1,6 +1,8 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
+import com.fish_dan_.data_energistics.common.anvil.enchantment.DigitalAnvilCalculation;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversionPower;
 
@@ -9,9 +11,13 @@ import appeng.api.config.Actionable;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -26,6 +32,29 @@ import java.util.List;
 public final class ToolDurabilityExpansionGameTest {
 
     private ToolDurabilityExpansionGameTest() {}
+
+    @TestHolder("expansion_and_conversion_each_exclude_unbreaking_on_unrestricted_anvils")
+    @EmptyTemplate("5")
+    @GameTest(template = "empty_5x5")
+    public static void expansionAndConversionEachExcludeUnbreakingOnUnrestrictedAnvils(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        var expansion = registries.holderOrThrow(ExpansionEnchantment.KEY);
+        var conversion = registries.holderOrThrow(DurabilityConversion.KEY);
+        var unbreaking = registries.holderOrThrow(Enchantments.UNBREAKING);
+        int upgrades = DigitalAnvilUpgrade.UNRESTRICTED_TYPES.mask();
+        helper.assertTrue(Enchantment.areCompatible(expansion, conversion), "Expansion must work with conversion");
+        for (var custom : List.of(expansion, conversion)) {
+            helper.assertTrue(!Enchantment.areCompatible(custom, unbreaking), "Vanilla Unbreaking conflict");
+            for (var first : List.of(custom, unbreaking)) {
+                var tool = new ItemStack(Items.IRON_PICKAXE);
+                tool.enchant(first, 1);
+                var book = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(first == custom ? unbreaking : custom, 1));
+                var result = DigitalAnvilCalculation.calculate(tool, book, "", upgrades, 0);
+                helper.assertTrue(result.output().isEmpty(), "Unrestricted anvil must respect Unbreaking conflict");
+            }
+        }
+        helper.succeed();
+    }
 
     @TestHolder("expansion_includes_armor_and_elytra_without_enabling_conversion")
     @EmptyTemplate("5")

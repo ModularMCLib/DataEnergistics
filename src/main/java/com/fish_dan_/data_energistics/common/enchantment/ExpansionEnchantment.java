@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.integration.ae.neoecoae.storage.MatrixExpa
 
 import appeng.api.storage.cells.IBasicCellItem;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -13,6 +14,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import org.jspecify.annotations.NullMarked;
@@ -25,6 +27,10 @@ public final class ExpansionEnchantment {
     public static final String LEVEL_TAG = "data_energistics:expansion_level";
 
     private ExpansionEnchantment() {}
+
+    public static boolean isIncompatible(Holder<Enchantment> first, Holder<Enchantment> second) {
+        return first.is(KEY) && second.is(Enchantments.UNBREAKING) || second.is(KEY) && first.is(Enchantments.UNBREAKING);
+    }
 
     public static int level(ItemStack stack) {
         int level = level(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));

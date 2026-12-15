@@ -279,7 +279,6 @@ public final class TrinityGraphDemandAggregator {
         private SearchAction advanceCursor(SearchCursor cursor) {
             return switch (cursor) {
                 case ComponentCursor component -> advanceComponent(component);
-                case AcyclicKeyCursor acyclic -> advanceAcyclic(acyclic);
                 case CycleSupplyCursor supply -> advanceCycleSupply(supply);
                 case CycleSolveCursor cycle -> advanceCycleSolve(cycle.component(), cycle.position());
                 case CycleInputCursor cycleInput -> advanceCycleInput(cycleInput);
@@ -303,7 +302,8 @@ public final class TrinityGraphDemandAggregator {
             int componentIndex = this.topology.topologicalOrder().getInt(cursor.position());
             TrinityStronglyConnectedComponent component = this.topology.components().get(componentIndex);
             if (!component.cyclic()) {
-                return new ContinueAction(new AcyclicKeyCursor(component, 0, cursor.position()));
+                // A non-cyclic SCC has exactly one key. Only a real choice needs a backtracking frame.
+                return advanceAcyclic(component, new ComponentCursor(cursor.position() - 1));
             }
             return new ContinueAction(new CycleSupplyCursor(component, 0, cursor.position()));
         }
@@ -400,16 +400,8 @@ public final class TrinityGraphDemandAggregator {
                     this.mipNanos));
         }
 
-        private SearchAction advanceAcyclic(AcyclicKeyCursor cursor) {
-            TrinityStronglyConnectedComponent component = cursor.component();
-            if (cursor.keyIndex() >= component.keys().size()) {
-                return new ContinueAction(new ComponentCursor(cursor.position() - 1));
-            }
-            SearchCursor continuation = new AcyclicKeyCursor(
-                    component,
-                    cursor.keyIndex() + 1,
-                    cursor.position());
-            AEKey key = component.keys().get(cursor.keyIndex());
+        private SearchAction advanceAcyclic(TrinityStronglyConnectedComponent component, ComponentCursor continuation) {
+            AEKey key = component.keys().getFirst();
             BigInteger required = positiveDemand(key);
             boolean forceFinalProduction = key.equals(this.target) &&
                     this.quantityMode == CraftingQuantityMode.FINAL_TOTAL;
@@ -419,11 +411,14 @@ public final class TrinityGraphDemandAggregator {
 
             boolean netNewTarget = key.equals(this.target) &&
                     this.quantityMode == CraftingQuantityMode.NET_NEW;
+            BigInteger missing = required;
             if (!netNewTarget && required.signum() > 0) {
                 BigInteger reserved = reserveFromInventory(key, required);
-                mergeState(this.demand, key, reserved.negate());
+                if (reserved.signum() > 0) {
+                    missing = required.subtract(reserved);
+                    putState(this.demand, key, missing);
+                }
             }
-            BigInteger missing = positiveDemand(key);
             if (missing.signum() <= 0 && !forceFinalProduction) {
                 return new ContinueAction(continuation);
             }
@@ -449,6 +444,11 @@ public final class TrinityGraphDemandAggregator {
                 }
                 return new ContinueAction(continuation);
             }
+            if (candidates.size() == 1) {
+                if (!this.routeSearchBudget.tryConsume()) return failureAction(routeSearchLimit());
+                var applied = applyProducerChoice(component, key, candidates.getFirst(), outputDemand, false);
+                return applied.successful() ? new ContinueAction(continuation) : failureAction(applied);
+            }
             return new ChoiceAction(new ProducerChoiceFrame(
                     component,
                     key,
@@ -461,7 +461,10 @@ public final class TrinityGraphDemandAggregator {
 
         private TrinityAlgorithmResult<Optional<PreparedCycle>> prepareCycleComponent(
                                                                                       TrinityStronglyConnectedComponent component) {
+            var timing = this.control.breakdown();
+            long started = timing.start();
             Optional<CyclePreparation> prepared = prepareCycleRequest(component);
+            timing.record(TrinitySubstage.CYCLE_PREPARE, started);
             if (prepared.isEmpty()) {
                 return TrinityAlgorithmResult.success(Optional.empty());
             }
@@ -960,10 +963,11 @@ public final class TrinityGraphDemandAggregator {
                                         TrinityPatternVariant variant,
                                         BigInteger count,
                                         @Nullable AEKey satisfiedBoundary) {
-            variant.inputs().forEach((key, amount) -> mergeState(this.demand, key, amount.multiply(count)));
+            boolean single = BigInteger.ONE.equals(count);
+            variant.inputs().forEach((key, amount) -> mergeState(this.demand, key, single ? amount : amount.multiply(count)));
             variant.outputs().forEach((key, amount) -> {
                 if (!key.equals(satisfiedBoundary)) {
-                    mergeState(this.demand, key, amount.multiply(count).negate());
+                    mergeState(this.demand, key, (single ? amount : amount.multiply(count)).negate());
                 }
             });
             variant.inputs().forEach((key, amount) -> {
@@ -1274,33 +1278,32 @@ public final class TrinityGraphDemandAggregator {
         }
 
         private void mergeState(Object2ObjectMap<AEKey, BigInteger> amounts, AEKey key, BigInteger amount) {
-            putState(amounts, key, amounts.getOrDefault(key, BigInteger.ZERO).add(amount));
+            if (amount.signum() != 0) {
+                putState(amounts, key, amounts.getOrDefault(key, BigInteger.ZERO).add(amount));
+            }
         }
 
         private <K, V> void putState(Object2ObjectMap<K, V> map, K key, V value) {
-            boolean contained = map.containsKey(key);
-            V previous = map.get(key);
+            // Journaled maps never store null and use the default null return value.
+            V previous = map.put(key, value);
             this.mutationJournal.record(() -> {
-                if (contained) {
+                if (previous != null) {
                     map.put(key, previous);
                 } else {
                     map.remove(key);
                 }
             });
-            map.put(key, value);
         }
 
         private <V> void putState(Int2ObjectMap<V> map, int key, V value) {
-            boolean contained = map.containsKey(key);
-            V previous = map.get(key);
+            V previous = map.put(key, value);
             this.mutationJournal.record(() -> {
-                if (contained) {
+                if (previous != null) {
                     map.put(key, previous);
                 } else {
                     map.remove(key);
                 }
             });
-            map.put(key, value);
         }
 
         private <E> void addState(ObjectList<E> values, E value) {
@@ -1324,7 +1327,7 @@ public final class TrinityGraphDemandAggregator {
         private sealed interface SearchFrame permits SearchCursor, ProducerChoiceFrame {}
 
         private sealed interface SearchCursor extends SearchFrame
-                                              permits ComponentCursor, AcyclicKeyCursor, CycleSupplyCursor, CycleSolveCursor, CycleInputCursor {}
+                                              permits ComponentCursor, CycleSupplyCursor, CycleSolveCursor, CycleInputCursor {}
 
         private record ComponentCursor(int position) implements SearchCursor {}
 
@@ -1332,12 +1335,6 @@ public final class TrinityGraphDemandAggregator {
                 implements SearchCursor {}
 
         private record CycleSolveCursor(TrinityStronglyConnectedComponent component, int position)
-                implements SearchCursor {}
-
-        private record AcyclicKeyCursor(
-                                        TrinityStronglyConnectedComponent component,
-                                        int keyIndex,
-                                        int position)
                 implements SearchCursor {}
 
         private record CycleInputCursor(

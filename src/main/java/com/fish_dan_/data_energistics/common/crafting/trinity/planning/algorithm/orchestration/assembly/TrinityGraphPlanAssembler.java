@@ -21,6 +21,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanStage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanningStatistics;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
@@ -40,7 +42,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.math.BigInteger;
-import java.util.Comparator;
 
 /**
  * Converts solved graph demands into compact execution stages and final immutable Trinity crafting plans.
@@ -93,7 +94,7 @@ public final class TrinityGraphPlanAssembler {
                 acyclicPlan.externalInputs(),
                 stages,
                 stageOrder,
-                ObjectList.of());
+                ObjectList.of(), TrinityStageBreakdown.DISABLED);
         return new TrinityGraphPlanAssembly(
                 acyclicPlan.externalInputs(),
                 FastUtilCollections.immutableMap(patternFirings),
@@ -117,7 +118,8 @@ public final class TrinityGraphPlanAssembler {
     public TrinityAlgorithmResult<TrinityGraphPlanAssembly> assembleDemand(
                                                                            AEKey target,
                                                                            TrinityCraftingTopology topology,
-                                                                           TrinityGraphDemandSolution demandSolution) {
+                                                                           TrinityGraphDemandSolution demandSolution, TrinityStageBreakdown timing) {
+        long started = timing.start();
         if (target == null || topology == null || demandSolution == null) {
             throw new IllegalArgumentException("A Trinity aggregate plan assembly request is incomplete");
         }
@@ -134,9 +136,14 @@ public final class TrinityGraphPlanAssembler {
                     index,
                     cycle));
         }
-        units.sort(Comparator
-                .comparingInt(OrderedUnit::rank)
-                .thenComparing(OrderedUnit::stableKey));
+        units.sort((left, right) -> {
+            int rank = Integer.compare(left.rank(), right.rank());
+            if (rank != 0) return rank;
+            if (left instanceof AcyclicUnit a) {
+                return right instanceof AcyclicUnit b ? a.variant().compareTo(b.variant()) : -1;
+            }
+            return right instanceof CycleUnit b ? Integer.compare(((CycleUnit) left).sequence(), b.sequence()) : 1;
+        });
 
         ObjectArrayList<TrinityPlanStage> stages = new ObjectArrayList<>(unitCount);
         IntArrayList stageOrder = new IntArrayList(unitCount);
@@ -219,11 +226,14 @@ public final class TrinityGraphPlanAssembler {
                     INSUFFICIENT_INPUT_KEY,
                     FastUtilCollections.mapOf(TrinityDiagnosticField.TARGET, target));
         }
+        timing.record(TrinitySubstage.STAGE_BUILD, started);
+        started = timing.start();
         ObjectList<TrinityPlanStage> plannedStages = TrinityStageDependencyPlanner.plan(
                 demandSolution.initialInputs(),
                 stages,
                 stageOrder,
-                repeatBlocks);
+                repeatBlocks, timing);
+        timing.record(TrinitySubstage.DEPENDENCIES, started);
         Object2ObjectMap<AEKey, BigInteger> retainedSeedFinal = terminalSeedBalances(
                 demandSolution.initialInputs(), netChange, retainedSeed);
         Object2ObjectMap.Entry<AEKey, BigInteger> lostSeed = retainedSeed.object2ObjectEntrySet().stream()
@@ -516,31 +526,17 @@ public final class TrinityGraphPlanAssembler {
     private sealed interface OrderedUnit permits AcyclicUnit, CycleUnit {
 
         int rank();
-
-        String stableKey();
     }
 
     private record AcyclicUnit(
                                int rank,
                                TrinityPatternVariant variant,
                                BigInteger count)
-            implements OrderedUnit {
-
-        @Override
-        public String stableKey() {
-            return "0:" + this.variant.patternIdentity().publicationEncoding() + ':' + this.variant.ordinal();
-        }
-    }
+            implements OrderedUnit {}
 
     private record CycleUnit(
                              int rank,
                              int sequence,
                              TrinityCycleSelection solution)
-            implements OrderedUnit {
-
-        @Override
-        public String stableKey() {
-            return "1:" + String.format("%010d", this.sequence);
-        }
-    }
+            implements OrderedUnit {}
 }

@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan;
 
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
@@ -42,6 +43,12 @@ public record TrinityPlanStage(
         }
         if (dependencies.isEmpty()) {
             dependencies = IntSortedSets.EMPTY_SET;
+        } else if (dependencies.size() == 1) {
+            int dependency = dependencies.iterator().nextInt();
+            if (dependency < 0 || dependency == index) {
+                throw new IllegalArgumentException("A Trinity stage dependency must reference another stage");
+            }
+            dependencies = IntSortedSets.singleton(dependency);
         } else {
             IntSortedSet sortedDependencies = new IntAVLTreeSet();
             for (int dependency : dependencies) {
@@ -54,9 +61,10 @@ public record TrinityPlanStage(
         }
         firings = FastUtilCollections.immutableList(firings);
         if (firings.size() > 1) {
-            ObjectSet<String> bindings = new ObjectOpenHashSet<>();
+            record Binding(TrinityPatternIdentity pattern, int ordinal) {}
+            ObjectSet<Binding> bindings = new ObjectOpenHashSet<>(firings.size());
             for (TrinityPlanPatternFiring firing : firings) {
-                String binding = firing.patternIdentity().publicationEncoding() + '#' + firing.variantOrdinal();
+                var binding = new Binding(firing.patternIdentity(), firing.variantOrdinal());
                 if (!bindings.add(binding)) {
                     throw new IllegalArgumentException("A Trinity stage must aggregate duplicate pattern bindings");
                 }

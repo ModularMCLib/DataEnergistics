@@ -295,8 +295,8 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
         for (int stageIndex : stageOrder) {
             TrinityPlanStage stage = stagesByIndex.get(stageIndex);
             if (!stage.cycleStage()) {
-                requireBalances(balances, stage.requiredAtStart(), "stage " + stageIndex);
-                applyChange(balances, stage.netChange(), "stage " + stageIndex);
+                requireBalances(balances, stage.requiredAtStart(), Step.STAGE, stageIndex);
+                applyChange(balances, stage.netChange(), Step.STAGE, stageIndex);
                 continue;
             }
             TrinityCycleRepeatBlock block = blockByStage.get(stageIndex);
@@ -307,8 +307,8 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
                 throw new IllegalArgumentException(
                         "A Trinity repeat block must first appear in its declared stage order");
             }
-            requireBalances(balances, block.minimumSeed(), "repeat block " + block.index());
-            applyChange(balances, block.netChange(), "repeat block " + block.index());
+            requireBalances(balances, block.minimumSeed(), Step.REPEAT, block.index());
+            applyChange(balances, block.netChange(), Step.REPEAT, block.index());
         }
     }
 
@@ -335,13 +335,25 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
         }
     }
 
+    private enum Step {
+
+        STAGE("stage"),
+        REPEAT("repeat block");
+
+        final String label;
+
+        Step(String label) {
+            this.label = label;
+        }
+    }
+
     private static void requireBalances(
                                         Object2ObjectMap<AEKey, BigInteger> balances,
                                         Object2ObjectMap<AEKey, BigInteger> required,
-                                        String step) {
+                                        Step step, int index) {
         required.forEach((key, amount) -> {
             if (balances.getOrDefault(key, BigInteger.ZERO).compareTo(amount) < 0) {
-                throw new IllegalArgumentException("Trinity " + step + " starts without its required balance");
+                throw new IllegalArgumentException("Trinity " + step.label + " " + index + " starts without its required balance");
             }
         });
     }
@@ -349,12 +361,12 @@ public final class TrinityCraftingPlan implements TrinityCpuExecutablePlan {
     private static void applyChange(
                                     Object2ObjectMap<AEKey, BigInteger> balances,
                                     Object2ObjectMap<AEKey, BigInteger> change,
-                                    String step) {
+                                    Step step, int index) {
         // Initial inputs are positive. Only the keys changed by this step can violate that invariant.
         change.forEach((key, amount) -> {
             int sign = balances.merge(key, amount, BigInteger::add).signum();
             if (sign < 0) {
-                throw new IllegalArgumentException("Trinity " + step + " produces a negative balance");
+                throw new IllegalArgumentException("Trinity " + step.label + " " + index + " produces a negative balance");
             }
             if (sign == 0) balances.remove(key);
         });

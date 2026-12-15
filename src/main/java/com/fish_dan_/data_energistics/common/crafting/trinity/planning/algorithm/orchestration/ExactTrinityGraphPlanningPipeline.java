@@ -397,7 +397,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         timing.record(TrinitySubstage.DEMAND, started);
         started = timing.start();
         var result = solved.successful() ?
-                this.planAssembler.assembleDemand(compiled.target(), compiled.topology(), solved.value()) :
+                this.planAssembler.assembleDemand(compiled.target(), compiled.topology(), solved.value(), timing) :
                 TrinityAlgorithmResult.<TrinityGraphPlanAssembly>failure(solved.diagnostic());
         timing.record(TrinitySubstage.SCHEDULE, started);
         return result;

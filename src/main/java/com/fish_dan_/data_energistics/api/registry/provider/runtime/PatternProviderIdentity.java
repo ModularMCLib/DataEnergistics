@@ -16,13 +16,6 @@ import java.util.Optional;
 public interface PatternProviderIdentity {
 
     /**
-     * Returns the schema version included in the canonical identity digest.
-     *
-     * @return positive identity schema version
-     */
-    int version();
-
-    /**
      * Returns the stable, algorithm-qualified digest of this provider instance.
      *
      * @return canonical provider digest

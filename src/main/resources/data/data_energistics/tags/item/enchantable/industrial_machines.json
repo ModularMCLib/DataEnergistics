@@ -25,7 +25,10 @@
 		{ "id": "industrialforegoing:laser_drill", "required": false },
 		{ "id": "industrialforegoing:latex_processing_unit", "required": false },
 		{ "id": "industrialforegoing:marine_fisher", "required": false },
-		{ "id": "industrialforegoing:material_stonework_factory", "required": false },
+		{
+			"id": "industrialforegoing:material_stonework_factory",
+			"required": false
+		},
 		{ "id": "industrialforegoing:mechanical_dirt", "required": false },
 		{ "id": "industrialforegoing:mob_crusher", "required": false },
 		{ "id": "industrialforegoing:mob_detector", "required": false },

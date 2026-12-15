@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.integration.ae.neoecoae.storage.MatrixExpansion;
 
 import appeng.api.storage.cells.IBasicCellItem;
 
@@ -38,7 +39,11 @@ public final class ExpansionEnchantment {
     }
 
     public static boolean supports(ItemStack stack) {
-        return stack.is(SUPPORTED_ITEMS) || isBasicStorageCell(stack);
+        return stack.is(SUPPORTED_ITEMS) || isBasicStorageCell(stack) || isStorageMatrix(stack.getItem());
+    }
+
+    public static boolean isStorageMatrix(Item item) {
+        return Data_Energistics.MOD.NEO_ECO_AE.isLoaded() && MatrixExpansion.hasFiniteCapacity(item);
     }
 
     public static boolean isBasicStorageCell(ItemStack stack) {

@@ -13,9 +13,9 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class ExpansionSupportMixin {
 
     @ModifyReturnValue(method = { "isSupportedItem", "canEnchant" }, at = @At("RETURN"))
-    private boolean dataEnergistics$acceptBasicStorageCells(boolean supported, ItemStack stack) {
+    private boolean dataEnergistics$acceptExpandableItems(boolean supported, ItemStack stack) {
         var enchantment = (Enchantment) (Object) this;
         return supported || enchantment.definition().supportedItems().unwrapKey().filter(ExpansionEnchantment.SUPPORTED_ITEMS::equals).isPresent()
-                && ExpansionEnchantment.isBasicStorageCell(stack);
+                && ExpansionEnchantment.supports(stack);
     }
 }

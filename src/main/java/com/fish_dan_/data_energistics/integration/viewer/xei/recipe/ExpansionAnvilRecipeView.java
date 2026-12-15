@@ -35,7 +35,7 @@ public record ExpansionAnvilRecipeView(ResourceLocation id, Item item, Holder<En
 
         var recipes = new ObjectArrayList<ExpansionAnvilRecipeView>();
         for (var item : BuiltInRegistries.ITEM) {
-            if (!(item instanceof EnergyCellBlockItem || item instanceof IBasicCellItem)) continue;
+            if (!(item instanceof EnergyCellBlockItem || item instanceof IBasicCellItem || ExpansionEnchantment.isStorageMatrix(item))) continue;
             var stack = item.getDefaultInstance();
             if (!isExpansionCell(stack) || !stack.supportsEnchantment(expansion)) continue;
 
@@ -53,7 +53,7 @@ public record ExpansionAnvilRecipeView(ResourceLocation id, Item item, Holder<En
     }
 
     public static boolean isExpansionCell(ItemStack stack) {
-        return isEnergyCell(stack) || ExpansionEnchantment.isBasicStorageCell(stack);
+        return isEnergyCell(stack) || ExpansionEnchantment.isBasicStorageCell(stack) || ExpansionEnchantment.isStorageMatrix(stack.getItem());
     }
 
     public static boolean isExpansionBook(ItemStack stack) {

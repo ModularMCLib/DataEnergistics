@@ -65,7 +65,9 @@ public final class ExpansionEnchantment {
     /** Called after replacing enchantments, when the new capacity can already be queried. */
     public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
         if (level(previous) <= level(stack.getTagEnchantments())) return;
-        if (isAeTool(stack.getItem()) && stack.getItem() instanceof IAEItemPowerStorage storage) {
+        if (stack.getItem() instanceof ExpansionItemCapacity item) {
+            item.dataEnergistics$clampEnergy(stack);
+        } else if (isAeTool(stack.getItem()) && stack.getItem() instanceof IAEItemPowerStorage storage) {
             double capacity = storage.getAEMaxPower(stack);
             // Resolve a closed orbit before checking the component it restores.
             var orbit = storage instanceof PoweredEnergyItem ? LightSaberOrbitEnergy.find(stack) : null;

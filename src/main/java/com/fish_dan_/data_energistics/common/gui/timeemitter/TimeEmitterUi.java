@@ -41,7 +41,7 @@ public final class TimeEmitterUi {
     private static final SpriteTexture TICK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/tick.png");
     private static final SpriteTexture CLOCK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/clock.png");
     private static final IGuiTexture SUNRISE_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/sunrise.png")
-            .transform(0f, 3f);
+            .transform(0f, 1f);
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];

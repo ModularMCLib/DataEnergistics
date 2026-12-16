@@ -88,35 +88,29 @@ public record TrinityJointCyclePlan(
 
     private static Object2ObjectMap<TrinityPatternVariant, BigInteger> copyPositiveFirings(
                                                                                            Object2ObjectMap<TrinityPatternVariant, BigInteger> source) {
-        Object2ObjectLinkedOpenHashMap<TrinityPatternVariant, BigInteger> copied = new Object2ObjectLinkedOpenHashMap<>();
         source.forEach((variant, amount) -> {
             if (amount.signum() <= 0) {
                 throw new IllegalArgumentException("A Trinity joint cycle firing count must be positive");
             }
-            copied.put(variant, amount);
         });
-        return FastUtilCollections.immutableMap(copied);
+        return FastUtilCollections.immutableMap(source);
     }
 
     private static Object2ObjectMap<AEKey, BigInteger> copyPositiveAmounts(Object2ObjectMap<AEKey, BigInteger> source) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> copied = new Object2ObjectLinkedOpenHashMap<>();
         source.forEach((key, amount) -> {
             if (amount.signum() <= 0) {
                 throw new IllegalArgumentException("A Trinity joint cycle amount must be positive");
             }
-            copied.put(key, amount);
         });
-        return FastUtilCollections.immutableMap(copied);
+        return FastUtilCollections.immutableMap(source);
     }
 
     private static Object2ObjectMap<AEKey, BigInteger> copySignedNonZero(Object2ObjectMap<AEKey, BigInteger> source) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> copied = new Object2ObjectLinkedOpenHashMap<>();
         source.forEach((key, amount) -> {
             if (amount.signum() == 0) {
                 throw new IllegalArgumentException("A Trinity joint cycle net amount must be non-zero");
             }
-            copied.put(key, amount);
         });
-        return FastUtilCollections.immutableMap(copied);
+        return FastUtilCollections.immutableMap(source);
     }
 }

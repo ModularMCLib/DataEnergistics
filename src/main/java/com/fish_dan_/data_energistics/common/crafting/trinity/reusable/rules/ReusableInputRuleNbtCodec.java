@@ -18,7 +18,7 @@ import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 /**
- * Versioned, complete value encoding for frozen rules. Decoding never re-runs an adapter, so an
+ * Complete value encoding for frozen rules. Decoding never re-runs an adapter, so an
  * in-flight session retains the precise rule it accepted even after plugin or recipe changes.
  */
 public final class ReusableInputRuleNbtCodec {

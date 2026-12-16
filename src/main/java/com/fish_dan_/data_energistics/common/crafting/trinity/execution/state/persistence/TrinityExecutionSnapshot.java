@@ -166,7 +166,6 @@ public record TrinityExecutionSnapshot(
      * @param retryAt           timed retry tick, or {@code -1}
      * @param nextDynamicDelay  next dynamic-input backoff delay
      * @param nextProviderDelay next provider backoff delay
-     * @param retryVersion      version used to discard stale retry entries
      * @param firings           stable firing signatures and cursors
      * @param requiredAtStart   exact stage prefix requirement
      * @param netChange         exact stage transition balance
@@ -183,7 +182,6 @@ public record TrinityExecutionSnapshot(
                         long retryAt,
                         int nextDynamicDelay,
                         int nextProviderDelay,
-                        long retryVersion,
                         ObjectList<Firing> firings,
                         Object2ObjectMap<AEKey, BigInteger> requiredAtStart,
                         Object2ObjectMap<AEKey, BigInteger> netChange) {
@@ -201,7 +199,7 @@ public record TrinityExecutionSnapshot(
             if (index < 0 || dependencies.contains(index) || firings.isEmpty()) {
                 throw new IllegalArgumentException("A Trinity stage state requires a valid index and firings");
             }
-            if (nextDynamicDelay <= 0 || nextProviderDelay <= 0 || retryVersion < 0L ||
+            if (nextDynamicDelay <= 0 || nextProviderDelay <= 0 ||
                     !inputKeys.containsAll(waitingKeys)) {
                 throw new IllegalArgumentException("A Trinity stage contains invalid retry or waiting-key metadata");
             }

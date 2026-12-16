@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.client.screen.crafting.confirm;
 
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
 import com.fish_dan_.data_energistics.common.menu.crafting.TrinityCraftConfirmMenuState;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
@@ -29,7 +29,7 @@ final class TrinityCraftConfirmProgressText {
             if (!state.data_energistics$isPlanReady()) {
                 return Component.translatable(PREFIX + "status.synchronizing");
             }
-            TrinityPlanningProgressSnapshot progress = state.data_energistics$planningProgress();
+            TrinityPlanningProgress progress = state.data_energistics$planningProgress();
             if (progress != null && progress.phase() == TrinityPlanningProgressPhase.DELEGATED_TO_AE2) {
                 return Component.translatable(PREFIX + "status.ae2_delegated");
             }
@@ -45,7 +45,7 @@ final class TrinityCraftConfirmProgressText {
             return Component.translatable(PREFIX + "status.ready");
         }
 
-        TrinityPlanningProgressSnapshot progress = state.data_energistics$planningProgress();
+        TrinityPlanningProgress progress = state.data_energistics$planningProgress();
         if (progress == null) {
             return Component.translatable(PREFIX + "status.waiting");
         }
@@ -78,7 +78,7 @@ final class TrinityCraftConfirmProgressText {
     }
 
     static Component tooltip(TrinityCraftConfirmMenuState state) {
-        TrinityPlanningProgressSnapshot progress = state.data_energistics$planningProgress();
+        TrinityPlanningProgress progress = state.data_energistics$planningProgress();
         if (progress == null) {
             return Component.translatable(PREFIX + "status.waiting");
         }

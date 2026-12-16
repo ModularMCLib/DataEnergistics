@@ -19,8 +19,8 @@ public final class TrinityCraftConfirmCycleClientHandler {
 
     private TrinityCraftConfirmCycleClientHandler() {}
 
-    /** Delivers matching batches to the current menu and atomically publishes a complete revision. */
-    public static synchronized void receive(TrinityCraftConfirmCyclePayload payload, Player player) {
+    /** The payload enqueues delivery on the client thread, which owns both the menu and assembler. */
+    public static void receive(TrinityCraftConfirmCyclePayload payload, Player player) {
         AbstractContainerMenu menu = player.containerMenu;
         if (menu.containerId != payload.containerId() || !(menu instanceof TrinityCraftConfirmMenuState state) || state.data_energistics$planRevision() != payload.revision()) {
             return;
@@ -30,6 +30,6 @@ public final class TrinityCraftConfirmCycleClientHandler {
             ASSEMBLER.clear();
             activeState = new WeakReference<>(state);
         }
-        ASSEMBLER.accept(payload).ifPresent(snapshot -> state.data_energistics$receiveCycleSummary(snapshot.revision(), snapshot.summary()));
+        ASSEMBLER.accept(payload).ifPresent(completed -> state.data_energistics$receiveCycleSummary(completed.revision(), completed.summary()));
     }
 }

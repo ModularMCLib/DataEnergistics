@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.execution.state.inventory;
 
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 import com.fish_dan_.data_energistics.utils.NbtCodecs;
 
@@ -43,6 +44,26 @@ public final class TrinityExactWorkingInventory {
     /** Returns the complete amount owned across the physical window and exact overflow. */
     public BigInteger totalAmount(AEKey key, ListCraftingInventory physical) {
         return BigInteger.valueOf(physical.list.get(key)).add(amount(key));
+    }
+
+    /** Counts the authorised target domain without copying the physical or overflow window. */
+    public BigInteger totalAmount(AEKey key, ListCraftingInventory physical, TrinitySameItemPolicy policy) {
+        if (!policy.allowsSameItem(key)) {
+            return totalAmount(key, physical);
+        }
+        AEKey target = policy.normalizeKey(key);
+        BigInteger owned = BigInteger.ZERO;
+        for (var entry : physical.list) {
+            if (policy.normalizeKey(entry.getKey()).equals(target)) {
+                owned = owned.add(BigInteger.valueOf(entry.getLongValue()));
+            }
+        }
+        for (var entry : this.overflow.object2ObjectEntrySet()) {
+            if (policy.normalizeKey(entry.getKey()).equals(target)) {
+                owned = owned.add(entry.getValue());
+            }
+        }
+        return owned;
     }
 
     /** Returns a read-only exact snapshot for planning and status aggregation. */

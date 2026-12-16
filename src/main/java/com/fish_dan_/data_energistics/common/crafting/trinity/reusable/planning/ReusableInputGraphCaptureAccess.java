@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning;
 
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 
 import appeng.api.networking.security.IActionSource;
@@ -23,7 +23,7 @@ public interface ReusableInputGraphCaptureAccess {
      * the service. These keys declare candidates, not quantities or extraction authority. Completion
      * callbacks run on the server thread; cancelling the future stops pending capture.
      */
-    CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> data_energistics$captureReusableGraph(
-                                                                                                                  ServerLevel level, IActionSource source, AEKey target, ObjectList<AEItemKey> additionalInventoryStates,
-                                                                                                                  TrinityPlanningLimits limits);
+    CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> data_energistics$captureReusableGraph(
+                                                                                                          ServerLevel level, IActionSource source, AEKey target, ObjectList<AEItemKey> additionalInventoryStates,
+                                                                                                          TrinityPlanningLimits limits);
 }

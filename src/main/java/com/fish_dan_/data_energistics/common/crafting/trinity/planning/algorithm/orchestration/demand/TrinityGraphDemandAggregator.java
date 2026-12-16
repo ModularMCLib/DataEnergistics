@@ -8,7 +8,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.TrinityCycleDemand;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.mip.template.TrinityMipCoefficientTemplate;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleProofs;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleUnitProof;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.selection.TrinityCyclePlanSelector;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.selection.TrinityCycleSelection;
@@ -24,6 +24,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnosti
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.utils.AmountMath;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
@@ -32,12 +33,8 @@ import appeng.api.stacks.AEKey;
 
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.ints.Int2IntMap;
-import it.unimi.dsi.fastutil.ints.Int2IntMaps;
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -106,8 +103,7 @@ public final class TrinityGraphDemandAggregator {
                 limits,
                 mode,
                 control,
-                FastUtilCollections.mapOf(),
-                Int2ObjectMaps.emptyMap()).solve();
+                null).solve();
     }
 
     /** Resolves demand with quantity-independent cycle and coefficient proofs attached to the compiled structure. */
@@ -120,8 +116,7 @@ public final class TrinityGraphDemandAggregator {
                                                                         TrinityPlanningLimits limits,
                                                                         TrinityPlanningMode mode,
                                                                         TrinityPlanningControl control,
-                                                                        Object2ObjectMap<AEKey, TrinityCycleUnitProof> cycleUnitProofs,
-                                                                        Int2ObjectMap<TrinityMipCoefficientTemplate> cycleMipTemplates) {
+                                                                        @Nullable TrinityCycleProofs cycleProofs) {
         return new PlanningAccumulator(
                 topology,
                 target,
@@ -131,8 +126,7 @@ public final class TrinityGraphDemandAggregator {
                 limits,
                 mode,
                 control,
-                cycleUnitProofs,
-                cycleMipTemplates).solve();
+                cycleProofs).solve();
     }
 
     /**
@@ -149,9 +143,7 @@ public final class TrinityGraphDemandAggregator {
         private final TrinityPlanningLimits limits;
         private final TrinityPlanningMode mode;
         private final TrinityPlanningControl control;
-        private final Object2ObjectMap<AEKey, TrinityCycleUnitProof> cycleUnitProofs;
-        private final Int2ObjectMap<TrinityMipCoefficientTemplate> cycleMipTemplates;
-        private final Int2IntMap topologicalPositions;
+        private final @Nullable TrinityCycleProofs cycleProofs;
         private final RouteSearchBudget routeSearchBudget;
         private final ObjectSet<TrinityPatternVariant> unavailableProducers;
         private final Object2ObjectMap<AEKey, ObjectList<TrinityPatternVariant>> feasibleProducers = new Object2ObjectLinkedOpenHashMap<>();
@@ -185,8 +177,7 @@ public final class TrinityGraphDemandAggregator {
                                     TrinityPlanningLimits limits,
                                     TrinityPlanningMode mode,
                                     TrinityPlanningControl control,
-                                    Object2ObjectMap<AEKey, TrinityCycleUnitProof> cycleUnitProofs,
-                                    Int2ObjectMap<TrinityMipCoefficientTemplate> cycleMipTemplates) {
+                                    @Nullable TrinityCycleProofs cycleProofs) {
             this.topology = topology;
             this.target = target;
             this.requestedAmount = requestedAmount;
@@ -196,16 +187,20 @@ public final class TrinityGraphDemandAggregator {
             this.limits = limits;
             this.mode = mode;
             this.control = control;
-            this.cycleUnitProofs = cycleUnitProofs;
-            this.cycleMipTemplates = cycleMipTemplates;
-            this.topologicalPositions = topologicalPositions(topology);
+            this.cycleProofs = cycleProofs;
             this.routeSearchBudget = new RouteSearchBudget(limits.maxScheduleStates(), control);
+            var timing = control.breakdown();
+            long started = timing.start();
             this.unavailableProducers = TrinityUnavailableProducers.find(topology, available, control);
+            timing.record(TrinitySubstage.AVAILABILITY, started);
             this.demand.put(target, requestedAmount);
         }
 
         private TrinityAlgorithmResult<TrinityGraphDemandSolution> solve() {
+            var timing = this.control.breakdown();
+            long started = timing.start();
             TrinityAlgorithmResult<TrinityGraphDemandSolution> result = solvePass();
+            timing.record(TrinitySubstage.SEARCH, started);
             if (result.successful() || this.diagnosticMode ||
                     !canTryAlternative(result.diagnostic()) ||
                     this.control.cancellationRequested()) {
@@ -284,7 +279,6 @@ public final class TrinityGraphDemandAggregator {
         private SearchAction advanceCursor(SearchCursor cursor) {
             return switch (cursor) {
                 case ComponentCursor component -> advanceComponent(component);
-                case AcyclicKeyCursor acyclic -> advanceAcyclic(acyclic);
                 case CycleSupplyCursor supply -> advanceCycleSupply(supply);
                 case CycleSolveCursor cycle -> advanceCycleSolve(cycle.component(), cycle.position());
                 case CycleInputCursor cycleInput -> advanceCycleInput(cycleInput);
@@ -308,7 +302,8 @@ public final class TrinityGraphDemandAggregator {
             int componentIndex = this.topology.topologicalOrder().getInt(cursor.position());
             TrinityStronglyConnectedComponent component = this.topology.components().get(componentIndex);
             if (!component.cyclic()) {
-                return new ContinueAction(new AcyclicKeyCursor(component, 0, cursor.position()));
+                // A non-cyclic SCC has exactly one key. Only a real choice needs a backtracking frame.
+                return advanceAcyclic(component, new ComponentCursor(cursor.position() - 1));
             }
             return new ContinueAction(new CycleSupplyCursor(component, 0, cursor.position()));
         }
@@ -405,16 +400,8 @@ public final class TrinityGraphDemandAggregator {
                     this.mipNanos));
         }
 
-        private SearchAction advanceAcyclic(AcyclicKeyCursor cursor) {
-            TrinityStronglyConnectedComponent component = cursor.component();
-            if (cursor.keyIndex() >= component.keys().size()) {
-                return new ContinueAction(new ComponentCursor(cursor.position() - 1));
-            }
-            SearchCursor continuation = new AcyclicKeyCursor(
-                    component,
-                    cursor.keyIndex() + 1,
-                    cursor.position());
-            AEKey key = component.keys().get(cursor.keyIndex());
+        private SearchAction advanceAcyclic(TrinityStronglyConnectedComponent component, ComponentCursor continuation) {
+            AEKey key = component.keys().getFirst();
             BigInteger required = positiveDemand(key);
             boolean forceFinalProduction = key.equals(this.target) &&
                     this.quantityMode == CraftingQuantityMode.FINAL_TOTAL;
@@ -424,11 +411,14 @@ public final class TrinityGraphDemandAggregator {
 
             boolean netNewTarget = key.equals(this.target) &&
                     this.quantityMode == CraftingQuantityMode.NET_NEW;
+            BigInteger missing = required;
             if (!netNewTarget && required.signum() > 0) {
                 BigInteger reserved = reserveFromInventory(key, required);
-                mergeState(this.demand, key, reserved.negate());
+                if (reserved.signum() > 0) {
+                    missing = required.subtract(reserved);
+                    putState(this.demand, key, missing);
+                }
             }
-            BigInteger missing = positiveDemand(key);
             if (missing.signum() <= 0 && !forceFinalProduction) {
                 return new ContinueAction(continuation);
             }
@@ -454,6 +444,11 @@ public final class TrinityGraphDemandAggregator {
                 }
                 return new ContinueAction(continuation);
             }
+            if (candidates.size() == 1) {
+                if (!this.routeSearchBudget.tryConsume()) return failureAction(routeSearchLimit());
+                var applied = applyProducerChoice(component, key, candidates.getFirst(), outputDemand, false);
+                return applied.successful() ? new ContinueAction(continuation) : failureAction(applied);
+            }
             return new ChoiceAction(new ProducerChoiceFrame(
                     component,
                     key,
@@ -466,7 +461,10 @@ public final class TrinityGraphDemandAggregator {
 
         private TrinityAlgorithmResult<Optional<PreparedCycle>> prepareCycleComponent(
                                                                                       TrinityStronglyConnectedComponent component) {
+            var timing = this.control.breakdown();
+            long started = timing.start();
             Optional<CyclePreparation> prepared = prepareCycleRequest(component);
+            timing.record(TrinitySubstage.CYCLE_PREPARE, started);
             if (prepared.isEmpty()) {
                 return TrinityAlgorithmResult.success(Optional.empty());
             }
@@ -522,7 +520,7 @@ public final class TrinityGraphDemandAggregator {
             ObjectOpenHashSet<AEKey> demandedCycleKeys = new ObjectOpenHashSet<>(internalRequirements.keySet());
             demandedCycleKeys.addAll(requestedCycleOutputs.keySet());
             ObjectSet<AEKey> producibleInputs = producibleInputs(component);
-            TrinityCycleUnitProof unitProof = selectUnitProof(component, demandedCycleKeys, producibleInputs);
+            TrinityCycleUnitProof unitProof = selectUnitProof(component, demandedCycleKeys);
             Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> settledWithdrawals = new Object2ObjectLinkedOpenHashMap<>();
             Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> terminalBalances = new Object2ObjectLinkedOpenHashMap<>();
             Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> requiredNetChanges = new Object2ObjectLinkedOpenHashMap<>();
@@ -567,13 +565,13 @@ public final class TrinityGraphDemandAggregator {
 
         private @Nullable TrinityCycleUnitProof selectUnitProof(
                                                                 TrinityStronglyConnectedComponent component,
-                                                                ObjectSet<AEKey> demandedKeys,
-                                                                ObjectSet<AEKey> producibleInputs) {
+                                                                ObjectSet<AEKey> demandedKeys) {
+            if (this.cycleProofs == null) return null;
             for (AEKey key : component.keys()) {
                 if (demandedKeys.contains(key)) {
-                    TrinityCycleUnitProof proof = this.cycleUnitProofs.get(key);
+                    TrinityCycleUnitProof proof = this.cycleProofs.unit(component, key);
                     if (proof != null) {
-                        return proof.instantiate(this.inventory, component.keys(), producibleInputs);
+                        return proof;
                     }
                 }
             }
@@ -585,24 +583,17 @@ public final class TrinityGraphDemandAggregator {
                                                                           CyclePreparation request) {
             if (this.control.cancellationRequested()) return cancelled();
             if (this.control.deadlineExceeded()) return failed(deadlineExceeded().diagnostic());
-            return this.cycleSelections.select(component.index(), request.demand(), this.inventory,
+            var timing = this.control.breakdown();
+            long started = timing.start();
+            var result = this.cycleSelections.select(component.index(), request.demand(), this.inventory,
                     request.producibleInputs(), request.unitProof(), () -> calculateCycle(component, request));
+            timing.record(TrinitySubstage.CYCLES, started);
+            return result;
         }
 
         private TrinityAlgorithmResult<TrinityCycleSelection> calculateCycle(
                                                                              TrinityStronglyConnectedComponent component,
                                                                              CyclePreparation request) {
-            TrinityMipCoefficientTemplate template = this.cycleMipTemplates.get(component.index());
-            if (template == null) {
-                return TrinityGraphDemandAggregator.this.cyclePlanSelector.select(
-                        component,
-                        request.demand(),
-                        this.inventory,
-                        request.producibleInputs(),
-                        this.limits.maxScheduleStates(),
-                        this.mode,
-                        this.control);
-            }
             return TrinityGraphDemandAggregator.this.cyclePlanSelector.select(
                     component,
                     request.demand(),
@@ -612,7 +603,7 @@ public final class TrinityGraphDemandAggregator {
                     this.mode,
                     this.control,
                     request.unitProof(),
-                    template);
+                    this.cycleProofs);
         }
 
         private SearchAction advanceDiagnosticCycle(
@@ -757,8 +748,8 @@ public final class TrinityGraphDemandAggregator {
                 return new ContinueAction(continuation);
             }
             int inputComponent = this.topology.componentByKey().getOrDefault(key, -1);
-            int cyclePosition = this.topologicalPositions.get(component.index());
-            int inputPosition = this.topologicalPositions.get(inputComponent);
+            int cyclePosition = this.topology.position(component.index());
+            int inputPosition = this.topology.position(inputComponent);
             if (inputPosition < cyclePosition) {
                 mergeState(this.demand, key, required);
                 return new ContinueAction(continuation);
@@ -787,8 +778,8 @@ public final class TrinityGraphDemandAggregator {
 
         private boolean returnedBoundaryInput(TrinityStronglyConnectedComponent component, AEKey key,
                                               BigInteger required, Object2ObjectMap<AEKey, BigInteger> cycleEffect) {
-            return this.topologicalPositions.get(this.topology.componentByKey().getOrDefault(key, -1)) <
-                    this.topologicalPositions.get(component.index()) &&
+            return this.topology.position(this.topology.componentByKey().getOrDefault(key, -1)) <
+                    this.topology.position(component.index()) &&
                     required.compareTo(cycleEffect.getOrDefault(key, BigInteger.ZERO).negate()) > 0;
         }
 
@@ -862,8 +853,8 @@ public final class TrinityGraphDemandAggregator {
                                                                         boolean crossBoundaryInput) {
             int cyclicOwner = this.topology.cyclicOwnerByVariant().getOrDefault(selected, -1);
             if (cyclicOwner >= 0 && cyclicOwner != outputComponent.index()) {
-                int ownerPosition = this.topologicalPositions.get(cyclicOwner);
-                int outputPosition = this.topologicalPositions.get(outputComponent.index());
+                int ownerPosition = this.topology.position(cyclicOwner);
+                int outputPosition = this.topology.position(outputComponent.index());
                 if (ownerPosition >= outputPosition) {
                     return failed(
                             TrinityPlanningDiagnosticCode.INTERNAL_ERROR,
@@ -877,7 +868,7 @@ public final class TrinityGraphDemandAggregator {
                 return TrinityAlgorithmResult.success(StepSuccess.INSTANCE);
             }
             BigInteger count = AmountMath.ceilDivideNonNegative(outputDemand, selected.dependencyOutputs().get(key));
-            int rank = Math.multiplyExact(this.topologicalPositions.get(outputComponent.index()), 2);
+            int rank = Math.multiplyExact(this.topology.position(outputComponent.index()), 2);
             if (crossBoundaryInput || outputComponent.cyclic()) {
                 rank = Math.subtractExact(rank, 1);
             }
@@ -915,6 +906,10 @@ public final class TrinityGraphDemandAggregator {
                                                                AEKey key,
                                                                int outputComponent,
                                                                boolean crossBoundaryOnly) {
+            // The topology already owns the ordered immutable list. Only filtered results need a request cache.
+            if (!crossBoundaryOnly && (this.diagnosticMode || this.unavailableProducers.isEmpty())) {
+                return this.topology.variantsByOutputKey().getOrDefault(key, ObjectList.of());
+            }
             if (this.diagnosticMode) {
                 return selectProducers(key, outputComponent, crossBoundaryOnly);
             }
@@ -928,29 +923,36 @@ public final class TrinityGraphDemandAggregator {
                                                                   AEKey key,
                                                                   int outputComponent,
                                                                   boolean crossBoundaryOnly) {
-            int outputPosition = this.topologicalPositions.get(outputComponent);
-            return this.topology.variantsByOutputKey()
-                    .getOrDefault(key, ObjectList.of())
-                    .stream()
-                    .filter(variant -> this.diagnosticMode || !this.unavailableProducers.contains(variant))
-                    .filter(variant -> !crossBoundaryOnly || variant.inputs().keySet().stream().allMatch(input -> this.topologicalPositions.get(this.topology.componentByKey().getOrDefault(input, -1)) < outputPosition))
-                    .collect(ObjectArrayList.toList());
+            int outputPosition = this.topology.position(outputComponent);
+            var candidates = this.topology.variantsByOutputKey().getOrDefault(key, ObjectList.of());
+            var selected = new ObjectArrayList<TrinityPatternVariant>(candidates.size());
+            for (var variant : candidates) {
+                if (!this.diagnosticMode && this.unavailableProducers.contains(variant)) continue;
+                if (!crossBoundaryOnly || inputsPrecede(variant, outputPosition)) selected.add(variant);
+            }
+            return selected;
+        }
+
+        private boolean inputsPrecede(TrinityPatternVariant variant, int position) {
+            for (AEKey input : variant.inputs().keySet()) {
+                int component = this.topology.componentByKey().getOrDefault(input, -1);
+                if (this.topology.position(component) >= position) return false;
+            }
+            return true;
         }
 
         private ObjectSet<AEKey> producibleInputs(TrinityStronglyConnectedComponent component) {
-            int cyclePosition = this.topologicalPositions.get(component.index());
+            int cyclePosition = this.topology.position(component.index());
             ObjectLinkedOpenHashSet<AEKey> inputs = new ObjectLinkedOpenHashSet<>(component.keys());
             component.cycleVariants().forEach(variant -> inputs.addAll(variant.inputs().keySet()));
             ObjectLinkedOpenHashSet<AEKey> producible = new ObjectLinkedOpenHashSet<>();
             for (AEKey key : inputs) {
-                boolean hasEarlierProducer = this.topology.variantsByOutputKey()
-                        .getOrDefault(key, ObjectList.of())
-                        .stream()
-                        .filter(variant -> this.diagnosticMode || !this.unavailableProducers.contains(variant))
-                        .anyMatch(variant -> variant.inputs().keySet().stream().allMatch(input -> this.topologicalPositions.get(this.topology.componentByKey().getOrDefault(input, -1)) <
-                                cyclePosition));
-                if (hasEarlierProducer) {
-                    producible.add(key);
+                for (var variant : this.topology.variantsByOutputKey().getOrDefault(key, ObjectList.of())) {
+                    if (!this.diagnosticMode && this.unavailableProducers.contains(variant)) continue;
+                    if (inputsPrecede(variant, cyclePosition)) {
+                        producible.add(key);
+                        break;
+                    }
                 }
             }
             inputs.stream().filter(this.unlimitedInventory::contains).forEach(producible::add);
@@ -961,10 +963,11 @@ public final class TrinityGraphDemandAggregator {
                                         TrinityPatternVariant variant,
                                         BigInteger count,
                                         @Nullable AEKey satisfiedBoundary) {
-            variant.inputs().forEach((key, amount) -> mergeState(this.demand, key, amount.multiply(count)));
+            boolean single = BigInteger.ONE.equals(count);
+            variant.inputs().forEach((key, amount) -> mergeState(this.demand, key, single ? amount : amount.multiply(count)));
             variant.outputs().forEach((key, amount) -> {
                 if (!key.equals(satisfiedBoundary)) {
-                    mergeState(this.demand, key, amount.multiply(count).negate());
+                    mergeState(this.demand, key, (single ? amount : amount.multiply(count)).negate());
                 }
             });
             variant.inputs().forEach((key, amount) -> {
@@ -1076,7 +1079,7 @@ public final class TrinityGraphDemandAggregator {
             TrinityDiagnosticMaterialAccumulator accumulator = TrinityDiagnosticMaterialAccumulator.create(
                     accumulated);
             accumulator.add(nested);
-            return accumulator.snapshot();
+            return accumulator.toPartialPlan();
         }
 
         private TrinityPlanningDiagnostic.PartialPlan partialPlan() {
@@ -1134,7 +1137,7 @@ public final class TrinityGraphDemandAggregator {
                     selectedFirings);
             TrinityDiagnosticMaterialAccumulator accumulator = TrinityDiagnosticMaterialAccumulator.create(base);
             this.diagnosticMaterials.forEach(accumulator::add);
-            return accumulator.snapshot();
+            return accumulator.toPartialPlan();
         }
 
         private TrinityAlgorithmResult<TrinityGraphDemandSolution> diagnosticFailure() {
@@ -1275,33 +1278,32 @@ public final class TrinityGraphDemandAggregator {
         }
 
         private void mergeState(Object2ObjectMap<AEKey, BigInteger> amounts, AEKey key, BigInteger amount) {
-            putState(amounts, key, amounts.getOrDefault(key, BigInteger.ZERO).add(amount));
+            if (amount.signum() != 0) {
+                putState(amounts, key, amounts.getOrDefault(key, BigInteger.ZERO).add(amount));
+            }
         }
 
         private <K, V> void putState(Object2ObjectMap<K, V> map, K key, V value) {
-            boolean contained = map.containsKey(key);
-            V previous = map.get(key);
+            // Journaled maps never store null and use the default null return value.
+            V previous = map.put(key, value);
             this.mutationJournal.record(() -> {
-                if (contained) {
+                if (previous != null) {
                     map.put(key, previous);
                 } else {
                     map.remove(key);
                 }
             });
-            map.put(key, value);
         }
 
         private <V> void putState(Int2ObjectMap<V> map, int key, V value) {
-            boolean contained = map.containsKey(key);
-            V previous = map.get(key);
+            V previous = map.put(key, value);
             this.mutationJournal.record(() -> {
-                if (contained) {
+                if (previous != null) {
                     map.put(key, previous);
                 } else {
                     map.remove(key);
                 }
             });
-            map.put(key, value);
         }
 
         private <E> void addState(ObjectList<E> values, E value) {
@@ -1325,7 +1327,7 @@ public final class TrinityGraphDemandAggregator {
         private sealed interface SearchFrame permits SearchCursor, ProducerChoiceFrame {}
 
         private sealed interface SearchCursor extends SearchFrame
-                                              permits ComponentCursor, AcyclicKeyCursor, CycleSupplyCursor, CycleSolveCursor, CycleInputCursor {}
+                                              permits ComponentCursor, CycleSupplyCursor, CycleSolveCursor, CycleInputCursor {}
 
         private record ComponentCursor(int position) implements SearchCursor {}
 
@@ -1333,12 +1335,6 @@ public final class TrinityGraphDemandAggregator {
                 implements SearchCursor {}
 
         private record CycleSolveCursor(TrinityStronglyConnectedComponent component, int position)
-                implements SearchCursor {}
-
-        private record AcyclicKeyCursor(
-                                        TrinityStronglyConnectedComponent component,
-                                        int keyIndex,
-                                        int position)
                 implements SearchCursor {}
 
         private record CycleInputCursor(
@@ -1436,15 +1432,6 @@ public final class TrinityGraphDemandAggregator {
                                         BigInteger multiplier) {
             amounts.forEach((key, amount) -> target.merge(key, amount.multiply(multiplier), BigInteger::add));
         }
-    }
-
-    private static Int2IntMap topologicalPositions(TrinityCraftingTopology topology) {
-        Int2IntMap positions = new Int2IntOpenHashMap();
-        positions.defaultReturnValue(-1);
-        for (int position = 0; position < topology.topologicalOrder().size(); position++) {
-            positions.put(topology.topologicalOrder().getInt(position), position);
-        }
-        return Int2IntMaps.unmodifiable(positions);
     }
 
     private static void merge(Object2ObjectMap<AEKey, BigInteger> amounts, AEKey key, BigInteger amount) {

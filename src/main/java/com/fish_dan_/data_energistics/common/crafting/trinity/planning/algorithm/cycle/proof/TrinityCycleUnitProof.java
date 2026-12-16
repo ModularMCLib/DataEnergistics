@@ -10,6 +10,7 @@ import com.fish_dan_.data_energistics.utils.TrinityDeterministicFiringMath;
 
 import appeng.api.stacks.AEKey;
 
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -37,6 +38,27 @@ public record TrinityCycleUnitProof(
                                     Object2ObjectMap<AEKey, BigInteger> netChange,
                                     Object2ObjectMap<AEKey, BigInteger> internalSeed,
                                     Object2ObjectMap<AEKey, BigInteger> externalInput) {
+
+    /** Necessary for every reservoir. A changed internal material must have exactly one net producer. */
+    public static boolean hasUniqueProducers(TrinityStronglyConnectedComponent component) {
+        var counts = new Object2IntOpenHashMap<AEKey>(component.keys().size());
+        counts.defaultReturnValue(-1);
+        for (var key : component.keys()) counts.put(key, 0);
+        for (var variant : component.cycleVariants()) {
+            for (var entry : variant.netChange().object2ObjectEntrySet()) {
+                int state = counts.getInt(entry.getKey());
+                if (state < 0) continue;
+                // Zero is untouched, one is consumed only, two has a single net producer.
+                if (entry.getValue().signum() > 0) {
+                    if (state == 2) return false;
+                    counts.put(entry.getKey(), 2);
+                } else if (state == 0) {
+                    counts.put(entry.getKey(), 1);
+                }
+            }
+        }
+        return !counts.containsValue(1);
+    }
 
     /** Derives a proof only for a complete unique-producer component route. */
     public static Optional<TrinityCycleUnitProof> derive(
@@ -133,10 +155,6 @@ public record TrinityCycleUnitProof(
                 !selected.equals(new ObjectOpenHashSet<>(component.cycleVariants()))) {
             return false;
         }
-        return component.keys().stream().allMatch(key -> component.cycleVariants().stream().noneMatch(variant -> variant.netChange().containsKey(key)) ||
-                component.cycleVariants().stream()
-                        .filter(variant -> variant.netChange().getOrDefault(key, BigInteger.ZERO).signum() > 0)
-                        .limit(2L)
-                        .count() == 1L);
+        return hasUniqueProducers(component);
     }
 }

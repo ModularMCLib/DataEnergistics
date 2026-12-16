@@ -4,9 +4,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQ
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningMode;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.proof.TrinityAcyclicRouteHint;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
@@ -15,7 +14,6 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.math.BigInteger;
@@ -37,7 +35,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
      * Compacts already expanded variants and analyzes one target closure without repeating binding enumeration.
      */
     TrinityAlgorithmResult<TrinityCompiledGraph> compileExpanded(
-                                                                 TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                                 TrinityCraftingGraph reachableGraph,
                                                                  AEKey target,
                                                                  ObjectList<TrinityPatternVariant> expandedVariants,
                                                                  int maxSccKeys,
@@ -46,7 +44,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
     /**
      * Expands bindings and analyzes topology for one already target-reachable graph.
      *
-     * @param reachableSnapshot  target-reachable immutable graph
+     * @param reachableGraph     target-reachable immutable graph
      * @param target             requested output
      * @param maxBindingVariants binding expansion bound
      * @param maxSccKeys         SCC key bound
@@ -54,7 +52,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
      * @return revision-independent compiled structure or deterministic structural rejection
      */
     TrinityAlgorithmResult<TrinityCompiledGraph> compile(
-                                                         TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                         TrinityCraftingGraph reachableGraph,
                                                          AEKey target,
                                                          int maxBindingVariants,
                                                          int maxSccKeys,
@@ -83,8 +81,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
                                                               TrinityPlanningMode mode,
                                                               TrinityPlanningControl control) {
         return solve(
-                compiled,
-                FastUtilCollections.mapOf(),
+                new TrinityCompiledGraphProofView(compiled, FastUtilCollections.mapOf(), null),
                 catalogRevision,
                 requestedAmount,
                 quantityMode,
@@ -96,8 +93,7 @@ public interface TrinityGraphPlanningPipeline extends TrinityGraphPlanner {
 
     /** Solves with request-local quantity-free route hints layered over the compiled structure. */
     TrinityAlgorithmResult<TrinityCraftingPlan> solve(
-                                                      TrinityCompiledGraph compiled,
-                                                      Object2ObjectMap<AEKey, TrinityAcyclicRouteHint> routeHints,
+                                                      TrinityCompiledGraphProofView request,
                                                       long catalogRevision,
                                                       BigInteger requestedAmount,
                                                       CraftingQuantityMode quantityMode,

@@ -41,14 +41,13 @@ final class ProviderIdentityDigest {
     }
 
     /**
-     * Writes version, kind and kind-specific fields in the permanent schema order.
+     * Writes the provider kind and its canonical fields in a stable order.
      *
      * @param identity identity to encode
      * @return canonical binary representation
      */
     private static byte[] encode(ProviderIdentity identity) {
         CanonicalWriter writer = new CanonicalWriter();
-        writer.writeInt(identity.version());
         writer.writeByte(identity.kind().stableCode());
         switch (identity) {
             case ProviderIdentity.Block block -> {

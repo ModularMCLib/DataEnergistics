@@ -9,8 +9,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityBoundPatternInput;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.rules.FixedToolIdentity;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternPublicationSignature;
@@ -21,6 +21,7 @@ import appeng.api.stacks.GenericStack;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
@@ -43,33 +44,31 @@ public final class TrinityPatternVariantExpander {
     private final TrinityPatternBindingEnumerator bindingEnumerator = TrinityPatternBindingEnumerator.create();
 
     /**
-     * @param snapshot    immutable graph revision
+     * @param catalog     immutable graph revision
      * @param maxVariants hard cap for one Cartesian product and for all deduplicated variants materialized across the
      *                    request graph
      * @return complete identity-ordered variants or {@code VARIANT_LIMIT}
      */
     public TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expand(
-                                                                            TrinityCraftingGraphSnapshot snapshot,
+                                                                            TrinityCraftingGraph catalog,
                                                                             int maxVariants) {
-        return expand(snapshot, maxVariants, TrinityPlanningControl.unbounded());
+        return expand(catalog, maxVariants, TrinityPlanningControl.unbounded());
     }
 
     /**
      * Expands bindings while observing the request-wide cancellation and deadline boundary.
      */
     public TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expand(
-                                                                            TrinityCraftingGraphSnapshot snapshot,
+                                                                            TrinityCraftingGraph catalog,
                                                                             int maxVariants,
                                                                             TrinityPlanningControl control) {
-        if (snapshot == null || maxVariants <= 0 || control == null) {
+        if (catalog == null || maxVariants <= 0 || control == null) {
             throw new IllegalArgumentException(
-                    "A Trinity variant expansion requires a snapshot and a positive variant limit");
+                    "A Trinity variant expansion requires a catalog and a positive variant limit");
         }
 
-        BigInteger limit = BigInteger.valueOf(maxVariants);
-        BigInteger materializedVariants = BigInteger.ZERO;
-        ObjectArrayList<TrinityPatternVariant> variants = new ObjectArrayList<>();
-        for (TrinityCraftingGraphPattern pattern : snapshot.patterns()) {
+        var variants = new ObjectArrayList<TrinityPatternVariant>(Math.min(maxVariants, catalog.patterns().size()));
+        for (TrinityCraftingGraphPattern pattern : catalog.patterns()) {
             TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expanded = expandPattern(
                     pattern,
                     maxVariants,
@@ -77,10 +76,9 @@ public final class TrinityPatternVariantExpander {
             if (!expanded.successful()) {
                 return expanded;
             }
-            BigInteger patternVariants = BigInteger.valueOf(expanded.value().size());
-            materializedVariants = materializedVariants.add(patternVariants);
-            if (materializedVariants.compareTo(limit) > 0) {
-                return variantLimit(pattern, maxVariants, materializedVariants);
+            long count = (long) variants.size() + expanded.value().size();
+            if (count > maxVariants) {
+                return variantLimit(pattern, maxVariants, BigInteger.valueOf(count));
             }
             variants.addAll(expanded.value());
         }
@@ -123,6 +121,24 @@ public final class TrinityPatternVariantExpander {
                         ordinal, alternativeOrdinals, assignment, pattern.outputs(), true, pattern.lifetimeTools()));
             }
             return TrinityAlgorithmResult.success(FastUtilCollections.immutableList(variants));
+        }
+        boolean fixed = true;
+        for (var input : pattern.inputs()) {
+            if (input.alternatives().size() != 1) {
+                fixed = false;
+                break;
+            }
+        }
+        if (fixed && maxVariants > 0) {
+            var assignment = new ObjectArrayList<TrinityBoundPatternInput>(pattern.inputs().size());
+            for (int slot = 0; slot < pattern.inputs().size(); slot++) {
+                var input = pattern.inputs().get(slot);
+                var alternative = input.alternatives().getFirst();
+                assignment.add(new TrinityBoundPatternInput(slot, 0, alternative.stack(), input.multiplier(), alternative.remainingKey()));
+            }
+            var variant = TrinityPatternVariant.create(pattern.identity(), pattern.outputs().getFirst().what(), 0,
+                    new IntImmutableList(new int[assignment.size()]), assignment, pattern.outputs());
+            return TrinityAlgorithmResult.success(ObjectList.of(variant));
         }
         TrinityPatternBindingEnumerator.Result enumeration = this.bindingEnumerator.enumerate(
                 pattern.inputs(),

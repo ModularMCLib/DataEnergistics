@@ -11,7 +11,6 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.security.IActionSource;
-import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.storage.MEStorage;
@@ -89,7 +88,10 @@ public final class TrinityInitialInputExtractor {
                         sameItemPolicy,
                         cpuInventory,
                         exactInventory) : BigInteger.ZERO;
-                BigInteger remaining = input.getValue().subtract(alreadyOwned).max(BigInteger.ZERO);
+                BigInteger remaining = input.getValue().subtract(alreadyOwned);
+                if (remaining.signum() <= 0) {
+                    continue;
+                }
                 ObjectList<AEKey> candidates = physicalCandidates(input.getKey(), sameItemPolicy, network);
                 if (network instanceof ExactNetworkStorageAccess exactAccess) {
                     for (AEKey physicalKey : candidates) {
@@ -105,7 +107,7 @@ public final class TrinityInitialInputExtractor {
                 for (AEKey physicalKey : candidates) {
                     if (remaining.signum() == 0) break;
                     if (network instanceof FiniteNetworkStorageAccess storageAccess &&
-                            storageAccess.data_energistics$exactAvailability(physicalKey, source).unlimited()) {
+                            storageAccess.data_energistics$hasUnlimitedSource(physicalKey, source)) {
                         exactInventory.deposit(physicalKey, remaining, cpuInventory);
                         unlimitedOwnership.merge(physicalKey, remaining, BigInteger::add);
                         remaining = BigInteger.ZERO;
@@ -149,6 +151,9 @@ public final class TrinityInitialInputExtractor {
                                           TrinitySameItemPolicy sameItemPolicy,
                                           ListCraftingInventory cpuInventory,
                                           TrinityExactWorkingInventory exactInventory) {
+        if (!sameItemPolicy.allowsSameItem(plannedKey)) {
+            return exactInventory.totalAmount(plannedKey, cpuInventory);
+        }
         ObjectLinkedOpenHashSet<AEKey> physicalKeys = new ObjectLinkedOpenHashSet<>();
         for (var entry : cpuInventory.list) {
             if (sameLogicalKey(plannedKey, entry.getKey(), sameItemPolicy)) {
@@ -170,13 +175,14 @@ public final class TrinityInitialInputExtractor {
     private static ObjectList<AEKey> physicalCandidates(AEKey plannedKey,
                                                         TrinitySameItemPolicy sameItemPolicy,
                                                         MEStorage network) {
+        if (!sameItemPolicy.allowsSameItem(plannedKey)) {
+            return ObjectList.of(plannedKey);
+        }
         ObjectLinkedOpenHashSet<AEKey> candidates = new ObjectLinkedOpenHashSet<>();
         candidates.add(plannedKey);
-        if (sameItemPolicy.allowsSameItem(plannedKey)) {
-            for (var entry : network.getAvailableStacks()) {
-                if (sameLogicalKey(plannedKey, entry.getKey(), sameItemPolicy)) {
-                    candidates.add(entry.getKey());
-                }
+        for (var entry : network.getAvailableStacks()) {
+            if (sameLogicalKey(plannedKey, entry.getKey(), sameItemPolicy)) {
+                candidates.add(entry.getKey());
             }
         }
         return FastUtilCollections.immutableList(candidates);
@@ -185,9 +191,7 @@ public final class TrinityInitialInputExtractor {
     private static boolean sameLogicalKey(AEKey plannedKey,
                                           AEKey physicalKey,
                                           TrinitySameItemPolicy sameItemPolicy) {
-        return plannedKey.equals(physicalKey) ||
-                plannedKey instanceof AEItemKey && sameItemPolicy.allowsSameItem(plannedKey) &&
-                        sameItemPolicy.normalizeKey(physicalKey).equals(plannedKey);
+        return plannedKey.equals(physicalKey) || sameItemPolicy.normalizeKey(physicalKey).equals(plannedKey);
     }
 
     private static void rollback(

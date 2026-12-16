@@ -154,11 +154,12 @@ public final class TrinityAcyclicDemandPropagator {
             }
         }
         ObjectList<TrinityPatternVariant> executableRoutes = this.routePruner.retainExecutableTargetRoutes(
-                variants,
+                topology.variantsByOutputKey(),
                 target,
                 inventory);
         ObjectList<TrinityPatternVariant> planningVariants = executableRoutes.isEmpty() ? variants : executableRoutes;
-        Object2ObjectMap<AEKey, ObjectList<TrinityPatternVariant>> producers = indexProducers(planningVariants, routeFamilies);
+        var producers = planningVariants.size() == variants.size() ? topology.variantsByOutputKey() :
+                indexProducers(planningVariants, routeFamilies);
         ObjectSet<TrinityPatternIdentity> routeHint = routeHintIdentities(routeFamilies, routeHints);
         if (requiresGlobalRouteOptimization(topology, reachableComponents, producers)) {
             if (mode == TrinityPlanningMode.FIRST_FEASIBLE) {

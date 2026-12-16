@@ -79,7 +79,7 @@ public final class TimeEmitterUi {
                 text("condition_status"));
         status.layout(layout -> layout.height(TimeEmitterSettingsPanel.INPUT_HEIGHT).paddingAll(2).paddingBottom(1));
         status.style(style -> style.backgroundTexture(inputBackground()));
-        status.textStyle(style -> style.fontSize(INPUT_FONT_SIZE).textColor(INPUT_TEXT).textShadow(true)
+        status.textStyle(style -> style.fontSize(INPUT_FONT_SIZE - 0.25f).textColor(INPUT_TEXT).textShadow(true)
                 .textAlignVertical(Vertical.CENTER));
         label(root, 8, 106, 162, Component.translatable("container.inventory"));
         clocks = new TimeEmitterClockPanel(root, menu);

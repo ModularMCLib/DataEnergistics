@@ -26,7 +26,6 @@ final class TimeEmitterSettingsPanel {
     static final int INPUT_TOP_OFFSET = 12;
     private static final int CONDITION_LABEL_WIDTH = 40;
     private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
-    private static final int INPUT_TEXT = 0xFFEFEFEF;
     private static final int INACTIVE_INPUT_TEXT = 0xFF404054;
     private static final String REPEAT_PREFIX = "2x ";
     private final UIElement panel = at(new UIElement(), 8, TOP, 160, 59);
@@ -59,7 +58,7 @@ final class TimeEmitterSettingsPanel {
         input.setAnyString();
         input.layout(layout -> layout.paddingAll(2).paddingBottom(1));
         input.style(style -> style.backgroundTexture(inputBackground()));
-        input.textFieldStyle(style -> style.fontSize(9).textColor(INPUT_TEXT).textShadow(true));
+        input.textFieldStyle(style -> style.fontSize(INPUT_FONT_SIZE).textColor(INPUT_TEXT).textShadow(true));
         input.setTextResponder(value -> validate());
         input.addEventListener(UIEvents.KEY_DOWN, event -> {
             if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {

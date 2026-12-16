@@ -14,6 +14,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips;
@@ -36,6 +37,8 @@ public final class TimeEmitterUi {
 
     static final int INK = 0xFF404054;
     static final int ERROR = 0xFF992827;
+    static final int INPUT_TEXT = 0xFFEFEFEF;
+    static final int INPUT_FONT_SIZE = 9;
     private static final TimeEmitterMode[] MODES = TimeEmitterMode.values();
     private static final int SIDEBAR_HOVER_OFFSET = 2;
     private static final int CONDITION_STATUS_X = 8 + TimeEmitterSettingsPanel.RIGHT_COLUMN_X;
@@ -74,8 +77,10 @@ public final class TimeEmitterUi {
         label(root, 8, 5, 96, Component.translatable("item.data_energistics.time_emitter"));
         label(root, CONDITION_STATUS_X, TimeEmitterSettingsPanel.TOP, TimeEmitterSettingsPanel.FIELD_WIDTH,
                 text("condition_status"));
-        status.layout(layout -> layout.height(TimeEmitterSettingsPanel.INPUT_HEIGHT).paddingAll(2));
+        status.layout(layout -> layout.height(TimeEmitterSettingsPanel.INPUT_HEIGHT).paddingAll(2).paddingBottom(1));
         status.style(style -> style.backgroundTexture(inputBackground()));
+        status.textStyle(style -> style.fontSize(INPUT_FONT_SIZE).textColor(INPUT_TEXT).textShadow(true)
+                .textAlignVertical(Vertical.CENTER));
         label(root, 8, 106, 162, Component.translatable("container.inventory"));
         clocks = new TimeEmitterClockPanel(root, menu);
         apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
@@ -186,8 +191,7 @@ public final class TimeEmitterUi {
         previousStatus = key;
         previousCountdown = ticks;
         status.setText(text(key, ticks));
-        status.textStyle(style -> style.textColor(!error.isEmpty() || menu.status().emitting() ? ERROR :
-                menu.status().online() && menu.status().configured() && ticks > 0 ? 0xFF236036 : INK));
+        status.textStyle(style -> style.textColor(error.isEmpty() ? INPUT_TEXT : ERROR));
     }
 
     static Component text(String key, Object... args) {

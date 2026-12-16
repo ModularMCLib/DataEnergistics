@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterConfig;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterMode;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterSettings;
 
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -58,7 +59,8 @@ final class TimeEmitterSettingsPanel {
         input.setAnyString();
         input.layout(layout -> layout.paddingAll(2).paddingBottom(1));
         input.style(style -> style.backgroundTexture(inputBackground()));
-        input.textFieldStyle(style -> style.fontSize(INPUT_FONT_SIZE).textColor(INPUT_TEXT).textShadow(true));
+        input.textFieldStyle(style -> style.fontSize(INPUT_FONT_SIZE).textColor(INPUT_TEXT).textShadow(true)
+                .focusOverlay(IGuiTexture.EMPTY));
         input.setTextResponder(value -> validate());
         input.addEventListener(UIEvents.KEY_DOWN, event -> {
             if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {

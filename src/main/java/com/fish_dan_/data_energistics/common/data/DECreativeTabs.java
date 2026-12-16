@@ -101,6 +101,7 @@ public final class DECreativeTabs {
                         output.accept(DEItems.ME_DATA_SOLAR_PANEL);
                         output.accept(DEItems.ME_SOLAR_PANEL_PART);
                         output.accept(DEItems.ME_DATA_SOLAR_PANEL_PART);
+                        output.accept(DEItems.TIME_EMITTER);
                         output.accept(DEItems.ME_BEAM_FORMER_PART);
                         output.accept(DEItems.ME_BEAM_FORMER);
                         output.accept(DEItems.ME_OMNI_BEAM_FORMER);

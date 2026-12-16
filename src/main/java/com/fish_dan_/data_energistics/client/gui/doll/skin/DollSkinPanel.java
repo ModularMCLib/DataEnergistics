@@ -260,7 +260,8 @@ public final class DollSkinPanel {
             UUID account = preset.account();
             var info = ClientDollSkins.getEntry(account);
             Component name = info == null ? DollUi.text("skin_loading") : Component.literal(info.name());
-            addPresetCard(account, name, info == null ? null : appearance(info));
+            var card = addPresetCard(account, name, info == null ? null : appearance(info));
+            card.style(style -> style.tooltips(name, DollUi.text("skin_live")));
         }
         for (var tab : ClientDollSkins.getTabs()) {
             addPresetCard(tab.id(), tabTitle(tab), tab.base());
@@ -319,16 +320,13 @@ public final class DollSkinPanel {
         apply.setActive(!editing && !selected.equals(menu.getView().appearance()));
     }
 
-    private void addPresetCard(@Nullable UUID id, Component title, @Nullable DollAppearance base) {
+    private UIElement addPresetCard(@Nullable UUID id, Component title, @Nullable DollAppearance base) {
         UIElement card = skinCard(title, base, true, () -> {
             editor.close();
             openGroup(id);
             if (base != null) selected = base;
             rebuild();
         });
-        if (id != null && DollPresetLibrary.getLiveAccounts().contains(id)) {
-            card.style(style -> style.tooltips(title, DollUi.text("skin_live")));
-        }
         if (Objects.equals(id, group) && !editor.isEditing(PresetEdit.CREATE)) card.addClass("doll-card-selected");
         if (revealPreset != null && revealPreset.equals(id == null ? DollSkinPackets.NONE : id)) {
             card.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
@@ -339,6 +337,7 @@ public final class DollSkinPanel {
             });
         }
         presetsView.addScrollViewChild(card);
+        return card;
     }
 
     private ObjectList<SkinCard> galleryEntries(@Nullable DollPresetTab personal) {

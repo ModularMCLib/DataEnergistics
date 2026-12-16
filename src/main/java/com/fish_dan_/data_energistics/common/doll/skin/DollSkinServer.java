@@ -139,7 +139,7 @@ public final class DollSkinServer {
         if (skins == null || !skins.ready) return;
         skins.uploads.values().removeIf(upload -> upload.expires() < tick);
         if (tick % PROFILE_REFRESH_TICKS == 0 && server.getPlayerCount() > 0) {
-            DollPresetLibrary.getLiveAccounts().forEach(skins::resolvePreset);
+            for (var group : skins.presets.presets()) skins.resolvePreset(group.account());
         }
     }
 

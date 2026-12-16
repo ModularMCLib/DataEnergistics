@@ -24,10 +24,6 @@
 			"account": "1ec69af3-c0c6-4f4e-a055-24f9cfb2142f"
 		}
 	],
-	"live_accounts": [
-		"4287764e-5943-45b1-9723-f8b30551cc8d",
-		"ea5a2fbd-fbca-487c-a35f-081757c374d7"
-	],
 	"variants": {
 		"b4530666-6680-3f85-a736-3d7cc3384ac1": {
 			"texture": "data_energistics:textures/block/fufu/fish_dan_0.png",

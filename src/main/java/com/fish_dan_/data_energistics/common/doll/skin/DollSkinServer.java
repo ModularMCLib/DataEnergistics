@@ -65,6 +65,7 @@ import java.util.function.Consumer;
 @EventBusSubscriber(modid = Data_Energistics.MOD_ID)
 public final class DollSkinServer {
 
+    private static final int PROFILE_REFRESH_TICKS = 5 * 60 * 20;
     private static final Reference2ObjectOpenHashMap<MinecraftServer, DollSkinServer> SERVERS = new Reference2ObjectOpenHashMap<>();
 
     private final MinecraftServer server;
@@ -130,11 +131,16 @@ public final class DollSkinServer {
     }
 
     @SubscribeEvent
-    public static void expireUploads(ServerTickEvent.Post event) {
+    public static void tick(ServerTickEvent.Post event) {
         var server = event.getServer();
-        if (server.getTickCount() % 100 != 0) return;
+        int tick = server.getTickCount();
+        if (tick % 100 != 0) return;
         var skins = SERVERS.get(server);
-        if (skins != null) skins.uploads.values().removeIf(upload -> upload.expires() < server.getTickCount());
+        if (skins == null || !skins.ready) return;
+        skins.uploads.values().removeIf(upload -> upload.expires() < tick);
+        if (tick % PROFILE_REFRESH_TICKS == 0 && server.getPlayerCount() > 0) {
+            DollPresetLibrary.liveAccounts().forEach(skins::resolvePreset);
+        }
     }
 
     @SubscribeEvent

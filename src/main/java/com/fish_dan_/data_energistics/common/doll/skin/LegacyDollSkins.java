@@ -13,7 +13,7 @@ import java.util.UUID;
 public final class LegacyDollSkins {
 
     private static final DollAppearance[] FISH = new DollAppearance[6];
-    private static final DollAppearance QIUYE = legacy("qiuye_fumo", false);
+    private static final DollAppearance QIUYE = legacy("qiuye_0", true);
     private static final DollAppearance TED = legacy("tedxenon", true);
 
     static {

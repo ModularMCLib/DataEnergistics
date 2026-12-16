@@ -314,6 +314,9 @@ public final class DollSkinPanel {
             if (base != null) selected = base;
             rebuild();
         });
+        if (id != null && DollPresetLibrary.liveAccounts().contains(id)) {
+            card.style(style -> style.tooltips(title, DollSkinDialogs.text("skin_live")));
+        }
         if (Objects.equals(id, group) && !editor.editing(PresetEdit.CREATE)) card.addClass("doll-card-selected");
         if (revealPreset != null && revealPreset.equals(id == null ? DollSkinPackets.NONE : id)) {
             card.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {

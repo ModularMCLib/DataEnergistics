@@ -35,6 +35,10 @@ public final class DollPresetLibrary {
         return INDEX.presets();
     }
 
+    public static List<UUID> liveAccounts() {
+        return INDEX.liveAccounts();
+    }
+
     public static @Nullable Variant variant(UUID id) {
         return INDEX.variants().get(id);
     }
@@ -87,10 +91,11 @@ public final class DollPresetLibrary {
                 .apply(instance, Variant::new));
     }
 
-    private record Index(List<DollPresets.Group> presets, Map<UUID, Variant> variants, Map<UUID, UUID> replaced) {
+    private record Index(List<DollPresets.Group> presets, List<UUID> liveAccounts, Map<UUID, Variant> variants, Map<UUID, UUID> replaced) {
 
         private static final Codec<Index> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 DollPresets.Group.CODEC.listOf(0, DollPresets.MAX_GROUPS).fieldOf("presets").forGetter(Index::presets),
+                UUIDUtil.STRING_CODEC.listOf(0, DollPresets.MAX_GROUPS).fieldOf("live_accounts").forGetter(Index::liveAccounts),
                 Codec.unboundedMap(UUIDUtil.STRING_CODEC, Variant.CODEC).fieldOf("variants").forGetter(Index::variants),
                 Codec.unboundedMap(UUIDUtil.STRING_CODEC, UUIDUtil.STRING_CODEC).optionalFieldOf("replaced", Map.of()).forGetter(Index::replaced))
                 .apply(instance, Index::new));

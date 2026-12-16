@@ -17,8 +17,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.dispatch.provider.
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticReason;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
@@ -86,6 +86,11 @@ public final class ReusableInputGraphCaptureGameTest {
         helper.assertValueEqual(unchanged.value().patterns(), source.graph.patterns(), "An ineligible recipe must retain its original pattern semantics");
         helper.assertTrue(unchanged.value().reusableInputFallbacks().isEmpty(), "Unchanged capture must not report a fallback");
         helper.assertValueEqual(source.callbacks, 0, "Disabled reusable rules must not receive capture callbacks");
+        helper.assertValueEqual(source.inventoryReads, 0, "An exact recipe without tools must not enumerate network stock");
+        var repeated = service.submit(helper.getLevel(), actor, AEItemKey.of(Items.DIAMOND), ObjectList.of(), limits);
+        service.advance(1000L);
+        helper.assertTrue(repeated.isDone() && repeated.get().successful(), "An unchanged capture should finish in one sufficient slice");
+        helper.assertValueEqual(source.inventoryReads, 0, "A cached exact recipe must still skip network enumeration");
         source.enabled = true;
         source.epoch++;
         var capture = service.submit(helper.getLevel(), actor, AEItemKey.of(Items.DIAMOND), ObjectList.of(tool(1)), limits);
@@ -115,6 +120,7 @@ public final class ReusableInputGraphCaptureGameTest {
                     "A changed epoch must discard all model values captured before the restart");
         }
         helper.assertValueEqual(planningStarts.get(), 1, "Only the complete immutable graph starts planning");
+        helper.assertValueEqual(source.inventoryReads, 2, "Each tool capture generation needs one fresh inventory snapshot");
         var cancelledCapture = service.submit(helper.getLevel(), actor, AEItemKey.of(Items.DIAMOND), ObjectList.of(), limits);
         var cancelled = new CapturedPlanningFuture<>(cancelledCapture, ignored -> {
             throw new IllegalStateException("Cancelled capture must never start planning");
@@ -164,18 +170,19 @@ public final class ReusableInputGraphCaptureGameTest {
 
         private final TestPattern pattern;
         private final IdentityCraftingProviderPublicationIndex publications = new IdentityCraftingProviderPublicationIndex();
-        private final TrinityCraftingGraphSnapshot graph;
+        private final TrinityCraftingGraph graph;
         private final ReusableInputRules rules;
         private final ObjectOpenHashSet<ResourceLocation> modes = new ObjectOpenHashSet<>();
         private boolean enabled;
         private long epoch;
         private int callbacks;
+        private int inventoryReads;
 
         private TestSource(GameTestHelper helper, boolean aliasMaterial, boolean firstTargetUnchanged) {
             pattern = new TestPattern(aliasMaterial);
             publications.publish(new TestProvider(pattern), ObjectList.of(pattern));
             var publication = TrinityPatternPublicationSignature.capture(pattern);
-            graph = new TrinityCraftingGraphSnapshot(publications.publicationRevision(), ObjectList.of(new TrinityCraftingGraphPattern(
+            graph = new TrinityCraftingGraph(publications.publicationRevision(), ObjectList.of(new TrinityCraftingGraphPattern(
                     TrinityPatternIdentity.capture(publication, helper.getLevel().registryAccess()), publication)));
             rules = context -> {
                 helper.assertTrue(helper.getLevel().getServer().isSameThread(), "All rule callbacks must remain on the server");
@@ -196,7 +203,7 @@ public final class ReusableInputGraphCaptureGameTest {
         }
 
         @Override
-        public Optional<TrinityCraftingGraphSnapshot> graph() {
+        public Optional<TrinityCraftingGraph> graph() {
             return Optional.of(graph);
         }
 
@@ -212,6 +219,7 @@ public final class ReusableInputGraphCaptureGameTest {
 
         @Override
         public ObjectList<AEItemKey> visibleItemKeys() {
+            inventoryReads++;
             return ObjectList.of(tool(0));
         }
 

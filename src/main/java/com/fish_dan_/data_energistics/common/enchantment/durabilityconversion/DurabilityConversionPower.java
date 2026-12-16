@@ -23,7 +23,7 @@ public enum DurabilityConversionPower implements IAEItemPowerStorage {
     public double injectAEPower(ItemStack stack, double amount, Actionable mode) {
         int rate = DurabilityConversion.conversionRate(stack);
         if (rate == 0 || !Double.isFinite(amount) || amount <= 0) return amount;
-        double capacity = (double) stack.getMaxDamage() * rate;
+        double capacity = DurabilityConversion.chargeCapacity(stack, rate);
         double current = DurabilityConversion.charge(stack, rate, capacity);
         double next = Math.min(current + amount, capacity);
         if (next > current && mode == Actionable.MODULATE) DurabilityConversion.setCharge(stack, next);
@@ -37,7 +37,7 @@ public enum DurabilityConversionPower implements IAEItemPowerStorage {
 
     @Override
     public double getAEMaxPower(ItemStack stack) {
-        return (double) stack.getMaxDamage() * DurabilityConversion.conversionRate(stack);
+        return DurabilityConversion.chargeCapacity(stack);
     }
 
     @Override

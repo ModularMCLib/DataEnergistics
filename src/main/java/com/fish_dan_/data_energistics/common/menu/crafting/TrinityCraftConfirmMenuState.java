@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.menu.crafting;
 
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleSummary;
 
 import appeng.api.networking.crafting.CalculationStrategy;
@@ -68,19 +68,19 @@ public interface TrinityCraftConfirmMenuState {
     TrinityCraftingCycleSummary data_energistics$cycleSummary();
 
     /**
-     * Accepts one client-bound planning snapshot after its container and revision were validated by the payload
+     * Accepts one client-bound planning update after its container and revision were validated by the payload
      * handler. Implementations must reject a non-increasing sequence.
      */
     void data_energistics$receivePlanningProgress(long revision,
                                                   long sequence,
-                                                  TrinityPlanningProgressSnapshot snapshot);
+                                                  TrinityPlanningProgress update);
 
     /**
-     * @return the latest current-revision client planning snapshot, or null before it arrives or after a revision
+     * @return the latest current-revision client planning update, or null before it arrives or after a revision
      *         change
      */
     @Nullable
-    TrinityPlanningProgressSnapshot data_energistics$planningProgress();
+    TrinityPlanningProgress data_energistics$planningProgress();
 
     /**
      * @return whether the displayed plan and the server-side CPU eligibility pass belong to the same result

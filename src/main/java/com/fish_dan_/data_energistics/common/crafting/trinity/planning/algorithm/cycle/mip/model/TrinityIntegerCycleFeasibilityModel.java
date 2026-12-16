@@ -108,25 +108,24 @@ final class TrinityIntegerCycleFeasibilityModel implements TrinityCycleFeasibili
             ObjectLinkedOpenHashSet<AEKey> keys = new ObjectLinkedOpenHashSet<>(request.coefficientTemplate().touchedKeys());
             keys.addAll(request.demand().finalBalanceLowerBounds().keySet());
 
-            int index = 0;
             for (AEKey key : keys) {
-                Constraint balance = program.addConstraint("balance_" + index++)
+                Constraint balance = program.addConstraint()
                         .lower(request.demand().finalBalanceLowerBounds().getOrDefault(key, ZERO));
                 addNet(request, firingAxes, key, balance);
                 Variable reserve = request.internalKeys().contains(key) ? seed.get(key) : external.get(key);
                 if (reserve != null) balance.set(reserve, ONE);
             }
             for (var entry : request.demand().requiredNetChangeLowerBounds().object2ObjectEntrySet()) {
-                Constraint net = program.addConstraint("net_" + index++).lower(entry.getValue());
+                Constraint net = program.addConstraint().lower(entry.getValue());
                 addNet(request, firingAxes, entry.getKey(), net);
             }
             BigInteger externalMinimum = OBJECTIVE_BOUNDS.minimumFirstExternalInput(request);
-            Constraint externalTotal = total(program, "external", external.values())
+            Constraint externalTotal = total(program, external.values())
                     .lower(request.fixedExternalTotal().orElse(ZERO).max(externalMinimum));
             request.fixedExternalTotal().ifPresent(externalTotal::upper);
-            Constraint seedTotal = total(program, "seed", seed.values())
+            Constraint seedTotal = total(program, seed.values())
                     .lower(request.seedLowerBound().max(OBJECTIVE_BOUNDS.minimumFirstInternalInput(request)));
-            Constraint firingTotal = total(program, "firings", firings.values()).lower(request.firingLowerBound().max(ONE));
+            Constraint firingTotal = total(program, firings.values()).lower(request.firingLowerBound().max(ONE));
             return new Model(program, firings, seed, external, externalTotal, seedTotal, firingTotal);
         }
 
@@ -151,8 +150,8 @@ final class TrinityIntegerCycleFeasibilityModel implements TrinityCycleFeasibili
             }
         }
 
-        private static Constraint total(TrinityIntegerProgram program, String name, Iterable<Variable> variables) {
-            Constraint row = program.addConstraint(name);
+        private static Constraint total(TrinityIntegerProgram program, Iterable<Variable> variables) {
+            Constraint row = program.addConstraint();
             variables.forEach(variable -> row.set(variable, ONE));
             return row;
         }

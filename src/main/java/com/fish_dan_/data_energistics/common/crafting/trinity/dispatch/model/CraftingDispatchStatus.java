@@ -29,7 +29,7 @@ public enum CraftingDispatchStatus {
      */
     NO_CAPACITY,
     /**
-     * A versioned plan no longer matches live state.
+     * The plan no longer matches live state.
      */
     STALE,
     /**

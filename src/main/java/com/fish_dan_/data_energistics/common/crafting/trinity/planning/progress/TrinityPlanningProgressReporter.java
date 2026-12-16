@@ -15,8 +15,8 @@ public interface TrinityPlanningProgressReporter {
         return NoProgressReporter.INSTANCE;
     }
 
-    /** Accepts one immutable latest-state snapshot when this request is still open. */
-    void publish(TrinityPlanningProgressSnapshot snapshot);
+    /** Accepts one immutable latest-state progress when this request is still open. */
+    void publish(TrinityPlanningProgress progress);
 
     /** Stateless no-op avoids nullable progress branches in shared planning utilities. */
     enum NoProgressReporter implements TrinityPlanningProgressReporter {
@@ -24,6 +24,6 @@ public interface TrinityPlanningProgressReporter {
         INSTANCE;
 
         @Override
-        public void publish(TrinityPlanningProgressSnapshot snapshot) {}
+        public void publish(TrinityPlanningProgress progress) {}
     }
 }

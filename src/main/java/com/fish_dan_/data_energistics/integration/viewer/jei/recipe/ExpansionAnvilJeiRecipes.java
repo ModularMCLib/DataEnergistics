@@ -25,7 +25,7 @@ public final class ExpansionAnvilJeiRecipes {
     public static boolean isGeneratedDuplicate(IJeiAnvilRecipe recipe) {
         var leftInputs = recipe.getLeftInputs();
         var rightInputs = recipe.getRightInputs();
-        return recipe.getUid() == null && leftInputs.size() == 1 && ExpansionAnvilRecipeView.isEnergyCell(leftInputs.getFirst()) &&
+        return recipe.getUid() == null && leftInputs.size() == 1 && ExpansionAnvilRecipeView.isExpansionCell(leftInputs.getFirst()) &&
                 !rightInputs.isEmpty() && rightInputs.stream().allMatch(ExpansionAnvilRecipeView::isExpansionBook);
     }
 }

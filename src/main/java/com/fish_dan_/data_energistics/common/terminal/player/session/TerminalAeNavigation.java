@@ -1,15 +1,23 @@
 package com.fish_dan_.data_energistics.common.terminal.player.session;
 
 import com.fish_dan_.data_energistics.api.research.ResearchAccess;
+import com.fish_dan_.data_energistics.common.menu.crafting.TrinityCraftConfirmMenuState;
+import com.fish_dan_.data_energistics.common.menu.crafting.tree.CraftingPlanTreeMenu;
 import com.fish_dan_.data_energistics.common.menu.patternprovider.PatternProviderMenuOpenHelper;
 import com.fish_dan_.data_energistics.common.menu.terminal.TerminalAeMenuLocator;
 import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalNavigationPayload;
+import com.fish_dan_.data_energistics.common.network.packets.terminal.TerminalNavigationPayload.Phase;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.data.research.PlayerTerminalResearch;
 
 import appeng.api.implementations.menuobjects.ItemMenuHost;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.crafting.CalculationStrategy;
 import appeng.api.networking.security.IActionHost;
+import appeng.api.networking.security.IActionSource;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
 import appeng.helpers.ICraftingGridMenu;
 import appeng.helpers.patternprovider.PatternContainer;
 import appeng.menu.AEBaseMenu;
@@ -28,8 +36,10 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
@@ -42,7 +52,8 @@ import java.util.function.Consumer;
  */
 public final class TerminalAeNavigation {
 
-    private static final Object2ObjectMap<UUID, Visit> VISITS = new Object2ObjectOpenHashMap<>();
+    // FastUtil's default return value for players outside a terminal visit is null.
+    private static final Object2ObjectMap<UUID, @Nullable Visit> VISITS = new Object2ObjectOpenHashMap<>();
 
     private TerminalAeNavigation() {}
 
@@ -55,9 +66,63 @@ public final class TerminalAeNavigation {
     }
 
     static void openCraftingList(ServerPlayer player, TerminalSession session, TerminalConnection connection,
-                                 ObjectList<ICraftingGridMenu.AutoCraftEntry> missing) {
+                                 ObjectList<GenericStack> missing) {
+        var queue = new ObjectArrayList<ICraftingGridMenu.AutoCraftEntry>(missing.size());
+        for (var stack : missing) {
+            int amount = Math.toIntExact(stack.amount());
+            var slots = new IntArrayList(amount);
+            for (int index = 0; index < amount; index++) slots.add(-1);
+            queue.add(new ICraftingGridMenu.AutoCraftEntry((AEItemKey) stack.what(), slots));
+        }
         begin(player, session, connection, locator -> CraftConfirmMenu.openWithCraftingList(
-                locator.locate(player, IActionHost.class), player, locator, missing));
+                locator.locate(player, IActionHost.class), player, locator, queue));
+    }
+
+    static void openMachineCrafting(ServerPlayer player, TerminalSession session, TerminalConnection connection, GenericStack first) {
+        // AE2's crafting-grid queue also advances on Back. A machine refill advances on submission only.
+        begin(player, session, connection, locator -> openMachineOrder(player, locator, first));
+    }
+
+    /**
+     * Both confirmation views submit standalone jobs. On the server, open the next machine input only after AE2
+     * has recorded this submission. Return false to let the caller finish its normal menu navigation.
+     */
+    public static boolean advanceMachineCrafting(ServerPlayer player, AEBaseMenu confirmation) {
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null || visit.nextMachineOrder == null || player.containerMenu != confirmation ||
+                !TerminalAeMenuLocator.matches(confirmation, visit.session.id()))
+            return false;
+        var next = visit.nextMachineOrder;
+        visit.nextMachineOrder = null;
+        return openMachineOrder(player, new TerminalAeMenuLocator(visit.session.id(), visit.connection.frequency()), next);
+    }
+
+    private static boolean openMachineOrder(ServerPlayer player, TerminalAeMenuLocator locator, GenericStack stack) {
+        if (!MenuOpener.open(CraftConfirmMenu.TYPE, player, locator)) return false;
+        if (player.containerMenu instanceof CraftConfirmMenu confirm &&
+                !((TrinityCraftConfirmMenuState) confirm).data_energistics$planJob(stack.what(), stack.amount(), CalculationStrategy.REPORT_MISSING_ITEMS))
+            confirm.setValidMenu(false);
+        return true;
+    }
+
+    /** Checks a suspended machine before the confirm menu submits its next order. */
+    public static boolean canSubmitCrafting(ServerPlayer player) {
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null || !TerminalAeMenuLocator.matches(player.containerMenu, visit.session.id()) || visit.session.canSubmitMachineCraft(player))
+            return true;
+        resume(player);
+        return false;
+    }
+
+    /** Associates a standalone job with the player's active terminal confirmation visit on the server thread. */
+    public static void craftingSubmitted(IGrid grid, IActionSource source, GenericStack output, UUID jobId) {
+        if (!(source.player().orElse(null) instanceof ServerPlayer player)) return;
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null || visit.nextMachineOrder != null || visit.connection.grid() != grid ||
+                !(player.containerMenu instanceof CraftConfirmMenu || player.containerMenu instanceof CraftingPlanTreeMenu) ||
+                !TerminalAeMenuLocator.matches(player.containerMenu, visit.session.id()))
+            return;
+        visit.nextMachineOrder = visit.session.craftingSubmitted(output, jobId);
     }
 
     private static void begin(ServerPlayer player, TerminalSession session, TerminalConnection connection, Consumer<TerminalAeMenuLocator> open) {
@@ -70,11 +135,10 @@ public final class TerminalAeNavigation {
 
     private static boolean begin(ServerPlayer player, TerminalSession session, TerminalConnection connection, boolean provider,
                                  Consumer<TerminalAeMenuLocator> open) {
-        if (VISITS.containsKey(player.getUUID())) throw new IllegalStateException("An AE2 menu visit is already active");
         Visit visit = new Visit(player, session, connection, provider);
-        VISITS.put(player.getUUID(), visit);
+        if (VISITS.putIfAbsent(player.getUUID(), visit) != null) throw new IllegalStateException("An AE2 menu visit is already active");
         session.nativeVisitStarted();
-        send(visit, provider ? "suspend_provider" : "suspend");
+        send(visit, provider ? Phase.SUSPEND_PROVIDER : Phase.SUSPEND);
         // ServerPlayer.openMenu normally removes the previous menu. The parent is retained for the return trip.
         player.containerMenu = player.inventoryMenu;
         try {
@@ -97,47 +161,47 @@ public final class TerminalAeNavigation {
             if (player.containerMenu != player.inventoryMenu) player.containerMenu.removed(player);
             player.containerMenu = visit.parent;
             session.nativeReturned(player);
-            send(visit, "resume");
+            send(visit, Phase.RESUME);
             visit.parent.sendAllDataToRemote();
             throw failure;
         }
     }
 
     public static @Nullable TerminalConnection connection(ServerPlayer player, UUID session, long frequency) {
-        if (!VISITS.containsKey(player.getUUID())) return null;
-        Visit visit = VISITS.get(player.getUUID());
-        return visit.session.id().equals(session) && visit.connection.frequency() == frequency ? visit.connection : null;
+        var visit = VISITS.get(player.getUUID());
+        return visit != null && visit.session.id().equals(session) && visit.connection.frequency() == frequency ? visit.connection : null;
     }
 
     static boolean suspended(ServerPlayer player, TerminalSession session) {
-        if (!VISITS.containsKey(player.getUUID())) return false;
-        Visit visit = VISITS.get(player.getUUID());
-        if (visit.session != session || !matches(visit, player.containerMenu)) return false;
+        var visit = VISITS.get(player.getUUID());
+        return visit != null && visit.session == session && suspended(visit);
+    }
+
+    private static boolean suspended(Visit visit) {
+        var player = visit.player;
+        if (!matches(visit, player.containerMenu)) return false;
         if (visit.nativeMenu != player.containerMenu) {
             visit.nativeMenu = player.containerMenu;
-            session.nativeOpened(player.containerMenu.containerId);
+            visit.session.nativeOpened(player.containerMenu.containerId);
         }
         return true;
     }
 
     static void tick(ServerPlayer player, TerminalSession session, @Nullable TerminalConnection connection) {
-        if (!VISITS.containsKey(player.getUUID())) return;
-        Visit visit = VISITS.get(player.getUUID());
-        if (!suspended(player, session)) {
-            abandon(player.getUUID(), visit.session.id());
-        } else if (!parentValid(visit)) {
-            abandon(player.getUUID(), visit.session.id());
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null) return;
+        if (visit.session != session || !suspended(visit) || !parentValid(visit)) {
+            abandon(visit);
         } else if (connection == null || connection.grid() != visit.connection.grid() || connection.frequency() != visit.connection.frequency()) {
-            resume(player);
+            resume(visit);
         }
     }
 
     static void restoreClosed(ServerPlayer player, TerminalSession session) {
-        if (!VISITS.containsKey(player.getUUID())) return;
-        Visit visit = VISITS.get(player.getUUID());
-        if (visit.session != session || visit.nativeMenu == null || player.containerMenu != player.inventoryMenu) return;
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null || visit.session != session || visit.nativeMenu == null || player.containerMenu != player.inventoryMenu) return;
         if (!parentValid(visit)) {
-            abandon(player.getUUID(), session.id());
+            abandon(visit);
             return;
         }
         // AE2 may close an invalid plan before our player tick. Its removed/Close lifecycle has already run.
@@ -146,12 +210,17 @@ public final class TerminalAeNavigation {
     }
 
     public static void resume(ServerPlayer player) {
-        if (!VISITS.containsKey(player.getUUID())) return;
-        Visit visit = VISITS.get(player.getUUID());
-        if (!suspended(player, visit.session) || !parentValid(visit)) {
-            abandon(player.getUUID(), visit.session.id());
+        var visit = VISITS.get(player.getUUID());
+        if (visit == null) return;
+        if (!suspended(visit) || !parentValid(visit)) {
+            abandon(visit);
             return;
         }
+        resume(visit);
+    }
+
+    private static void resume(Visit visit) {
+        var player = visit.player;
         VISITS.remove(player.getUUID());
         AbstractContainerMenu nativeMenu = player.containerMenu;
         nativeMenu.removed(player);
@@ -162,19 +231,21 @@ public final class TerminalAeNavigation {
     private static void restoreParent(Visit visit) {
         visit.player.containerMenu = visit.parent;
         visit.session.nativeReturned(visit.player);
-        send(visit, "resume");
+        send(visit, Phase.RESUME);
         visit.parent.sendAllDataToRemote();
     }
 
     static void abandon(UUID playerId, UUID sessionId) {
-        if (!VISITS.containsKey(playerId)) return;
-        Visit visit = VISITS.get(playerId);
-        if (!visit.session.id().equals(sessionId)) return;
-        VISITS.remove(playerId);
+        var visit = VISITS.get(playerId);
+        if (visit != null && visit.session.id().equals(sessionId)) abandon(visit);
+    }
+
+    private static void abandon(Visit visit) {
+        VISITS.remove(visit.player.getUUID());
         if (matches(visit, visit.player.containerMenu)) visit.player.closeContainer();
         visit.parent.removed(visit.player);
         NeoForge.EVENT_BUS.post(new PlayerContainerEvent.Close(visit.player, visit.parent));
-        send(visit, "abort");
+        send(visit, Phase.ABORT);
     }
 
     private static boolean parentValid(Visit visit) {
@@ -202,7 +273,7 @@ public final class TerminalAeNavigation {
                 Objects.equals(visit.providerLocator, aeMenu.getLocator()) : TerminalAeMenuLocator.matches(menu, visit.session.id());
     }
 
-    private static void send(Visit visit, String phase) {
+    private static void send(Visit visit, Phase phase) {
         PacketDistributor.sendToPlayer(visit.player, new TerminalNavigationPayload(visit.parent.containerId, visit.session.id(), phase));
     }
 
@@ -213,6 +284,7 @@ public final class TerminalAeNavigation {
         private final AbstractContainerMenu parent;
         private final TerminalConnection connection;
         private final boolean provider;
+        private @Nullable GenericStack nextMachineOrder;
         private @Nullable MenuHostLocator providerLocator;
         private @Nullable AbstractContainerMenu nativeMenu;
 

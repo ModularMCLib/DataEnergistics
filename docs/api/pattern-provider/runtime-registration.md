@@ -42,7 +42,6 @@ registry.patternProviders().registerRuntime(PatternProviderRuntimeRegistration
         .providerType(ExampleContainer.class)
         .identitySource(container -> new ExternalPatternProviderIdentity(
                 ResourceLocation.fromNamespaceAndPath("example_mod", "provider_family"),
-                1,
                 ObjectList.of(container.networkId(), container.providerId())))
         .matchingMetadataSource(ExampleContainer::matchingMetadata)
         .build());

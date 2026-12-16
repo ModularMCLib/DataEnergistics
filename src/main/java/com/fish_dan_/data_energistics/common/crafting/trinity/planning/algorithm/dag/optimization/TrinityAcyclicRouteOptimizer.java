@@ -815,10 +815,9 @@ public final class TrinityAcyclicRouteOptimizer {
             reserveVariables.put(key, variable);
         }
 
-        int conservationIndex = 0;
         for (Object2ObjectMap.Entry<AEKey, Variable> reserve : reserveVariables.object2ObjectEntrySet()) {
             AEKey key = reserve.getKey();
-            Constraint conservation = model.addConstraint("conservation_" + conservationIndex++);
+            Constraint conservation = model.addConstraint();
             firingVariables.forEach((variant, variable) -> {
                 BigInteger coefficient = variant.netChange().getOrDefault(key, BigInteger.ZERO);
                 if (coefficient.signum() != 0) {
@@ -829,7 +828,7 @@ public final class TrinityAcyclicRouteOptimizer {
             conservation.lower(key.equals(request.target()) ? request.requestedAmount() : BigInteger.ZERO);
         }
 
-        Constraint targetNet = model.addConstraint("target_net");
+        Constraint targetNet = model.addConstraint();
         firingVariables.forEach((variant, variable) -> {
             BigInteger coefficient = variant.netChange().getOrDefault(request.target(), BigInteger.ZERO);
             if (coefficient.signum() != 0) {
@@ -838,8 +837,8 @@ public final class TrinityAcyclicRouteOptimizer {
         });
         targetNet.lower(request.requiredTargetNet());
 
-        expression(model, "external_total", reserveVariables.values());
-        expression(model, "firing_total", firingVariables.values());
+        int externalRow = expression(model, reserveVariables.values()).index();
+        int firingRow = expression(model, firingVariables.values()).index();
         Object2IntMap<TrinityPatternVariant> firingIndexes = new Object2IntLinkedOpenHashMap<>();
         firingIndexes.defaultReturnValue(-1);
         firingVariables.forEach((variant, variable) -> firingIndexes.put(variant, model.indexOf(variable)));
@@ -847,7 +846,7 @@ public final class TrinityAcyclicRouteOptimizer {
         reserveIndexes.defaultReturnValue(-1);
         reserveVariables.forEach((key, variable) -> reserveIndexes.put(key, model.indexOf(variable)));
         return new AcyclicModelTemplate(
-                model,
+                model, externalRow, firingRow,
                 Object2IntMaps.unmodifiable(firingIndexes),
                 Object2IntMaps.unmodifiable(reserveIndexes));
     }
@@ -879,10 +878,9 @@ public final class TrinityAcyclicRouteOptimizer {
             missingVariables.put(sourceKey, model.addVariable());
         }
 
-        int conservationIndex = 0;
         for (Object2ObjectMap.Entry<AEKey, Variable> reserve : reserveVariables.object2ObjectEntrySet()) {
             AEKey key = reserve.getKey();
-            Constraint conservation = model.addConstraint("conservation_" + conservationIndex++);
+            Constraint conservation = model.addConstraint();
             firingVariables.forEach((variant, variable) -> {
                 BigInteger coefficient = variant.netChange().getOrDefault(key, BigInteger.ZERO);
                 if (coefficient.signum() != 0) {
@@ -897,7 +895,7 @@ public final class TrinityAcyclicRouteOptimizer {
             conservation.lower(key.equals(request.target()) ? request.requestedAmount() : BigInteger.ZERO);
         }
 
-        Constraint targetNet = model.addConstraint("target_net");
+        Constraint targetNet = model.addConstraint();
         firingVariables.forEach((variant, variable) -> {
             BigInteger coefficient = variant.netChange().getOrDefault(request.target(), BigInteger.ZERO);
             if (coefficient.signum() != 0) {
@@ -906,7 +904,7 @@ public final class TrinityAcyclicRouteOptimizer {
         });
         targetNet.lower(request.requiredTargetNet());
 
-        expression(model, "missing_total", missingVariables.values()).weight(BigInteger.ONE);
+        expression(model, missingVariables.values()).weight(BigInteger.ONE);
         return new DiagnosticModelData(
                 model,
                 firingVariables,
@@ -915,9 +913,8 @@ public final class TrinityAcyclicRouteOptimizer {
     }
 
     private static Constraint expression(TrinityIntegerProgram model,
-                                         String name,
                                          Iterable<Variable> variables) {
-        Constraint expression = model.addConstraint(name);
+        Constraint expression = model.addConstraint();
         for (Variable variable : variables) {
             expression.set(variable, BigInteger.ONE);
         }
@@ -1245,6 +1242,7 @@ public final class TrinityAcyclicRouteOptimizer {
      */
     private record AcyclicModelTemplate(
                                         TrinityIntegerProgram baseModel,
+                                        int externalRow, int firingRow,
                                         Object2IntMap<TrinityPatternVariant> firingIndexes,
                                         Object2IntMap<AEKey> reserveIndexes) {
 
@@ -1255,8 +1253,8 @@ public final class TrinityAcyclicRouteOptimizer {
             Object2ObjectLinkedOpenHashMap<AEKey, Variable> reserveVariables = new Object2ObjectLinkedOpenHashMap<>();
             Object2IntMaps.fastForEach(this.reserveIndexes, entry -> reserveVariables.put(entry.getKey(), model.getVariable(entry.getIntValue())));
 
-            Constraint externalTotal = model.getConstraint("external_total");
-            Constraint firingTotal = model.getConstraint("firing_total");
+            Constraint externalTotal = model.getConstraint(this.externalRow);
+            Constraint firingTotal = model.getConstraint(this.firingRow);
             if (pass instanceof FeasibilityPass) {
                 // Zero objective: obtain any integer witness and verify it exactly after the solve.
             } else if (pass instanceof HintFeasibilityPass hintPass) {

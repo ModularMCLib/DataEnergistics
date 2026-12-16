@@ -30,7 +30,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.serialization.JsonOps;
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
@@ -59,7 +58,9 @@ public final class ClientDollSkins {
     private static final Object2ObjectOpenHashMap<UUID, Wanted> OFFERS = new Object2ObjectOpenHashMap<>();
     private static final Object2ObjectOpenHashMap<String, ResourceLocation> TEXTURES = new Object2ObjectOpenHashMap<>();
     private static final Object2ObjectLinkedOpenHashMap<UUID, Wanted> DOWNLOADS = new Object2ObjectLinkedOpenHashMap<>();
-    private static final Object2LongOpenHashMap<UUID> RETRY = new Object2LongOpenHashMap<>();
+    private static final Object2ObjectOpenHashMap<UUID, Retry> RETRIES = new Object2ObjectOpenHashMap<>();
+    private static final Object2ObjectOpenHashMap<UUID, ResourceLocation> PREVIOUS = new Object2ObjectOpenHashMap<>();
+    private static final int[] RETRY_SECONDS = { 2, 5, 15 };
     private static final Gson JSON = new Gson();
     private static final ObjectList<DollPresets.Group> BUILTIN_PRESETS = new ObjectImmutableList<>(DollPresetLibrary.getGroups());
 
@@ -142,11 +143,23 @@ public final class ClientDollSkins {
             library = packet.library();
         }
 
-        packet.removed().ifPresent(CATALOG::remove);
+        packet.removed().ifPresent(id -> {
+            CATALOG.remove(id);
+            PREVIOUS.remove(id);
+            cancelDownload(id);
+        });
         for (SkinEntry entry : packet.entries()) {
             if (!SkinEntry.validHash(entry.hash())) continue;
-            CATALOG.put(entry.id(), entry);
-            enqueue(new Wanted(entry.id(), entry.hash(), -1, null, false));
+            UUID id = entry.id();
+            var old = CATALOG.put(id, entry);
+            if (old == null || !old.hash().equals(entry.hash())) {
+                var texture = old == null ? null : TEXTURES.get(old.hash());
+                if (texture != null) PREVIOUS.put(id, texture);
+                cancelDownload(id);
+                OFFERS.remove(id);
+            }
+            if (TEXTURES.containsKey(entry.hash())) PREVIOUS.remove(id);
+            else enqueue(new Wanted(id, entry.hash(), -1, null, false));
         }
         entries = null;
         dirty = true;
@@ -155,8 +168,10 @@ public final class ClientDollSkins {
 
     public static void receiveOffer(Offer packet) {
         if (!SkinEntry.validHash(packet.hash())) return;
+        if (CATALOG.containsKey(packet.id())) return;
         Wanted wanted = new Wanted(packet.id(), packet.hash(), packet.entityId(), null, false);
-        OFFERS.put(wanted.id(), wanted);
+        var old = OFFERS.put(wanted.id(), wanted);
+        if (old == null || !old.hash().equals(wanted.hash())) cancelDownload(wanted.id());
         enqueue(wanted);
     }
 
@@ -179,12 +194,14 @@ public final class ClientDollSkins {
 
     private static @Nullable ResourceLocation getTexture(UUID id, int entityId, @Nullable BlockPos blockPos, boolean item) {
         SkinEntry available = CATALOG.get(id);
-        Wanted wanted = OFFERS.get(id);
         if (available != null) {
             ResourceLocation texture = TEXTURES.get(available.hash());
             if (texture != null) return texture;
-            if (wanted == null || !wanted.hash().equals(available.hash())) wanted = new Wanted(id, available.hash(), entityId, blockPos, item);
-        } else if (wanted != null) {
+            if (!DOWNLOADS.containsKey(id) && canQueue(id)) DOWNLOADS.put(id, new Wanted(id, available.hash(), -1, null, false));
+            return PREVIOUS.get(id);
+        }
+        Wanted wanted = OFFERS.get(id);
+        if (wanted != null) {
             ResourceLocation texture = TEXTURES.get(wanted.hash());
             if (texture != null) return texture;
         } else if (entityId >= 0 || blockPos != null || item) {
@@ -199,18 +216,29 @@ public final class ClientDollSkins {
         return null;
     }
 
+    private static void cancelDownload(UUID id) {
+        DOWNLOADS.remove(id);
+        RETRIES.remove(id);
+        if (current != null && current.id().equals(id)) finish();
+    }
+
     private static void enqueue(Wanted wanted) {
         if (canQueue(wanted)) DOWNLOADS.putIfAbsent(wanted.id(), wanted);
     }
 
     private static boolean canQueue(Wanted wanted) {
-        return !library.equals(DollSkinPackets.NONE) && !TEXTURES.containsKey(wanted.hash()) && RETRY.getLong(wanted.id()) <= ticks && (current == null || !wanted.id().equals(current.id()));
+        return !TEXTURES.containsKey(wanted.hash()) && canQueue(wanted.id());
+    }
+
+    private static boolean canQueue(UUID id) {
+        return !library.equals(DollSkinPackets.NONE) && !RETRIES.containsKey(id) && (current == null || !id.equals(current.id()));
     }
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         ticks++;
-        if (current != null && ticks >= deadline) finish();
+        if (current != null && ticks >= deadline) failed(current);
+        if (!RETRIES.isEmpty() && ticks % 20 == 0) retryDownloads();
         if (current == null && !DOWNLOADS.isEmpty() && Minecraft.getInstance().getConnection() != null) {
             download(DOWNLOADS.removeFirst());
         }
@@ -233,7 +261,10 @@ public final class ClientDollSkins {
     }
 
     private static void download(Wanted wanted) {
-        if (TEXTURES.containsKey(wanted.hash())) return;
+        if (TEXTURES.containsKey(wanted.hash())) {
+            PREVIOUS.remove(wanted.id());
+            return;
+        }
         current = wanted;
         deadline = ticks + 200;
         if (wanted.hash().isEmpty()) {
@@ -246,8 +277,7 @@ public final class ClientDollSkins {
             if (session != generation || current != wanted) {
                 if (image != null) image.close();
             } else if (image != null) {
-                register(wanted.hash(), image);
-                finish();
+                register(wanted, wanted.hash(), image);
             } else {
                 request(wanted);
             }
@@ -285,7 +315,7 @@ public final class ClientDollSkins {
             receiving = new ByteArrayOutputStream(length);
         }
         if (receiving == null || packet.length() != length || packet.offset() != receiving.size() || packet.data().length == 0 || packet.data().length > length - packet.offset()) {
-            finish();
+            failed(wanted);
             return;
         }
         receiving.writeBytes(packet.data());
@@ -300,11 +330,11 @@ public final class ClientDollSkins {
                 if (image != null) image.close();
                 return;
             }
-            if (image != null) {
-                OFFERS.put(wanted.id(), new Wanted(wanted.id(), hash, wanted.entityId(), wanted.blockPos(), wanted.item()));
-                register(hash, image);
+            if (image == null) {
+                failed(wanted);
+            } else {
+                register(wanted, hash, image);
             }
-            finish();
         }));
     }
 
@@ -333,16 +363,41 @@ public final class ClientDollSkins {
         return SkinRepository.getRoot().resolve("client").resolve("cache").resolve(library.toString()).resolve("skin");
     }
 
-    private static void register(String hash, NativeImage image) {
+    private static void register(Wanted wanted, String hash, NativeImage image) {
         ResourceLocation location = Data_Energistics.id("doll_skin/" + hash);
         Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(image));
         TEXTURES.put(hash, location);
+        if (!CATALOG.containsKey(wanted.id())) {
+            OFFERS.put(wanted.id(), new Wanted(wanted.id(), hash, wanted.entityId(), wanted.blockPos(), wanted.item()));
+        }
+        PREVIOUS.remove(wanted.id());
+        finish();
+    }
+
+    private static void failed(Wanted wanted) {
+        finish();
+        var entry = CATALOG.get(wanted.id());
+        int attempt = wanted.attempt();
+        if (entry != null && attempt < RETRY_SECONDS.length) {
+            var next = new Wanted(entry.id(), entry.hash(), -1, null, false, attempt + 1);
+            RETRIES.put(entry.id(), new Retry(ticks + RETRY_SECONDS[attempt] * 20, next));
+        } else {
+            // World-only offers require a fresh visibility check from the renderer.
+            RETRIES.put(wanted.id(), new Retry(ticks + (entry == null ? 100 : 1200), null));
+        }
+    }
+
+    private static void retryDownloads() {
+        var iterator = RETRIES.values().iterator();
+        while (iterator.hasNext()) {
+            var retry = iterator.next();
+            if (ticks < retry.due()) continue;
+            iterator.remove();
+            if (retry.next() != null) enqueue(retry.next());
+        }
     }
 
     private static void finish() {
-        if (current != null) {
-            RETRY.put(current.id(), ticks + 100);
-        }
         current = null;
         receiving = null;
     }
@@ -363,7 +418,8 @@ public final class ClientDollSkins {
         entries = null;
         OFFERS.clear();
         DOWNLOADS.clear();
-        RETRY.clear();
+        RETRIES.clear();
+        PREVIOUS.clear();
         presets = BUILTIN_PRESETS;
         TABS.clear();
         tabs = ObjectImmutableList.of();
@@ -375,5 +431,12 @@ public final class ClientDollSkins {
         revision++;
     }
 
-    private record Wanted(UUID id, String hash, int entityId, @Nullable BlockPos blockPos, boolean item) {}
+    private record Retry(long due, @Nullable Wanted next) {}
+
+    private record Wanted(UUID id, String hash, int entityId, @Nullable BlockPos blockPos, boolean item, int attempt) {
+
+        private Wanted(UUID id, String hash, int entityId, @Nullable BlockPos blockPos, boolean item) {
+            this(id, hash, entityId, blockPos, item, 0);
+        }
+    }
 }

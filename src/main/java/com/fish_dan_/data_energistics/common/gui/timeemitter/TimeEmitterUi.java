@@ -41,7 +41,7 @@ public final class TimeEmitterUi {
     private static final SpriteTexture TICK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/tick.png");
     private static final SpriteTexture CLOCK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/clock.png");
     private static final IGuiTexture SUNRISE_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/sunrise.png")
-            .transform(0f, 2f);
+            .transform(0f, 3f);
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
@@ -124,9 +124,9 @@ public final class TimeEmitterUi {
         var toggle = at(new Button(), 3, 3, 18, 20);
         toggle.layout(layout -> layout.paddingAll(0));
         toggle.noText();
+        var activeFrame = toolbarFrame(212, SIDEBAR_HOVER_OFFSET);
         toggle.buttonStyle(style -> style.baseTexture(toolbarFrame(176, 0))
-                .hoverTexture(toolbarFrame(212, SIDEBAR_HOVER_OFFSET))
-                .pressedTexture(toolbarFrame(194, SIDEBAR_HOVER_OFFSET)));
+                .hoverTexture(activeFrame).pressedTexture(activeFrame));
         rail.addChild(toggle);
         icon.setAllowHitTest(false);
         toggle.addChild(icon);

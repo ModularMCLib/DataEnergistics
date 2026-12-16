@@ -43,16 +43,17 @@
 .doll-slot-0, .doll-slot-1, .doll-slot-2, .doll-slot-3, .doll-slot-4, .doll-slot-5, .doll-slot-6 {
     position: absolute;
 }
-.doll-slot-0 { left: 0px; top: 0px; }
-.doll-slot-1 { left: 0px; top: 19px; }
-.doll-slot-2 { left: 54px; top: 0px; }
-.doll-slot-3 { left: 54px; top: 19px; }
-.doll-slot-4 { left: 54px; top: 38px; }
-.doll-slot-5 { left: 0px; top: 38px; }
+.doll-slot-0 { left: 0px; top: 0px; slot-overlay: sprite(minecraft:textures/item/empty_armor_slot_helmet.png); }
+.doll-slot-1 { left: 0px; top: 19px; slot-overlay: sprite(minecraft:textures/item/empty_armor_slot_chestplate.png); }
+.doll-slot-2 { left: 54px; top: 0px; slot-overlay: sprite(minecraft:textures/item/empty_armor_slot_leggings.png); }
+.doll-slot-3 { left: 54px; top: 19px; slot-overlay: sprite(minecraft:textures/item/empty_armor_slot_boots.png); }
+.doll-slot-4 { left: 54px; top: 38px; slot-overlay: sprite(minecraft:textures/item/empty_armor_slot_shield.png); }
+.doll-slot-5 { left: 0px; top: 38px; slot-overlay: sprite(data_energistics:textures/guis/states/background/sword.png); }
+.doll-slot-6 { left: 0px; bottom: 0px; slot-overlay: sprite(data_energistics:textures/guis/states/background/carrier_0.png); }
 .doll-equipment .shared-backpack-standalone, .doll-controls .shared-backpack-standalone {
     background: group(sprite(data_energistics:textures/guis/inventory_slot.png), border(-1, #FFF2F2F2));
+    show-slot-overlay-only-empty: true;
 }
-.doll-slot-6 { left: 0px; bottom: 0px; }
 .doll-text {
     position: absolute;
     left: 4px;

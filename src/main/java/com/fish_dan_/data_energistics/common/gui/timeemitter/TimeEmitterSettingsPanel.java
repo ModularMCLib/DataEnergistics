@@ -22,10 +22,10 @@ final class TimeEmitterSettingsPanel {
 
     private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
     private static final int INPUT_TEXT = 0xFFEFEFEF;
+    private static final int INACTIVE_INPUT_TEXT = 0xFF404054;
     private static final int TIMING_FIELD_WIDTH = 76;
     private static final String REPEAT_PREFIX = "2x ";
     private final UIElement panel = at(new UIElement(), 8, 41, 160, 59);
-    private final UIElement periodColumn = at(new UIElement(), 0, 30, TIMING_FIELD_WIDTH, 24);
     private final TimeEmitterMode mode;
     private final TextField expression;
     private final TextField period;
@@ -43,8 +43,7 @@ final class TimeEmitterSettingsPanel {
         String help = timer ? "window_help" : mode == TimeEmitterMode.GAME ? "game_help" : "real_help";
         expression = field(panel, timer ? "window_label" : "condition", help, 0, 0, 83, save);
         if (timer) expression.textFieldStyle(style -> style.placeholder(text("all_day")));
-        panel.addChild(periodColumn);
-        period = field(periodColumn, "period", "duration_help", 0, 0, TIMING_FIELD_WIDTH, save);
+        period = field(panel, "period", "duration_help", 0, 30, TIMING_FIELD_WIDTH, save);
         width = field(panel, "width", "duration_help", 84, 30, TIMING_FIELD_WIDTH, save);
     }
 
@@ -123,11 +122,17 @@ final class TimeEmitterSettingsPanel {
     }
 
     private void updateFields() {
-        boolean numeric = error.equals("positive") || error.equals("period_error");
+        boolean periodError = error.equals("period_error");
+        boolean numeric = error.equals("positive") || periodError;
+        // An interval error can occur while replacing a point with a repeating condition.
+        boolean periodActive = !settings.condition().point() || periodError;
+        if (!periodActive && period.isActive()) {
+            period.setText(Integer.toString(settings.period()), false);
+        }
+        period.setActive(periodActive);
         expression.textFieldStyle(style -> style.textColor(!numeric && !error.isEmpty() ? ERROR : INPUT_TEXT));
-        period.textFieldStyle(style -> style.textColor(numeric ? ERROR : INPUT_TEXT));
+        period.textFieldStyle(style -> style.textColor(!periodActive ? INACTIVE_INPUT_TEXT : numeric ? ERROR : INPUT_TEXT));
         width.textFieldStyle(style -> style.textColor(numeric ? ERROR : INPUT_TEXT));
-        periodColumn.setDisplay(!error.isEmpty() || !settings.condition().point());
     }
 
     boolean editing() {

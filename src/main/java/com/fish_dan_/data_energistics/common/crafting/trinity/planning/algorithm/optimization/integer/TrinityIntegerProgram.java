@@ -3,7 +3,6 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorith
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +25,7 @@ public final class TrinityIntegerProgram {
     private static final int OPEN_DOMAIN_ATTEMPTS = 4;
 
     private final ObjectArrayList<Variable> variables = new ObjectArrayList<>();
-    private final Object2ObjectLinkedOpenHashMap<String, Constraint> constraints = new Object2ObjectLinkedOpenHashMap<>();
+    private final ObjectArrayList<Constraint> constraints = new ObjectArrayList<>();
 
     public Variable addVariable() {
         Variable variable = new Variable(this.variables.size());
@@ -34,16 +33,14 @@ public final class TrinityIntegerProgram {
         return variable;
     }
 
-    public Constraint addConstraint(String name) {
-        Constraint constraint = new Constraint();
-        if (this.constraints.putIfAbsent(name, constraint) != null) {
-            throw new IllegalArgumentException("Duplicate Trinity integer constraint " + name);
-        }
+    public Constraint addConstraint() {
+        Constraint constraint = new Constraint(this.constraints.size());
+        this.constraints.add(constraint);
         return constraint;
     }
 
-    public Constraint getConstraint(String name) {
-        return this.constraints.get(name);
+    public Constraint getConstraint(int index) {
+        return this.constraints.get(index);
     }
 
     public Variable getVariable(int index) {
@@ -60,13 +57,13 @@ public final class TrinityIntegerProgram {
             Variable cloned = copy.addVariable().lower(variable.lower).weight(variable.weight);
             if (variable.upper != null) cloned.upper(variable.upper);
         }
-        this.constraints.forEach((name, constraint) -> {
-            Constraint cloned = copy.addConstraint(name);
+        for (var constraint : this.constraints) {
+            Constraint cloned = copy.addConstraint();
             cloned.terms.putAll(constraint.terms);
             cloned.lower = constraint.lower;
             cloned.upper = constraint.upper;
             cloned.weight = constraint.weight;
-        });
+        }
         return copy;
     }
 
@@ -90,7 +87,7 @@ public final class TrinityIntegerProgram {
         }
 
         ObjectArrayList<Row> rows = new ObjectArrayList<>();
-        for (Constraint constraint : this.constraints.values()) {
+        for (Constraint constraint : this.constraints) {
             if (constraint.lower != null) {
                 rows.add(Row.of(constraint, constraint.lower, false));
                 extent = extent.max(constraint.lower.abs());
@@ -166,6 +163,17 @@ public final class TrinityIntegerProgram {
     }
 
     public static final class Constraint {
+
+        private final int index;
+
+        private Constraint(int index) {
+            this.index = index;
+        }
+
+        /** Row order is preserved by model copies, just like variable order. */
+        public int index() {
+            return index;
+        }
 
         private final Int2ObjectLinkedOpenHashMap<BigInteger> terms = new Int2ObjectLinkedOpenHashMap<>();
         private @Nullable BigInteger lower;
@@ -366,7 +374,7 @@ public final class TrinityIntegerProgram {
 
         private boolean provesOptimal(Box domain) {
             if (this.control.cancellationRequested() || this.control.deadlineExceeded()) return false;
-            var improvement = new Constraint();
+            var improvement = new Constraint(-1);
             for (int index = 0; index < this.objective.length; index++) {
                 BigInteger weight = this.objective[index];
                 if (weight.signum() != 0) improvement.terms.put(index, weight);

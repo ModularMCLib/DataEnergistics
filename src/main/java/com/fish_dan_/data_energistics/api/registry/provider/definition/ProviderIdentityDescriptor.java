@@ -45,20 +45,9 @@ public sealed interface ProviderIdentityDescriptor
     /**
      * Describes an externally defined provider family without retaining instance-specific canonical fields.
      *
-     * @param type          stable provider family identifier
-     * @param schemaVersion version of the external canonical identity schema
+     * @param type stable provider family identifier
      */
-    record External(ResourceLocation type, int schemaVersion) implements ProviderIdentityDescriptor {
-
-        /**
-         * Validates the external family schema.
-         */
-        public External {
-            if (schemaVersion <= 0) {
-                throw new IllegalArgumentException("External provider identity schema version must be positive");
-            }
-        }
-    }
+    record External(ResourceLocation type) implements ProviderIdentityDescriptor {}
 
     /**
      * Projects a live identity onto its declaration-time provider family.

@@ -26,7 +26,12 @@ public abstract class EmiRecipeFillerMixin {
     @Inject(method = "getFirstValidHandler", at = @At("RETURN"), cancellable = true)
     private static <T extends AbstractContainerMenu> void dataEnergistics$useMiniEncoder(EmiRecipe recipe, @Nullable AbstractContainerScreen<T> screen,
                                                                                          CallbackInfoReturnable<EmiRecipeHandler<T>> cir) {
-        if (screen != null && (TerminalOverlayClient.encodingWorkspace(screen.getMenu()) != null || TerminalOverlayClient.canSupplyRecipe(screen.getMenu())))
+        if (screen == null) return;
+        var menu = screen.getMenu();
+        if (TerminalOverlayClient.ownsInventoryRecipeTransfer(menu)) {
+            cir.setReturnValue(new PlayerTerminalEmiRecipeTransfer<>(null));
+        } else if (TerminalOverlayClient.encodingWorkspace(menu) != null || TerminalOverlayClient.canSupplyRecipe(menu)) {
             cir.setReturnValue(new PlayerTerminalEmiRecipeTransfer<>(cir.getReturnValue()));
+        }
     }
 }

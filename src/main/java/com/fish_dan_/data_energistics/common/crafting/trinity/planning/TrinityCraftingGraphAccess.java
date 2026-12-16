@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning;
 
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 
 import java.util.Optional;
 
@@ -12,5 +12,5 @@ public interface TrinityCraftingGraphAccess {
     /**
      * @return last revision-consistent graph, or empty while the first time-sliced capture is incomplete
      */
-    Optional<TrinityCraftingGraphSnapshot> data_energistics$trinityCraftingGraphSnapshot();
+    Optional<TrinityCraftingGraph> data_energistics$trinityCraftingGraph();
 }

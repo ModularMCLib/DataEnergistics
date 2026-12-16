@@ -14,8 +14,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnosti
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticReason;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityBoundPatternInput;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.capture.TrinityRecipeInputCapture;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
@@ -48,7 +48,6 @@ import java.util.Comparator;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongSupplier;
-import java.util.function.Predicate;
 
 /** Per-grid fair queue of request-local rule captures. All world reads and future completion run on the server. */
 public final class ReusableInputGraphCaptureService {
@@ -62,7 +61,7 @@ public final class ReusableInputGraphCaptureService {
     public interface Source {
 
         /** @return latest complete graph, or empty while no publication has finished rebuilding */
-        Optional<TrinityCraftingGraphSnapshot> graph();
+        Optional<TrinityCraftingGraph> graph();
 
         /**
          * @return live identity index used to verify revisions and resolve providers without advancing routing cursors
@@ -74,7 +73,7 @@ public final class ReusableInputGraphCaptureService {
 
         /**
          * @return snapshot of visible physical item keys, without asserting available quantity or extraction rights
-         *         This enumeration occurs once per capture generation. Its current synchronous network-copy cost is
+         *         This enumeration occurs at most once per capture generation. Its synchronous network-copy cost is
          *         separate from the resumable rule-expansion cursor and must be included in provider budget audits.
          */
         ObjectList<AEItemKey> visibleItemKeys();
@@ -102,9 +101,9 @@ public final class ReusableInputGraphCaptureService {
         this.nanoClock = nanoClock;
     }
 
-    public CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> submit(
-                                                                                          ServerLevel level, IActionSource actor, AEKey target, ObjectList<AEItemKey> additionalStates,
-                                                                                          TrinityPlanningLimits limits) {
+    public CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> submit(
+                                                                                  ServerLevel level, IActionSource actor, AEKey target, ObjectList<AEItemKey> additionalStates,
+                                                                                  TrinityPlanningLimits limits) {
         Task task = new Task(level, actor, target, additionalStates, limits);
         pending.enqueue(task);
         return task.future;
@@ -149,10 +148,10 @@ public final class ReusableInputGraphCaptureService {
         private final AEKey target;
         private final ObjectList<AEItemKey> additionalStates;
         private final TrinityPlanningLimits limits;
-        private final CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> future = new CompletableFuture<>();
+        private final CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> future = new CompletableFuture<>();
         private final TrinityPlanningControl control;
         private @Nullable CaptureGeneration generation;
-        private @Nullable TrinityCraftingGraphSnapshot base;
+        private @Nullable TrinityCraftingGraph base;
         private ReusableInputRules rules;
         private ObjectList<AEItemKey> inventory = ObjectList.of();
         private boolean inventoryCaptured;
@@ -191,6 +190,7 @@ public final class ReusableInputGraphCaptureService {
             long remaining = slice;
             while (!future.isDone() && remaining > 0L) {
                 var beforeBase = base;
+                boolean beforeRecipeInputs = recipeInputsCaptured;
                 int beforePattern = patternIndex;
                 int beforeEndpoint = endpointIndex;
                 int beforeValidation = validationIndex;
@@ -198,7 +198,8 @@ public final class ReusableInputGraphCaptureService {
                 var beforeCursor = cursor;
                 step(remaining);
                 remaining = slice - (nanoClock.getAsLong() - started);
-                if (beforeBase == base && beforePattern == patternIndex && beforeEndpoint == endpointIndex &&
+                if (beforeBase == base && beforeRecipeInputs == recipeInputsCaptured &&
+                        beforePattern == patternIndex && beforeEndpoint == endpointIndex &&
                         beforeValidation == validationIndex && beforeEndpoints == endpoints && beforeCursor == cursor) {
                     return;
                 }
@@ -210,9 +211,9 @@ public final class ReusableInputGraphCaptureService {
                 future.complete(TrinityAlgorithmResult.failure(captureDiagnostic(TrinityDiagnosticReason.CAPTURE_CANCELLED)));
                 return;
             }
-            Optional<TrinityCraftingGraphSnapshot> current = source.graph();
+            Optional<TrinityCraftingGraph> current = source.graph();
             if (current.isEmpty()) return;
-            TrinityCraftingGraphSnapshot graph = current.orElseThrow();
+            TrinityCraftingGraph graph = current.orElseThrow();
             if (graph.revision() != source.publications().planningRevision()) return;
             CaptureGeneration capture = generation;
             if (capture == null || !capture.cache().matches(graph, source.rules(), source.modelEpoch(), level.registryAccess())) {
@@ -236,14 +237,8 @@ public final class ReusableInputGraphCaptureService {
                 return;
             }
             if (!recipeInputsCaptured) {
-                if (!inventoryCaptured) {
-                    ObjectLinkedOpenHashSet<AEItemKey> states = new ObjectLinkedOpenHashSet<>(source.visibleItemKeys());
-                    states.addAll(additionalStates);
-                    inventory = new ObjectImmutableList<>(states);
-                    inventoryCaptured = true;
-                }
                 if (recipeInputCursor == null) {
-                    recipeInputCursor = new TrinityRecipeInputCapture(base, capture.catalog(), inventory, level,
+                    recipeInputCursor = new TrinityRecipeInputCapture(base, capture.catalog(), this::inventoryStates, level,
                             source::patternsFor, source::recipeId, limits.maxBindingVariants(), control, capture.cache()::canonicalKey);
                 }
                 var captured = recipeInputCursor.advance(slice, nanoClock);
@@ -265,7 +260,7 @@ public final class ReusableInputGraphCaptureService {
             }
             if (patternIndex == base.patterns().size()) {
                 finishWave(capture.dependencies(), waveChanged ?
-                        new TrinityCraftingGraphSnapshot(base.revision(), completed, fallbacks) : base);
+                        new TrinityCraftingGraph(base.revision(), completed, fallbacks) : base);
                 return;
             }
             TrinityCraftingGraphPattern pattern = base.patterns().get(patternIndex);
@@ -301,7 +296,7 @@ public final class ReusableInputGraphCaptureService {
                         .pattern(endpoint.pattern()).actualInput(actual.get(firstItem)).exactInputs(actual).inputSlot(firstItem)
                         .ownership(ReusableInputContext.Ownership.CPU_SUPPLIED).actionSource(actor).level(level)
                         .recipeId(endpoint.recipeId()).machineMode(endpoint.target().mode()).target(endpoint.target().route()).build(),
-                        inventory, rules, limits.maxBindingVariants(), control, pattern.reusableBindings());
+                        inventoryStates(), rules, limits.maxBindingVariants(), control, pattern.reusableBindings());
                 return;
             }
             if (!endpointsDiscovered) {
@@ -334,7 +329,17 @@ public final class ReusableInputGraphCaptureService {
             patternFallback = null;
         }
 
-        private CaptureGeneration restart(TrinityCraftingGraphSnapshot graph) {
+        private ObjectList<AEItemKey> inventoryStates() {
+            if (!inventoryCaptured) {
+                var states = new ObjectLinkedOpenHashSet<>(source.visibleItemKeys());
+                states.addAll(additionalStates);
+                inventory = new ObjectImmutableList<>(states);
+                inventoryCaptured = true;
+            }
+            return inventory;
+        }
+
+        private CaptureGeneration restart(TrinityCraftingGraph graph) {
             base = null;
             rules = source.rules();
             long epoch = source.modelEpoch();
@@ -342,8 +347,8 @@ public final class ReusableInputGraphCaptureService {
                 cache = new TrinityCaptureCache(graph, rules, epoch, level.registryAccess());
             }
             boolean hasRules = source.hasRules();
-            Predicate<TrinityCraftingGraphPattern> ruleCandidate = hasRules ? this::mayHaveRule : ignored -> false;
-            generation = new CaptureGeneration(graph, new TrinityCaptureDependencies(graph, target, cache, ruleCandidate), cache, hasRules);
+            var dependencies = new TrinityCaptureDependencies(graph, target, cache, hasRules ? this::mayHaveRule : null);
+            generation = new CaptureGeneration(graph, dependencies, cache, hasRules);
             inventory = ObjectList.of();
             inventoryCaptured = false;
             recipeInputsCaptured = false;
@@ -365,7 +370,7 @@ public final class ReusableInputGraphCaptureService {
             return generation;
         }
 
-        private void finishWave(TrinityCaptureDependencies dependencies, TrinityCraftingGraphSnapshot graph) {
+        private void finishWave(TrinityCaptureDependencies dependencies, TrinityCraftingGraph graph) {
             dependencies.accept(graph);
             base = null;
             recipeInputsCaptured = false;
@@ -452,7 +457,7 @@ public final class ReusableInputGraphCaptureService {
         }
     }
 
-    private record CaptureGeneration(TrinityCraftingGraphSnapshot catalog, TrinityCaptureDependencies dependencies,
+    private record CaptureGeneration(TrinityCraftingGraph catalog, TrinityCaptureDependencies dependencies,
                                      TrinityCaptureCache cache, boolean hasRules) {}
 
     private record Endpoint(IPatternDetails pattern, ReusableCraftingProviderAdapter adapter, Target target,

@@ -10,7 +10,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityGraphTopologyAnalyzer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityPatternVariantExpander;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityTransitionEffectCompactor;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanByteEstimator;
@@ -46,17 +46,17 @@ public interface TrinityGraphPlanner {
     }
 
     /**
-     * @param snapshot        immutable graph revision
+     * @param catalog         immutable graph revision
      * @param target          requested output key
      * @param requestedAmount positive requested delivery
      * @param quantityMode    net-new or final-total semantics
-     * @param inventory       finite/unlimited network inventory snapshot
+     * @param inventory       finite/unlimited network inventory catalog
      * @param limits          immutable planner bounds
      * @param control         cooperative cancellation and total deadline
      * @return complete Trinity-only plan or one stable fallback diagnostic
      */
     TrinityAlgorithmResult<TrinityCraftingPlan> plan(
-                                                     TrinityCraftingGraphSnapshot snapshot,
+                                                     TrinityCraftingGraph catalog,
                                                      AEKey target,
                                                      BigInteger requestedAmount,
                                                      CraftingQuantityMode quantityMode,

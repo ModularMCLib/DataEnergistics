@@ -1,9 +1,9 @@
 package com.fish_dan_.data_energistics.common.network.packets.trinity.crafting.progress;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record TrinityCraftConfirmPlanningProgressPayload(int containerId,
                                                          long planRevision,
                                                          long sequence,
-                                                         TrinityPlanningProgressSnapshot snapshot)
+                                                         TrinityPlanningProgress progress)
         implements CustomPacketPayload {
 
     public static final Type<TrinityCraftConfirmPlanningProgressPayload> TYPE = new Type<>(
@@ -27,7 +27,7 @@ public record TrinityCraftConfirmPlanningProgressPayload(int containerId,
                 buffer.readVarInt(),
                 buffer.readVarLong(),
                 buffer.readVarLong(),
-                new TrinityPlanningProgressSnapshot(
+                new TrinityPlanningProgress(
                         TrinityPlanningProgressPhase.STREAM_CODEC.decode(buffer),
                         TrinityPlanningProgressMeasure.STREAM_CODEC.decode(buffer),
                         buffer.readVarInt(),
@@ -54,15 +54,15 @@ public record TrinityCraftConfirmPlanningProgressPayload(int containerId,
         buffer.writeVarInt(this.containerId);
         buffer.writeVarLong(this.planRevision);
         buffer.writeVarLong(this.sequence);
-        TrinityPlanningProgressPhase.STREAM_CODEC.encode(buffer, this.snapshot.phase());
-        TrinityPlanningProgressMeasure.STREAM_CODEC.encode(buffer, this.snapshot.measure());
-        buffer.writeVarInt(this.snapshot.completedUnits());
-        buffer.writeVarInt(this.snapshot.totalUnits());
-        buffer.writeVarInt(this.snapshot.routeStates());
-        buffer.writeVarInt(this.snapshot.routeStateLimit());
-        buffer.writeVarInt(this.snapshot.solverPasses());
-        buffer.writeVarInt(this.snapshot.solverModels());
-        buffer.writeVarInt(this.snapshot.jointStates());
-        buffer.writeVarLong(this.snapshot.solverNanos());
+        TrinityPlanningProgressPhase.STREAM_CODEC.encode(buffer, this.progress.phase());
+        TrinityPlanningProgressMeasure.STREAM_CODEC.encode(buffer, this.progress.measure());
+        buffer.writeVarInt(this.progress.completedUnits());
+        buffer.writeVarInt(this.progress.totalUnits());
+        buffer.writeVarInt(this.progress.routeStates());
+        buffer.writeVarInt(this.progress.routeStateLimit());
+        buffer.writeVarInt(this.progress.solverPasses());
+        buffer.writeVarInt(this.progress.solverModels());
+        buffer.writeVarInt(this.progress.jointStates());
+        buffer.writeVarLong(this.progress.solverNanos());
     }
 }

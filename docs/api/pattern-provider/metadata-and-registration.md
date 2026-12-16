@@ -36,9 +36,9 @@ category 和 workstation 列表会复制、去重并按 `ResourceLocation.toStri
 - `ProviderIdentityDescriptor.Block(blockEntityTypeId)`：一个注册的 block-entity type；
 - `ProviderIdentityDescriptor.Part(partItemId)`：一个可重建 part 的注册 item；
 - `ProviderIdentityDescriptor.Trinity.INSTANCE`：Data Energistics Trinity family；
-- `ProviderIdentityDescriptor.External(type, schemaVersion)`：外部自定义 identity schema。
+- `ProviderIdentityDescriptor.External(type)` 描述外部供应器所属的类型。
 
-`External` 的 `schemaVersion` 必须大于零。它只描述 family；live instance 的 canonical fields 由 `ExternalPatternProviderIdentity` 提供。不要把位置、显示名或临时 routing key 放入 declaration-time descriptor。
+`External` 只描述供应器类型，具体实例的有序标识字段由 `ExternalPatternProviderIdentity` 提供。不要把位置、显示名或临时路由键放入注册时的描述符。
 
 ## 供应器注册
 

@@ -13,12 +13,12 @@ public record CraftingDisplayAmount(String text, int signum) {
 
     /** Formats once at the projection boundary without retaining the arbitrary-precision value. */
     public static CraftingDisplayAmount of(BigInteger amount) {
-        return new CraftingDisplayAmount(FormattingUtils.format(amount), amount.signum());
+        return amount.signum() == 0 ? ZERO : new CraftingDisplayAmount(FormattingUtils.format(amount), amount.signum());
     }
 
     /** Adapts AE2's primitive compatibility counters for the same display consumer. */
     public static CraftingDisplayAmount of(long amount) {
-        return new CraftingDisplayAmount(FormattingUtils.format(amount), Long.signum(amount));
+        return amount == 0L ? ZERO : new CraftingDisplayAmount(FormattingUtils.format(amount), Long.signum(amount));
     }
 
     /** Uses the supplied sign to remove the display minus, without parsing the formatted number. */

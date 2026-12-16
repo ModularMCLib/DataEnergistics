@@ -52,6 +52,7 @@ import com.fish_dan_.data_energistics.common.menu.storage.MeCompositeOutputWareh
 import com.fish_dan_.data_energistics.common.menu.storage.MePatternBufferMenu;
 import com.fish_dan_.data_energistics.common.menu.storage.MeVacuumMenu;
 import com.fish_dan_.data_energistics.common.menu.storage.OrderPackageMenu;
+import com.fish_dan_.data_energistics.common.menu.timeemitter.TimeEmitterMenu;
 import com.fish_dan_.data_energistics.common.menu.trinity.TrinityDataCoreMenu;
 import com.fish_dan_.data_energistics.common.menu.trinity.TrinityInformationExchangeDepotMenu;
 import com.fish_dan_.data_energistics.common.menu.trinity.TrinityInformationExchangeDepotMenuHost;
@@ -65,10 +66,14 @@ import com.fish_dan_.data_energistics.common.part.terminal.UniversalTerminalPart
 import com.fish_dan_.data_energistics.integration.ae.ae2.patternprovider.adaptive.AdaptivePatternProviderHost;
 import com.fish_dan_.data_energistics.integration.ae.ae2.sanctum.DataSanctumLargeInterfaceHost;
 
+import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu;
+
 import appeng.menu.implementations.MenuTypeBuilder;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.IEventBus;
@@ -148,6 +153,13 @@ public final class DEMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<DataSolarPanelMenu>> DATA_SOLAR_PANEL = MENUS.register("me_solar_panel", () -> MenuTypeBuilder
             .create(DataSolarPanelMenu::new, DataSolarPanelMenuHost.class)
             .buildUnregistered(Data_Energistics.id("me_solar_panel")));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ModularUIContainerMenu>> TIME_EMITTER = MENUS.register(
+            "time_emitter", () -> new MenuType<>(DEMenus::createTimeEmitterMenu, FeatureFlags.DEFAULT_FLAGS));
+
+    private static ModularUIContainerMenu createTimeEmitterMenu(int id, Inventory inventory) {
+        return new ModularUIContainerMenu(TIME_EMITTER.get(), id, inventory, new TimeEmitterMenu(null));
+    }
 
     public static final DeferredHolder<MenuType<?>, MenuType<BeamFormerMenu>> BEAM_FORMER = MENUS.register("beam_former", () -> MenuTypeBuilder
             .create(BeamFormerMenu::new, BeamEndpoint.class)

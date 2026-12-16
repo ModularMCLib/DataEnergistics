@@ -47,12 +47,12 @@ import net.minecraft.world.entity.player.Inventory;
 
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
@@ -68,7 +68,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private boolean missingOnly = this.preferences.missingOnly();
     private boolean compact = this.preferences.compact();
     private CraftingPlanLayoutMode layoutMode = this.preferences.layoutMode();
-    private final Map<String, Button> buttons = new Object2ObjectLinkedOpenHashMap<>();
+    private final Object2ObjectMap<String, Button> buttons = new Object2ObjectLinkedOpenHashMap<>();
     private @Nullable ModularUI modularUI;
     private @Nullable CraftingPlanGraphCanvas canvas;
     private @Nullable Label titleLabel;
@@ -390,6 +390,8 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         else if (this.menu.submitError.result() != null && !this.menu.submitError.result().successful()) {
             var error = this.menu.submitError.result();
             message = Component.translatable("gui.data_energistics.plan_tree.submit_failed", String.valueOf(error.errorCode()), String.valueOf(error.errorDetail()));
+        } else if (graph == null && this.menu.resultReady) {
+            message = text("loading");
         } else if (message.getString().isEmpty() && graph != null) {
             message = Component.translatable("gui.data_energistics.plan_tree.summary", text("kind." + graph.header().kind().name().toLowerCase(Locale.ROOT)),
                     this.prepared == null ? 0 : this.prepared.layout().nodes().size(), graph.nodes().size());

@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.data.DEVerticalMultiBlocks;
 import com.fish_dan_.data_energistics.common.effect.RadixStasisAiLogic;
 import com.fish_dan_.data_energistics.common.effect.WeaponBurn;
+import com.fish_dan_.data_energistics.common.enchantment.PortableEnergyExpansion;
 import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversionUse;
 import com.fish_dan_.data_energistics.common.enchantment.enderization.EnderizationEnchantment;
@@ -23,6 +24,7 @@ import com.fish_dan_.data_energistics.common.recipe.charger.DataIntegratedCharge
 import com.fish_dan_.data_energistics.common.recipe.containmentsphere.RadixContainmentSphereRightClickRecipeLogic;
 import com.fish_dan_.data_energistics.common.recipe.timeshift.TimeShiftTransformLogic;
 import com.fish_dan_.data_energistics.common.research.lifecycle.ResearchEvents;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalCapabilityRecipes;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunImpactEffects;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainEvents;
 import com.fish_dan_.data_energistics.common.weapon.platform.retention.PlatformInventoryRetention;
@@ -67,6 +69,7 @@ public final class CommonEventListener {
     public static void registerReloadListeners(AddReloadListenerEvent event) {
         event.addListener(new JsonMultiBlockReloadListener(DEVerticalMultiBlocks.JSON_MULTI_BLOCKS));
         ResearchEvents.addReloadListener(event);
+        TerminalCapabilityRecipes.register(event);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -169,6 +172,7 @@ public final class CommonEventListener {
     @SubscribeEvent
     public static void onItemTooltip(ItemTooltipEvent event) {
         DurabilityConversionUse.tooltip(event);
+        PortableEnergyExpansion.updateTooltip(event.getItemStack(), event.getToolTip());
     }
 
     @SubscribeEvent

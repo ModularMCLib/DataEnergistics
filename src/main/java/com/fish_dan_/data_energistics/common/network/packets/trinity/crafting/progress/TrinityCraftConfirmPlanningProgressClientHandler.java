@@ -17,6 +17,6 @@ public final class TrinityCraftConfirmPlanningProgressClientHandler {
                 state.data_energistics$planRevision() != payload.planRevision()) {
             return;
         }
-        state.data_energistics$receivePlanningProgress(payload.planRevision(), payload.sequence(), payload.snapshot());
+        state.data_energistics$receivePlanningProgress(payload.planRevision(), payload.sequence(), payload.progress());
     }
 }

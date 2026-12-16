@@ -8,16 +8,17 @@ import appeng.api.networking.crafting.ICraftingCPU;
 import appeng.api.networking.crafting.ICraftingPlan;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
-import java.util.List;
 
 /** Menu-local CPU selection. Automatic selection is represented by null, never by a stale numeric index. */
 public final class CraftingPlanCpuSelection {
 
     private static final TrinityPlanAdmission ADMISSION = TrinityPlanAdmission.create();
-    private List<ICraftingCPU> candidates = List.of();
+    private ObjectList<ICraftingCPU> candidates = ObjectList.of();
     private @Nullable ICraftingCPU selected;
 
     public CraftingPlanCpuSelection(@Nullable ICraftingCPU selected) {
@@ -25,16 +26,27 @@ public final class CraftingPlanCpuSelection {
     }
 
     public void refresh(Iterable<ICraftingCPU> cpus, @Nullable ICraftingPlan plan) {
-        ObjectArrayList<ICraftingCPU> next = new ObjectArrayList<>();
+        if (plan == null || plan.simulation()) {
+            // Until an executable plan arrives we cannot invalidate a previous selection.
+            this.candidates = ObjectList.of();
+            return;
+        }
+        ObjectArrayList<ICraftingCPU> next = new ObjectArrayList<>(this.candidates.size());
         for (ICraftingCPU cpu : cpus) {
-            if (plan != null && !plan.simulation() && accepts(cpu, plan)) next.add(cpu);
+            if (accepts(cpu, plan)) next.add(cpu);
         }
         next.sort(Comparator.comparingInt(ICraftingCPU::getCoProcessors).reversed()
                 .thenComparing(Comparator.comparingLong(ICraftingCPU::getAvailableStorage).reversed())
                 .thenComparing(cpu -> cpu.getName() == null ? "" : cpu.getName().getString()));
-        this.candidates = List.copyOf(next);
-        // A missing/simulated plan cannot establish that a previously chosen CPU is unsuitable.
-        if (plan != null && !plan.simulation() && this.selected != null && next.stream().noneMatch(cpu -> cpu == this.selected)) this.selected = null;
+        boolean changed = next.size() != this.candidates.size();
+        boolean retained = false;
+        for (int i = 0; i < next.size(); i++) {
+            ICraftingCPU cpu = next.get(i);
+            if (!changed && cpu != this.candidates.get(i)) changed = true;
+            if (cpu == this.selected) retained = true;
+        }
+        if (changed) this.candidates = new ObjectImmutableList<>(next);
+        if (!retained) this.selected = null;
     }
 
     public static boolean accepts(ICraftingCPU cpu, ICraftingPlan plan) {
@@ -57,7 +69,7 @@ public final class CraftingPlanCpuSelection {
         return !this.candidates.isEmpty();
     }
 
-    public List<ICraftingCPU> candidates() {
+    public ObjectList<ICraftingCPU> candidates() {
         return this.candidates;
     }
 }

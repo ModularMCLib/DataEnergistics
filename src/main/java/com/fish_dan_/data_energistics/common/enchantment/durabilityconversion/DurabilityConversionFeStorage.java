@@ -12,7 +12,7 @@ public record DurabilityConversionFeStorage(ItemStack stack) implements IEnergyS
         if (maxReceive <= 0) return 0;
         int rate = DurabilityConversion.conversionRate(stack);
         if (rate == 0) return 0;
-        double capacity = (double) stack.getMaxDamage() * rate;
+        double capacity = DurabilityConversion.chargeCapacity(stack, rate);
         double charge = DurabilityConversion.charge(stack, rate, capacity);
         double remainingAe = capacity - charge;
         int accepted = Math.min(maxReceive, (int) Math.ceil(PowerUnit.AE.convertTo(PowerUnit.FE, remainingAe)));

@@ -6,7 +6,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPl
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningControl;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityPlanningMode;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleUnitProofIndex;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleProofs;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.TrinityAcyclicDemandPropagator;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.TrinityAcyclicPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.dag.proof.TrinityAcyclicRouteFamily;
@@ -15,21 +15,21 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.assembly.TrinityGraphPlanAssembly;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.demand.TrinityGraphDemandAggregator;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.demand.TrinityGraphDemandSolution;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.orchestration.demand.availability.TrinityUnavailableProducers;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.search.TrinityStockedRouteSearch;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.search.TrinityTargetReachability;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityCraftingTopology;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityGraphTopologyAnalyzer;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityPatternVariantExpander;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityStronglyConnectedComponent;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.topology.TrinityTransitionEffectCompactor;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.inventory.TrinityPlanningInventory;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanQuality;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningLimits;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.sameitem.TrinitySameItemPolicy;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
@@ -38,17 +38,12 @@ import appeng.api.stacks.AEKey;
 
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
-import java.util.ArrayDeque;
 import java.util.Optional;
 
 /**
@@ -60,13 +55,12 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     private static final String TARGET_ABSENT_KEY = "gui.data_energistics.trinity_planning.diagnostic.target_absent";
     private static final String CANCELLED_KEY = "gui.data_energistics.trinity_planning.diagnostic.cancelled";
     private static final String TIMEOUT_KEY = "gui.data_energistics.trinity_planning.diagnostic.timeout";
-    private static final int STOCK_ROUTE_SEARCH_STATES = 256;
-    private static final int STOCK_ROUTE_ATTEMPTS = 2;
 
     private final TrinityPatternVariantExpander variantExpander;
     private final TrinityTransitionEffectCompactor effectCompactor;
     private final TrinityGraphTopologyAnalyzer topologyAnalyzer;
     private final TrinityAcyclicDemandPropagator acyclicDemandPropagator;
+    private final TrinityStockedRouteSearch stockedRouteSearch;
     private final TrinityGraphDemandAggregator demandAggregator;
     private final TrinityGraphPlanAssembler planAssembler;
 
@@ -80,13 +74,14 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         this.effectCompactor = effectCompactor;
         this.topologyAnalyzer = topologyAnalyzer;
         this.acyclicDemandPropagator = acyclicDemandPropagator;
+        this.stockedRouteSearch = new TrinityStockedRouteSearch(topologyAnalyzer, acyclicDemandPropagator);
         this.demandAggregator = demandAggregator;
         this.planAssembler = planAssembler;
     }
 
     @Override
     public TrinityAlgorithmResult<TrinityCraftingPlan> plan(
-                                                            TrinityCraftingGraphSnapshot snapshot,
+                                                            TrinityCraftingGraph catalog,
                                                             AEKey target,
                                                             BigInteger requestedAmount,
                                                             CraftingQuantityMode quantityMode,
@@ -104,25 +99,25 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
             if (initialState == StopState.DEADLINE_EXCEEDED) {
                 return deadlineExceeded();
             }
-            TrinityCraftingGraphSnapshot reachableSnapshot = snapshot.reachableSubgraph(target);
+            control.beginProgressPhase(TrinityPlanningProgressPhase.REACHABLE_SUBGRAPH, 0);
+            TrinityCraftingGraph reachableGraph = catalog.reachableSubgraph(target);
             TrinityAlgorithmResult<TrinityCompiledGraph> compiled = compileExact(
-                    reachableSnapshot,
+                    reachableGraph,
                     target,
                     limits.maxBindingVariants(),
                     limits.maxSccKeys(),
                     control);
-            return compiled.successful() ?
-                    solveExact(
-                            compiled.value(),
-                            FastUtilCollections.mapOf(),
-                            snapshot.revision(),
-                            requestedAmount,
-                            quantityMode,
-                            inventory,
-                            limits,
-                            TrinityPlanningMode.FIRST_FEASIBLE,
-                            control) :
-                    TrinityAlgorithmResult.failure(compiled.diagnostic());
+            if (!compiled.successful()) return TrinityAlgorithmResult.failure(compiled.diagnostic());
+            control.beginProgressPhase(TrinityPlanningProgressPhase.SOLVING_BOUNDED, limits.maxScheduleStates());
+            return solveExact(
+                    new TrinityCompiledGraphProofView(compiled.value(), FastUtilCollections.mapOf(), null),
+                    catalog.revision(),
+                    requestedAmount,
+                    quantityMode,
+                    inventory,
+                    limits,
+                    TrinityPlanningMode.FIRST_FEASIBLE,
+                    control);
         } catch (ArithmeticException exception) {
             return failure(
                     TrinityPlanningDiagnosticCode.ARITHMETIC_OVERFLOW,
@@ -133,7 +128,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
 
     @Override
     public TrinityAlgorithmResult<TrinityCompiledGraph> compile(
-                                                                TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                                TrinityCraftingGraph reachableGraph,
                                                                 AEKey target,
                                                                 int maxBindingVariants,
                                                                 int maxSccKeys,
@@ -142,7 +137,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
             throw new IllegalArgumentException("A Trinity graph compilation request is incomplete");
         }
         try {
-            return compileExact(reachableSnapshot, target, maxBindingVariants, maxSccKeys, control);
+            return compileExact(reachableGraph, target, maxBindingVariants, maxSccKeys, control);
         } catch (ArithmeticException exception) {
             return failure(
                     TrinityPlanningDiagnosticCode.ARITHMETIC_OVERFLOW,
@@ -161,13 +156,13 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
 
     @Override
     public TrinityAlgorithmResult<TrinityCompiledGraph> compileExpanded(
-                                                                        TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                                        TrinityCraftingGraph reachableGraph,
                                                                         AEKey target,
                                                                         ObjectList<TrinityPatternVariant> expandedVariants,
                                                                         int maxSccKeys,
                                                                         TrinityPlanningControl control) {
         try {
-            return compileExpandedExact(reachableSnapshot, target, expandedVariants, maxSccKeys, control);
+            return compileExpandedExact(reachableGraph, target, expandedVariants, maxSccKeys, control);
         } catch (ArithmeticException exception) {
             return failure(
                     TrinityPlanningDiagnosticCode.ARITHMETIC_OVERFLOW,
@@ -177,7 +172,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     }
 
     private TrinityAlgorithmResult<TrinityCompiledGraph> compileExact(
-                                                                      TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                                      TrinityCraftingGraph reachableGraph,
                                                                       AEKey target,
                                                                       int maxBindingVariants,
                                                                       int maxSccKeys,
@@ -189,24 +184,26 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         if (state == StopState.DEADLINE_EXCEEDED) {
             return deadlineExceeded();
         }
-        if (reachableSnapshot.patterns().isEmpty()) {
+        if (reachableGraph.patterns().isEmpty()) {
             return failure(
                     TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT,
                     TARGET_ABSENT_KEY,
                     FastUtilCollections.mapOf(TrinityDiagnosticField.TARGET, target));
         }
+        control.beginProgressPhase(TrinityPlanningProgressPhase.EXPANDING_PATTERNS, 0);
         TrinityAlgorithmResult<ObjectList<TrinityPatternVariant>> expanded = this.variantExpander.expand(
-                reachableSnapshot,
+                reachableGraph,
                 maxBindingVariants,
                 control);
         if (!expanded.successful()) {
             return TrinityAlgorithmResult.failure(expanded.diagnostic());
         }
-        return compileExpandedExact(reachableSnapshot, target, expanded.value(), maxSccKeys, control);
+        control.beginProgressPhase(TrinityPlanningProgressPhase.COMPACTING_VARIANTS, 0);
+        return compileExpandedExact(reachableGraph, target, expanded.value(), maxSccKeys, control);
     }
 
     private TrinityAlgorithmResult<TrinityCompiledGraph> compileExpandedExact(
-                                                                              TrinityCraftingGraphSnapshot reachableSnapshot,
+                                                                              TrinityCraftingGraph reachableGraph,
                                                                               AEKey target,
                                                                               ObjectList<TrinityPatternVariant> expandedVariants,
                                                                               int maxSccKeys,
@@ -218,20 +215,17 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         if (state == StopState.DEADLINE_EXCEEDED) {
             return deadlineExceeded();
         }
-        if (reachableSnapshot.patterns().isEmpty()) {
+        if (reachableGraph.patterns().isEmpty()) {
             return failure(
                     TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT,
                     TARGET_ABSENT_KEY,
                     FastUtilCollections.mapOf(TrinityDiagnosticField.TARGET, target));
         }
-        TrinitySameItemPolicy sameItemPolicy = reachableSnapshot.sameItemPolicy(target);
-        ObjectList<TrinityPatternVariant> normalizedVariants = expandedVariants.stream()
-                .map(variant -> variant.normalized(sameItemPolicy))
-                .collect(ObjectArrayList.toList());
-        ObjectList<TrinityPatternVariant> compacted = this.effectCompactor.compact(normalizedVariants);
+        TrinitySameItemPolicy sameItemPolicy = reachableGraph.sameItemPolicy(target);
+        ObjectList<TrinityPatternVariant> compacted = this.effectCompactor.compact(expandedVariants, sameItemPolicy);
         control.beginProgressPhase(TrinityPlanningProgressPhase.ANALYZING_TOPOLOGY, 0);
         TrinityAlgorithmResult<TrinityCraftingTopology> analyzed = this.topologyAnalyzer.analyze(
-                reachableSnapshot,
+                reachableGraph,
                 compacted,
                 maxSccKeys,
                 control);
@@ -246,29 +240,29 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         }
 
         int targetComponent = analyzed.value().componentByKey().getInt(target);
-        boolean reachableCycle = hasReachableCycle(analyzed.value(), targetComponent);
-        ObjectList<AEKey> relevantInventoryKeys = sameItemPolicy.normalizeKeys(reachableSnapshot.keys()).stream()
-                .filter(analyzed.value().componentByKey()::containsKey)
-                .collect(ObjectArrayList.toList());
+        boolean reachableCycle = TrinityTargetReachability.hasReachableCycle(analyzed.value(), targetComponent);
+        // The topology starts with every distinct catalog key. Only aliases can change this projection.
+        ObjectList<AEKey> relevantInventoryKeys = sameItemPolicy.isEmpty() ? reachableGraph.keys() :
+                sameItemPolicy.normalizeKeys(reachableGraph.keys()).stream()
+                        .filter(analyzed.value().componentByKey()::containsKey)
+                        .collect(ObjectArrayList.toList());
         return TrinityAlgorithmResult.success(new TrinityCompiledGraph(
                 target,
-                reachableSnapshot.patterns().stream().map(TrinityCraftingGraphPattern::identity).collect(ObjectArrayList.toList()),
+                reachableGraph.patterns().stream().map(TrinityCraftingGraphPattern::identity).collect(ObjectArrayList.toList()),
                 expandedVariants.size(),
                 compacted,
                 analyzed.value(),
+                new TrinityTargetReachability(analyzed.value(), compacted),
                 targetComponent,
                 reachableCycle,
                 relevantInventoryKeys,
                 sameItemPolicy,
-                FastUtilCollections.mapOf(),
-                TrinityCycleUnitProofIndex.empty(),
-                Int2ObjectMaps.emptyMap()));
+                FastUtilCollections.mapOf()));
     }
 
     @Override
     public TrinityAlgorithmResult<TrinityCraftingPlan> solve(
-                                                             TrinityCompiledGraph compiled,
-                                                             Object2ObjectMap<AEKey, TrinityAcyclicRouteHint> routeHints,
+                                                             TrinityCompiledGraphProofView request,
                                                              long catalogRevision,
                                                              BigInteger requestedAmount,
                                                              CraftingQuantityMode quantityMode,
@@ -281,8 +275,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         }
         try {
             return solveExact(
-                    compiled,
-                    routeHints,
+                    request,
                     catalogRevision,
                     requestedAmount,
                     quantityMode,
@@ -299,8 +292,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
     }
 
     private TrinityAlgorithmResult<TrinityCraftingPlan> solveExact(
-                                                                   TrinityCompiledGraph compiled,
-                                                                   Object2ObjectMap<AEKey, TrinityAcyclicRouteHint> routeHints,
+                                                                   TrinityCompiledGraphProofView request,
                                                                    long catalogRevision,
                                                                    BigInteger requestedAmount,
                                                                    CraftingQuantityMode quantityMode,
@@ -308,18 +300,24 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                                                    TrinityPlanningLimits limits,
                                                                    TrinityPlanningMode mode,
                                                                    TrinityPlanningControl control) {
+        var compiled = request.structure();
         inventory = inventory.normalized(compiled.sameItemPolicy());
         long startedNanos = System.nanoTime();
+        var timing = control.breakdown();
+        long started = timing.start();
         Optional<TrinityGraphPlanAssembly> stockedRoute = compiled.reachableCycle() &&
                 mode == TrinityPlanningMode.FIRST_FEASIBLE &&
                 quantityMode == CraftingQuantityMode.NET_NEW ?
-                        tryStockedRoute(compiled, requestedAmount, inventory, limits, control) :
+                        this.stockedRouteSearch.find(compiled.topology(), compiled.variants().size(), compiled.target(),
+                                requestedAmount, inventory, limits, control).map(this.planAssembler::assembleAcyclic) :
                         Optional.empty();
+        timing.record(TrinitySubstage.STOCK_ROUTE, started);
+        started = timing.start();
         // Requests for a cycle's own output keep the cycle solver's seed diagnostics.
         boolean unreachable = stockedRoute.isEmpty() && compiled.reachableCycle() && quantityMode == CraftingQuantityMode.NET_NEW &&
                 !compiled.topology().components().get(compiled.targetComponent()).cyclic() &&
-                TrinityUnavailableProducers.provesTargetUnreachable(
-                        compiled.topology(), compiled.variants(), inventory, compiled.target(), control);
+                compiled.reachability().provesTargetUnreachable(inventory, compiled.target(), control, request.cycleProofs() != null);
+        timing.record(TrinitySubstage.REACH_CHECK, started);
         StopState state = stopState(control);
         if (state == StopState.CANCELLED) {
             return cancelled();
@@ -335,9 +333,11 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                             TrinityDiagnosticField.TARGET, compiled.target(),
                             TrinityDiagnosticField.REQUIRED, requestedAmount));
         }
+        started = timing.start();
         TrinityAlgorithmResult<TrinityGraphPlanAssembly> assembled = stockedRoute.isPresent() ?
                 TrinityAlgorithmResult.success(stockedRoute.orElseThrow()) : compiled.reachableCycle() ?
                         solveWithCycles(
+                                request.cycleProofs(),
                                 compiled,
                                 requestedAmount,
                                 quantityMode,
@@ -349,7 +349,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                 compiled.topology(),
                                 compiled.variants(),
                                 compiled.routeFamilies(),
-                                routeHints,
+                                request.routeHints(),
                                 compiled.target(),
                                 requestedAmount,
                                 quantityMode,
@@ -357,6 +357,7 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                 limits,
                                 mode,
                                 control);
+        timing.record(TrinitySubstage.ROUTES, started);
         if (!assembled.successful()) {
             return TrinityAlgorithmResult.failure(assembled.diagnostic());
         }
@@ -375,70 +376,8 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
         return TrinityAlgorithmResult.success(plan);
     }
 
-    private Optional<TrinityGraphPlanAssembly> tryStockedRoute(
-                                                               TrinityCompiledGraph compiled,
-                                                               BigInteger requestedAmount,
-                                                               TrinityPlanningInventory inventory,
-                                                               TrinityPlanningLimits limits,
-                                                               TrinityPlanningControl control) {
-        AEKey target = compiled.target();
-        var producers = compiled.topology().variantsByOutputKey();
-        var requireProducers = new ObjectOpenHashSet<AEKey>();
-        int routeLimit = Math.min(limits.maxScheduleStates(), STOCK_ROUTE_SEARCH_STATES);
-        for (int attempt = 0; attempt < STOCK_ROUTE_ATTEMPTS; attempt++) {
-            var selected = new ObjectLinkedOpenHashSet<TrinityPatternVariant>();
-            var expanded = new ObjectOpenHashSet<AEKey>();
-            var stockedInputs = new ObjectOpenHashSet<AEKey>();
-            var pending = new ArrayDeque<AEKey>();
-            pending.add(target);
-            expanded.add(target);
-            while (!pending.isEmpty()) {
-                if (stopState(control) != StopState.RUNNING) return Optional.empty();
-                AEKey key = pending.removeFirst();
-                for (TrinityPatternVariant variant : producers.getOrDefault(key, ObjectList.of())) {
-                    if (!selected.add(variant)) continue;
-                    if (selected.size() > routeLimit) return Optional.empty();
-                    for (var input : variant.inputs().object2ObjectEntrySet()) {
-                        AEKey inputKey = input.getKey();
-                        if (expanded.contains(inputKey) || !producers.containsKey(inputKey)) continue;
-                        if (!requireProducers.contains(inputKey) && inventory.covers(inputKey, input.getValue())) {
-                            stockedInputs.add(inputKey);
-                        } else {
-                            stockedInputs.remove(inputKey);
-                            expanded.add(inputKey);
-                            pending.addLast(inputKey);
-                        }
-                    }
-                }
-            }
-            if (selected.isEmpty() || stockedInputs.isEmpty() && selected.size() == compiled.variants().size()) {
-                return Optional.empty();
-            }
-            var variants = new ObjectArrayList<>(selected);
-            var analyzed = this.topologyAnalyzer.analyzeVariants(variants, stockedInputs, limits.maxSccKeys(), control);
-            if (!analyzed.successful()) return Optional.empty();
-            var topology = analyzed.value();
-            if (hasReachableCycle(topology, topology.componentByKey().getInt(target))) return Optional.empty();
-            var solved = this.acyclicDemandPropagator.tryStockedRoute(
-                    topology, variants, target, requestedAmount, inventory, stockedInputs, control);
-            if (solved.successful()) {
-                var plan = solved.value();
-                control.recordRouteStates(plan.statesVisited());
-                return Optional.of(this.planAssembler.assembleAcyclic(plan.withQuality(TrinityPlanQuality.VERIFIED_FEASIBLE)));
-            }
-            var partial = solved.diagnostic().partialPlan();
-            if (solved.diagnostic().code() != TrinityPlanningDiagnosticCode.INSUFFICIENT_INPUT || partial.isEmpty()) {
-                return Optional.empty();
-            }
-            stockedInputs.retainAll(partial.orElseThrow().inputRequirements().keySet());
-            if (stockedInputs.isEmpty()) return Optional.empty();
-            // The first pass can identify a shared or scaled demand that one firing's stock check cannot see.
-            requireProducers.addAll(stockedInputs);
-        }
-        return Optional.empty();
-    }
-
     private TrinityAlgorithmResult<TrinityGraphPlanAssembly> solveWithCycles(
+                                                                             @Nullable TrinityCycleProofs cycleProofs,
                                                                              TrinityCompiledGraph compiled,
                                                                              BigInteger requestedAmount,
                                                                              CraftingQuantityMode quantityMode,
@@ -446,6 +385,8 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                                                                              TrinityPlanningLimits limits,
                                                                              TrinityPlanningMode mode,
                                                                              TrinityPlanningControl control) {
+        var timing = control.breakdown();
+        long started = timing.start();
         TrinityAlgorithmResult<TrinityGraphDemandSolution> solved = this.demandAggregator.aggregate(
                 compiled.topology(),
                 compiled.target(),
@@ -455,11 +396,14 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
                 limits,
                 mode,
                 control,
-                compiled.cycleUnitProofs().byReservoir(),
-                compiled.cycleMipTemplates());
-        return solved.successful() ?
-                this.planAssembler.assembleDemand(compiled.target(), compiled.topology(), solved.value()) :
-                TrinityAlgorithmResult.failure(solved.diagnostic());
+                cycleProofs);
+        timing.record(TrinitySubstage.DEMAND, started);
+        started = timing.start();
+        var result = solved.successful() ?
+                this.planAssembler.assembleDemand(compiled.target(), compiled.topology(), solved.value(), timing) :
+                TrinityAlgorithmResult.<TrinityGraphPlanAssembly>failure(solved.diagnostic());
+        timing.record(TrinitySubstage.SCHEDULE, started);
+        return result;
     }
 
     private TrinityAlgorithmResult<TrinityGraphPlanAssembly> solveAcyclic(
@@ -495,24 +439,6 @@ final class ExactTrinityGraphPlanningPipeline implements TrinityGraphPlanningPip
             control.recordRouteStates(propagated.value().statesVisited());
         }
         return TrinityAlgorithmResult.success(this.planAssembler.assembleAcyclic(propagated.value()));
-    }
-
-    private static boolean hasReachableCycle(TrinityCraftingTopology topology, int targetComponent) {
-        ArrayDeque<Integer> pending = new ArrayDeque<>();
-        IntSet visited = new IntOpenHashSet();
-        pending.add(targetComponent);
-        while (!pending.isEmpty()) {
-            int componentIndex = pending.removeFirst();
-            if (!visited.add(componentIndex)) {
-                continue;
-            }
-            TrinityStronglyConnectedComponent component = topology.components().get(componentIndex);
-            if (component.cyclic()) {
-                return true;
-            }
-            pending.addAll(component.predecessorIndexes());
-        }
-        return false;
     }
 
     private static StopState stopState(TrinityPlanningControl control) {

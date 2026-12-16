@@ -8,13 +8,14 @@ import appeng.api.stacks.AEKey;
 
 import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
-import java.util.ArrayDeque;
 import java.util.Comparator;
 
 /**
@@ -44,12 +45,18 @@ public final class TrinityAcyclicRoutePruner {
                                                                           ObjectList<TrinityPatternVariant> variants,
                                                                           AEKey target,
                                                                           TrinityPlanningInventory inventory) {
-        ObjectList<TrinityPatternVariant> backward = targetReachableVariants(variants, target);
+        return retainExecutableTargetRoutes(index(variants), target, inventory);
+    }
+
+    /** Reuse the compiled producer index for a complete graph. Reduced routes need their own filtered index. */
+    public ObjectList<TrinityPatternVariant> retainExecutableTargetRoutes(
+                                                                          Object2ObjectMap<AEKey, ObjectList<TrinityPatternVariant>> producers, AEKey target, TrinityPlanningInventory inventory) {
+        ObjectList<TrinityPatternVariant> backward = targetReachableVariants(producers, target);
         if (backward.isEmpty()) {
             return ObjectList.of();
         }
         ObjectList<TrinityPatternVariant> executable = forwardExecutableVariants(backward, inventory);
-        return executable.size() == backward.size() ? backward : targetReachableVariants(executable, target);
+        return executable == backward ? backward : targetReachableVariants(index(executable), target);
     }
 
     private static ObjectList<TrinityPatternVariant> forwardExecutableVariants(
@@ -64,6 +71,7 @@ public final class TrinityAcyclicRoutePruner {
 
         int[] missingInputs = new int[variants.size()];
         boolean[] executable = new boolean[variants.size()];
+        int reached = 0;
         Object2ObjectOpenHashMap<AEKey, IntArrayList> waitingByInput = new Object2ObjectOpenHashMap<>();
         IntArrayFIFOQueue ready = new IntArrayFIFOQueue();
         for (int index = 0; index < variants.size(); index++) {
@@ -85,6 +93,7 @@ public final class TrinityAcyclicRoutePruner {
                 continue;
             }
             executable[index] = true;
+            reached++;
             for (AEKey output : variants.get(index).dependencyOutputs().keySet()) {
                 if (!producibleKeys.add(output)) {
                     continue;
@@ -102,7 +111,8 @@ public final class TrinityAcyclicRoutePruner {
             }
         }
 
-        ObjectArrayList<TrinityPatternVariant> retained = new ObjectArrayList<>();
+        if (reached == variants.size()) return variants;
+        ObjectArrayList<TrinityPatternVariant> retained = new ObjectArrayList<>(reached);
         for (int index = 0; index < variants.size(); index++) {
             if (executable[index]) {
                 retained.add(variants.get(index));
@@ -111,41 +121,37 @@ public final class TrinityAcyclicRoutePruner {
         return FastUtilCollections.immutableList(retained);
     }
 
-    private static ObjectList<TrinityPatternVariant> targetReachableVariants(
-                                                                             ObjectList<TrinityPatternVariant> variants,
-                                                                             AEKey target) {
-        ObjectArrayList<TrinityPatternVariant> ordered = new ObjectArrayList<>(variants.size());
+    private static Object2ObjectMap<AEKey, ObjectList<TrinityPatternVariant>> index(ObjectList<TrinityPatternVariant> variants) {
+        var producersByOutput = new Object2ObjectOpenHashMap<AEKey, ObjectList<TrinityPatternVariant>>(variants.size());
         for (TrinityPatternVariant variant : variants) {
             if (variant == null) {
                 throw new IllegalArgumentException("A Trinity acyclic graph cannot contain a null variant");
             }
-            ordered.add(variant);
-        }
-        ordered.sort(Comparator.naturalOrder());
-
-        Object2ObjectOpenHashMap<AEKey, ObjectArrayList<TrinityPatternVariant>> producersByOutput = new Object2ObjectOpenHashMap<>();
-        for (TrinityPatternVariant variant : ordered) {
             variant.dependencyOutputs().keySet().forEach(output -> producersByOutput
-                    .computeIfAbsent(output, ignored -> new ObjectArrayList<>())
+                    .computeIfAbsent(output, ignored -> new ObjectArrayList<>(1))
                     .add(variant));
         }
+        return producersByOutput;
+    }
 
-        ArrayDeque<AEKey> pending = new ArrayDeque<>();
-        ObjectLinkedOpenHashSet<AEKey> visitedKeys = new ObjectLinkedOpenHashSet<>();
+    private static ObjectList<TrinityPatternVariant> targetReachableVariants(
+                                                                             Object2ObjectMap<AEKey, ObjectList<TrinityPatternVariant>> producersByOutput, AEKey target) {
+        var pending = new ObjectArrayFIFOQueue<AEKey>();
+        var visitedKeys = new ObjectOpenHashSet<AEKey>();
         ObjectLinkedOpenHashSet<TrinityPatternVariant> reachable = new ObjectLinkedOpenHashSet<>();
-        pending.add(target);
+        pending.enqueue(target);
+        visitedKeys.add(target);
         while (!pending.isEmpty()) {
-            AEKey required = pending.removeFirst();
-            if (!visitedKeys.add(required)) {
-                continue;
-            }
+            AEKey required = pending.dequeue();
             ObjectList<TrinityPatternVariant> producers = producersByOutput.get(required);
             if (producers == null) {
                 continue;
             }
             for (TrinityPatternVariant producer : producers) {
                 if (reachable.add(producer)) {
-                    pending.addAll(producer.inputs().keySet());
+                    for (var input : producer.inputs().keySet()) {
+                        if (visitedKeys.add(input)) pending.enqueue(input);
+                    }
                 }
             }
         }

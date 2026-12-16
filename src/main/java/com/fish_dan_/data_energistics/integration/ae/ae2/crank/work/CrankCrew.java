@@ -122,7 +122,7 @@ public final class CrankCrew {
             slowest = Math.min(slowest, worker.doll.crankWalkingSpeed());
         }
 
-        speed = workers == 0 || waitingForWorker || !canTurn ? 0 : (float) (slowest * workers / CrankRodGeometry.ARM_COUNT / CrankRodGeometry.pathRadius());
+        speed = workers == 0 || waitingForWorker || !canTurn ? 0 : (float) (slowest * workers / CrankRodGeometry.ARM_COUNT / CrankRodGeometry.TURN_RADIUS);
         boolean turned = false;
         if (speed > 0) {
             float next = angle + speed;
@@ -148,7 +148,10 @@ public final class CrankCrew {
                 worker.doll.showCrankWork(speed > 0 ? Work.CRANKING : Work.BLOCKED, workers);
             } else {
                 if (!approach(level, worker, geometry, grip)) remove(slot, pos, worker);
-                else if (worker.ready) changes++;
+                else if (worker.ready) {
+                    worker.doll.gripCrank(pos, slot);
+                    changes++;
+                }
             }
         }
 

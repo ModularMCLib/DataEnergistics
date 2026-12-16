@@ -1,8 +1,10 @@
 package com.fish_dan_.data_energistics.client.render.entity.doll;
 
 import com.fish_dan_.data_energistics.client.gui.doll.skin.ClientDollSkins;
+import com.fish_dan_.data_energistics.common.blockentity.machine.WoodenCrankBlockEntity;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
@@ -13,10 +15,12 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 
 public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Model> {
 
@@ -63,7 +67,40 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             return;
         }
         model = doll.appearance().slim() ? slim : wide;
-        super.render(doll, yaw, tick, pose, buffers, light);
+        int arm = doll.crankArm();
+        if (arm < 0 || !doll.isAddedToLevel() || !doll.isAlive()) {
+            super.render(doll, yaw, tick, pose, buffers, light);
+            return;
+        }
+        pose.pushPose();
+        try {
+            alignWithRod(doll, arm, tick, pose);
+            super.render(doll, yaw, tick, pose, buffers, light);
+        } finally {
+            model.armPitch = -Mth.HALF_PI;
+            pose.popPose();
+        }
+    }
+
+    // The block extrapolates its angle while vanilla interpolates entity packets several ticks behind.
+    private void alignWithRod(DollEntity doll, int arm, float tick, PoseStack pose) {
+        var pos = doll.crankAnchor();
+        if (pos.distToCenterSqr(doll.position()) > 4) return;
+        var chunk = doll.level().getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        if (chunk == null || !(chunk.getBlockEntity(pos) instanceof WoodenCrankBlockEntity crank)) return;
+        if (!crank.hasRod(arm) || crank.turningManually() || !CrankRodGeometry.horizontal(crank)) return;
+        var geometry = new CrankRodGeometry(crank, crank.angle(tick));
+        var grip = geometry.grip(arm);
+        double y = Mth.lerp(tick, doll.yOld, doll.getY());
+        var stance = CrankRodGeometry.stance(grip.y - y, doll.getScale());
+        if (stance == null) return;
+        var feet = geometry.stand(arm, y, stance.offset());
+        double dx = feet.x - Mth.lerp(tick, doll.xOld, doll.getX());
+        double dz = feet.z - Mth.lerp(tick, doll.zOld, doll.getZ());
+        float facing = (float) (Mth.atan2(grip.z - feet.z, grip.x - feet.x) * Mth.RAD_TO_DEG) - 90;
+        pose.translate(dx, 0, dz);
+        pose.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(tick, doll.yBodyRotO, doll.yBodyRot) - facing));
+        model.armPitch = stance.armPitch();
     }
 
     public void renderPlaced(DollEntity doll, float yaw, float tick, PoseStack pose, MultiBufferSource buffers, int light) {
@@ -95,7 +132,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
 
     @Override
     protected void scale(DollEntity doll, PoseStack pose, float tick) {
-        float scale = model.placed ? 0.5F : 0.48F;
+        float scale = model.placed ? 0.5F : DollEntity.MODEL_SCALE;
         pose.scale(scale, scale, scale);
     }
 
@@ -103,6 +140,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
 
         private static final float LIMB_ANGLE = Mth.PI / 8;
         private final boolean placed;
+        private float armPitch = -Mth.HALF_PI;
 
         private Model(ModelPart root, boolean slim, boolean placed) {
             super(root, slim);
@@ -130,11 +168,9 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             } else {
                 body.y = 0;
                 head.y = 0;
-                if (doll.pushingCrank()) {
-                    rightArm.xRot = -1.25F;
-                    leftArm.xRot = -1.25F;
-                    rightArm.yRot = -0.12F;
-                    leftArm.yRot = 0.12F;
+                if (doll.crankArm() >= 0) {
+                    rightArm.setRotation(armPitch, 0, 0);
+                    leftArm.setRotation(armPitch, 0, 0);
                 }
             }
 

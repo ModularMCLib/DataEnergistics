@@ -17,21 +17,22 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** Checks a horizontal circuit at one ground height and the swept box of each actual step. */
-record CrankWalkPath(int segment, double feetY) {
+record CrankWalkPath(int segment, double feetY, float offset) {
 
     static @Nullable CrankWalkPath prepare(ServerLevel level, WoodenCrankBlockEntity crank, DollEntity doll,
                                            int segment, float angle, CrankRodGeometry geometry) {
-        Vec3 grip = geometry.grip(segment);
-        Vec3 feet = geometry.stand(segment, grip.y);
-        if (!chunksLoaded(level, new AABB(feet, feet).inflate(1))) return null;
+        Vec3 probe = geometry.floorProbe(segment, doll.getScale());
+        if (!chunksLoaded(level, new AABB(probe, probe).inflate(1))) return null;
 
-        Vec3 from = new Vec3(feet.x, grip.y - 0.22, feet.z);
-        Vec3 to = new Vec3(feet.x, grip.y - doll.getBbHeight() - 0.12, feet.z);
+        Vec3 from = probe.add(0, -0.22, 0);
+        Vec3 to = probe.add(0, -doll.getBbHeight() - 0.12, 0);
         var floor = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, doll));
         if (floor.getType() != HitResult.Type.BLOCK || floor.getDirection() != Direction.UP) return null;
         double height = floor.getLocation().y;
-        var path = new CrankWalkPath(segment, height);
-        int samples = Mth.ceil(Mth.TWO_PI * CrankRodGeometry.pathRadius() / 0.22);
+        var stance = CrankRodGeometry.stance(probe.y - height, doll.getScale());
+        if (stance == null) return null;
+        var path = new CrankWalkPath(segment, height, stance.offset());
+        int samples = Mth.ceil(Mth.TWO_PI * CrankRodGeometry.TURN_RADIUS / 0.22);
         var localBounds = doll.getBoundingBox().move(doll.position().reverse());
         for (int sample = 0; sample < samples; sample++) {
             var point = path.stand(new CrankRodGeometry(crank, angle + sample * Mth.TWO_PI / samples));
@@ -42,7 +43,7 @@ record CrankWalkPath(int segment, double feetY) {
     }
 
     Vec3 stand(CrankRodGeometry geometry) {
-        return geometry.stand(segment, feetY);
+        return geometry.stand(segment, feetY, offset);
     }
 
     static boolean clearStep(ServerLevel level, DollEntity doll, Vec3 to) {

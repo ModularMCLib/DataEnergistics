@@ -49,13 +49,15 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     public static final int ACTIVITY_RADIUS = 8;
     public static final double WALK_SPEED = 0.24;
+    public static final float MODEL_SCALE = 0.48F;
 
     private static final int CRANK_RETRY_TICKS = 40;
     private static final String SAVE_KEY = "Doll";
     private static final EntityDataAccessor<Optional<UUID>> SKIN = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Boolean> SLIM = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ACTIVE = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> PUSHING = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<BlockPos> CRANK_POS = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<Byte> CRANK_ARM = SynchedEntityData.defineId(DollEntity.class, EntityDataSerializers.BYTE);
     private static final ObjectList<EntityDataAccessor<ItemStack>> DISPLAY = ObjectImmutableList.of(
             equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData());
 
@@ -93,7 +95,8 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         builder.define(SKIN, Optional.empty());
         builder.define(SLIM, false);
         builder.define(ACTIVE, false);
-        builder.define(PUSHING, false);
+        builder.define(CRANK_POS, BlockPos.ZERO);
+        builder.define(CRANK_ARM, (byte) -1);
         for (EntityDataAccessor<ItemStack> slot : DISPLAY) builder.define(slot, ItemStack.EMPTY);
     }
 
@@ -209,14 +212,22 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         setXRot(0);
     }
 
+    public void gripCrank(BlockPos pos, int arm) {
+        entityData.set(CRANK_POS, pos);
+        entityData.set(CRANK_ARM, (byte) arm);
+    }
+
     public void showCrankWork(Work behavior, int workers) {
         crankWork = behavior;
         crankWorkers = workers;
-        entityData.set(PUSHING, behavior == Work.CRANKING || behavior == Work.BLOCKED);
     }
 
-    public boolean pushingCrank() {
-        return entityData.get(PUSHING);
+    public BlockPos crankAnchor() {
+        return entityData.get(CRANK_POS);
+    }
+
+    public int crankArm() {
+        return entityData.get(CRANK_ARM);
     }
 
     @Override
@@ -232,6 +243,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         if (navigatingToCrank) finishCrankApproach();
         crankPosition = null;
         crankStepSpeed = 0;
+        entityData.set(CRANK_ARM, (byte) -1);
         showCrankWork(Work.ROAMING, 0);
     }
 
@@ -284,7 +296,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     public void preview(View view, DollAppearance appearance, DollInventory inventory) {
         applyAppearance(appearance);
         entityData.set(ACTIVE, view.active());
-        entityData.set(PUSHING, view.work() == Work.CRANKING || view.work() == Work.BLOCKED);
+        entityData.set(CRANK_ARM, (byte) (view.work() == Work.CRANKING || view.work() == Work.BLOCKED ? 0 : -1));
         for (int slot = 0; slot < DISPLAY.size(); slot++) setDisplayItem(slot, inventory.getItem(slot));
     }
 

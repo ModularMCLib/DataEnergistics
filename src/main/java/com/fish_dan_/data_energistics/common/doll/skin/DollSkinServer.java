@@ -274,7 +274,7 @@ public final class DollSkinServer {
             reply(player, menu, Outcome.ERROR, id, "skin_unavailable");
             return;
         }
-        if (request.tab().isEmpty() && skins.presets.presets().stream().anyMatch(group -> group.account().equals(id) || group.variants().contains(id))) {
+        if (request.tab().isEmpty() && DollPresets.findBySkin(skins.presets.presets(), id) != null) {
             reply(player, menu, Outcome.ERROR, id, "skin_remove_failed");
             return;
         }

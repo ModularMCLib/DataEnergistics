@@ -14,6 +14,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -48,6 +49,14 @@ public record DollPresets(List<Group> presets, Map<ResourceLocation, UUID> legac
         for (Group group : configured.presets()) groups.merge(group.account(), group, Group::withVariants);
         if (groups.size() > MAX_GROUPS) throw new IOException("Too many doll preset groups: " + groups.size());
         return new DollPresets(new ObjectImmutableList<>(groups.values()), configured.legacy());
+    }
+
+    /** Use configured order when multiple accounts share a variant. */
+    public static @Nullable Group findBySkin(List<Group> groups, UUID skin) {
+        for (Group group : groups) {
+            if (group.account().equals(skin) || group.variants().contains(skin)) return group;
+        }
+        return null;
     }
 
     public record Group(UUID account, List<UUID> variants) {

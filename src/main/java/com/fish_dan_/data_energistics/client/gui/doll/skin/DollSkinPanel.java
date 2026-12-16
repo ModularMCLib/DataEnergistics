@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.client.gui.doll.skin;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresetTab;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresets.Group;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
@@ -171,7 +172,7 @@ public final class DollSkinPanel {
             }
         }
         editor.tick();
-        boolean removedGroup = changed && group != null && ClientDollSkins.getTab(group) == null && ClientDollSkins.getPresets().stream().noneMatch(preset -> preset.account().equals(group));
+        boolean removedGroup = changed && group != null && ClientDollSkins.getTab(group) == null && getSelectedPreset() == null;
         if (removedGroup) editor.close();
         if (!applied.equals(observed)) {
             updateApplied(applied);
@@ -215,18 +216,25 @@ public final class DollSkinPanel {
         openGroup(null);
         if (appearance.skin().isEmpty()) return;
         UUID id = appearance.skin().orElseThrow();
-        var presets = ClientDollSkins.getPresets();
-        for (var preset : presets) {
-            if (!preset.account().equals(id) && !preset.variants().contains(id)) continue;
+        var preset = DollPresets.findBySkin(ClientDollSkins.getPresets(), id);
+        if (preset != null) {
             focusTab(preset.account());
             return;
         }
         for (var personal : ClientDollSkins.getTabs()) {
-            if (!personal.hasVariant(id) && !personal.base().skin().filter(id::equals).isPresent()) continue;
+            boolean base = personal.base().skin().equals(appearance.skin());
+            if (!base && !personal.hasVariant(id)) continue;
             focusTab(personal.id());
-            if (!personal.base().skin().filter(id::equals).isPresent()) variant = id;
+            if (!base) variant = id;
             return;
         }
+    }
+
+    private @Nullable Group getSelectedPreset() {
+        for (var preset : ClientDollSkins.getPresets()) {
+            if (preset.account().equals(group)) return preset;
+        }
+        return null;
     }
 
     private void focusTab(UUID id) {
@@ -267,7 +275,7 @@ public final class DollSkinPanel {
 
         var personal = ClientDollSkins.getTab(group);
         boolean addingVariant = personal != null && !creating;
-        var entries = creating ? ObjectImmutableList.<SkinCard>of() : galleryEntries(presets, personal);
+        var entries = creating ? ObjectImmutableList.<SkinCard>of() : galleryEntries(personal);
         gallery.clearAllScrollViewChildren();
         int cardCount = entries.size() + (addingVariant ? 1 : 0);
         int pages = Math.max(1, (cardCount + GALLERY_PAGE_SIZE - 1) / GALLERY_PAGE_SIZE);
@@ -333,7 +341,7 @@ public final class DollSkinPanel {
         presetsView.addScrollViewChild(card);
     }
 
-    private ObjectList<SkinCard> galleryEntries(ObjectList<DollPresets.Group> presets, @Nullable DollPresetTab personal) {
+    private ObjectList<SkinCard> galleryEntries(@Nullable DollPresetTab personal) {
         var entries = new ObjectArrayList<SkinCard>();
         if (personal != null) {
             for (var skin : personal.variants().reversed()) addVariant(entries, skin.skin(), Optional.of(skin.slim()));
@@ -342,7 +350,7 @@ public final class DollSkinPanel {
         if (group == null) {
             entries.add(new SkinCard(DollUi.text("skin_default"), DollAppearance.DEFAULT));
             var grouped = new ObjectOpenHashSet<UUID>();
-            for (var preset : presets) {
+            for (var preset : ClientDollSkins.getPresets()) {
                 grouped.add(preset.account());
                 grouped.addAll(preset.variants());
             }
@@ -355,10 +363,9 @@ public final class DollSkinPanel {
             }
             return entries;
         }
-        for (var preset : presets) {
-            if (!preset.account().equals(group)) continue;
+        var preset = getSelectedPreset();
+        if (preset != null) {
             for (UUID id : preset.variants()) addVariant(entries, id, Optional.empty());
-            break;
         }
         return entries;
     }

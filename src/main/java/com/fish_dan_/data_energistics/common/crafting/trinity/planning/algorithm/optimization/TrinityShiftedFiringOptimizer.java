@@ -265,9 +265,8 @@ public final class TrinityShiftedFiringOptimizer {
             seeds.put(key, model.addVariable().upper(seedUpperBound(context, key)));
         }
 
-        int constraintIndex = 0;
         for (AEKey key : context.internalKeys()) {
-            Constraint conservation = model.addConstraint("internal_" + constraintIndex++);
+            Constraint conservation = model.addConstraint();
             setShiftedNet(conservation, reductions, key);
             conservation.set(seeds.get(key), BigInteger.ONE);
             conservation.lower(context.demand().finalBalanceLowerBounds()
@@ -275,7 +274,7 @@ public final class TrinityShiftedFiringOptimizer {
                     .subtract(context.baselineNet().getOrDefault(key, ZERO)));
         }
         for (AEKey key : context.finiteExternalKeys()) {
-            Constraint finiteInput = model.addConstraint("external_" + constraintIndex++);
+            Constraint finiteInput = model.addConstraint();
             setShiftedNet(finiteInput, reductions, key);
             finiteInput.lower(context.demand().finalBalanceLowerBounds()
                     .getOrDefault(key, ZERO)
@@ -283,22 +282,22 @@ public final class TrinityShiftedFiringOptimizer {
                     .subtract(context.baselineNet().getOrDefault(key, ZERO)));
         }
         for (Object2ObjectMap.Entry<AEKey, BigInteger> bound : context.demand().requiredNetChangeLowerBounds().object2ObjectEntrySet()) {
-            Constraint requiredNet = model.addConstraint("required_net_" + constraintIndex++);
+            Constraint requiredNet = model.addConstraint();
             setShiftedNet(requiredNet, reductions, bound.getKey());
             requiredNet.lower(bound.getValue().subtract(
                     context.baselineNet().getOrDefault(bound.getKey(), ZERO)));
         }
 
-        Constraint externalSaving = model.addConstraint("external_saving");
+        Constraint externalSaving = model.addConstraint();
         reductions.forEach((variant, variable) -> {
             BigInteger saving = externalCost(variant, context.externalCostKeys());
             if (saving.signum() > 0) {
                 externalSaving.set(variable, saving);
             }
         });
-        Constraint seedTotal = expression(model, "seed_total", seeds.values());
+        Constraint seedTotal = expression(model, seeds.values());
         seedTotal.lower(minimumFirstInternalInput(context.variants(), context.internalKeys()));
-        Constraint reductionTotal = expression(model, "reduction_total", reductions.values());
+        Constraint reductionTotal = expression(model, reductions.values());
 
         if (pass instanceof ExternalPass) {
             externalSaving.weight(BigInteger.ONE.negate());
@@ -357,9 +356,8 @@ public final class TrinityShiftedFiringOptimizer {
 
     private static Constraint expression(
                                          TrinityIntegerProgram model,
-                                         String name,
                                          Iterable<Variable> variables) {
-        Constraint expression = model.addConstraint(name);
+        Constraint expression = model.addConstraint();
         for (Variable variable : variables) {
             expression.set(variable, BigInteger.ONE);
         }

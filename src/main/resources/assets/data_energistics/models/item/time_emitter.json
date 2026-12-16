@@ -1,0 +1,7 @@
+{
+	"parent": "ae2:item/level_emitter",
+	"textures": {
+		"particle": "data_energistics:part/time_emitter",
+		"emitter": "data_energistics:part/time_emitter"
+	}
+}

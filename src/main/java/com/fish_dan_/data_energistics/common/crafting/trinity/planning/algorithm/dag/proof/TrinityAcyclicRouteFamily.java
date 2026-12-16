@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.Optional;
@@ -18,11 +17,9 @@ import java.util.Optional;
  */
 public record TrinityAcyclicRouteFamily(AEKey output, ObjectList<TrinityPatternVariant> candidates) {
 
-    /** Builds a stable semantic family without retaining request quantities or inventory. */
-    public static TrinityAcyclicRouteFamily create(AEKey output, ObjectList<TrinityPatternVariant> candidates) {
-        ObjectArrayList<TrinityPatternVariant> ordered = new ObjectArrayList<>(candidates);
-        ordered.sort(TrinityPatternVariant::compareTo);
-        return new TrinityAcyclicRouteFamily(output, FastUtilCollections.immutableList(ordered));
+    /** Reuses the topology's immutable, identity-sorted producer list. */
+    public static TrinityAcyclicRouteFamily fromTopology(AEKey output, ObjectList<TrinityPatternVariant> candidates) {
+        return new TrinityAcyclicRouteFamily(output, FastUtilCollections.immutableList(candidates));
     }
 
     /**

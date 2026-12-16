@@ -35,6 +35,16 @@ public final class OrderPackageItem extends Item implements IMenuItem {
     }
 
     @Override
+    public Component getName(ItemStack stack) {
+        Component packageName = super.getName(stack);
+        var target = OrderPackageTarget.get().getTarget(stack);
+        if (target.isEmpty()) {
+            return packageName;
+        }
+        return Component.empty().append(target.get().getDisplayName()).append(" ").append(packageName);
+    }
+
+    @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         ItemStack stack = player.getItemInHand(usedHand);
         if (!level.isClientSide()) {

@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.item.carrier;
 
 import com.fish_dan_.data_energistics.api.recipe.containmentsphere.RadixContainmentSphereRightClickRecipe;
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.entity.resource.DispersingDataEntity;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DataKey;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.ManifestBinaryKeyType;
@@ -135,7 +136,7 @@ public class RadixContainmentSphereItem extends Item implements IAEItemPowerStor
 
     @Override
     public double getAEMaxPower(ItemStack stack) {
-        return MAX_POWER * getEnergyCapacityMultiplier(stack);
+        return ExpansionEnchantment.aeCapacity(MAX_POWER * getEnergyCapacityMultiplier(stack), ExpansionEnchantment.level(stack));
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.data.DEItems;
 import com.fish_dan_.data_energistics.common.data.DEMenus;
 import com.fish_dan_.data_energistics.common.data.DESounds;
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.entity.projectile.MatterConvergingBoltEntity;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.CannonShot;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.ElementalGrenade;
@@ -497,7 +498,7 @@ public class MatterConvergingCrossbowItem extends Item implements IAEItemPowerSt
 
     @Override
     public double getAEMaxPower(ItemStack stack) {
-        return MAX_POWER * getEnergyCapacityMultiplier(stack);
+        return ExpansionEnchantment.aeCapacity(MAX_POWER * getEnergyCapacityMultiplier(stack), ExpansionEnchantment.level(stack));
     }
 
     @Override

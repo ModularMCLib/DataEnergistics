@@ -7,8 +7,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPl
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityBoundPatternInput;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphPattern;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternIdentity;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableReplanGraphCapture.Fault;
 import com.fish_dan_.data_energistics.common.crafting.trinity.reusable.planning.ReusableReplanGraphCapture.Ready;
@@ -53,20 +53,20 @@ public final class ReusableReplanGraphCaptureGameTest {
     @GameTest(template = "empty_5x5")
     public static void waitsWithoutBlockingAndCachesCompleteExpandedGraph(GameTestHelper helper) {
         ReusableReplanGraphCapture capture = new ReusableReplanGraphCapture();
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> future = new CompletableFuture<>();
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> future = new CompletableFuture<>();
         int[] requests = { 0 };
-        Supplier<CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>>> factory = () -> {
+        Supplier<CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>>> factory = () -> {
             requests[0]++;
             return future;
         };
         helper.assertTrue(capture.advance(1, 7, 0, 20, factory) instanceof Waiting, "Incomplete future does not block the first server tick");
         helper.assertTrue(capture.advance(1, 7, 1, 20, factory) instanceof Waiting, "No partial or raw graph is returned while capture is pending");
         helper.assertValueEqual(requests[0], 1, "CPU key supplier is called only when starting capture");
-        TrinityCraftingGraphSnapshot expanded = graph(7, helper);
+        TrinityCraftingGraph expanded = graph(7, helper);
         future.complete(TrinityAlgorithmResult.success(expanded));
         var completed = capture.advance(1, 7, 2, 20, factory);
-        helper.assertTrue(completed instanceof Ready ready && ready.snapshot() == expanded, "The exact complete expanded snapshot is published");
-        helper.assertValueEqual(((Ready) completed).snapshot().patternsProducing(tool(2)).size(), 1,
+        helper.assertTrue(completed instanceof Ready ready && ready.graph() == expanded, "The exact complete expanded snapshot is published");
+        helper.assertValueEqual(((Ready) completed).graph().patternsProducing(tool(2)).size(), 1,
                 "Captured tool successor transitions remain available for remaining-plan calculation");
         helper.assertTrue(capture.advance(1, 7, 100, 1, factory) == completed, "Successful graph is cached even after retry settings change");
         helper.assertValueEqual(requests[0], 1, "Cached success does not recapture live CPU keys");
@@ -78,23 +78,23 @@ public final class ReusableReplanGraphCaptureGameTest {
     @GameTest(template = "empty_5x5")
     public static void invalidatesPendingAndReadyResultsOnRevisionOrScopeChange(GameTestHelper helper) {
         ReusableReplanGraphCapture capture = new ReusableReplanGraphCapture();
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> old = new CompletableFuture<>();
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> next = new CompletableFuture<>();
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> old = new CompletableFuture<>();
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> next = new CompletableFuture<>();
         capture.advance(3, 1, 0, 20, () -> old);
         helper.assertTrue(capture.advance(3, 2, 1, 20, () -> next) instanceof Waiting, "New revision begins its own capture");
         helper.assertTrue(old.isCancelled(), "Revision change cancels the obsolete future");
         helper.assertTrue(!old.complete(TrinityAlgorithmResult.success(graph(1, helper))), "Late obsolete completion cannot become usable");
-        TrinityCraftingGraphSnapshot revisionTwo = graph(2, helper);
+        TrinityCraftingGraph revisionTwo = graph(2, helper);
         next.complete(TrinityAlgorithmResult.success(revisionTwo));
         Ready ready = (Ready) capture.advance(3, 2, 2, 20, () -> next);
-        helper.assertTrue(ready.snapshot() == revisionTwo, "Only the new revision is installed");
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> otherScope = new CompletableFuture<>();
+        helper.assertTrue(ready.graph() == revisionTwo, "Only the new revision is installed");
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> otherScope = new CompletableFuture<>();
         helper.assertTrue(capture.advance(4, 2, 3, 20, () -> otherScope) instanceof Waiting,
                 "Equal numeric revisions from another grid scope cannot reuse the prior graph");
-        TrinityCraftingGraphSnapshot replacement = graph(2, helper);
+        TrinityCraftingGraph replacement = graph(2, helper);
         otherScope.complete(TrinityAlgorithmResult.success(replacement));
         Ready changed = (Ready) capture.advance(4, 2, 4, 20, () -> otherScope);
-        helper.assertTrue(changed.snapshot() == replacement && changed.publicationScope() == 4, "Ready result belongs to the new publication scope");
+        helper.assertTrue(changed.graph() == replacement && changed.publicationScope() == 4, "Ready result belongs to the new publication scope");
         helper.succeed();
     }
 
@@ -103,18 +103,18 @@ public final class ReusableReplanGraphCaptureGameTest {
     @GameTest(template = "empty_5x5")
     public static void cancelDiscardsAlreadyCompletedUnobservedResultsAndCachedSuccess(GameTestHelper helper) {
         ReusableReplanGraphCapture capture = new ReusableReplanGraphCapture();
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> old = new CompletableFuture<>();
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> old = new CompletableFuture<>();
         capture.advance(1, 5, 0, 20, () -> old);
         old.complete(TrinityAlgorithmResult.success(graph(5, helper)));
         capture.cancel();
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> fresh = new CompletableFuture<>();
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> fresh = new CompletableFuture<>();
         helper.assertTrue(capture.advance(1, 5, 1, 20, () -> fresh) instanceof Waiting,
                 "An old completed future cannot repopulate state cleared by cancel or plan installation");
-        TrinityCraftingGraphSnapshot expected = graph(5, helper);
+        TrinityCraftingGraph expected = graph(5, helper);
         fresh.complete(TrinityAlgorithmResult.success(expected));
-        helper.assertTrue(((Ready) capture.advance(1, 5, 2, 20, () -> fresh)).snapshot() == expected, "New attempt publishes its own result");
+        helper.assertTrue(((Ready) capture.advance(1, 5, 2, 20, () -> fresh)).graph() == expected, "New attempt publishes its own result");
         capture.cancel();
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> pending = new CompletableFuture<>();
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> pending = new CompletableFuture<>();
         helper.assertTrue(capture.advance(1, 5, 3, 20, () -> pending) instanceof Waiting, "Cancellation also invalidates cached ready graphs");
         capture.cancel();
         helper.assertTrue(pending.isCancelled(), "Closing a CPU cancels any still-pending capture");
@@ -129,7 +129,7 @@ public final class ReusableReplanGraphCaptureGameTest {
         TrinityPlanningDiagnostic diagnostic = new TrinityPlanningDiagnostic(TrinityPlanningDiagnosticCode.PLANNER_QUEUE_FULL,
                 Component.literal("capture queue is full"), FastUtilCollections.mapOf(TrinityDiagnosticField.SOURCE, "controlled capture"));
         int[] requests = { 0 };
-        Supplier<CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>>> failing = () -> {
+        Supplier<CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>>> failing = () -> {
             requests[0]++;
             return CompletableFuture.completedFuture(TrinityAlgorithmResult.failure(diagnostic));
         };
@@ -161,7 +161,7 @@ public final class ReusableReplanGraphCaptureGameTest {
         IllegalArgumentException asyncFailure = new IllegalArgumentException("capture task failed");
         Fault second = (Fault) capture.advance(2, 1, 1, 4, () -> CompletableFuture.failedFuture(asyncFailure));
         helper.assertTrue(second.cause() == asyncFailure, "Exceptional completion exposes its original cause");
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> cancelled = new CompletableFuture<>();
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> cancelled = new CompletableFuture<>();
         cancelled.cancel(false);
         Fault third = (Fault) capture.advance(2, 1, 3, 4, () -> cancelled);
         helper.assertTrue(third.cause() instanceof CancellationException, "Unexpected producer cancellation is an explicit retryable failure");
@@ -179,18 +179,18 @@ public final class ReusableReplanGraphCaptureGameTest {
                 () -> CompletableFuture.completedFuture(TrinityAlgorithmResult.success(graph(3, helper))));
         helper.assertValueEqual(stale.diagnostic().code(), TrinityPlanningDiagnosticCode.STALE_GRAPH, "Wrong-revision success is rejected explicitly");
         helper.assertValueEqual(stale.retryAtTick(), 21L, "Stale capture is retried after a bounded delay");
-        TrinityCraftingGraphSnapshot secondGraph = graph(4, helper);
+        TrinityCraftingGraph secondGraph = graph(4, helper);
         Ready independent = (Ready) second.advance(1, 4, 20, 20,
                 () -> CompletableFuture.completedFuture(TrinityAlgorithmResult.success(secondGraph)));
-        helper.assertTrue(independent.snapshot() == secondGraph, "Another CPU can complete independently on the same publication");
-        TrinityCraftingGraphSnapshot firstGraph = graph(4, helper);
+        helper.assertTrue(independent.graph() == secondGraph, "Another CPU can complete independently on the same publication");
+        TrinityCraftingGraph firstGraph = graph(4, helper);
         Ready retried = (Ready) first.advance(1, 4, 21, 20,
                 () -> CompletableFuture.completedFuture(TrinityAlgorithmResult.success(firstGraph)));
-        helper.assertTrue(retried.snapshot() == firstGraph && retried.snapshot() != independent.snapshot(), "Each CPU retains its own complete capture");
+        helper.assertTrue(retried.graph() == firstGraph && retried.graph() != independent.graph(), "Each CPU retains its own complete capture");
         helper.succeed();
     }
 
-    private static TrinityCraftingGraphSnapshot graph(long revision, GameTestHelper helper) {
+    private static TrinityCraftingGraph graph(long revision, GameTestHelper helper) {
         ReusableInputRule zero = ReusableInputRule.fixedDamageFast(RULE, 1, tool(0), 1, 3, ObjectList.of());
         ReusableInputRule one = ReusableInputRule.fixedDamageFast(RULE, 1, tool(1), 1, 3, ObjectList.of());
         TrinityBoundPatternInput first = new TrinityBoundPatternInput(0, 0, new GenericStack(tool(0), 1), 1, tool(1), zero, ObjectList.of());
@@ -200,7 +200,7 @@ public final class ReusableReplanGraphCaptureGameTest {
                 ObjectList.of(new GenericStack(AEItemKey.of(Items.IRON_NUGGET), 1)), false);
         TrinityCraftingGraphPattern pattern = new TrinityCraftingGraphPattern(TrinityPatternIdentity.capture(signature, helper.getLevel().registryAccess()),
                 signature, ObjectList.of(ObjectList.of(first), ObjectList.of(second)));
-        return new TrinityCraftingGraphSnapshot(revision, ObjectList.of(pattern));
+        return new TrinityCraftingGraph(revision, ObjectList.of(pattern));
     }
 
     private static AEItemKey tool(int damage) {

@@ -55,7 +55,7 @@ import java.util.function.Predicate;
 /**
  * Event-driven, persistence-safe execution cursor for a compact Trinity crafting plan.
  * <p>
- * Deterministic execution implementation with transient event indexes and versioned persistence.
+ * Deterministic execution with transient event indexes and persisted stage state.
  */
 public final class TrinityPlanExecution {
 
@@ -167,8 +167,7 @@ public final class TrinityPlanExecution {
     private final Int2ObjectOpenHashMap<IntLinkedOpenHashSet> dependents = new Int2ObjectOpenHashMap<>();
     private final ObjectHeapPriorityQueue<RetryEntry> retryQueue = new ObjectHeapPriorityQueue<>(Comparator
             .comparingLong(RetryEntry::retryAt)
-            .thenComparingInt(RetryEntry::stageIndex)
-            .thenComparingLong(RetryEntry::version));
+            .thenComparingInt(RetryEntry::stageIndex));
 
     private long catalogRevision;
     private CraftingQuantityMode quantityMode;
@@ -1761,24 +1760,22 @@ public final class TrinityPlanExecution {
         stage.waitKind = kind;
         stage.waitingKeys.addAll(keys);
         stage.retryAt = retryAt;
-        stage.retryVersion = Math.addExact(stage.retryVersion, 1L);
     }
 
     private void clearWait(StageState stage) {
-        boolean hadWait = stage.waitKind != WaitKind.NONE || !stage.waitingKeys.isEmpty() || stage.retryAt != -1L;
         stage.waitKind = WaitKind.NONE;
         stage.waitingKeys.clear();
         stage.retryAt = -1L;
-        if (hadWait) {
-            stage.retryVersion = Math.addExact(stage.retryVersion, 1L);
-        }
+        stage.pendingRetry = null;
     }
 
     private void scheduleRetry(StageState stage) {
         if (!stage.waitKind.retrying() || stage.retryAt < 0L) {
             throw new IllegalStateException("A Trinity retry requires a retrying wait state and tick");
         }
-        this.retryQueue.enqueue(new RetryEntry(stage.retryAt, stage.index, stage.retryVersion, stage.waitKind));
+        var retry = new RetryEntry(stage.retryAt, stage.index);
+        stage.pendingRetry = retry;
+        this.retryQueue.enqueue(retry);
     }
 
     private void activateDueRetries(long currentTick) {
@@ -1786,8 +1783,8 @@ public final class TrinityPlanExecution {
         while (!this.retryQueue.isEmpty() && this.retryQueue.first().retryAt <= currentTick) {
             RetryEntry retry = this.retryQueue.dequeue();
             StageState stage = requireStage(retry.stageIndex);
-            if (stage.retryVersion != retry.version || stage.waitKind != retry.waitKind ||
-                    stage.retryAt != retry.retryAt) {
+            // Replaced entries are stale even when the next wait has the same tick and cause.
+            if (stage.pendingRetry != retry) {
                 continue;
             }
             clearWait(stage);
@@ -1912,7 +1909,7 @@ public final class TrinityPlanExecution {
         return FastUtilCollections.immutableMap(seed);
     }
 
-    private record RetryEntry(long retryAt, int stageIndex, long version, WaitKind waitKind) {}
+    private record RetryEntry(long retryAt, int stageIndex) {}
 
     private record ExecutionFootprint(
                                       ObjectSet<AEKey> inputs,
@@ -2071,7 +2068,7 @@ public final class TrinityPlanExecution {
         private long retryAt = -1L;
         private int nextDynamicDelay = 1;
         private int nextProviderDelay = 1;
-        private long retryVersion;
+        private @Nullable RetryEntry pendingRetry;
         private boolean leased;
 
         private StageState(int index,
@@ -2121,7 +2118,6 @@ public final class TrinityPlanExecution {
             restored.retryAt = rebaseRetryAt(snapshot.retryAt(), savedAtTick, currentTick);
             restored.nextDynamicDelay = snapshot.nextDynamicDelay();
             restored.nextProviderDelay = snapshot.nextProviderDelay();
-            restored.retryVersion = snapshot.retryVersion();
             return restored;
         }
 
@@ -2133,6 +2129,7 @@ public final class TrinityPlanExecution {
             this.waitKind = WaitKind.NONE;
             this.waitingKeys.clear();
             this.retryAt = -1L;
+            this.pendingRetry = null;
             for (FiringState firing : this.firings) {
                 firing.remainingCount = BigInteger.ZERO;
                 firing.initialized = false;
@@ -2154,7 +2151,6 @@ public final class TrinityPlanExecution {
                     this.retryAt,
                     this.nextDynamicDelay,
                     this.nextProviderDelay,
-                    this.retryVersion,
                     firingSnapshots,
                     this.requiredAtStart,
                     this.netChange);

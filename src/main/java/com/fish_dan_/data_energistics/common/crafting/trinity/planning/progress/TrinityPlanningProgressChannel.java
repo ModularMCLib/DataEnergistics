@@ -15,17 +15,17 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class TrinityPlanningProgressChannel implements TrinityPlanningProgressReporter {
 
-    private final AtomicReference<@Nullable TrinityPlanningProgressSnapshot> latest = new AtomicReference<>();
+    private final AtomicReference<@Nullable TrinityPlanningProgress> latest = new AtomicReference<>();
     private final AtomicBoolean closed = new AtomicBoolean();
 
     @Override
-    public void publish(TrinityPlanningProgressSnapshot snapshot) {
+    public void publish(TrinityPlanningProgress progress) {
         if (!this.closed.get()) {
-            this.latest.set(snapshot);
+            this.latest.set(progress);
         }
     }
 
-    public @Nullable TrinityPlanningProgressSnapshot latest() {
+    public @Nullable TrinityPlanningProgress latest() {
         return this.latest.get();
     }
 

@@ -18,6 +18,7 @@ import appeng.me.storage.NetworkStorage;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -83,7 +84,7 @@ public abstract class NetworkStorageMixin implements FiniteNetworkStorageAccess,
         BigInteger remaining = amount;
         this.mountsInUse = true;
         try {
-            for (List<MEStorage> inventories : this.priorityInventory.descendingMap().values()) {
+            for (var inventories : this.priorityInventory.descendingMap().values()) {
                 for (MEStorage inventory : inventories) {
                     if (this.isQueuedForRemoval(inventory) || !(inventory instanceof ExactExtractableStorage exact)) {
                         continue;
@@ -106,14 +107,42 @@ public abstract class NetworkStorageMixin implements FiniteNetworkStorageAccess,
     }
 
     @Override
+    public boolean data_energistics$hasUnlimitedSource(AEKey what, IActionSource source) {
+        if (this.mountsInUse) {
+            throw new IllegalStateException("AE network mounts are already in use during unlimited supply check");
+        }
+        this.mountsInUse = true;
+        try {
+            for (var inventories : this.priorityInventory.descendingMap().values()) {
+                for (MEStorage inventory : inventories) {
+                    if (inventory instanceof UnlimitedExtractableStorage unlimited &&
+                            !this.isQueuedForRemoval(inventory) && unlimited.supportsUnlimitedExtraction(what, source)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } finally {
+            this.mountsInUse = false;
+            this.flushQueuedOperations();
+        }
+    }
+
+    @Override
     public TrinityAvailableAmount data_energistics$exactAvailability(AEKey what, IActionSource source) {
+        return data_energistics$exactAvailability(what, source, null);
+    }
+
+    @Override
+    public TrinityAvailableAmount data_energistics$exactAvailability(AEKey what, IActionSource source,
+                                                                     @Nullable MountListings listings) {
         if (this.mountsInUse) {
             throw new IllegalStateException("AE network mounts are already in use during exact inventory capture");
         }
         BigInteger finite = BigInteger.ZERO;
         this.mountsInUse = true;
         try {
-            for (List<MEStorage> inventories : this.priorityInventory.descendingMap().values()) {
+            for (var inventories : this.priorityInventory.descendingMap().values()) {
                 for (MEStorage inventory : inventories) {
                     if (this.isQueuedForRemoval(inventory)) {
                         continue;
@@ -130,9 +159,15 @@ public abstract class NetworkStorageMixin implements FiniteNetworkStorageAccess,
                         finite = finite.add(amount);
                         continue;
                     }
-                    this.dataEnergistics$storageContribution.clear();
-                    inventory.getAvailableStacks(this.dataEnergistics$storageContribution);
-                    long reported = this.dataEnergistics$storageContribution.get(what);
+                    long reported;
+                    if (listings == null) {
+                        this.dataEnergistics$storageContribution.clear();
+                        inventory.getAvailableStacks(this.dataEnergistics$storageContribution);
+                        reported = this.dataEnergistics$storageContribution.get(what);
+                    } else {
+                        reported = listings.reported(inventory, what, this.dataEnergistics$storageStructureRevision,
+                                this.dataEnergistics$storageContribution);
+                    }
                     if (reported <= 0L) {
                         continue;
                     }
@@ -172,7 +207,7 @@ public abstract class NetworkStorageMixin implements FiniteNetworkStorageAccess,
         this.mountsInUse = true;
         try {
             extraction:
-            for (List<MEStorage> inventories : this.priorityInventory.descendingMap().values()) {
+            for (var inventories : this.priorityInventory.descendingMap().values()) {
                 for (MEStorage inventory : inventories) {
                     if (this.isQueuedForRemoval(inventory)) {
                         continue;

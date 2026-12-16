@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.part.patternprovider.AdaptivePatter
 import com.fish_dan_.data_energistics.common.part.sanctum.DataSanctumInterfacePart;
 import com.fish_dan_.data_energistics.common.part.solar.MeSolarPanelPart;
 import com.fish_dan_.data_energistics.common.part.terminal.UniversalTerminalPart;
+import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterPart;
 import com.fish_dan_.data_energistics.integration.ae.ae2.cell.InfiniteDataCellHandler;
 import com.fish_dan_.data_energistics.integration.ae.ae2.dataflow.DataFlowBusStrategies;
 import com.fish_dan_.data_energistics.integration.ae.ae2.dataflow.DigitalStorageCellHandler;
@@ -179,5 +180,7 @@ public final class DEUpgrades {
                 PartModelsHelper.createModels(MeSolarPanelPart.class));
         PartModels.registerModels(
                 PartModelsHelper.createModels(UniversalTerminalPart.class));
+        PartModels.registerModels(
+                PartModelsHelper.createModels(TimeEmitterPart.class));
     }
 }

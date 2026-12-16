@@ -73,7 +73,6 @@ public final class TrinityExecutionNbtCodec {
     private static final String RETRY_AT_TAG = "retry_at";
     private static final String NEXT_DYNAMIC_DELAY_TAG = "next_dynamic_delay";
     private static final String NEXT_PROVIDER_DELAY_TAG = "next_provider_delay";
-    private static final String RETRY_VERSION_TAG = "retry_version";
     private static final String FIRINGS_TAG = "firings";
     private static final String REQUIRED_AT_START_TAG = "required_at_start";
     private static final String NET_CHANGE_TAG = "net_change";
@@ -284,7 +283,6 @@ public final class TrinityExecutionNbtCodec {
                 tag.getLong(RETRY_AT_TAG),
                 tag.getInt(NEXT_DYNAMIC_DELAY_TAG),
                 tag.getInt(NEXT_PROVIDER_DELAY_TAG),
-                tag.getLong(RETRY_VERSION_TAG),
                 readFirings(tag, registries),
                 readBigAmountMap(tag, REQUIRED_AT_START_TAG, registries, "stage start requirement", false),
                 readBigAmountMap(tag, NET_CHANGE_TAG, registries, "stage net change", true));
@@ -410,7 +408,6 @@ public final class TrinityExecutionNbtCodec {
         tag.putLong(RETRY_AT_TAG, stage.retryAt());
         tag.putInt(NEXT_DYNAMIC_DELAY_TAG, stage.nextDynamicDelay());
         tag.putInt(NEXT_PROVIDER_DELAY_TAG, stage.nextProviderDelay());
-        tag.putLong(RETRY_VERSION_TAG, stage.retryVersion());
         ListTag encodedFirings = new ListTag();
         stage.firings().forEach(firing -> encodedFirings.add(saveFiring(firing, registries)));
         tag.put(FIRINGS_TAG, encodedFirings);

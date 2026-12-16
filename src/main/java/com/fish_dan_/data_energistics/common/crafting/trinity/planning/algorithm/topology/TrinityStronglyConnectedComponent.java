@@ -5,9 +5,8 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import it.unimi.dsi.fastutil.ints.IntLists;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 /**
@@ -43,14 +42,13 @@ public record TrinityStronglyConnectedComponent(
     }
 
     private static IntList copyComponentIndexes(IntList source, int ownIndex) {
-        IntArrayList copied = new IntArrayList(source);
         int previous = -1;
-        for (int index : copied) {
+        for (int index : source) {
             if (index < 0 || index == ownIndex || index <= previous) {
                 throw new IllegalArgumentException("Trinity condensation edges must be sorted, unique and external");
             }
             previous = index;
         }
-        return IntLists.unmodifiable(copied);
+        return source instanceof IntImmutableList ? source : new IntImmutableList(source);
     }
 }

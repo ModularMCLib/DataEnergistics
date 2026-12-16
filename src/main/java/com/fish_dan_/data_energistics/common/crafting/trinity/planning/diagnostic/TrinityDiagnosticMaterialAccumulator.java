@@ -73,7 +73,7 @@ public final class TrinityDiagnosticMaterialAccumulator {
     /**
      * Returns the immutable merged material view.
      */
-    public PartialPlan snapshot() {
+    public PartialPlan toPartialPlan() {
         return this.accumulated;
     }
 

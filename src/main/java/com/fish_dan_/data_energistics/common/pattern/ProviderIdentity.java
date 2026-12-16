@@ -15,12 +15,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Versioned, stable identity of one physical or virtual pattern provider.
+ * Stable identity of one physical or virtual pattern provider.
  *
  * <p>
  * The identity deliberately excludes terminal sort order, display-only tooltip data, inventory contents and menu-local
- * numeric IDs. Those values can change without the underlying provider changing. The schema version and kind-specific
- * fields are included in {@link #digest()}, allowing later schemas to coexist without reusing an older digest.
+ * numeric IDs. Those values can change without the underlying provider changing. The provider kind and its
+ * canonical fields determine {@link #digest()}.
  * </p>
  */
 public sealed interface ProviderIdentity extends PatternProviderIdentity
@@ -38,19 +38,7 @@ public sealed interface ProviderIdentity extends PatternProviderIdentity
         if (identity == null) {
             throw new IllegalStateException(role + " returned a null external provider identity");
         }
-        return new External(identity.type(), identity.schemaVersion(), identity.canonicalFieldsFast());
-    }
-
-    /**
-     * Current canonical field schema used by every identity declared in this type.
-     */
-    int SCHEMA_VERSION = 1;
-
-    /**
-     * @return canonical identity schema version included in the digest input
-     */
-    default int version() {
-        return SCHEMA_VERSION;
+        return new External(identity.type(), identity.canonicalFieldsFast());
     }
 
     /**
@@ -75,7 +63,7 @@ public sealed interface ProviderIdentity extends PatternProviderIdentity
             case Part part -> Optional.of(new ProviderIdentityDescriptor.Part(part.partItemId()));
             case Trinity ignored -> Optional.of(ProviderIdentityDescriptor.Trinity.INSTANCE);
             case External external -> Optional.of(
-                    new ProviderIdentityDescriptor.External(external.type(), external.schemaVersion()));
+                    new ProviderIdentityDescriptor.External(external.type()));
             case Virtual ignored -> Optional.empty();
         };
     }
@@ -285,30 +273,20 @@ public sealed interface ProviderIdentity extends PatternProviderIdentity
     }
 
     /**
-     * Identity defined by an external integration using an explicitly versioned canonical field schema.
+     * Identity defined by an external integration using ordered canonical fields.
      *
      * @param type            stable external provider family identifier
-     * @param schemaVersion   version of the external canonical field schema
      * @param canonicalFields ordered, deterministic identity fields for one live provider
      */
     record External(ResourceLocation type,
-                    int schemaVersion,
                     List<String> canonicalFields)
             implements ProviderIdentity {
 
         /**
-         * Validates the schema version and freezes the canonical fields.
+         * Freezes the canonical fields.
          */
         public External {
-            if (schemaVersion <= 0) {
-                throw new IllegalArgumentException("External provider identity schema version must be positive");
-            }
             canonicalFields = List.copyOf(canonicalFields);
-        }
-
-        @Override
-        public int version() {
-            return this.schemaVersion;
         }
 
         @Override

@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.anvil.enchantment;
 
 import com.fish_dan_.data_energistics.common.anvil.DigitalAnvilUpgrade;
 import com.fish_dan_.data_energistics.common.anvil.payment.DigitalAnvilCost;
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.enchantment.trident.SkewerEnchantment;
 import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
@@ -79,11 +80,15 @@ public final class DigitalAnvilCalculation {
                     int current = enchantments.getLevel(enchantment);
                     int incoming = entry.getIntValue();
                     int target = current == incoming ? incoming + 1 : Math.max(current, incoming);
-                    boolean compatible = unrestrictedTypes || (digitizedWeapon ? enchantment.value().isSupportedItem(left) : left.supportsEnchantment(enchantment));
+                    // The crossbow rejects ordinary enchanting but accepts its supported books in the digital anvil.
+                    boolean compatible = unrestrictedTypes || left.supportsEnchantment(enchantment) ||
+                            digitizedWeapon && left.is(enchantment.value().definition().supportedItems());
                     if (enchantment.is(DurabilityConversion.KEY)) compatible = DurabilityConversion.canConvert(left) || left.is(Items.ENCHANTED_BOOK);
                     if (enchantment.is(SkewerEnchantment.KEY)) compatible = left.supportsEnchantment(enchantment);
                     for (Holder<Enchantment> existing : enchantments.keySet()) {
-                        if (DurabilityConversion.isIncompatible(enchantment, existing) || SkewerEnchantment.isIncompatible(enchantment, existing) || !unrestrictedTypes && !existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
+                        if (DurabilityConversion.isIncompatible(enchantment, existing) || ExpansionEnchantment.isIncompatible(enchantment, existing) ||
+                                SkewerEnchantment.isIncompatible(enchantment, existing) ||
+                                !unrestrictedTypes && !existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
                             compatible = false;
                             base++;
                         }

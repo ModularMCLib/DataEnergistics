@@ -8,6 +8,8 @@ import com.fish_dan_.data_energistics.common.terminal.player.connection.Terminal
 import com.fish_dan_.data_energistics.common.terminal.player.persistence.TerminalPlayerState;
 import com.fish_dan_.data_energistics.common.terminal.player.storage.TerminalNetworkStorage;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply.Result;
+import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalIngredientSupply.SupplyStatus;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.crafting.TerminalCraftingRecipes;
 import com.fish_dan_.data_energistics.data.research.PlayerTerminalResearch;
 
@@ -67,19 +69,19 @@ public final class TerminalWorkstation {
         return result.isItemEnabled(player.level().enabledFeatures()) ? result : ItemStack.EMPTY;
     }
 
-    public static TerminalIngredientSupply.Result take(ServerPlayer player, TerminalPlayerState state, @Nullable TerminalConnection connection, boolean shift) {
+    public static Result take(ServerPlayer player, TerminalPlayerState state, @Nullable TerminalConnection connection, boolean shift) {
         int completed = 0;
         for (int repeat = 0; repeat < (shift ? 64 : 1); repeat++) {
             ItemStack product = preview(player, state);
             if (product.isEmpty()) break;
-            if (!fits(player, product, shift)) return result(completed == 0 ? "inventory_full" : "crafted");
+            if (!fits(player, product, shift)) return new Result(completed == 0 ? SupplyStatus.INVENTORY_FULL : SupplyStatus.CRAFTED);
             if (state.workspace() == TerminalWorkspace.ANVIL) {
-                if (connection == null) return result("offline");
-                if (state.anvilPayment().pending()) return result("refund_pending");
+                if (connection == null) return new Result(SupplyStatus.OFFLINE);
+                if (state.anvilPayment().pending()) return new Result(SupplyStatus.REFUND_PENDING);
                 var operation = anvil(player, state.work());
                 state.paymentFrequency(connection.frequency());
                 if (!state.anvilPayment().pay(connection.grid(), connection.source(), operation.cost(), state::changed))
-                    return result("insufficient");
+                    return new Result(SupplyStatus.INSUFFICIENT);
                 if (!operation.preserveLeft()) {
                     state.work().inputs.removeItem(0, 1);
                     if (state.work().inputs.getItem(0).isEmpty()) {
@@ -93,10 +95,10 @@ public final class TerminalWorkstation {
             } else {
                 rememberInputs(state);
                 var supply = TerminalIngredientSupply.supplyFromNetwork(player, state, connection, materialTargets(state));
-                if (!supply.message().isEmpty()) return supply;
+                if (supply.status() != SupplyStatus.SUCCESS) return supply;
                 product = preview(player, state, false);
-                if (product.isEmpty()) return result("invalid_recipe");
-                if (!fits(player, product, shift)) return result(completed == 0 ? "inventory_full" : "crafted");
+                if (product.isEmpty()) return new Result(SupplyStatus.INVALID_RECIPE);
+                if (!fits(player, product, shift)) return new Result(completed == 0 ? SupplyStatus.INVENTORY_FULL : SupplyStatus.CRAFTED);
                 if (state.workspace() == TerminalWorkspace.CRAFTING) {
                     consumeCrafting(player, state.work(), product, shift);
                     state.changed();
@@ -125,11 +127,7 @@ public final class TerminalWorkstation {
             state.changed();
             completed++;
         }
-        return result(completed == 0 ? "invalid_recipe" : "crafted");
-    }
-
-    private static TerminalIngredientSupply.Result result(String message) {
-        return new TerminalIngredientSupply.Result(message, ObjectList.of());
+        return new Result(completed == 0 ? SupplyStatus.INVALID_RECIPE : SupplyStatus.CRAFTED);
     }
 
     private static void rememberInputs(TerminalPlayerState state) {

@@ -27,6 +27,7 @@ import com.fish_dan_.data_energistics.common.item.powered.PoweredShovelItem;
 import com.fish_dan_.data_energistics.common.item.powered.PoweredSwordItem;
 import com.fish_dan_.data_energistics.common.item.resonance.TuningForkBlockItem;
 import com.fish_dan_.data_energistics.common.item.terminal.UniversalTerminalPartItem;
+import com.fish_dan_.data_energistics.common.item.timeemitter.TimeEmitterPartItem;
 import com.fish_dan_.data_energistics.common.item.trident.DataTridentItem;
 import com.fish_dan_.data_energistics.common.item.upgrade.AdaptivePatternProviderUpgradeItem;
 import com.fish_dan_.data_energistics.common.item.upgrade.DataSanctumInterfaceUpgradeItem;
@@ -226,6 +227,7 @@ public final class DEItems {
     public static final DeferredItem<PartItem<AdaptivePatternProviderPart>> ADAPTIVE_PATTERN_PROVIDER_PART = ITEMS.register(
             "adaptive_pattern_provider_part",
             () -> new PartItem<>(new Item.Properties(), AdaptivePatternProviderPart.class, AdaptivePatternProviderPart::new));
+    public static final DeferredItem<TimeEmitterPartItem> TIME_EMITTER = ITEMS.registerItem("time_emitter", TimeEmitterPartItem::new);
     public static final DeferredItem<BlockItem> ME_BEAM_FORMER = ITEMS.registerSimpleBlockItem(DEBlocks.ME_BEAM_FORMER);
     public static final DeferredItem<BlockItem> ME_OMNI_BEAM_FORMER = ITEMS.registerSimpleBlockItem(DEBlocks.ME_OMNI_BEAM_FORMER);
     public static final DeferredItem<PartItem<BeamFormerPart>> ME_BEAM_FORMER_PART = ITEMS.register(

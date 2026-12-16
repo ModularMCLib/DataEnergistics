@@ -49,7 +49,7 @@ public final class TimeEmitterUi {
     private final Button game = modeLabel(99, "game", TimeEmitterMode.GAME);
     private final Button modeSwitch = at(new Button(), 77, 39, 22, 12);
     private final Label real = label(root, 8, 41, 160, text("real"));
-    private final UIElement icon = at(new UIElement(), 2, 2, 13, 13);
+    private final UIElement icon = at(new UIElement(), 1, 1, 16, 16);
     private final RPCEmitter apply;
     private TimeEmitterMode selected = TimeEmitterMode.TICKS;
     private TimeEmitterMode gameMode = TimeEmitterMode.TICKS;
@@ -131,8 +131,8 @@ public final class TimeEmitterUi {
         rail.addChild(toggle);
         icon.setAllowHitTest(false);
         toggle.addChild(icon);
-        toggle.addEventListener(UIEvents.MOUSE_ENTER, event -> icon.layout(layout -> layout.top(3)));
-        toggle.addEventListener(UIEvents.MOUSE_LEAVE, event -> icon.layout(layout -> layout.top(2)));
+        toggle.addEventListener(UIEvents.MOUSE_ENTER, event -> icon.layout(layout -> layout.top(2)));
+        toggle.addEventListener(UIEvents.MOUSE_LEAVE, event -> icon.layout(layout -> layout.top(1)));
         tip(toggle, () -> text(selected == TimeEmitterMode.REAL ? "to_game" : "to_real"));
         toggle.setOnClick(event -> switchMode(selected == TimeEmitterMode.REAL ? gameMode : TimeEmitterMode.REAL));
     }
@@ -164,7 +164,9 @@ public final class TimeEmitterUi {
         var normal = switchTexture(state);
         modeSwitch.buttonStyle(style -> style.baseTexture(normal)
                 .hoverTexture(switchTexture(state + "_hovered")).pressedTexture(normal));
-        icon.style(style -> style.backgroundTexture(inGame ? TimeSourceIcon.SUNRISE : TimeSourceIcon.CLOCK));
+        icon.style(style -> style.backgroundTexture(SpriteTexture.of(inGame ?
+                "data_energistics:textures/guis/time_emitter/sunrise.png" :
+                "data_energistics:textures/guis/time_emitter/clock.png")));
         for (var entry : MODES) panels[entry.ordinal()].show(entry == mode);
         updateHalf();
     }

@@ -72,8 +72,8 @@ public final class DollUi {
 
         root.addChild(skins);
 
-        activate = button("doll-activate", Component.literal("▶"), () -> request(Action.ACTIVATION));
-        lock = button("doll-lock", text("lock"), () -> request(Action.LOCK));
+        activate = iconButton("doll-activate", () -> request(Action.ACTIVATION));
+        lock = iconButton("doll-lock", () -> request(Action.LOCK));
         actions.addChildren(activate, lock);
         controls.addChild(slot(DollInventory.CARRIER));
         root.addChild(controls);
@@ -128,9 +128,11 @@ public final class DollUi {
             crank.addClass("doll-selected");
             wander.removeClass("doll-selected");
         }
-        activate.setText(Component.literal(view.active() ? "■" : "▶"));
+        if (view.active()) activate.addClass("doll-active");
+        else activate.removeClass("doll-active");
         activate.style(style -> style.tooltips(text(view.active() ? "deactivate" : "activate")));
-        lock.setText(text(view.locked() ? "unlock_short" : "lock"));
+        if (view.locked()) lock.addClass("doll-locked");
+        else lock.removeClass("doll-locked");
         lock.style(style -> style.tooltips(text(view.locked() ? "unlock" : "lock")));
         lock.setActive(!view.active());
     }
@@ -164,6 +166,14 @@ public final class DollUi {
         Label label = new Label();
         label.addClass("doll-text").addClass(style);
         return label;
+    }
+
+    public static Button iconButton(String style, Runnable action) {
+        Button button = button(style, Component.empty(), action).noText();
+        UIElement icon = panel("doll-icon");
+        icon.setAllowHitTest(false);
+        button.addChild(icon);
+        return button;
     }
 
     private static Button button(String style, Component title, Runnable action) {

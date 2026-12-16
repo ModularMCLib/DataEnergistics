@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
+import com.fish_dan_.data_energistics.common.gui.doll.DollUi;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollActionPayload.Action;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
@@ -79,11 +80,11 @@ public final class DollSkinPanel {
                 .horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.NEVER)
                 .scrollerViewStyle(0).minScrollPixel(41).maxScrollPixel(41));
         gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
-        apply = styled("doll-apply", Component.literal("✓"), () -> menu.request(Action.APPEARANCE, selected));
+        apply = DollUi.iconButton("doll-apply", () -> menu.request(Action.APPEARANCE, selected));
         apply.style(style -> style.tooltips(DollSkinDialogs.text("apply")));
         arms = button("doll-arms", "skin_wide", this::toggleArms);
         visibility = button("doll-visibility", "skin_private", this::switchVisibility);
-        delete = button("doll-tab-delete", "skin_tab_delete", () -> {
+        delete = DollUi.iconButton("doll-tab-delete", () -> {
             var tab = ClientDollSkins.tab(group);
             if (tab != null) DollSkinDialogs.deleteTab(menu, parent, tab.id(), tabTitle(tab));
         });

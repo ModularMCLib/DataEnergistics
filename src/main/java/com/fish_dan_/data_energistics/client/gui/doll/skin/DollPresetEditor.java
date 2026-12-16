@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.client.gui.doll.skin;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchField;
 import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
+import com.fish_dan_.data_energistics.common.gui.doll.DollUi;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Action;
@@ -46,8 +47,7 @@ public final class DollPresetEditor {
                             UIElement actions, Runnable changed) {
         this.menu = menu;
         this.changed = changed;
-        search = DollSkinDialogs.button("doll-account-search", "skin_search", this::search);
-        search.setText(Component.literal("⌕"));
+        search = DollUi.iconButton("doll-account-search", this::search);
         search.style(style -> style.tooltips(DollSkinDialogs.text("skin_search")));
         confirm = DollSkinDialogs.button("doll-preset-confirm", "skin_use_account", this::confirmAccount);
         upload = DollSkinDialogs.button("doll-upload", "skin_upload", () -> {

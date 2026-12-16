@@ -32,6 +32,9 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
+import static com.fish_dan_.data_energistics.common.gui.doll.DollUi.button;
+import static com.fish_dan_.data_energistics.common.gui.doll.DollUi.text;
+
 public final class DollSkinDialogs {
 
     private static final ResourceLocation PREVIEW = Data_Energistics.id("doll_skin_upload_preview");
@@ -117,20 +120,8 @@ public final class DollSkinDialogs {
         if (window != null && window.menu == menu) window.dialog.close();
     }
 
-    static Component text(String key) {
-        return Component.translatable("doll.data_energistics." + key);
-    }
-
     private static Path imports() {
         return SkinRepository.getRoot().resolve("client").resolve("imports").resolve("skin");
-    }
-
-    static Button button(String style, String key, Runnable action) {
-        Button button = new Button();
-        button.addClass("doll-button").addClass(style);
-        button.setText(text(key));
-        button.setOnClick(event -> action.run());
-        return button;
     }
 
     private enum Mode {

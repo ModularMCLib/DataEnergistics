@@ -51,32 +51,32 @@ public final class DollPresetEditor {
         this.menu = menu;
         this.changed = changed;
         search = DollUi.iconButton("doll-account-search", this::search);
-        search.style(style -> style.tooltips(DollSkinDialogs.text("skin_search")));
-        confirm = DollSkinDialogs.button("doll-preset-confirm", "skin_use_account", this::confirmAccount);
-        upload = DollSkinDialogs.button("doll-upload", "skin_upload", () -> openUpload(parent));
-        upload.style(style -> style.tooltips(DollSkinDialogs.text("skin_drop")));
+        search.style(style -> style.tooltips(DollUi.text("skin_search")));
+        confirm = DollUi.button("doll-preset-confirm", "skin_use_account", this::confirmAccount);
+        upload = DollUi.button("doll-upload", "skin_upload", () -> openUpload(parent));
+        upload.style(style -> style.tooltips(DollUi.text("skin_drop")));
         parent.addEventListener(UIEvents.FILE_DROP, event -> {
             if (waiting) return;
             openUpload(parent);
             DollSkinDialogs.drop(menu, event.droppedFiles.stream().map(File::toPath).toList());
             event.stopPropagation();
         });
-        save = DollSkinDialogs.button("doll-preset-edit-action", "skin_tab_save", this::save);
-        cancel = DollSkinDialogs.button("doll-preset-edit-action", "skin_cancel", () -> {
+        save = DollUi.button("doll-preset-edit-action", "skin_tab_save", this::save);
+        cancel = DollUi.button("doll-preset-edit-action", "skin_cancel", () -> {
             close();
             changed.run();
         });
         input.addClass("doll-account-input");
         input.setAnyString();
         input.setTextValidator(value -> value.length() <= 48);
-        input.textFieldStyle(style -> style.placeholder(DollSkinDialogs.text("skin_account_hint")
+        input.textFieldStyle(style -> style.placeholder(DollUi.text("skin_account_hint")
                 .copy().withStyle(text -> text.withColor(0x55576D))));
         input.setTextResponder(value -> {
             if (account != null || preview != null) {
                 account = null;
                 loadingSkin = null;
                 preview = null;
-                status.setText(DollSkinDialogs.text("skin_account_hint"));
+                status.setText(DollUi.text("skin_account_hint"));
                 changed.run();
             }
             updateControls();
@@ -106,7 +106,7 @@ public final class DollPresetEditor {
         account = null;
         loadingSkin = null;
         input.setText("", false);
-        status.setText(DollSkinDialogs.text(switch (edit) {
+        status.setText(DollUi.text(switch (edit) {
             case CREATE -> "skin_create_instructions";
             case BASE -> "skin_edit_base";
             case ADD_VARIANT, VARIANT -> "skin_edit_variant";
@@ -141,7 +141,7 @@ public final class DollPresetEditor {
         if (ClientDollSkins.getTexture(loadingSkin, -1) == null) {
             if (Util.getMillis() < previewDeadline) return;
             preview = null;
-            status.setText(DollSkinDialogs.text("skin_preview_timeout"));
+            status.setText(DollUi.text("skin_preview_timeout"));
         }
         loadingSkin = null;
         updateControls();
@@ -153,7 +153,7 @@ public final class DollPresetEditor {
         if (draft == null || !draft.id().equals(result.draftId())) return null;
         waiting = false;
         switch (result.outcome()) {
-            case ERROR -> status.setText(DollSkinDialogs.text(result.message()));
+            case ERROR -> status.setText(DollUi.text(result.message()));
             case FOUND -> {
                 account = result.id();
                 status.setText(Component.literal(result.message()));
@@ -169,7 +169,7 @@ public final class DollPresetEditor {
                         ClientDollSkins.prioritizePreview(entry);
                         previewDeadline = Util.getMillis() + PREVIEW_TIMEOUT_MILLIS;
                     }
-                } else status.setText(DollSkinDialogs.text("skin_profile_failed"));
+                } else status.setText(DollUi.text("skin_profile_failed"));
             }
             case TAB_SAVED -> {
                 var appearance = preview;
@@ -211,7 +211,7 @@ public final class DollPresetEditor {
 
     private void startRequest() {
         waiting = true;
-        status.setText(DollSkinDialogs.text("skin_loading"));
+        status.setText(DollUi.text("skin_loading"));
         updateControls();
     }
 

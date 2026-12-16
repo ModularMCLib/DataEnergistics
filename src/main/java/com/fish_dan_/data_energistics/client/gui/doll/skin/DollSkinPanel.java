@@ -26,6 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
@@ -81,12 +82,12 @@ public final class DollSkinPanel {
                 .scrollerViewStyle(0).minScrollPixel(41).maxScrollPixel(41));
         gallery.viewPort(view -> view.layout(layout -> layout.paddingAll(0)).style(style -> style.backgroundTexture(IGuiTexture.EMPTY)));
         apply = DollUi.iconButton("doll-apply", () -> menu.request(Action.APPEARANCE, selected));
-        apply.style(style -> style.tooltips(DollSkinDialogs.text("apply")));
-        arms = button("doll-arms", "skin_wide", this::toggleArms);
-        visibility = button("doll-visibility", "skin_private", this::switchVisibility);
+        apply.style(style -> style.tooltips(DollUi.text("apply")));
+        arms = DollUi.button("doll-arms", "skin_wide", this::toggleArms);
+        visibility = DollUi.button("doll-visibility", "skin_private", this::switchVisibility);
         delete = DollUi.iconButton("doll-tab-delete", () -> removeSelection(parent));
-        edit = button("doll-preset-edit-action", "skin_tab_edit", this::editSelection);
-        nextGallery = styled("doll-gallery-page", Component.literal("›"), () -> {
+        edit = DollUi.button("doll-preset-edit-action", "skin_tab_edit", this::editSelection);
+        nextGallery = DollUi.button("doll-gallery-page", Component.literal("›"), () -> {
             galleryPage++;
             gallery.horizontalScroller.setValue(0.0F);
             rebuild();
@@ -118,7 +119,7 @@ public final class DollSkinPanel {
         var tab = ClientDollSkins.getTab(group);
         if (tab != null && variant == null) {
             DollSkinDialogs.confirmRemoval(menu, parent, tab.id(),
-                    Component.translatable("doll.data_energistics.skin_tab_delete_confirm", tabTitle(tab)),
+                    DollUi.text("skin_tab_delete_confirm", tabTitle(tab)),
                     new DollSkinPackets.Request(DollSkinPackets.Action.DELETE_TAB, menu.containerId, tab.id(), "", false));
             return;
         }
@@ -129,7 +130,7 @@ public final class DollSkinPanel {
             var name = builtin != null ? Component.translatable(builtin.label()) :
                     Component.literal(entry == null ? id.toString() : entry.name());
             String key = tab == null ? "skin_library_remove_confirm" : "skin_variant_remove_confirm";
-            DollSkinDialogs.confirmRemoval(menu, parent, id, Component.translatable("doll.data_energistics." + key, name),
+            DollSkinDialogs.confirmRemoval(menu, parent, id, DollUi.text(key, name),
                     new DollSkinPackets.RemoveSkin(menu.containerId, Optional.ofNullable(group), id));
         });
     }
@@ -243,36 +244,39 @@ public final class DollSkinPanel {
 
     private void rebuild() {
         var presets = ClientDollSkins.getPresets();
+        boolean editing = editor.isEditing();
+        boolean creating = editor.isEditing(PresetEdit.CREATE);
+        var preview = editor.getPreview();
         presetsView.clearAllScrollViewChildren();
         for (var preset : presets) {
             UUID account = preset.account();
             var info = ClientDollSkins.getEntry(account);
-            Component name = info == null ? DollSkinDialogs.text("skin_loading") : Component.literal(info.name());
+            Component name = info == null ? DollUi.text("skin_loading") : Component.literal(info.name());
             addPresetCard(account, name, info == null ? null : appearance(info));
         }
         for (var tab : ClientDollSkins.getTabs()) {
             addPresetCard(tab.id(), tabTitle(tab), tab.base());
         }
-        addPresetCard(null, DollSkinDialogs.text("skin_library"), DollAppearance.DEFAULT);
-        var newTab = skinCard(DollSkinDialogs.text("skin_new"), DollAppearance.DEFAULT, true, () -> {
+        addPresetCard(null, DollUi.text("skin_library"), DollAppearance.DEFAULT);
+        var newTab = skinCard(DollUi.text("skin_new"), DollAppearance.DEFAULT, true, () -> {
             editor.begin(PresetEdit.CREATE, DollSkinPackets.NONE, Optional.empty(), null);
             rebuild();
         });
-        if (editor.isEditing(PresetEdit.CREATE)) newTab.addClass("doll-card-selected");
+        if (creating) newTab.addClass("doll-card-selected");
         presetsView.addScrollViewChild(newTab);
 
         var personal = ClientDollSkins.getTab(group);
-        boolean addingVariant = personal != null && !editor.isEditing(PresetEdit.CREATE);
-        var entries = editor.isEditing(PresetEdit.CREATE) ? new ObjectArrayList<SkinCard>() : galleryEntries(presets, personal);
+        boolean addingVariant = personal != null && !creating;
+        var entries = creating ? ObjectImmutableList.<SkinCard>of() : galleryEntries(presets, personal);
         gallery.clearAllScrollViewChildren();
         int cardCount = entries.size() + (addingVariant ? 1 : 0);
         int pages = Math.max(1, (cardCount + GALLERY_PAGE_SIZE - 1) / GALLERY_PAGE_SIZE);
         galleryPage %= pages;
-        nextGallery.setDisplay(pages > 1 && !editor.isEditing());
-        if (editor.getPreview() != null) gallery.addScrollViewChild(
-                skinCard(DollSkinDialogs.text("skin_preview"), editor.getPreview(), true, null));
+        nextGallery.setDisplay(pages > 1 && !editing);
+        if (preview != null) gallery.addScrollViewChild(skinCard(DollUi.text("skin_preview"), preview, true, null));
         int start = galleryPage * GALLERY_PAGE_SIZE;
-        for (int index = start; index < Math.min(start + GALLERY_PAGE_SIZE, entries.size()); index++) {
+        int end = Math.min(start + GALLERY_PAGE_SIZE, entries.size());
+        for (int index = start; index < end; index++) {
             var entry = entries.get(index);
             UIElement tile = skinCard(entry.label(), entry.appearance(), false, () -> {
                 editor.close();
@@ -286,25 +290,25 @@ public final class DollSkinPanel {
             gallery.addScrollViewChild(tile);
         }
         if (addingVariant && galleryPage == pages - 1) {
-            UIElement addVariant = skinCard(DollSkinDialogs.text("skin_add_variant"), DollAppearance.DEFAULT, true, () -> {
+            UIElement addVariant = skinCard(DollUi.text("skin_add_variant"), DollAppearance.DEFAULT, true, () -> {
                 editor.begin(PresetEdit.ADD_VARIANT, personal.id(), Optional.empty(), null);
                 rebuild();
             });
             if (editor.isEditing(PresetEdit.ADD_VARIANT)) addVariant.addClass("doll-card-selected");
             gallery.addScrollViewChild(addVariant);
         }
-        arms.setText(DollSkinDialogs.text(getSelection().slim() ? "skin_slim" : "skin_wide"));
-        arms.setActive(!editor.isEditing() || editor.getPreview() != null);
+        arms.setText(DollUi.text(getSelection().slim() ? "skin_slim" : "skin_wide"));
+        arms.setActive(!editing || preview != null);
         boolean librarySkin = group == null && selected.skin().filter(id -> !ClientDollSkins.isHidden(id) && ClientDollSkins.getEntry(id) != null).isPresent();
-        delete.setDisplay(!editor.isEditing() && (personal != null || librarySkin));
+        delete.setDisplay(!editing && (personal != null || librarySkin));
         String hint = personal == null ? "skin_library_remove_hint" : variant == null ? "skin_tab_delete_hint" : "skin_variant_remove_hint";
-        delete.style(style -> style.tooltips(DollSkinDialogs.text(hint)));
-        edit.setDisplay(personal != null && !editor.isEditing());
-        edit.setText(DollSkinDialogs.text(variant == null ? "skin_edit_base" : "skin_edit_variant"));
+        delete.style(style -> style.tooltips(DollUi.text(hint)));
+        edit.setDisplay(personal != null && !editing);
+        edit.setText(DollUi.text(variant == null ? "skin_edit_base" : "skin_edit_variant"));
         SkinEntry owned = ownedUpload();
-        visibility.setDisplay(owned != null && !editor.isEditing());
-        if (owned != null) visibility.setText(DollSkinDialogs.text(owned.shared() ? "skin_public" : "skin_private"));
-        apply.setActive(!editor.isEditing() && !selected.equals(menu.getView().appearance()));
+        visibility.setDisplay(owned != null && !editing);
+        if (owned != null) visibility.setText(DollUi.text(owned.shared() ? "skin_public" : "skin_private"));
+        apply.setActive(!editing && !selected.equals(menu.getView().appearance()));
     }
 
     private void addPresetCard(@Nullable UUID id, Component title, @Nullable DollAppearance base) {
@@ -315,7 +319,7 @@ public final class DollSkinPanel {
             rebuild();
         });
         if (id != null && DollPresetLibrary.getLiveAccounts().contains(id)) {
-            card.style(style -> style.tooltips(title, DollSkinDialogs.text("skin_live")));
+            card.style(style -> style.tooltips(title, DollUi.text("skin_live")));
         }
         if (Objects.equals(id, group) && !editor.isEditing(PresetEdit.CREATE)) card.addClass("doll-card-selected");
         if (revealPreset != null && revealPreset.equals(id == null ? DollSkinPackets.NONE : id)) {
@@ -336,7 +340,7 @@ public final class DollSkinPanel {
             return entries;
         }
         if (group == null) {
-            entries.add(new SkinCard(DollSkinDialogs.text("skin_default"), DollAppearance.DEFAULT));
+            entries.add(new SkinCard(DollUi.text("skin_default"), DollAppearance.DEFAULT));
             var grouped = new ObjectOpenHashSet<UUID>();
             for (var preset : presets) {
                 grouped.add(preset.account());
@@ -378,8 +382,8 @@ public final class DollSkinPanel {
             var entry = ClientDollSkins.getEntry(id);
             if (entry != null) return Component.literal(entry.name());
             var builtin = DollPresetLibrary.getVariant(id);
-            return builtin == null ? DollSkinDialogs.text("skin_loading") : Component.translatable(builtin.label());
-        }).orElseGet(() -> DollSkinDialogs.text("skin_default"));
+            return builtin == null ? DollUi.text("skin_loading") : Component.translatable(builtin.label());
+        }).orElseGet(() -> DollUi.text("skin_default"));
     }
 
     private UIElement skinCard(Component title, @Nullable DollAppearance skin, boolean base, @Nullable Runnable action) {
@@ -421,18 +425,6 @@ public final class DollSkinPanel {
             PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.SHARE,
                     menu.containerId, entry.id(), "", !entry.shared()));
         }
-    }
-
-    private static Button button(String style, String label, Runnable action) {
-        return styled(style, DollSkinDialogs.text(label), action);
-    }
-
-    private static Button styled(String style, Component label, Runnable action) {
-        Button button = new Button();
-        button.addClass("doll-button").addClass(style);
-        button.setText(label);
-        button.setOnClick(event -> action.run());
-        return button;
     }
 
     private record SkinCard(Component label, DollAppearance appearance) {}

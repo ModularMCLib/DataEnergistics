@@ -152,7 +152,7 @@ public final class DollUi {
         if (menu.isClientSide()) menu.request(action, menu.getView().appearance());
     }
 
-    private static Component text(String key, Object... arguments) {
+    public static Component text(String key, Object... arguments) {
         return Component.translatable("doll.data_energistics." + key, arguments);
     }
 
@@ -176,7 +176,11 @@ public final class DollUi {
         return button;
     }
 
-    private static Button button(String style, Component title, Runnable action) {
+    public static Button button(String style, String key, Runnable action) {
+        return button(style, text(key), action);
+    }
+
+    public static Button button(String style, Component title, Runnable action) {
         Button button = new Button();
         button.addClass("doll-button").addClass(style);
         button.setText(title);

@@ -64,8 +64,7 @@ public final class ClientDollSkins {
     private static final ObjectList<DollPresets.Group> BUILTIN_PRESETS = new ObjectImmutableList<>(DollPresetLibrary.getGroups());
 
     private static UUID library = DollSkinPackets.NONE;
-    @Getter
-    private static ObjectList<SkinEntry> entries = ObjectImmutableList.of();
+    private static @Nullable ObjectList<SkinEntry> entries;
     @Getter
     private static ObjectList<DollPresets.Group> presets = BUILTIN_PRESETS;
     @Getter
@@ -83,6 +82,12 @@ public final class ClientDollSkins {
     private static final ObjectArrayFIFOQueue<Result> RESPONSES = new ObjectArrayFIFOQueue<>();
 
     private ClientDollSkins() {}
+
+    // A login may deliver many catalog pages before either the gallery or the disk writer needs a list.
+    public static ObjectList<SkinEntry> getEntries() {
+        if (entries == null) entries = new ObjectImmutableList<>(CATALOG.values());
+        return entries;
+    }
 
     public static @Nullable DollPresetTab getTab(@Nullable UUID id) {
         return TABS.get(id);
@@ -143,7 +148,7 @@ public final class ClientDollSkins {
             CATALOG.put(entry.id(), entry);
             enqueue(new Wanted(entry.id(), entry.hash(), -1, null, false));
         }
-        entries = new ObjectImmutableList<>(CATALOG.values());
+        entries = null;
         dirty = true;
         revision++;
     }
@@ -355,7 +360,7 @@ public final class ClientDollSkins {
         TEXTURES.clear();
         CATALOG.clear();
         HIDDEN.clear();
-        entries = ObjectImmutableList.of();
+        entries = null;
         OFFERS.clear();
         DOWNLOADS.clear();
         RETRY.clear();

@@ -68,7 +68,7 @@ public final class SkinRepository {
             return new SkinRepository(directory, Index.CODEC.parse(JsonOps.INSTANCE,
                     JsonParser.parseString(Files.readString(path))).getOrThrow());
         }
-        SkinRepository repository = new SkinRepository(directory, new Index(UUID.randomUUID(), List.of()));
+        SkinRepository repository = new SkinRepository(directory, new Index(UUID.randomUUID(), List.of(), List.of(), Map.of()));
         repository.save();
         return repository;
     }
@@ -111,7 +111,7 @@ public final class SkinRepository {
     DollPresetTab createTab(UUID owner, DollAppearance base) throws IOException {
         var tabs = tabsByOwner.computeIfAbsent(owner, id -> new Object2ObjectLinkedOpenHashMap<>());
         if (tabs.size() >= DollPresetTab.MAX_TABS) throw new IOException("Doll preset tab capacity reached");
-        var tab = new DollPresetTab(UUID.randomUUID(), owner, "", base, ObjectImmutableList.of());
+        var tab = new DollPresetTab(UUID.randomUUID(), owner, base, ObjectImmutableList.of());
         tabs.put(tab.id(), tab);
         try {
             save();
@@ -193,7 +193,7 @@ public final class SkinRepository {
     }
 
     private Path texture(String hash) {
-        return directory.resolve("skin").resolve(hash + ".png");
+        return directory.resolve(hash + ".png");
     }
 
     private void storeTexture(SkinPng png) throws IOException {
@@ -256,17 +256,9 @@ public final class SkinRepository {
         public static final Codec<Index> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("library").forGetter(Index::library),
                 SkinEntry.CODEC.listOf().fieldOf("skin").forGetter(Index::skin),
-                DollPresetTab.CODEC.listOf().optionalFieldOf("preset_tabs", List.of()).forGetter(Index::presetTabs),
+                DollPresetTab.CODEC.listOf().fieldOf("preset_tabs").forGetter(Index::presetTabs),
                 Codec.unboundedMap(UUIDUtil.STRING_CODEC, UUIDUtil.CODEC.listOf(0, MAX_ENTRIES))
-                        .optionalFieldOf("hidden_skins", Map.of()).forGetter(Index::hiddenSkins))
+                        .fieldOf("hidden_skins").forGetter(Index::hiddenSkins))
                 .apply(instance, Index::new));
-
-        public Index(UUID library, List<SkinEntry> skin, List<DollPresetTab> presetTabs) {
-            this(library, skin, presetTabs, Map.of());
-        }
-
-        public Index(UUID library, List<SkinEntry> skin) {
-            this(library, skin, List.of());
-        }
     }
 }

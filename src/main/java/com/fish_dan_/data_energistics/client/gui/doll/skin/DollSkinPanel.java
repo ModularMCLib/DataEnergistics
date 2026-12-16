@@ -329,7 +329,7 @@ public final class DollSkinPanel {
     private ObjectList<SkinCard> galleryEntries(ObjectList<DollPresets.Group> presets, @Nullable DollPresetTab personal) {
         var entries = new ObjectArrayList<SkinCard>();
         if (personal != null) {
-            for (var skin : personal.variants().reversed()) addVariant(entries, skin.skin(), skin.slim());
+            for (var skin : personal.variants().reversed()) addVariant(entries, skin.skin(), Optional.of(skin.slim()));
             return entries;
         }
         if (group == null) {
@@ -371,7 +371,6 @@ public final class DollSkinPanel {
     }
 
     private static Component tabTitle(DollPresetTab tab) {
-        if (!tab.name().isEmpty()) return Component.literal(tab.name());
         return tab.base().skin().map(id -> {
             var entry = ClientDollSkins.entry(id);
             if (entry != null) return Component.literal(entry.name());

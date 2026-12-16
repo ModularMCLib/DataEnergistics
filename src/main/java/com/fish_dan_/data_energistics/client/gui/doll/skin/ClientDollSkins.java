@@ -44,6 +44,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -225,7 +227,7 @@ public final class ClientDollSkins {
         dirty = false;
         if (library.equals(DollSkinPackets.NONE)) return;
         UUID root = library;
-        var snapshot = new SkinRepository.Index(root, entries());
+        var snapshot = new SkinRepository.Index(root, entries(), List.of(), Map.of());
         indexWrite = indexWrite.thenRunAsync(() -> {
             try {
                 var json = SkinRepository.Index.CODEC.encodeStart(JsonOps.INSTANCE, snapshot).getOrThrow();
@@ -259,7 +261,7 @@ public final class ClientDollSkins {
     }
 
     private static @Nullable NativeImage readCached(UUID library, Wanted wanted) {
-        Path file = path(library).resolve("skin").resolve(wanted.hash() + ".png");
+        Path file = path(library).resolve(wanted.hash() + ".png");
         if (!Files.isRegularFile(file)) return null;
         try (var input = Files.newInputStream(file)) {
             byte[] png = input.readNBytes(SkinPng.MAX_BYTES + 1);
@@ -317,7 +319,7 @@ public final class ClientDollSkins {
         try {
             NativeImage image = decodeTexture(png);
             try {
-                SkinRepository.writeAtomic(path(library).resolve("skin").resolve(hash + ".png"), png);
+                SkinRepository.writeAtomic(path(library).resolve(hash + ".png"), png);
             } catch (IOException error) {
                 Data_Energistics.LOGGER.debug("Unable to persist cached skin {}", hash, error);
             }
@@ -334,7 +336,7 @@ public final class ClientDollSkins {
     }
 
     private static Path path(UUID library) {
-        return SkinRepository.root().resolve("client").resolve("cache").resolve(library.toString());
+        return SkinRepository.root().resolve("client").resolve("cache").resolve(library.toString()).resolve("skin");
     }
 
     private static void register(String hash, NativeImage image) {

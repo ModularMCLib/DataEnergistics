@@ -86,7 +86,7 @@ public final class DollSkinServer {
         disk = CompletableFuture.supplyAsync(() -> {
             try {
                 var root = SkinRepository.root().resolve("server");
-                return new Loaded(SkinRepository.load(root.resolve("resources")), DollPresets.load(root.resolve("doll_presets.json")));
+                return new Loaded(SkinRepository.load(root.resolve("resources").resolve("skin")), DollPresets.load(root.resolve("doll_presets.json")));
             } catch (IOException error) {
                 throw new CompletionException(error);
             }

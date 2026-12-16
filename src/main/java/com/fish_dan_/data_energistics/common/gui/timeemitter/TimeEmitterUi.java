@@ -8,7 +8,6 @@ import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterMode;
 
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEmitter;
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEventBuilder;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -37,6 +36,9 @@ public final class TimeEmitterUi {
     static final int INK = 0xFF404054;
     static final int ERROR = 0xFF992827;
     private static final TimeEmitterMode[] MODES = TimeEmitterMode.values();
+    private static final SpriteTexture TICK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/tick.png");
+    private static final SpriteTexture SUNRISE_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/sunrise.png");
+    private static final SpriteTexture CLOCK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/clock.png");
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
@@ -45,14 +47,10 @@ public final class TimeEmitterUi {
     private final Button format = headerButton(140, 28, Component.literal("24h"));
     private final Button half = headerButton(108, 30, Component.empty());
     private boolean twelve;
-    private final Button ticks = modeLabel(8, "ticks", TimeEmitterMode.TICKS);
-    private final Button game = modeLabel(99, "game", TimeEmitterMode.GAME);
-    private final Button modeSwitch = at(new Button(), 77, 39, 22, 12);
     private final Label real = label(root, 8, 41, 160, text("real"));
-    private final UIElement icon = at(new UIElement(), 2, 2, 13, 13);
+    private final UIElement icon = at(new UIElement(), 1, 2, 16, 16);
     private final RPCEmitter apply;
     private TimeEmitterMode selected = TimeEmitterMode.TICKS;
-    private TimeEmitterMode gameMode = TimeEmitterMode.TICKS;
     private @Nullable TimeEmitterConfig received;
     private @Nullable TimeEmitterConfig submitted;
     private int previousCountdown = -1;
@@ -75,9 +73,6 @@ public final class TimeEmitterUi {
         clocks = new TimeEmitterClockPanel(root, menu);
         apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
         addSidebar();
-        modeSwitch.noText();
-        modeSwitch.setOnClick(event -> switchMode(selected == TimeEmitterMode.TICKS ? TimeEmitterMode.GAME : TimeEmitterMode.TICKS));
-        root.addChild(modeSwitch);
         format.setOnClick(event -> {
             if (received != null && panels[selected.ordinal()].error().isEmpty()) setTwelve(!twelve);
         });
@@ -133,12 +128,28 @@ public final class TimeEmitterUi {
         toggle.addChild(icon);
         toggle.addEventListener(UIEvents.MOUSE_ENTER, event -> icon.layout(layout -> layout.top(3)));
         toggle.addEventListener(UIEvents.MOUSE_LEAVE, event -> icon.layout(layout -> layout.top(2)));
-        tip(toggle, () -> text(selected == TimeEmitterMode.REAL ? "to_game" : "to_real"));
-        toggle.setOnClick(event -> switchMode(selected == TimeEmitterMode.REAL ? gameMode : TimeEmitterMode.REAL));
+        tip(toggle, () -> text("cycle_mode", modeName(selected), modeName(nextMode())));
+        toggle.setOnClick(event -> switchMode(nextMode()));
     }
 
     private static SpriteTexture toolbarFrame(int x) {
         return SpriteTexture.of("ae2:textures/guis/states.png").setSprite(x, 128, 18, 20);
+    }
+
+    private TimeEmitterMode nextMode() {
+        return switch (selected) {
+            case TICKS -> TimeEmitterMode.GAME;
+            case GAME -> TimeEmitterMode.REAL;
+            case REAL -> TimeEmitterMode.TICKS;
+        };
+    }
+
+    private static Component modeName(TimeEmitterMode mode) {
+        return text(switch (mode) {
+            case TICKS -> "ticks";
+            case GAME -> "game";
+            case REAL -> "real";
+        });
     }
 
     private void switchMode(TimeEmitterMode mode) {
@@ -151,20 +162,12 @@ public final class TimeEmitterUi {
 
     private void select(TimeEmitterMode mode) {
         selected = mode;
-        boolean inGame = mode != TimeEmitterMode.REAL;
-        if (inGame) gameMode = mode;
-        ticks.setDisplay(inGame);
-        game.setDisplay(inGame);
-        real.setDisplay(!inGame);
-        modeSwitch.setDisplay(inGame);
-        boolean tickMode = mode == TimeEmitterMode.TICKS;
-        ticks.textStyle(style -> style.textColor(tickMode ? INK : 0xFF696D88));
-        game.textStyle(style -> style.textColor(tickMode ? 0xFF696D88 : INK));
-        String state = tickMode ? "off" : "on";
-        var normal = switchTexture(state);
-        modeSwitch.buttonStyle(style -> style.baseTexture(normal)
-                .hoverTexture(switchTexture(state + "_hovered")).pressedTexture(normal));
-        icon.style(style -> style.backgroundTexture(inGame ? TimeSourceIcon.SUNRISE : TimeSourceIcon.CLOCK));
+        real.setDisplay(mode == TimeEmitterMode.REAL);
+        icon.style(style -> style.backgroundTexture(switch (mode) {
+            case TICKS -> TICK_ICON;
+            case GAME -> SUNRISE_ICON;
+            case REAL -> CLOCK_ICON;
+        }));
         for (var entry : MODES) panels[entry.ordinal()].show(entry == mode);
         updateHalf();
     }
@@ -232,22 +235,6 @@ public final class TimeEmitterUi {
     static void tip(UIElement element, Supplier<Component> tooltip) {
         element.setAllowHitTest(true);
         element.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = new HoverTooltips(List.of(tooltip.get()), null, null, null));
-    }
-
-    private static SpriteTexture switchTexture(String state) {
-        return SpriteTexture.of("data_energistics:textures/guis/states/top_surface/toggle/horizontal/" + state + ".png");
-    }
-
-    private Button modeLabel(int x, String key, TimeEmitterMode mode) {
-        var button = at(new Button(), x, 38, 69, 14);
-        button.layout(layout -> layout.paddingAll(0));
-        button.setText(text(key));
-        button.textStyle(style -> style.fontSize(8).textShadow(false));
-        button.buttonStyle(style -> style.baseTexture(IGuiTexture.EMPTY)
-                .hoverTexture(IGuiTexture.EMPTY).pressedTexture(IGuiTexture.EMPTY));
-        button.setOnClick(event -> switchMode(mode));
-        root.addChild(button);
-        return button;
     }
 
     private Button headerButton(int x, int width, Component text) {

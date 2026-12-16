@@ -22,8 +22,9 @@ final class TimeEmitterSettingsPanel {
 
     private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
     private static final int INPUT_TEXT = 0xFFEFEFEF;
+    private static final int TIMING_FIELD_WIDTH = 76;
     private final UIElement panel = at(new UIElement(), 8, 56, 160, 59);
-    private final UIElement periodRow = at(new UIElement(), 0, 20, 160, 17);
+    private final UIElement periodColumn = at(new UIElement(), 0, 30, TIMING_FIELD_WIDTH, 24);
     private final TimeEmitterMode mode;
     private final TextField expression;
     private final TextField period;
@@ -42,16 +43,16 @@ final class TimeEmitterSettingsPanel {
         root.addChild(panel);
         boolean timer = mode == TimeEmitterMode.TICKS;
         String help = timer ? "window_help" : mode == TimeEmitterMode.GAME ? "game_help" : "real_help";
-        expression = field(panel, timer ? "window_label" : "condition", help, 0, save);
+        expression = field(panel, timer ? "window_label" : "condition", help, 0, 0, 83, save);
         if (timer) expression.textFieldStyle(style -> style.placeholder(text("all_day")));
-        panel.addChild(periodRow);
-        period = field(periodRow, "period", "duration_help", 0, save);
-        width = field(panel, "width", "duration_help", 40, save);
+        panel.addChild(periodColumn);
+        period = field(periodColumn, "period", "duration_help", 0, 0, TIMING_FIELD_WIDTH, save);
+        width = field(panel, "width", "duration_help", 84, 30, TIMING_FIELD_WIDTH, save);
     }
 
-    private TextField field(UIElement row, String key, String help, int y, Runnable save) {
-        tip(label(row, 0, y + 4, 49, text(key)), () -> text(help));
-        var input = at(new TextField(), 50, y + 2, 83, 12);
+    private TextField field(UIElement parent, String key, String help, int x, int y, int fieldWidth, Runnable save) {
+        tip(label(parent, x, y, fieldWidth, text(key)), () -> text(help));
+        var input = at(new TextField(), x, y + 12, fieldWidth, 12);
         input.setAnyString();
         input.layout(layout -> layout.paddingAll(2).paddingBottom(1));
         input.style(style -> style.backgroundTexture(SpriteTexture.of("ae2:textures/guis/text_field.png")
@@ -70,7 +71,7 @@ final class TimeEmitterSettingsPanel {
         input.addEventListener(UIEvents.BLUR, event -> {
             if (error.isEmpty()) save.run();
         });
-        row.addChild(input);
+        parent.addChild(input);
         return input;
     }
 
@@ -154,7 +155,7 @@ final class TimeEmitterSettingsPanel {
         expression.textFieldStyle(style -> style.textColor(!numeric && !error.isEmpty() ? ERROR : INPUT_TEXT));
         period.textFieldStyle(style -> style.textColor(numeric ? ERROR : INPUT_TEXT));
         width.textFieldStyle(style -> style.textColor(numeric ? ERROR : INPUT_TEXT));
-        periodRow.setDisplay(!error.isEmpty() || !settings.condition().point());
+        periodColumn.setDisplay(!error.isEmpty() || !settings.condition().point());
     }
 
     boolean editing() {

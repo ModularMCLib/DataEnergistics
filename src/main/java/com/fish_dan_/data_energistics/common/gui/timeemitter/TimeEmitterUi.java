@@ -36,7 +36,7 @@ import java.util.function.Supplier;
 public final class TimeEmitterUi {
 
     static final int INK = 0xFF404054;
-    static final int ERROR = 0xFF992827;
+    static final int ERROR = 0xFFFF1900;
     static final int INPUT_TEXT = 0xFFEFEFEF;
     static final int INPUT_FONT_SIZE = 9;
     private static final TimeEmitterMode[] MODES = TimeEmitterMode.values();

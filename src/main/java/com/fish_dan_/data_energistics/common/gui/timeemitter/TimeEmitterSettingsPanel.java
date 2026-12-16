@@ -21,7 +21,8 @@ import static com.fish_dan_.data_energistics.common.gui.timeemitter.TimeEmitterU
 final class TimeEmitterSettingsPanel {
 
     static final int TOP = 41;
-    static final int CONDITION_LABEL_WIDTH = 40;
+    static final int CONDITION_INPUT_WIDTH = 83;
+    private static final int CONDITION_LABEL_WIDTH = 40;
     private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
     private static final int INPUT_TEXT = 0xFFEFEFEF;
     private static final int INACTIVE_INPUT_TEXT = 0xFF404054;
@@ -43,7 +44,8 @@ final class TimeEmitterSettingsPanel {
         root.addChild(panel);
         boolean timer = mode == TimeEmitterMode.TICKS;
         String help = timer ? "window_help" : mode == TimeEmitterMode.GAME ? "game_help" : "real_help";
-        expression = field(timer ? "window_label" : "condition", help, 0, 0, CONDITION_LABEL_WIDTH, 83, save);
+        expression = field(timer ? "window_label" : "condition", help, 0, 0,
+                CONDITION_LABEL_WIDTH, CONDITION_INPUT_WIDTH, save);
         if (timer) expression.textFieldStyle(textStyle -> textStyle.placeholder(
                 text("all_day").copy().withStyle(style -> style.withColor(INPUT_TEXT))));
         period = field("period", "duration_help", 0, 30, TIMING_FIELD_WIDTH, TIMING_FIELD_WIDTH, save);

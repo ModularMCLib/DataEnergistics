@@ -1370,7 +1370,7 @@
 	"gui.data_energistics.time_emitter.real_help": "输入 HH:mm 或 HH:mm:ss，按客户端时区输入，保存时转换为服务器时间，每天定点触发一次。用 >、<、≥、≤、>=、=>、<=、=< 或 ~ 在条件成立时周期触发。22:00~06:00 跨午夜，含起点、不含终点。",
 	"gui.data_energistics.time_emitter.offline": "网络离线",
 	"gui.data_energistics.time_emitter.unconfigured": "尚未配置",
-	"gui.data_energistics.time_emitter.condition_status": "条件状态: %s",
+	"gui.data_energistics.time_emitter.condition_status": "条件状态:",
 	"gui.data_energistics.time_emitter.emitting": "输出: %s刻剩余",
 	"gui.data_energistics.time_emitter.next": "成立: %s刻触发",
 	"gui.data_energistics.time_emitter.waiting": "等待",

@@ -1370,7 +1370,7 @@
 	"gui.data_energistics.time_emitter.real_help": "Enter HH:mm or HH:mm:ss for one daily pulse in your local time. Times are converted to the server time zone when saved. Use >, <, ≥, ≤, >=, =>, <=, =< or ~ to repeat. 22:00~06:00 includes the start but excludes the end.",
 	"gui.data_energistics.time_emitter.offline": "Network offline",
 	"gui.data_energistics.time_emitter.unconfigured": "Not configured",
-	"gui.data_energistics.time_emitter.condition_status": "Status: %s",
+	"gui.data_energistics.time_emitter.condition_status": "Status:",
 	"gui.data_energistics.time_emitter.emitting": "Output: %s t left",
 	"gui.data_energistics.time_emitter.next": "Active: %s t to pulse",
 	"gui.data_energistics.time_emitter.waiting": "Waiting",

@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.item.powered;
 
 import com.fish_dan_.data_energistics.common.data.DEItems;
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.item.powered.lightsaber.LightSaberOrbitEnergy;
 
 import appeng.api.config.AccessRestriction;
@@ -136,7 +137,7 @@ public interface PoweredEnergyItem extends IAEItemPowerStorage, IItemExtension, 
 
     @Override
     default double getAEMaxPower(ItemStack stack) {
-        return MAX_POWER * (1 + 8 * this.getEnergyCardCount(stack));
+        return ExpansionEnchantment.aeCapacity(MAX_POWER * (1 + 8 * this.getEnergyCardCount(stack)), ExpansionEnchantment.level(stack));
     }
 
     @Override

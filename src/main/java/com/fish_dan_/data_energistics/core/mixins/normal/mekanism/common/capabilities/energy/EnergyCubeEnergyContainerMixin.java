@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.core.mixins.normal.mekanism.common.capabi
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.ExpansionLevel;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import me.fallenbreath.conditionalmixin.api.annotation.Condition;
 import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
 import mekanism.api.AutomationType;
@@ -12,6 +13,7 @@ import mekanism.common.capabilities.energy.EnergyCubeEnergyContainer;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.function.Predicate;
 
@@ -30,6 +32,11 @@ public abstract class EnergyCubeEnergyContainerMixin extends BasicEnergyContaine
     @Override
     public long getMaxEnergy() {
         return ExpansionEnchantment.feCapacity(super.getMaxEnergy(), dataEnergistics$expansionLevel);
+    }
+
+    @ModifyReturnValue(method = { "getInsertRate", "getExtractRate" }, at = @At("RETURN"))
+    private long dataEnergistics$expandRate(long rate) {
+        return ExpansionEnchantment.feLimit(rate, dataEnergistics$expansionLevel);
     }
 
     @Override

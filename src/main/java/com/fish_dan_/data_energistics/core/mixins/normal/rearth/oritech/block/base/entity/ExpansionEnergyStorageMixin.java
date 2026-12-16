@@ -39,6 +39,8 @@ public abstract class ExpansionEnergyStorageMixin implements MachineAddonControl
         long stored = storage.getAmount();
         original.call();
         long capacity = ExpansionEnchantment.feCapacity(storage.getCapacity(), level);
+        storage.setMaxInsert(ExpansionEnchantment.feLimit(storage.getMaxInsert(), level));
+        storage.setMaxExtract(ExpansionEnchantment.feLimit(storage.getMaxExtract(), level));
         storage.setCapacity(capacity);
         storage.setAmount(Math.min(stored, capacity));
     }

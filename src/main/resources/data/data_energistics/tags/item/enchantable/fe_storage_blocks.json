@@ -1,6 +1,7 @@
 {
 	"replace": false,
 	"values": [
+		"#data_energistics:enchantable/mekanism_machines",
 		{
 			"id": "mekanism:basic_energy_cube",
 			"required": false

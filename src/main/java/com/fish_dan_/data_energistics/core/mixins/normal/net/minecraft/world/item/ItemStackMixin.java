@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.core.mixins.normal.net.minecraft.world.item;
 
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
+import com.fish_dan_.data_energistics.common.enchantment.PortableEnergyExpansion;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.CraftingToolWear;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversion;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.protection.EquipmentMutation;
@@ -14,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.jspecify.annotations.Nullable;
@@ -27,6 +30,22 @@ import java.util.function.Consumer;
 /** In-place stack mutations cannot bypass the guarded equipment list or return a duplicated rejected item. */
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
+
+    @ModifyReturnValue(method = "isEnchantable", at = @At("RETURN"))
+    private boolean dataEnergistics$allowExpansion(boolean original) {
+        var stack = (ItemStack) (Object) this;
+        return original || stack.has(DataComponents.ENCHANTMENTS) && stack.getTagEnchantments().isEmpty() && ExpansionEnchantment.supports(stack);
+    }
+
+    @ModifyReturnValue(method = "getMaxDamage", at = @At("RETURN"))
+    private int dataEnergistics$expandToolDurability(int maximum) {
+        return DurabilityConversion.expandedDurability((ItemStack) (Object) this, maximum);
+    }
+
+    @ModifyReturnValue(method = "getBarWidth", at = @At("RETURN"))
+    private int dataEnergistics$syncExpandedEnergyBar(int width) {
+        return PortableEnergyExpansion.barWidth((ItemStack) (Object) this, width);
+    }
 
     @Inject(method = { "split", "copyAndClear" }, at = @At("HEAD"), cancellable = true)
     private void dataEnergistics$extract(CallbackInfoReturnable<ItemStack> cir) {
@@ -49,6 +68,7 @@ public abstract class ItemStackMixin {
         }
         T previous = original.call(type, value);
         if (type == DataComponents.ENCHANTMENTS && previous instanceof ItemEnchantments enchantments) {
+            ExpansionEnchantment.onEnchantmentsChanged(stack, enchantments);
             DurabilityConversion.onEnchantmentsChanged(stack, enchantments);
         }
         return previous;
@@ -60,6 +80,7 @@ public abstract class ItemStackMixin {
         if (EquipmentProtection.denyContents(stack, type, null)) return stack.get(type);
         T previous = original.call(type);
         if (type == DataComponents.ENCHANTMENTS && previous instanceof ItemEnchantments enchantments) {
+            ExpansionEnchantment.onEnchantmentsChanged(stack, enchantments);
             DurabilityConversion.onEnchantmentsChanged(stack, enchantments);
         }
         return previous;

@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.data.DEVerticalMultiBlocks;
 import com.fish_dan_.data_energistics.common.effect.RadixStasisAiLogic;
 import com.fish_dan_.data_energistics.common.effect.WeaponBurn;
+import com.fish_dan_.data_energistics.common.enchantment.PortableEnergyExpansion;
 import com.fish_dan_.data_energistics.common.enchantment.archersinstinct.ArchersInstinctEnchantment;
 import com.fish_dan_.data_energistics.common.enchantment.durabilityconversion.DurabilityConversionUse;
 import com.fish_dan_.data_energistics.common.enchantment.enderization.EnderizationEnchantment;
@@ -171,6 +172,7 @@ public final class CommonEventListener {
     @SubscribeEvent
     public static void onItemTooltip(ItemTooltipEvent event) {
         DurabilityConversionUse.tooltip(event);
+        PortableEnergyExpansion.updateTooltip(event.getItemStack(), event.getToolTip());
     }
 
     @SubscribeEvent

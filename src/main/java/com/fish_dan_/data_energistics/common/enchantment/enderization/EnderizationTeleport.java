@@ -1,11 +1,13 @@
 package com.fish_dan_.data_energistics.common.enchantment.enderization;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
@@ -42,13 +44,19 @@ final class EnderizationTeleport {
 
     private static boolean canLand(LivingEntity wearer, ServerLevel level, Vec3 landing) {
         var box = wearer.getBoundingBox().move(landing.subtract(wearer.position()));
-        if (box.minY <= level.getMinBuildHeight() || box.maxY > level.getMaxBuildHeight() || !level.getWorldBorder().isWithinBounds(box) ||
-                !level.hasChunksAt(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ)))
-            return false;
+        if (box.minY <= level.getMinBuildHeight() || box.maxY > level.getMaxBuildHeight() || !level.getWorldBorder().isWithinBounds(box)) return false;
+        int maxX = SectionPos.blockToSectionCoord(box.maxX);
+        int maxZ = SectionPos.blockToSectionCoord(box.maxZ);
+        for (int x = SectionPos.blockToSectionCoord(box.minX); x <= maxX; x++) {
+            for (int z = SectionPos.blockToSectionCoord(box.minZ); z <= maxZ; z++) {
+                if (!level.getChunkSource().hasChunk(x, z)) return false;
+            }
+        }
 
         var floor = level.getBlockState(BlockPos.containing(landing).below());
-        // A solid floor keeps vanilla's teleport from searching downward beyond the radius.
-        return floor.blocksMotion() && floor.getFluidState().isEmpty() && level.noCollision(wearer, box) && !level.containsAnyLiquid(box);
+        // OCEAN_FLOOR uses the same motion-blocking predicate as vanilla's downward teleport search.
+        return Heightmap.Types.OCEAN_FLOOR.isOpaque().test(floor) && floor.getFluidState().isEmpty() &&
+                level.noCollision(wearer, box) && !level.containsAnyLiquid(box);
     }
 
     private static void teleport(LivingEntity wearer, ServerLevel level, Vec3 origin, Vec3 landing) {

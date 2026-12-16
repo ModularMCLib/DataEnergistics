@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.item.vacuum;
 
 import com.fish_dan_.data_energistics.common.data.DEMenus;
+import com.fish_dan_.data_energistics.common.enchantment.ExpansionEnchantment;
 import com.fish_dan_.data_energistics.common.entity.resource.DispersingDataEntity;
 import com.fish_dan_.data_energistics.common.item.carrier.RadixContainmentSphereItem;
 import com.fish_dan_.data_energistics.common.item.powered.PoweredEnergyItem;
@@ -104,7 +105,7 @@ public class MeVacuumItem extends Item implements PoweredEnergyItem, IMenuItem {
 
     @Override
     public double getAEMaxPower(ItemStack stack) {
-        return MAX_POWER * (1 + 8 * this.getEnergyCardCount(stack));
+        return ExpansionEnchantment.aeCapacity(MAX_POWER * (1 + 8 * this.getEnergyCardCount(stack)), ExpansionEnchantment.level(stack));
     }
 
     @Override

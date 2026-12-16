@@ -56,7 +56,7 @@ public final class DurabilityConversionUse {
         ItemStack stack = event.getItemStack();
         int rate = DurabilityConversion.conversionRate(stack);
         if (rate != 0) {
-            double capacity = (double) stack.getMaxDamage() * rate;
+            double capacity = DurabilityConversion.chargeCapacity(stack, rate);
             event.getToolTip().add(Tooltips.energyStorageComponent(DurabilityConversion.charge(stack, rate, capacity), capacity));
         }
     }

@@ -5,8 +5,8 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * Keeps stored energy within the capacity of an energy block item after the grindstone changes its enchantments.
- * Called on the menu thread with the newly prepared result stack. The input item is not mutated.
+ * Keeps an item's charge within its new capacity when Expansion is reduced or removed.
+ * Called on the owning thread after the new enchantments have been applied to the supplied stack.
  */
 @NullMarked
 public interface ExpansionItemCapacity {

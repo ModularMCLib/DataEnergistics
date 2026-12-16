@@ -3,6 +3,7 @@
 		"translate": "enchantment.data_energistics.expansion"
 	},
 	"supported_items": "#data_energistics:enchantable/expansion",
+	"exclusive_set": ["minecraft:unbreaking"],
 	"weight": 5,
 	"max_level": 5,
 	"min_cost": {

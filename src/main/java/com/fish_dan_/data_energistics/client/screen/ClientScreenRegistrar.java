@@ -36,6 +36,8 @@ import com.fish_dan_.data_energistics.client.screen.trinity.TrinityInformationEx
 import com.fish_dan_.data_energistics.common.data.DEMenus;
 import com.fish_dan_.data_energistics.common.menu.universal.UniversalPatternEncodingTermMenu;
 
+import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
+
 import appeng.client.gui.me.items.PatternEncodingTermScreen;
 import appeng.init.client.InitScreens;
 
@@ -66,6 +68,7 @@ public final class ClientScreenRegistrar {
         event.register(DEMenus.TRINITY_DATA_CORE.get(), TrinityDataCoreScreen::new);
         InitScreens.register(event, DEMenus.DATA_MIMETIC_FIELD.get(), DataMimeticFieldScreen::new, "/screens/data_mimetic_field.json");
         InitScreens.register(event, DEMenus.DATA_SOLAR_PANEL.get(), DataSolarPanelScreen::new, "/screens/me_solar_panel.json");
+        event.register(DEMenus.TIME_EMITTER.get(), ModularUIContainerScreen::new);
         InitScreens.register(event, DEMenus.BEAM_FORMER.get(), BeamFormerScreen::new, "/screens/beam_former.json");
         InitScreens.register(event, DEMenus.DIGITAL_STORAGE_DEPOT.get(), DigitalStorageDepotScreen::new, "/screens/digital_storage_depot.json");
         InitScreens.register(event, DEMenus.COMPOSITE_WAREHOUSE.get(), CompositeWarehouseScreen::new, "/screens/composite_warehouse.json");

@@ -15,6 +15,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.joint.TrinityJointCyclePlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.joint.TrinityJointCyclePlanner;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.mip.template.TrinityMipCoefficientTemplate;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleProofs;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.proof.TrinityCycleUnitProof;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.seed.TrinityCycleSeedRequirement;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.opportunity.TrinityPlanningAttempt;
@@ -25,6 +26,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnosti
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityPatternVariant;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanQuality;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
@@ -95,13 +97,7 @@ public final class TrinityCyclePlanSelector {
                                                                 int maxStates,
                                                                 TrinityPlanningMode mode,
                                                                 TrinityPlanningControl control) {
-        if (!component.cyclic() || maxStates <= 0) {
-            throw new IllegalArgumentException("A Trinity cycle selection request is incomplete");
-        }
-        TrinityMipCoefficientTemplate coefficientTemplate = TrinityMipCoefficientTemplate.create(
-                component.cycleVariants(),
-                component.keys());
-        return selectRetainingSeed(
+        return select(
                 component,
                 demand,
                 available,
@@ -110,7 +106,7 @@ public final class TrinityCyclePlanSelector {
                 mode,
                 control,
                 null,
-                coefficientTemplate);
+                null);
     }
 
     /** Selects with cached unit and sparse coefficient proofs from the compiled target structure. */
@@ -123,7 +119,10 @@ public final class TrinityCyclePlanSelector {
                                                                 TrinityPlanningMode mode,
                                                                 TrinityPlanningControl control,
                                                                 @Nullable TrinityCycleUnitProof unitProof,
-                                                                TrinityMipCoefficientTemplate coefficientTemplate) {
+                                                                @Nullable TrinityCycleProofs proofs) {
+        if (!component.cyclic() || maxStates <= 0) {
+            throw new IllegalArgumentException("A Trinity cycle selection request is incomplete");
+        }
         return selectRetainingSeed(
                 component,
                 demand,
@@ -133,7 +132,7 @@ public final class TrinityCyclePlanSelector {
                 mode,
                 control,
                 unitProof,
-                coefficientTemplate);
+                new Coefficients(component, proofs));
     }
 
     private TrinityAlgorithmResult<TrinityCycleSelection> selectRetainingSeed(
@@ -145,7 +144,7 @@ public final class TrinityCyclePlanSelector {
                                                                               TrinityPlanningMode mode,
                                                                               TrinityPlanningControl control,
                                                                               @Nullable TrinityCycleUnitProof unitProof,
-                                                                              TrinityMipCoefficientTemplate coefficientTemplate) {
+                                                                              Coefficients coefficients) {
         TrinityCycleDemand refinedDemand = demand;
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> retainedSeed = new Object2ObjectLinkedOpenHashMap<>();
         int remainingStates = maxStates;
@@ -164,7 +163,7 @@ public final class TrinityCyclePlanSelector {
                     mode,
                     control,
                     unitProof,
-                    coefficientTemplate);
+                    coefficients);
             if (!selectedResult.successful()) {
                 return selectedResult;
             }
@@ -316,7 +315,7 @@ public final class TrinityCyclePlanSelector {
                                                                      TrinityPlanningMode mode,
                                                                      TrinityPlanningControl control,
                                                                      @Nullable TrinityCycleUnitProof unitProof,
-                                                                     TrinityMipCoefficientTemplate coefficientTemplate) {
+                                                                     Coefficients coefficients) {
         Optional<ScalarDemand> scalar = scalarDemand(component, demand);
         // Other members of a multi-recipe SCC can supply or receive stock during a shorter finite conversion.
         if (scalar.isPresent() && component.cycleVariants().size() == 1) {
@@ -368,6 +367,7 @@ public final class TrinityCyclePlanSelector {
                         control,
                         unitProof);
         long componentNanos = Math.max(0L, System.nanoTime() - componentStartedNanos);
+        control.breakdown().record(TrinitySubstage.DETERMINISTIC, componentStartedNanos);
         return switch (deterministic.kind()) {
             case PROVED_OPTIMAL -> TrinityAlgorithmResult.success(fromDeterministic(
                     component,
@@ -390,9 +390,31 @@ public final class TrinityCyclePlanSelector {
                     mode,
                     control,
                     componentNanos,
-                    coefficientTemplate);
+                    coefficients.get());
             case TERMINAL -> TrinityAlgorithmResult.failure(deterministic.diagnostic());
         };
+    }
+
+    /** Worker-local memoization across seed refinements. Deterministic routes never request a matrix. */
+    private static final class Coefficients {
+
+        private final TrinityStronglyConnectedComponent component;
+        private final @Nullable TrinityCycleProofs proofs;
+        private @Nullable TrinityMipCoefficientTemplate template;
+
+        private Coefficients(TrinityStronglyConnectedComponent component, @Nullable TrinityCycleProofs proofs) {
+            this.component = component;
+            this.proofs = proofs;
+        }
+
+        private TrinityMipCoefficientTemplate get() {
+            if (this.template == null) {
+                this.template = this.proofs == null ?
+                        TrinityMipCoefficientTemplate.create(this.component.cycleVariants(), this.component.keys()) :
+                        this.proofs.template(this.component);
+            }
+            return this.template;
+        }
     }
 
     private TrinityAlgorithmResult<TrinityCycleSelection> planJointCycle(
@@ -405,6 +427,7 @@ public final class TrinityCyclePlanSelector {
                                                                          TrinityPlanningControl control,
                                                                          long componentNanos,
                                                                          TrinityMipCoefficientTemplate coefficientTemplate) {
+        long started = control.breakdown().start();
         TrinityAlgorithmResult<TrinityJointCyclePlan> joint = this.jointCyclePlanner.plan(
                 component,
                 demand,
@@ -414,6 +437,7 @@ public final class TrinityCyclePlanSelector {
                 mode,
                 control,
                 coefficientTemplate);
+        control.breakdown().record(TrinitySubstage.JOINT, started);
         if (!joint.successful()) {
             return TrinityAlgorithmResult.failure(joint.diagnostic());
         }

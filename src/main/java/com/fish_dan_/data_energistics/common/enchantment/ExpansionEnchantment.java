@@ -1,15 +1,26 @@
 package com.fish_dan_.data_energistics.common.enchantment;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.item.carrier.RadixContainmentSphereItem;
+import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossbowItem;
+import com.fish_dan_.data_energistics.common.item.powered.PoweredEnergyItem;
+import com.fish_dan_.data_energistics.common.item.powered.lightsaber.LightSaberOrbitEnergy;
+import com.fish_dan_.data_energistics.integration.ae.neoecoae.storage.MatrixExpansion;
 
+import appeng.api.ids.AEComponents;
+import appeng.api.implementations.items.IAEItemPowerStorage;
+import appeng.api.storage.cells.IBasicCellItem;
+import appeng.items.tools.powered.powersink.AEBasePoweredItem;
+
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import org.jspecify.annotations.NullMarked;
@@ -23,26 +34,105 @@ public final class ExpansionEnchantment {
 
     private ExpansionEnchantment() {}
 
+    public static boolean isIncompatible(Holder<Enchantment> first, Holder<Enchantment> second) {
+        return first.is(KEY) && second.is(Enchantments.UNBREAKING) || second.is(KEY) && first.is(Enchantments.UNBREAKING);
+    }
+
     public static int level(ItemStack stack) {
-        return stack.is(SUPPORTED_ITEMS) ? level(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)) : 0;
+        int level = level(stack.getTagEnchantments());
+        return level > 0 && supports(stack) ? level : 0;
     }
 
     public static int level(ItemEnchantments enchantments) {
         for (var entry : enchantments.entrySet()) {
-            if (entry.getKey().is(KEY)) return entry.getIntValue();
+            if (entry.getKey().is(KEY)) return Math.max(0, Math.min(entry.getIntValue(), Enchantment.MAX_LEVEL));
         }
         return 0;
     }
 
-    public static double aeCapacity(double capacity, int level) {
-        return capacity * (1.0D + 0.15D * level);
+    public static boolean supports(ItemStack stack) {
+        var item = stack.getItem();
+        return stack.is(SUPPORTED_ITEMS) || isAeTool(item) ||
+                isBasicStorageCell(stack) || isStorageMatrix(item) || stack.isDamageableItem() && stack.getMaxDamage() > 0 ||
+                PortableEnergyExpansion.findStorage(stack) != null;
     }
 
-    /** Uses integer arithmetic and saturates at the native long limit. */
+    private static boolean isAeTool(Item item) {
+        return item instanceof AEBasePoweredItem || item instanceof PoweredEnergyItem ||
+                item instanceof RadixContainmentSphereItem || item instanceof MatterConvergingCrossbowItem;
+    }
+
+    /** Called after replacing enchantments, when the new capacity can already be queried. */
+    public static void onEnchantmentsChanged(ItemStack stack, ItemEnchantments previous) {
+        if (level(previous) <= level(stack.getTagEnchantments())) return;
+        if (stack.getItem() instanceof ExpansionItemCapacity item) {
+            item.dataEnergistics$clampEnergy(stack);
+        } else if (isAeTool(stack.getItem()) && stack.getItem() instanceof IAEItemPowerStorage storage) {
+            double capacity = storage.getAEMaxPower(stack);
+            // Resolve a closed orbit before checking the component it restores.
+            var orbit = storage instanceof PoweredEnergyItem ? LightSaberOrbitEnergy.find(stack) : null;
+            if (orbit != null && orbit.energy() > capacity) orbit.setEnergy(capacity);
+            if (stack.getOrDefault(AEComponents.STORED_ENERGY, 0.0) > capacity) stack.set(AEComponents.STORED_ENERGY, capacity);
+        } else {
+            var storage = PortableEnergyExpansion.findStorage(stack);
+            if (storage != null) storage.dataEnergistics$clampEnergy(stack);
+        }
+    }
+
+    public static boolean isStorageMatrix(Item item) {
+        return Data_Energistics.MOD.NEO_ECO_AE.isLoaded() && MatrixExpansion.hasFiniteCapacity(item);
+    }
+
+    public static boolean isBasicStorageCell(ItemStack stack) {
+        return stack.getItem() instanceof IBasicCellItem cell && cell.isStorageCell(stack) && cell.getBytes(stack) > 0;
+    }
+
+    public static double aeCapacity(double capacity, int level) {
+        return capacity * (1.0D + 1.2D * level);
+    }
+
+    /** Scales AE storage bytes by 120% per level and rounds to the nearest valid eight-byte capacity. */
+    public static long aeStorageBytes(long bytes, int level) {
+        if (bytes <= 0 || level <= 0) return bytes;
+        // One group of five bytes becomes (5 + 6 * level) bytes. Split before scaling large addon inventories.
+        long numerator = 5L + 6L * level;
+        long groups = bytes / 40;
+        long remainder = (bytes % 40 * numerator + 20) / 40;
+        long maximum = Long.MAX_VALUE / 8;
+        if (groups > (maximum - remainder) / numerator) return maximum * 8;
+        return Math.max(bytes, (groups * numerator + remainder) * 8);
+    }
+
+    /** Scales the standard type budget after AE2's native ceiling has been applied. */
+    public static int aeStorageTypes(int types, int level) {
+        return types * (5 + 6 * level) / 5;
+    }
+
+    /** Both tank families gain 200% per level, limited by their native integer range. */
+    public static int fluidCapacity(int capacity, int level) {
+        return (int) Math.min(Integer.MAX_VALUE, tankCapacity(capacity, level));
+    }
+
+    public static long tankCapacity(long capacity, int level) {
+        if (capacity <= 0 || level <= 0) return capacity;
+        long multiplier = 1L + 2L * level;
+        return capacity > Long.MAX_VALUE / multiplier ? Long.MAX_VALUE : capacity * multiplier;
+    }
+
+    public static int feLimit(int amount, int level) {
+        return (int) Math.min(Integer.MAX_VALUE, feLimit((long) amount, level));
+    }
+
     public static long feCapacity(long capacity, int level) {
-        int numerator = 10 + 3 * level;
-        long whole = capacity / 10;
-        long remainder = capacity % 10 * numerator / 10;
+        return feLimit(capacity, level);
+    }
+
+    /** Capacity and transfer limits grow by 240% per level, saturating at the native limit. */
+    public static long feLimit(long amount, int level) {
+        if (level == 0) return amount;
+        int numerator = 5 + 12 * level;
+        long whole = amount / 5;
+        long remainder = amount % 5 * numerator / 5;
         if (whole > (Long.MAX_VALUE - remainder) / numerator) return Long.MAX_VALUE;
         return whole * numerator + remainder;
     }

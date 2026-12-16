@@ -9,10 +9,10 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.Tri
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningComputationResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.cache.TrinityPlanningInput;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressReporter;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
 import com.fish_dan_.data_energistics.config.DataEnergisticsConfiguration.TrinityCraftingSchema;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
@@ -119,7 +119,7 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
                                        Supplier<Future<ICraftingPlan>> ae2Calculation,
                                        TrinityPlanningProgressReporter progress) {
         if (!trinityPlanningAvailable) {
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.DELEGATED_TO_AE2,
                     TrinityPlanningProgressMeasure.NONE));
             try {
@@ -132,7 +132,7 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
 
         Future<TrinityPlanningAttempt> trinityFuture;
         try {
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.QUEUED,
                     TrinityPlanningProgressMeasure.NONE));
             trinityFuture = this.planningCache.submit(
@@ -148,7 +148,7 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
                             Component.translatable(
                                     "gui.data_energistics.trinity_planning.diagnostic.planner_queue_full"),
                             FastUtilCollections.mapOf(TrinityDiagnosticField.REASON, exception.getClass()))));
-            progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+            progress.publish(TrinityPlanningProgress.withoutUnits(
                     TrinityPlanningProgressPhase.AWAITING_MENU_RESULT,
                     TrinityPlanningProgressMeasure.NONE));
         }
@@ -223,8 +223,9 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
         private final TrinityPlanningProgressReporter progress;
         private final long startedNanos;
 
-        private @Nullable ICraftingPlan result;
-        private boolean cancelled;
+        // Only cancellation and publication compete to write a terminal state. Polling never needs to wait.
+        private volatile @Nullable ICraftingPlan result;
+        private volatile boolean cancelled;
 
         private PreferredPlanningFuture(
                                         GenericStack requestedOutput,
@@ -244,7 +245,7 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
             boolean trinityCancelled = this.trinity.cancel(mayInterruptIfRunning);
             if (trinityCancelled) {
                 this.cancelled = true;
-                this.progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+                this.progress.publish(TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.CANCELLED,
                         TrinityPlanningProgressMeasure.NONE));
             }
@@ -252,12 +253,12 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
         }
 
         @Override
-        public synchronized boolean isCancelled() {
+        public boolean isCancelled() {
             return this.cancelled;
         }
 
         @Override
-        public synchronized boolean isDone() {
+        public boolean isDone() {
             if (this.cancelled || this.result != null) {
                 return true;
             }
@@ -283,14 +284,11 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
         }
 
         private ICraftingPlan resolve(long callerDeadlineNanos) throws InterruptedException, TimeoutException {
-            synchronized (this) {
-                if (this.cancelled) {
-                    throw new CancellationException("The combined crafting calculation was cancelled");
-                }
-                if (this.result != null) {
-                    return this.result;
-                }
+            if (this.cancelled) {
+                throw new CancellationException("The combined crafting calculation was cancelled");
             }
+            var published = this.result;
+            if (published != null) return published;
 
             TrinityPlanningDiagnostic diagnostic;
             try {
@@ -307,7 +305,7 @@ final class ConcurrentTrinityPlanningGateway implements TrinityPlanningGateway {
                         exception.getCause());
                 diagnostic = new TrinityPlanningDiagnostic(TrinityPlanningDiagnosticCode.INTERNAL_ERROR);
             } catch (CancellationException exception) {
-                this.progress.publish(TrinityPlanningProgressSnapshot.withoutUnits(
+                this.progress.publish(TrinityPlanningProgress.withoutUnits(
                         TrinityPlanningProgressPhase.CANCELLED,
                         TrinityPlanningProgressMeasure.NONE));
                 diagnostic = new TrinityPlanningDiagnostic(TrinityPlanningDiagnosticCode.CALCULATION_CANCELLED);

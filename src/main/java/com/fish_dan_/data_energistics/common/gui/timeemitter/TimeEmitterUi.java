@@ -38,8 +38,7 @@ public final class TimeEmitterUi {
     static final int ERROR = 0xFF992827;
     private static final TimeEmitterMode[] MODES = TimeEmitterMode.values();
     private static final int SIDEBAR_HOVER_OFFSET = 2;
-    private static final int CONDITION_STATUS_X = 8 + TimeEmitterSettingsPanel.CONDITION_INPUT_WIDTH + 1;
-    private static final int CONDITION_STATUS_WIDTH = 160 - TimeEmitterSettingsPanel.CONDITION_INPUT_WIDTH - 1;
+    private static final int CONDITION_STATUS_X = 8 + TimeEmitterSettingsPanel.RIGHT_COLUMN_X;
     private static final SpriteTexture TICK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/tick.png");
     private static final SpriteTexture CLOCK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/clock.png");
     private static final IGuiTexture SUNRISE_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/sunrise.png")
@@ -47,8 +46,9 @@ public final class TimeEmitterUi {
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
-    private final Label status = label(root, CONDITION_STATUS_X, TimeEmitterSettingsPanel.TOP + 12,
-            CONDITION_STATUS_WIDTH, Component.empty());
+    private final Label status = label(root, CONDITION_STATUS_X,
+            TimeEmitterSettingsPanel.TOP + TimeEmitterSettingsPanel.INPUT_TOP_OFFSET,
+            TimeEmitterSettingsPanel.FIELD_WIDTH, Component.empty());
     private final TimeEmitterClockPanel clocks;
     private final UIElement icon = at(new UIElement(), 1, 1, 16, 16);
     private final RPCEmitter apply;
@@ -71,7 +71,10 @@ public final class TimeEmitterUi {
         root.setOverflowVisible(true);
         root.style(style -> style.backgroundTexture(SpriteTexture.of("data_energistics:textures/guis/background.png")));
         label(root, 8, 5, 96, Component.translatable("item.data_energistics.time_emitter"));
-        label(root, CONDITION_STATUS_X, TimeEmitterSettingsPanel.TOP, CONDITION_STATUS_WIDTH, text("condition_status"));
+        label(root, CONDITION_STATUS_X, TimeEmitterSettingsPanel.TOP, TimeEmitterSettingsPanel.FIELD_WIDTH,
+                text("condition_status"));
+        status.layout(layout -> layout.height(TimeEmitterSettingsPanel.INPUT_HEIGHT).paddingAll(2));
+        status.style(style -> style.backgroundTexture(inputBackground()));
         label(root, 8, 106, 162, Component.translatable("container.inventory"));
         clocks = new TimeEmitterClockPanel(root, menu);
         apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
@@ -193,6 +196,11 @@ public final class TimeEmitterUi {
     static <T extends UIElement> T at(T element, int x, int y, int width, int height) {
         element.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(x).top(y).width(width).height(height));
         return element;
+    }
+
+    static SpriteTexture inputBackground() {
+        return SpriteTexture.of("ae2:textures/guis/text_field.png")
+                .setSprite(0, 0, 128, TimeEmitterSettingsPanel.INPUT_HEIGHT).setBorder(1, 0, 1, 0);
     }
 
     static Label label(UIElement root, int x, int y, int width, Component text) {

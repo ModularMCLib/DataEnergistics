@@ -4,7 +4,6 @@ import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterConfig;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterMode;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterSettings;
 
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -21,12 +20,14 @@ import static com.fish_dan_.data_energistics.common.gui.timeemitter.TimeEmitterU
 final class TimeEmitterSettingsPanel {
 
     static final int TOP = 41;
-    static final int CONDITION_INPUT_WIDTH = 83;
+    static final int FIELD_WIDTH = 76;
+    static final int RIGHT_COLUMN_X = 84;
+    static final int INPUT_HEIGHT = 12;
+    static final int INPUT_TOP_OFFSET = 12;
     private static final int CONDITION_LABEL_WIDTH = 40;
     private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
     private static final int INPUT_TEXT = 0xFFEFEFEF;
     private static final int INACTIVE_INPUT_TEXT = 0xFF404054;
-    private static final int TIMING_FIELD_WIDTH = 76;
     private static final String REPEAT_PREFIX = "2x ";
     private final UIElement panel = at(new UIElement(), 8, TOP, 160, 59);
     private final TimeEmitterMode mode;
@@ -45,20 +46,19 @@ final class TimeEmitterSettingsPanel {
         boolean timer = mode == TimeEmitterMode.TICKS;
         String help = timer ? "window_help" : mode == TimeEmitterMode.GAME ? "game_help" : "real_help";
         expression = field(timer ? "window_label" : "condition", help, 0, 0,
-                CONDITION_LABEL_WIDTH, CONDITION_INPUT_WIDTH, save);
+                CONDITION_LABEL_WIDTH, save);
         if (timer) expression.textFieldStyle(textStyle -> textStyle.placeholder(
                 text("all_day").copy().withStyle(style -> style.withColor(INPUT_TEXT))));
-        period = field("period", "duration_help", 0, 30, TIMING_FIELD_WIDTH, TIMING_FIELD_WIDTH, save);
-        width = field("width", "duration_help", 84, 30, TIMING_FIELD_WIDTH, TIMING_FIELD_WIDTH, save);
+        period = field("period", "duration_help", 0, 30, FIELD_WIDTH, save);
+        width = field("width", "duration_help", RIGHT_COLUMN_X, 30, FIELD_WIDTH, save);
     }
 
-    private TextField field(String key, String help, int x, int y, int labelWidth, int fieldWidth, Runnable save) {
+    private TextField field(String key, String help, int x, int y, int labelWidth, Runnable save) {
         tip(label(panel, x, y, labelWidth, text(key)), () -> text(help));
-        var input = at(new TextField(), x, y + 12, fieldWidth, 12);
+        var input = at(new TextField(), x, y + INPUT_TOP_OFFSET, FIELD_WIDTH, INPUT_HEIGHT);
         input.setAnyString();
         input.layout(layout -> layout.paddingAll(2).paddingBottom(1));
-        input.style(style -> style.backgroundTexture(SpriteTexture.of("ae2:textures/guis/text_field.png")
-                .setSprite(0, 0, 128, 12).setBorder(1, 0, 1, 0)));
+        input.style(style -> style.backgroundTexture(inputBackground()));
         input.textFieldStyle(style -> style.fontSize(9).textColor(INPUT_TEXT).textShadow(true));
         input.setTextResponder(value -> validate());
         input.addEventListener(UIEvents.KEY_DOWN, event -> {

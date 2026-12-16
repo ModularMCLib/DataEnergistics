@@ -22,7 +22,7 @@ import org.joml.Vector3f;
 
 import java.util.Objects;
 
-final class DollSkinModel extends UIElement {
+public final class DollSkinModel extends UIElement {
 
     private static final View STANDING = new View(DollAppearance.DEFAULT, DollContents.MAX_HEALTH, true, false, Work.IDLE, 0, 0, Behavior.WANDER);
     private static final long SPIN_PERIOD_MS = 3600;
@@ -32,7 +32,7 @@ final class DollSkinModel extends UIElement {
     private final DollAppearance appearance;
     private long hoverStart = -1;
 
-    DollSkinModel(DollEntity preview, UIElement card, DollAppearance appearance) {
+    public DollSkinModel(DollEntity preview, UIElement card, DollAppearance appearance) {
         this.preview = preview;
         this.card = card;
         this.appearance = appearance;
@@ -40,7 +40,7 @@ final class DollSkinModel extends UIElement {
         setAllowHitTest(false);
     }
 
-    static DollEntity createPreview(Level level) {
+    public static DollEntity createPreview(Level level) {
         var preview = Objects.requireNonNull(DEEntities.DOLL.get().create(level));
         preview.preview(STANDING, DollAppearance.DEFAULT, new DollInventory());
         return preview;

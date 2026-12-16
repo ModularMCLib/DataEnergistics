@@ -25,7 +25,7 @@ import java.util.UUID;
 
 public record DollPresets(List<Group> presets, Map<ResourceLocation, UUID> legacy) {
 
-    static final int MAX_GROUPS = 32;
+    public static final int MAX_GROUPS = 32;
     private static final int MAX_VARIANTS = 32;
     private static final Codec<DollPresets> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Group.CODEC.listOf(0, MAX_GROUPS).optionalFieldOf("presets", List.of()).forGetter(DollPresets::presets),
@@ -44,7 +44,7 @@ public record DollPresets(List<Group> presets, Map<ResourceLocation, UUID> legac
         }
         var configured = CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(Files.readString(file))).getOrThrow();
         var groups = new Object2ObjectLinkedOpenHashMap<UUID, Group>();
-        for (Group group : DollPresetLibrary.groups()) groups.put(group.account(), group);
+        for (Group group : DollPresetLibrary.getGroups()) groups.put(group.account(), group);
         for (Group group : configured.presets()) groups.merge(group.account(), group, Group::withVariants);
         if (groups.size() > MAX_GROUPS) throw new IOException("Too many doll preset groups: " + groups.size());
         return new DollPresets(new ObjectImmutableList<>(groups.values()), configured.legacy());
@@ -52,7 +52,7 @@ public record DollPresets(List<Group> presets, Map<ResourceLocation, UUID> legac
 
     public record Group(UUID account, List<UUID> variants) {
 
-        static final Codec<Group> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        public static final Codec<Group> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.STRING_CODEC.fieldOf("account").forGetter(Group::account),
                 UUIDUtil.STRING_CODEC.listOf(0, MAX_VARIANTS).optionalFieldOf("variants", List.of()).forGetter(Group::variants))
                 .apply(instance, Group::new));

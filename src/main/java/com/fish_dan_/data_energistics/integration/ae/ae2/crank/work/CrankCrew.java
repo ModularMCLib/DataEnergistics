@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -29,12 +30,13 @@ public final class CrankCrew {
     private static final double POSITION_EPSILON = 1e-6;
 
     private final @Nullable Seat[] seats = new Seat[CrankRodGeometry.ARM_COUNT];
+    @Getter
     private float angle;
     private float speed;
     private int recovering;
     private int changes;
 
-    public CrankCrew(CrankWorkSnapshot state, int mask) {
+    public CrankCrew(CrankWorkState state, int mask) {
         angle = state.angle();
         for (var member : state.workers()) {
             if ((mask & (1 << member.slot())) == 0) continue;
@@ -43,26 +45,22 @@ public final class CrankCrew {
         }
     }
 
-    public CrankWorkSnapshot snapshot() {
-        var occupied = new ObjectArrayList<CrankWorkSnapshot.Worker>();
+    public CrankWorkState getWorkState() {
+        var occupied = new ObjectArrayList<CrankWorkState.Worker>();
         for (int index = 0; index < seats.length; index++) {
             Seat seat = seats[index];
             if (seat instanceof Reserved || seat instanceof Worker worker && worker.ready) {
-                occupied.add(new CrankWorkSnapshot.Worker(index, seat.id()));
+                occupied.add(new CrankWorkState.Worker(index, seat.id()));
             }
         }
-        return new CrankWorkSnapshot(angle, new ObjectImmutableList<>(occupied));
+        return new CrankWorkState(angle, new ObjectImmutableList<>(occupied));
     }
 
-    public CrankMotion motion() {
+    public CrankMotion getMotion() {
         return new CrankMotion(angle, speed);
     }
 
-    public float angle() {
-        return angle;
-    }
-
-    public boolean occupied() {
+    public boolean isOccupied() {
         for (Seat seat : seats) {
             if (seat != null) return true;
         }
@@ -76,11 +74,11 @@ public final class CrankCrew {
     }
 
     public boolean tryAssign(ServerLevel level, WoodenCrankBlockEntity crank, int mask, DollEntity doll) {
-        if (doll.level() != level || !doll.availableForCrank()) return false;
+        if (doll.level() != level || !doll.isAvailableForCrank()) return false;
         for (Seat seat : seats) {
             if (seat != null && seat.id().equals(doll.getUUID())) return false;
         }
-        var machine = crank.crankable();
+        var machine = crank.getCrankable();
         if (machine == null || !machine.canTurn()) return false;
 
         var geometry = new CrankRodGeometry(crank, angle);
@@ -97,9 +95,9 @@ public final class CrankCrew {
         BlockPos pos = crank.getBlockPos();
         long clock = level.getGameTime() + pos.asLong();
         boolean scan = Math.floorMod(clock, SCAN_INTERVAL) == 0;
-        if (!scan && !occupied()) return;
+        if (!scan && !isOccupied()) return;
 
-        var machine = crank.crankable();
+        var machine = crank.getCrankable();
         int previousChanges = changes;
         float previousSpeed = speed;
         float previousAngle = angle;
@@ -119,7 +117,7 @@ public final class CrankCrew {
                 continue;
             }
             workers++;
-            slowest = Math.min(slowest, worker.doll.crankWalkingSpeed());
+            slowest = Math.min(slowest, worker.doll.getCrankWalkingSpeed());
         }
 
         speed = workers == 0 || waitingForWorker || !canTurn ? 0 : (float) (slowest * workers / CrankRodGeometry.ARM_COUNT / CrankRodGeometry.TURN_RADIUS);
@@ -177,13 +175,13 @@ public final class CrankCrew {
         DollEntity doll = worker.doll;
         Vec3 target = worker.path.stand(geometry);
         if (++worker.approachTicks >= APPROACH_TICKS) return false;
-        if (doll.navigatingToCrank()) {
+        if (doll.isNavigatingToCrank()) {
             if (!canAlign(level, doll, target)) return !doll.getNavigation().isDone();
             doll.finishCrankApproach();
         }
         Vec3 delta = target.subtract(doll.position());
         double length = delta.length();
-        double speed = doll.crankWalkingSpeed();
+        double speed = doll.getCrankWalkingSpeed();
         Vec3 step = length <= speed ? target : doll.position().add(delta.scale(speed / length));
         if (CrankWalkPath.clearStep(level, doll, step)) {
             doll.walkAtCrank(step, grip);
@@ -204,7 +202,7 @@ public final class CrankCrew {
                     }
                 }
                 case Reserved reserved -> {
-                    if ((scan || recovering == 0) && level.getEntity(reserved.id()) instanceof DollEntity doll && doll.availableForCrank() && inReach(doll, geometry.grip(slot))) {
+                    if ((scan || recovering == 0) && level.getEntity(reserved.id()) instanceof DollEntity doll && doll.isAvailableForCrank() && inReach(doll, geometry.grip(slot))) {
                         if (assign(level, crank, geometry, slot, doll)) continue;
                     }
                     if (recovering == 0) {

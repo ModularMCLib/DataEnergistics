@@ -18,6 +18,7 @@ import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -41,6 +42,7 @@ public final class DollPresetEditor {
     private @Nullable UUID account;
     private @Nullable UUID loadingSkin;
     private long previewDeadline;
+    @Getter
     private @Nullable DollAppearance preview;
     private boolean waiting;
 
@@ -122,17 +124,12 @@ public final class DollPresetEditor {
         updateControls();
     }
 
-    public boolean editing() {
+    public boolean isEditing() {
         return draft != null;
     }
 
-    public boolean editing(PresetEdit edit) {
+    public boolean isEditing(PresetEdit edit) {
         return draft != null && draft.edit() == edit;
-    }
-
-    @Nullable
-    public DollAppearance preview() {
-        return preview;
     }
 
     public void toggleArms() {
@@ -141,7 +138,7 @@ public final class DollPresetEditor {
 
     public void tick() {
         if (loadingSkin == null) return;
-        if (ClientDollSkins.texture(loadingSkin, -1) == null) {
+        if (ClientDollSkins.getTexture(loadingSkin, -1) == null) {
             if (Util.getMillis() < previewDeadline) return;
             preview = null;
             status.setText(DollSkinDialogs.text("skin_preview_timeout"));
@@ -163,11 +160,11 @@ public final class DollPresetEditor {
             }
             case PREVIEW_READY -> {
                 account = null;
-                var entry = ClientDollSkins.entry(result.id());
+                var entry = ClientDollSkins.getEntry(result.id());
                 if (entry != null) {
                     preview = new DollAppearance(Optional.of(entry.id()), entry.slim());
                     status.setText(Component.literal(entry.name()));
-                    loadingSkin = DollPresetLibrary.variant(entry.id()) != null || ClientDollSkins.texture(entry.id(), -1) != null ? null : entry.id();
+                    loadingSkin = DollPresetLibrary.getVariant(entry.id()) != null || ClientDollSkins.getTexture(entry.id(), -1) != null ? null : entry.id();
                     if (loadingSkin != null) {
                         ClientDollSkins.prioritizePreview(entry);
                         previewDeadline = Util.getMillis() + PREVIEW_TIMEOUT_MILLIS;
@@ -219,7 +216,7 @@ public final class DollPresetEditor {
     }
 
     private void updateControls() {
-        boolean visible = editing();
+        boolean visible = isEditing();
         input.setActive(visible && !waiting);
         search.setActive(visible && !waiting && !input.getText().isBlank());
         status.setDisplay(visible);

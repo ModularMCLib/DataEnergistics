@@ -42,8 +42,8 @@ public final class DollItemRenderer extends BlockEntityWithoutLevelRenderer {
         ResourceLocation texture = DollRenderer.defaultTexture(appearance.slim());
         if (appearance.skin().isPresent()) {
             var id = appearance.skin().orElseThrow();
-            var custom = DollPresetLibrary.texture(id);
-            if (custom == null) custom = ClientDollSkins.itemTexture(id);
+            var custom = DollPresetLibrary.getTexture(id);
+            if (custom == null) custom = ClientDollSkins.getItemTexture(id);
             if (custom != null) texture = custom;
         }
         renderer.renderItem(appearance.slim(), texture, pose, buffers, light, overlay);

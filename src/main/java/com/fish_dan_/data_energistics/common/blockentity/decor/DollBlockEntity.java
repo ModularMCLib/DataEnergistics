@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -48,29 +49,26 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
     private static final String CUSTOM_NAME_TAG = "CustomName";
     private static final String SAVE_KEY = "Doll";
     private static final String DISPLAY_APPEARANCE = "Appearance";
-    private final DollInventory inventory = new DollInventory();
+    @Getter(onMethod_ = @Override)
+    private final DollInventory dollInventory = new DollInventory();
     private @Nullable DollAppearance appearance;
     private float health = DollContents.MAX_HEALTH;
     private Optional<UUID> owner = Optional.empty();
     private boolean locked;
     private Behavior behavior = Behavior.CRANK;
 
+    @Getter(onMethod_ = @Override)
     @Nullable
     private Component customName;
 
     public DollBlockEntity(BlockPos pos, BlockState state) {
         super(DEBlockEntities.FISH_DAN_BLOCK_ENTITY.get(), pos, state);
-        inventory.addListener(container -> updateDisplay());
+        dollInventory.addListener(container -> updateDisplay());
     }
 
     @Override
     public Component getName() {
         return customName == null ? getBlockState().getBlock().getName() : customName;
-    }
-
-    @Override
-    public @Nullable Component getCustomName() {
-        return customName;
     }
 
     public void setPlacement(@Nullable LivingEntity placer, @Nullable Component customName) {
@@ -110,7 +108,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
             tag.putString(CUSTOM_NAME_TAG, Component.Serializer.toJson(customName, registries));
         }
         tag.put(SAVE_KEY, SavedDoll.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE),
-                new SavedDoll(contents(), locked, owner)).getOrThrow());
+                new SavedDoll(getContents(), locked, owner)).getOrThrow());
     }
 
     @Override
@@ -118,9 +116,9 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
         CompoundTag tag = new CompoundTag();
         if (!getBlockState().is(DEBlocks.DOLL.get())) return tag;
 
-        tag.put(DISPLAY_APPEARANCE, DollAppearance.CODEC.encodeStart(NbtOps.INSTANCE, appearance()).getOrThrow());
+        tag.put(DISPLAY_APPEARANCE, DollAppearance.CODEC.encodeStart(NbtOps.INSTANCE, getAppearance()).getOrThrow());
         NonNullList<ItemStack> equipment = NonNullList.withSize(DollInventory.CARRIER, ItemStack.EMPTY);
-        for (int slot = 0; slot < equipment.size(); slot++) equipment.set(slot, inventory.getItem(slot));
+        for (int slot = 0; slot < equipment.size(); slot++) equipment.set(slot, dollInventory.getItem(slot));
         return ContainerHelper.saveAllItems(tag, equipment, registries);
     }
 
@@ -133,7 +131,7 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
                 .orElse(DollAppearance.DEFAULT);
         NonNullList<ItemStack> equipment = NonNullList.withSize(DollInventory.CARRIER, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, equipment, registries);
-        for (int slot = 0; slot < equipment.size(); slot++) inventory.setItem(slot, equipment.get(slot));
+        for (int slot = 0; slot < equipment.size(); slot++) dollInventory.setItem(slot, equipment.get(slot));
     }
 
     @Override
@@ -150,12 +148,12 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
         appearance = contents.appearance();
         health = contents.health();
         behavior = contents.behavior();
-        inventory.restore(contents.slots());
+        dollInventory.restore(contents.slots());
     }
 
     public void restoreFromEntity(ServerPlayer owner, DollEntity doll) {
-        restore(doll.contents());
-        locked = doll.dollView().locked();
+        restore(doll.getContents());
+        locked = doll.getDollView().locked();
         setPlacement(owner, doll.getCustomName());
     }
 
@@ -166,11 +164,11 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
         if (level == null || !level.isClientSide()) setChanged();
     }
 
-    public DollContents contents() {
-        return inventory.snapshot(appearance(), health, behavior);
+    public DollContents getContents() {
+        return dollInventory.createContents(getAppearance(), health, behavior);
     }
 
-    public DollAppearance appearance() {
+    public DollAppearance getAppearance() {
         if (appearance != null) return appearance;
         var state = getBlockState();
         var oldId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
@@ -179,13 +177,8 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
     }
 
     @Override
-    public DollInventory dollInventory() {
-        return inventory;
-    }
-
-    @Override
-    public View dollView() {
-        return new View(appearance(), health, false, locked, Work.IDLE, 0, 0, behavior);
+    public View getDollView() {
+        return new View(getAppearance(), health, false, locked, Work.IDLE, 0, 0, behavior);
     }
 
     @Override
@@ -208,9 +201,9 @@ public class DollBlockEntity extends BlockEntity implements Nameable, DollHost {
 
     @Override
     public @Nullable String toggleActivation(ServerPlayer player) {
-        if (!DollInventory.canActivate(inventory.getItem(DollInventory.CARRIER))) return "doll.data_energistics.carrier_required";
+        if (!DollInventory.canActivate(dollInventory.getItem(DollInventory.CARRIER))) return "doll.data_energistics.carrier_required";
         var state = getBlockState();
-        var doll = DollPlacement.activate(player, worldPosition, state.getValue(DollBlock.FACING), contents());
+        var doll = DollPlacement.activate(player, worldPosition, state.getValue(DollBlock.FACING), getContents());
         if (doll == null) return "doll.data_energistics.blocked_placement";
 
         if (player.serverLevel().getBlockEntity(worldPosition) != this || !player.serverLevel().removeBlock(worldPosition, false)) {

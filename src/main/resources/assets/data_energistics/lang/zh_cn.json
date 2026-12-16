@@ -1395,7 +1395,7 @@
 	"doll.data_energistics.skin_remove_failed": "未能移除此皮肤。",
 	"doll.data_energistics.skin_default": "默认",
 	"doll.data_energistics.skin_live": "主预设 · 跟随账号换肤",
-	"doll.data_energistics.skin_snapshot": "固定副预设 · 保留这套外观",
+	"doll.data_energistics.skin_fixed": "固定副预设 · 保留这套外观",
 	"doll.data_energistics.skin_wide": "粗壮",
 	"doll.data_energistics.skin_slim": "纤细",
 	"doll.data_energistics.skin_public": "全服可选",

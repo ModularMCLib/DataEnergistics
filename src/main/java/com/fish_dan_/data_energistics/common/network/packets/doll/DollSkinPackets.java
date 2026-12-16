@@ -195,7 +195,7 @@ public final class DollSkinPackets {
                 Catalog::new);
 
         private static void handle(Catalog packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.catalog(packet));
+            context.enqueueWork(() -> ClientDollSkins.updateCatalog(packet));
         }
 
         @Override
@@ -210,7 +210,7 @@ public final class DollSkinPackets {
         private static final StreamCodec<RegistryFriendlyByteBuf, Presets> STREAM_CODEC = DollPresets.Group.GROUPS.map(Presets::new, Presets::groups);
 
         private static void handle(Presets packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.presets(packet.groups()));
+            context.enqueueWork(() -> ClientDollSkins.setPresets(packet.groups()));
         }
 
         @Override
@@ -247,7 +247,7 @@ public final class DollSkinPackets {
                 .apply(ByteBufCodecs.list(SkinRepository.MAX_ENTRIES)).map(ids -> new HiddenSkins(new ObjectImmutableList<>(ids)), HiddenSkins::ids).cast();
 
         private static void handle(HiddenSkins packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.hiddenSkins(packet.ids()));
+            context.enqueueWork(() -> ClientDollSkins.setHiddenSkins(packet.ids()));
         }
 
         @Override
@@ -271,7 +271,7 @@ public final class DollSkinPackets {
         }
 
         private static void handle(Tabs packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.tabs(packet));
+            context.enqueueWork(() -> ClientDollSkins.updateTabs(packet));
         }
 
         @Override
@@ -290,7 +290,7 @@ public final class DollSkinPackets {
                 Offer::new);
 
         private static void handle(Offer packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.offer(packet));
+            context.enqueueWork(() -> ClientDollSkins.receiveOffer(packet));
         }
 
         @Override
@@ -312,7 +312,7 @@ public final class DollSkinPackets {
                 Blob::new);
 
         private static void handle(Blob packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.blob(packet));
+            context.enqueueWork(() -> ClientDollSkins.receiveBlob(packet));
         }
 
         @Override
@@ -353,7 +353,7 @@ public final class DollSkinPackets {
                 Result::new);
 
         private static void handle(Result packet, IPayloadContext context) {
-            context.enqueueWork(() -> ClientDollSkins.result(packet));
+            context.enqueueWork(() -> ClientDollSkins.receiveResult(packet));
         }
 
         @Override

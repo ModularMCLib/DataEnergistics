@@ -86,14 +86,14 @@ public final class DollSkinServer {
         this.server = server;
         disk = CompletableFuture.supplyAsync(() -> {
             try {
-                var root = SkinRepository.root().resolve("server");
+                var root = SkinRepository.getRoot().resolve("server");
                 return new Loaded(SkinRepository.load(root.resolve("resources").resolve("skin")), DollPresets.load(root.resolve("doll_presets.json")));
             } catch (IOException error) {
                 throw new CompletionException(error);
             }
         }, io);
         disk.thenAcceptAsync(loaded -> {
-            var saved = loaded.repository().snapshot();
+            var saved = loaded.repository().getEntries();
             server.execute(() -> initialize(loaded, saved));
         }, io).exceptionally(error -> {
             Data_Energistics.LOGGER.error("Unable to load the doll resource index", error);
@@ -139,7 +139,7 @@ public final class DollSkinServer {
         if (skins == null || !skins.ready) return;
         skins.uploads.values().removeIf(upload -> upload.expires() < tick);
         if (tick % PROFILE_REFRESH_TICKS == 0 && server.getPlayerCount() > 0) {
-            DollPresetLibrary.liveAccounts().forEach(skins::resolvePreset);
+            DollPresetLibrary.getLiveAccounts().forEach(skins::resolvePreset);
         }
     }
 
@@ -147,12 +147,12 @@ public final class DollSkinServer {
     public static void startTracking(PlayerEvent.StartTracking event) {
         if (event.getEntity() instanceof ServerPlayer player && event.getTarget() instanceof DollEntity doll) {
             var skins = SERVERS.get(player.serverLevel().getServer());
-            if (skins != null) doll.appearance().skin().ifPresent(id -> skins.offer(player, doll, id));
+            if (skins != null) doll.getAppearance().skin().ifPresent(id -> skins.offer(player, doll, id));
         }
     }
 
     public static void appearanceChanged(DollEntity doll, UUID id) {
-        if (!(doll.level() instanceof ServerLevel level) || !doll.isAddedToLevel() || DollPresetLibrary.variant(id) != null) return;
+        if (!(doll.level() instanceof ServerLevel level) || !doll.isAddedToLevel() || DollPresetLibrary.getVariant(id) != null) return;
         var skins = SERVERS.get(level.getServer());
         if (skins == null || !skins.ready) return;
         var entry = skins.catalog.get(id);
@@ -163,7 +163,7 @@ public final class DollSkinServer {
     public static boolean selectable(ServerPlayer player, DollAppearance appearance) {
         if (appearance.skin().isEmpty()) return true;
         UUID id = appearance.skin().orElseThrow();
-        if (DollPresetLibrary.variant(id) != null) return true;
+        if (DollPresetLibrary.getVariant(id) != null) return true;
         var skins = SERVERS.get(player.serverLevel().getServer());
         var entry = skins == null ? null : skins.catalog.get(id);
         return entry != null && entry.selectableBy(player.getUUID());
@@ -173,8 +173,8 @@ public final class DollSkinServer {
         var skins = SERVERS.get(level.getServer());
         UUID id = skins == null ? null : skins.presets.legacy().get(legacyId);
         if (id == null) return LegacyDollSkins.appearance(legacyId, variant);
-        id = DollPresetLibrary.currentId(id);
-        var builtin = DollPresetLibrary.variant(id);
+        id = DollPresetLibrary.getCurrentId(id);
+        var builtin = DollPresetLibrary.getVariant(id);
         if (builtin != null) return new DollAppearance(Optional.of(id), builtin.slim());
         var entry = skins.catalog.get(id);
         return new DollAppearance(Optional.of(id), entry != null && entry.slim());
@@ -288,7 +288,7 @@ public final class DollSkinServer {
                 return new Tabs(ObjectImmutableList.of(tab));
             }
             repository.removeFromLibrary(owner, id);
-            return new HiddenSkins(repository.hiddenSkins(owner));
+            return new HiddenSkins(repository.getHiddenSkins(owner));
         }, update -> {
             skins.busy.remove(owner);
             var recipient = skins.server.getPlayerList().getPlayer(owner);
@@ -327,7 +327,7 @@ public final class DollSkinServer {
     }
 
     private void initialize(Loaded loaded, ObjectList<SkinEntry> saved) {
-        library = loaded.repository().library();
+        library = loaded.repository().getLibrary();
         presets = loaded.presets();
         for (SkinEntry entry : saved) catalog.put(entry.id(), entry);
         ready = true;
@@ -340,7 +340,7 @@ public final class DollSkinServer {
     }
 
     private void resolvePreset(UUID id) {
-        if (DollPresetLibrary.variant(id) != null) return;
+        if (DollPresetLibrary.getVariant(id) != null) return;
         var cached = catalog.get(id);
         if (!ready || (cached != null && cached.profile().isEmpty()) || retryProfileAt.getLong(id) > server.getTickCount() || !resolving.add(id)) return;
         readProfile(id).whenComplete((skin, error) -> server.execute(() -> {
@@ -373,10 +373,10 @@ public final class DollSkinServer {
             var page = new ObjectImmutableList<>(entries.subList(start, Math.min(start + DollSkinPackets.PAGE_SIZE, entries.size())));
             PacketDistributor.sendToPlayer(player, new Catalog(library, false, page, Optional.empty()));
         }
-        onDisk(repository -> repository.tabs(player.getUUID()), tabs -> {
+        onDisk(repository -> repository.getTabs(player.getUUID()), tabs -> {
             if (connected(player) && !tabs.isEmpty()) PacketDistributor.sendToPlayer(player, new Tabs(tabs));
         }, error -> Data_Energistics.LOGGER.warn("Unable to read doll presets for {}", player.getUUID(), error));
-        onDisk(repository -> repository.hiddenSkins(player.getUUID()), hidden -> {
+        onDisk(repository -> repository.getHiddenSkins(player.getUUID()), hidden -> {
             if (connected(player) && !hidden.isEmpty()) PacketDistributor.sendToPlayer(player, new HiddenSkins(hidden));
         }, error -> Data_Energistics.LOGGER.warn("Unable to read hidden doll skins for {}", player.getUUID(), error));
     }
@@ -399,7 +399,7 @@ public final class DollSkinServer {
     }
 
     private void offer(ServerPlayer player, DollEntity doll, UUID id) {
-        if (DollPresetLibrary.variant(id) != null) return;
+        if (DollPresetLibrary.getVariant(id) != null) return;
         var entry = catalog.get(id);
         if (entry == null) {
             resolvePreset(id);
@@ -415,7 +415,7 @@ public final class DollSkinServer {
         ChunkPos chunkPos = new ChunkPos(pos);
         if (!level.getChunkSource().chunkMap.getPlayers(chunkPos, false).contains(player)) return;
         var chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
-        if (chunk != null && chunk.getBlockEntity(pos) instanceof DollBlockEntity doll && doll.getBlockState().is(DEBlocks.DOLL.get()) && doll.appearance().skin().filter(id::equals).isPresent()) {
+        if (chunk != null && chunk.getBlockEntity(pos) instanceof DollBlockEntity doll && doll.getBlockState().is(DEBlocks.DOLL.get()) && doll.getAppearance().skin().filter(id::equals).isPresent()) {
             skins.fetch(player, id);
         }
     }
@@ -455,7 +455,7 @@ public final class DollSkinServer {
 
     private static boolean observes(ServerPlayer player, Request request) {
         var level = player.serverLevel();
-        return level.getEntity(request.contextId()) instanceof DollEntity doll && doll.appearance().skin().filter(request.id()::equals).isPresent() && level.getChunkSource().chunkMap.getPlayers(new ChunkPos(doll.blockPosition()), false).contains(player);
+        return level.getEntity(request.contextId()) instanceof DollEntity doll && doll.getAppearance().skin().filter(request.id()::equals).isPresent() && level.getChunkSource().chunkMap.getPlayers(new ChunkPos(doll.blockPosition()), false).contains(player);
     }
 
     private static boolean seesDollItem(ServerPlayer player, UUID id) {

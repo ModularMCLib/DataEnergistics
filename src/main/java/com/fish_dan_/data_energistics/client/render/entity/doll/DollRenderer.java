@@ -44,13 +44,13 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
 
     @Override
     public ResourceLocation getTextureLocation(DollEntity doll) {
-        var appearance = doll.appearance();
+        var appearance = doll.getAppearance();
         var skin = appearance.skin();
         if (skin.isPresent()) {
             var id = skin.orElseThrow();
-            ResourceLocation texture = DollPresetLibrary.texture(id);
+            ResourceLocation texture = DollPresetLibrary.getTexture(id);
             if (texture != null) return texture;
-            texture = ClientDollSkins.texture(id, doll.isAddedToLevel() ? doll.getId() : -1);
+            texture = ClientDollSkins.getTexture(id, doll.isAddedToLevel() ? doll.getId() : -1);
             if (texture != null) return texture;
         }
         return defaultTexture(appearance.slim());
@@ -62,12 +62,12 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
 
     @Override
     public void render(DollEntity doll, float yaw, float tick, PoseStack pose, MultiBufferSource buffers, int light) {
-        if (!doll.isAddedToLevel() && !doll.active()) {
+        if (!doll.isAddedToLevel() && !doll.isActive()) {
             renderPlaced(doll, yaw, tick, pose, buffers, light);
             return;
         }
-        model = doll.appearance().slim() ? slim : wide;
-        int arm = doll.crankArm();
+        model = doll.getAppearance().slim() ? slim : wide;
+        int arm = doll.getCrankArm();
         if (arm < 0 || !doll.isAddedToLevel() || !doll.isAlive()) {
             super.render(doll, yaw, tick, pose, buffers, light);
             return;
@@ -84,12 +84,12 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
 
     // The block extrapolates its angle while vanilla interpolates entity packets several ticks behind.
     private void alignWithRod(DollEntity doll, int arm, float tick, PoseStack pose) {
-        var pos = doll.crankAnchor();
+        var pos = doll.getCrankAnchor();
         if (pos.distToCenterSqr(doll.position()) > 4) return;
         var chunk = doll.level().getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
         if (chunk == null || !(chunk.getBlockEntity(pos) instanceof WoodenCrankBlockEntity crank)) return;
-        if (!crank.hasRod(arm) || crank.turningManually() || !CrankRodGeometry.horizontal(crank)) return;
-        var geometry = new CrankRodGeometry(crank, crank.angle(tick));
+        if (!crank.hasRod(arm) || crank.isTurningManually() || !CrankRodGeometry.horizontal(crank)) return;
+        var geometry = new CrankRodGeometry(crank, crank.getAngle(tick));
         var grip = geometry.grip(arm);
         double y = Mth.lerp(tick, doll.yOld, doll.getY());
         var stance = CrankRodGeometry.stance(grip.y - y, doll.getScale());
@@ -105,7 +105,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
 
     public void renderPlaced(DollEntity doll, float yaw, float tick, PoseStack pose, MultiBufferSource buffers, int light) {
         Model previous = model;
-        model = doll.appearance().slim() ? placedSlim : placedWide;
+        model = doll.getAppearance().slim() ? placedSlim : placedWide;
         try {
             super.render(doll, yaw, tick, pose, buffers, light);
         } finally {
@@ -136,7 +136,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
         pose.scale(scale, scale, scale);
     }
 
-    static final class Model extends PlayerModel<DollEntity> {
+    public static final class Model extends PlayerModel<DollEntity> {
 
         private static final float LIMB_ANGLE = Mth.PI / 8;
         private final boolean placed;
@@ -153,7 +153,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             head.xScale = head.yScale = head.zScale = 1.45F;
             if (placed) {
                 posePlacedDoll();
-            } else if (!doll.active()) {
+            } else if (!doll.isActive()) {
                 float sit = -Mth.HALF_PI;
                 rightLeg.xRot = sit;
                 leftLeg.xRot = sit;
@@ -168,7 +168,7 @@ public final class DollRenderer extends MobRenderer<DollEntity, DollRenderer.Mod
             } else {
                 body.y = 0;
                 head.y = 0;
-                if (doll.crankArm() >= 0) {
+                if (doll.getCrankArm() >= 0) {
                     rightArm.setRotation(armPitch, 0, 0);
                     leftArm.setRotation(armPitch, 0, 0);
                 }

@@ -1395,7 +1395,7 @@
 	"doll.data_energistics.skin_remove_failed": "Could not remove this skin.",
 	"doll.data_energistics.skin_default": "Default",
 	"doll.data_energistics.skin_live": "Main preset · Follows the account skin",
-	"doll.data_energistics.skin_snapshot": "Saved variant · Keeps this look",
+	"doll.data_energistics.skin_fixed": "Saved variant · Keeps this look",
 	"doll.data_energistics.skin_wide": "Steve",
 	"doll.data_energistics.skin_slim": "Alex",
 	"doll.data_energistics.skin_public": "Public",

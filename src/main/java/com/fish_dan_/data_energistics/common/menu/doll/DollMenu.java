@@ -24,13 +24,16 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 public final class DollMenu extends AbstractContainerMenu {
 
+    @Getter
     private final Player player;
     private final @Nullable DollHost host;
-    private final DollInventory inventory;
+    @Getter
+    private final DollInventory dollInventory;
     private final ModularUI ui;
     private final Slot[] dollSlots = new Slot[DollInventory.SIZE];
     private DollHost.View view = DollHost.View.DEFAULT;
@@ -44,7 +47,7 @@ public final class DollMenu extends AbstractContainerMenu {
         super(DEMenus.DOLL.get(), id);
         player = playerInventory.player;
         this.host = host;
-        inventory = host == null ? new DollInventory() : host.dollInventory();
+        dollInventory = host == null ? new DollInventory() : host.getDollInventory();
         for (int slot = 0; slot < dollSlots.length; slot++) dollSlots[slot] = createDollSlot(slot);
         ui = DollUi.mount(this);
     }
@@ -62,16 +65,16 @@ public final class DollMenu extends AbstractContainerMenu {
     }
 
     private Slot createDollSlot(int slot) {
-        return new Slot(inventory, slot, 0, 0) {
+        return new Slot(dollInventory, slot, 0, 0) {
 
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return (slot != DollInventory.CARRIER || !view().locked()) && DollInventory.accepts(slot, stack, player);
+                return (slot != DollInventory.CARRIER || !getView().locked()) && DollInventory.accepts(slot, stack, player);
             }
 
             @Override
             public boolean mayPickup(Player player) {
-                return slot != DollInventory.CARRIER || !view().locked();
+                return slot != DollInventory.CARRIER || !getView().locked();
             }
 
             @Override
@@ -81,24 +84,16 @@ public final class DollMenu extends AbstractContainerMenu {
         };
     }
 
-    public Slot dollSlot(int index) {
+    public Slot getDollSlot(int index) {
         return dollSlots[index];
     }
 
-    public DollInventory dollInventory() {
-        return inventory;
-    }
-
-    public Player player() {
-        return player;
-    }
-
-    public boolean clientSide() {
+    public boolean isClientSide() {
         return host == null;
     }
 
-    public DollHost.View view() {
-        return host == null ? view : host.dollView();
+    public DollHost.View getView() {
+        return host == null ? view : host.getDollView();
     }
 
     public void receive(DollHost.View update) {
@@ -124,7 +119,7 @@ public final class DollMenu extends AbstractContainerMenu {
                 yield null;
             }
             case APPEARANCE -> {
-                if (!host.dollView().appearance().skin().equals(appearance.skin()) && !DollSkinServer.selectable(sender, appearance)) {
+                if (!host.getDollView().appearance().skin().equals(appearance.skin()) && !DollSkinServer.selectable(sender, appearance)) {
                     yield "doll.data_energistics.skin_unavailable";
                 }
                 host.applyAppearance(appearance);
@@ -138,7 +133,7 @@ public final class DollMenu extends AbstractContainerMenu {
     public void broadcastChanges() {
         super.broadcastChanges();
         if (host == null || !(player instanceof ServerPlayer serverPlayer) || !host.mayEdit(player)) return;
-        DollHost.View current = host.dollView();
+        DollHost.View current = host.getDollView();
         if (!current.equals(lastSent)) {
             lastSent = current;
             PacketDistributor.sendToPlayer(serverPlayer, new DollViewPayload(containerId, current));
@@ -169,9 +164,6 @@ public final class DollMenu extends AbstractContainerMenu {
     @Override
     public void removed(Player player) {
         super.removed(player);
-        if (host != null) {
-            host.closeMenu(player);
-            ui.onRemoved();
-        }
+        if (host != null) ui.onRemoved();
     }
 }

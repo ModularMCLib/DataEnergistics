@@ -37,6 +37,6 @@ public final class LegacyDollSkins {
     private static DollAppearance legacy(String path, boolean slim) {
         ResourceLocation texture = Data_Energistics.id("textures/block/fufu/" + path + ".png");
         UUID id = UUID.nameUUIDFromBytes(texture.toString().getBytes(StandardCharsets.UTF_8));
-        return new DollAppearance(Optional.of(DollPresetLibrary.currentId(id)), slim);
+        return new DollAppearance(Optional.of(DollPresetLibrary.getCurrentId(id)), slim);
     }
 }

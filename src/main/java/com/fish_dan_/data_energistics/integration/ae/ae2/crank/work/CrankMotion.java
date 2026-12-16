@@ -25,7 +25,7 @@ public record CrankMotion(float angle, float advance) {
         private int ticksSinceUpdate;
 
         public void update(CrankMotion next) {
-            float estimate = angle(0);
+            float estimate = getAngle(0);
             correction = motion == REST ? 0 : Mth.wrapDegrees((estimate - next.angle()) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
             motion = next;
             ticksSinceUpdate = 0;
@@ -35,7 +35,7 @@ public record CrankMotion(float angle, float advance) {
             if (ticksSinceUpdate < SYNC_INTERVAL + 1) ticksSinceUpdate++;
         }
 
-        public float angle(float frame) {
+        public float getAngle(float frame) {
             float age = ticksSinceUpdate + frame;
             return motion.angle() + Math.min(age, SYNC_INTERVAL + 1) * motion.advance() + Math.max(0, 1 - age / 2) * correction;
         }

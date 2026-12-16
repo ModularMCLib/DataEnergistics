@@ -35,16 +35,16 @@ public final class DollPlacement {
         var shape = state.getCollisionShape(level, pos, CollisionContext.of(doll));
         if (!level.isUnobstructed(doll, shape.move(pos.getX(), pos.getY(), pos.getZ()))) return null;
 
-        var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
+        var previousBlock = BlockSnapshot.create(level.dimension(), level, pos);
         if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS)) return null;
-        if (EventHooks.onBlockPlace(player, snapshot, Direction.UP)) {
-            snapshot.restore(Block.UPDATE_CLIENTS);
+        if (EventHooks.onBlockPlace(player, previousBlock, Direction.UP)) {
+            previousBlock.restore(Block.UPDATE_CLIENTS);
             return null;
         }
         var placed = level.getBlockState(pos);
         if (!placed.is(DEBlocks.DOLL.get())) return null;
         if (!(level.getBlockEntity(pos) instanceof DollBlockEntity block)) {
-            snapshot.restore(Block.UPDATE_CLIENTS);
+            previousBlock.restore(Block.UPDATE_CLIENTS);
             return null;
         }
         block.restoreFromEntity(player, doll);

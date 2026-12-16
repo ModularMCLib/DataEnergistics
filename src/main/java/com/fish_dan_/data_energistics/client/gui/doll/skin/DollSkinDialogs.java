@@ -122,7 +122,7 @@ public final class DollSkinDialogs {
     }
 
     private static Path imports() {
-        return SkinRepository.root().resolve("client").resolve("imports").resolve("skin");
+        return SkinRepository.getRoot().resolve("client").resolve("imports").resolve("skin");
     }
 
     static Button button(String style, String key, Runnable action) {

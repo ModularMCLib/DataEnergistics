@@ -31,29 +31,29 @@ public final class DollPresetLibrary {
 
     private DollPresetLibrary() {}
 
-    public static List<DollPresets.Group> groups() {
+    public static List<DollPresets.Group> getGroups() {
         return INDEX.presets();
     }
 
-    public static List<UUID> liveAccounts() {
+    public static List<UUID> getLiveAccounts() {
         return INDEX.liveAccounts();
     }
 
-    public static @Nullable Variant variant(UUID id) {
+    public static @Nullable Variant getVariant(UUID id) {
         return INDEX.variants().get(id);
     }
 
-    public static UUID currentId(UUID id) {
+    public static UUID getCurrentId(UUID id) {
         return INDEX.replaced().getOrDefault(id, id);
     }
 
-    public static @Nullable ResourceLocation texture(UUID id) {
-        var variant = variant(id);
+    public static @Nullable ResourceLocation getTexture(UUID id) {
+        var variant = getVariant(id);
         return variant == null ? null : variant.texture();
     }
 
     public static void install() throws IOException {
-        Path directory = SkinRepository.root().resolve("presets").resolve("skin");
+        Path directory = SkinRepository.getRoot().resolve("presets").resolve("skin");
         for (var entry : INDEX.variants().entrySet()) {
             writeBundled(directory.resolve(entry.getKey() + ".png"), readAsset(entry.getValue().texture()));
         }

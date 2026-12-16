@@ -53,8 +53,8 @@ public final class DollUi {
         UIElement controls = panel("doll-controls");
         UIElement actions = panel("doll-action-strip");
         controls.addChild(actions);
-        var skinPanel = menu.clientSide() ? new DollSkinPanel(menu, root, cards, skins, controls, actions) : null;
-        equipment.addChild((skinPanel == null ? new UIElement() : new DollPreview(menu, skinPanel::selection)).addClass("doll-preview"));
+        var skinPanel = menu.isClientSide() ? new DollSkinPanel(menu, root, cards, skins, controls, actions) : null;
+        equipment.addChild((skinPanel == null ? new UIElement() : new DollPreview(menu, skinPanel::getSelection)).addClass("doll-preview"));
         for (int index = 0; index < DollInventory.CARRIER; index++) equipment.addChild(slot(index));
         root.addChild(equipment);
 
@@ -86,7 +86,7 @@ public final class DollUi {
         root.addEventListener(UIEvents.TICK, event -> {
             if (skinPanel == null) return;
             skinPanel.refresh();
-            DollHost.View current = menu.view();
+            DollHost.View current = menu.getView();
             if (current.equals(previous)) return;
             previous = current;
             refresh(current);
@@ -96,16 +96,16 @@ public final class DollUi {
     public static ModularUI mount(DollMenu menu) {
         DollUi screen = new DollUi(menu);
         ModularUI ui = ModularUI.of(UI.of(screen.root, ObjectImmutableList.of(
-                DEStylesheets.DOLL.get(), DEStylesheets.SHARED_BACKPACK.get())), menu.player());
+                DEStylesheets.DOLL.get(), DEStylesheets.SHARED_BACKPACK.get())), menu.getPlayer());
         ((IModularUIHolderMenu) (Object) menu).setModularUI(ui);
-        if (menu.slots.size() != DollInventory.SIZE + 36 || menu.slots.get(DollInventory.CARRIER) != menu.dollSlot(DollInventory.CARRIER)) {
+        if (menu.slots.size() != DollInventory.SIZE + 36 || menu.slots.get(DollInventory.CARRIER) != menu.getDollSlot(DollInventory.CARRIER)) {
             throw new IllegalStateException("Doll menu requires seven doll slots followed by the player inventory");
         }
         return ui;
     }
 
     private ItemSlot slot(int index) {
-        ItemSlot slot = new ItemSlot(menu.dollSlot(index));
+        ItemSlot slot = new ItemSlot(menu.getDollSlot(index));
         SharedBackpackStyles.standalone(slot);
         slot.addClass("doll-slot-" + index);
         return slot;
@@ -149,7 +149,7 @@ public final class DollUi {
     }
 
     private void request(Action action) {
-        if (menu.clientSide()) menu.request(action, menu.view().appearance());
+        if (menu.isClientSide()) menu.request(action, menu.getView().appearance());
     }
 
     private static Component text(String key, Object... arguments) {

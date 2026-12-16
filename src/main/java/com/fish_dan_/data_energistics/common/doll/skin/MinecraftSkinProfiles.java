@@ -20,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
-final class MinecraftSkinProfiles {
+public final class MinecraftSkinProfiles {
 
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
     private static final Pattern UUID_HEX = Pattern.compile("[0-9a-fA-F]{32}");
@@ -35,7 +35,7 @@ final class MinecraftSkinProfiles {
 
     private MinecraftSkinProfiles() {}
 
-    static GameProfile find(String input) throws Exception {
+    public static GameProfile find(String input) throws Exception {
         String query = input.strip();
         String compact = query.replace("-", "");
         if (UUID_HEX.matcher(compact).matches()) {
@@ -59,7 +59,7 @@ final class MinecraftSkinProfiles {
         return result.get(6, TimeUnit.SECONDS);
     }
 
-    static ProfileSkin texture(UUID id) throws Exception {
+    public static ProfileSkin texture(UUID id) throws Exception {
         GameProfile profile = profile(id);
         var skin = SESSION.getTextures(profile).skin();
         if (skin == null) throw new IOException("The Minecraft profile has no skin");
@@ -83,5 +83,5 @@ final class MinecraftSkinProfiles {
         return result.profile();
     }
 
-    record ProfileSkin(GameProfile profile, SkinPng png, boolean slim) {}
+    public record ProfileSkin(GameProfile profile, SkinPng png, boolean slim) {}
 }

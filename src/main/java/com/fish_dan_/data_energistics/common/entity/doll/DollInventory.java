@@ -50,7 +50,7 @@ public final class DollInventory extends SimpleContainer {
         return carrier.is(DEItems.MOB_DATA_CARRIER.get()) && BiologyDataCarrierData.isComplete(carrier);
     }
 
-    public DollContents snapshot(DollAppearance appearance, float health, Behavior behavior) {
+    public DollContents createContents(DollAppearance appearance, float health, Behavior behavior) {
         ItemStack[] copies = new ItemStack[SIZE];
         for (int slot = 0; slot < SIZE; slot++) copies[slot] = getItem(slot).copy();
         return new DollContents(appearance, health, new ObjectImmutableList<>(copies), behavior);

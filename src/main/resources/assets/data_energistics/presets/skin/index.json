@@ -31,7 +31,7 @@
 	"variants": {
 		"b4530666-6680-3f85-a736-3d7cc3384ac1": {
 			"texture": "data_energistics:textures/block/fufu/fish_dan_0.png",
-			"label": "doll.data_energistics.skin_snapshot",
+			"label": "doll.data_energistics.skin_fixed",
 			"slim": true
 		},
 		"d77e7aba-50c1-35c6-9fdc-e53b5fbde3a5": {
@@ -61,7 +61,7 @@
 		},
 		"55f34039-210a-3a6b-9e1c-4def9db2fff0": {
 			"texture": "data_energistics:textures/block/fufu/qiuye_0.png",
-			"label": "doll.data_energistics.skin_snapshot",
+			"label": "doll.data_energistics.skin_fixed",
 			"slim": true
 		}
 	},

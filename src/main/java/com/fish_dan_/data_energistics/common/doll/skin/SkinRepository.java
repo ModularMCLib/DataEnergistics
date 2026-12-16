@@ -15,6 +15,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -37,10 +38,11 @@ public final class SkinRepository {
     public static final int MAX_ENTRIES = 4096;
     private static final int MAX_PER_PLAYER = 64;
 
-    public static Path root() {
+    public static Path getRoot() {
         return Data_Energistics.getGameDir().resolve("data_energistics");
     }
 
+    @Getter
     private final UUID library;
     private final Path directory;
     private final Object2ObjectLinkedOpenHashMap<UUID, SkinEntry> skins = new Object2ObjectLinkedOpenHashMap<>();
@@ -62,7 +64,7 @@ public final class SkinRepository {
         }
     }
 
-    static SkinRepository load(Path directory) throws IOException {
+    public static SkinRepository load(Path directory) throws IOException {
         Path path = directory.resolve("index.json");
         if (Files.exists(path)) {
             return new SkinRepository(directory, Index.CODEC.parse(JsonOps.INSTANCE,
@@ -73,25 +75,21 @@ public final class SkinRepository {
         return repository;
     }
 
-    UUID library() {
-        return library;
-    }
-
-    ObjectList<SkinEntry> snapshot() {
+    public ObjectList<SkinEntry> getEntries() {
         return new ObjectImmutableList<>(skins.values());
     }
 
-    ObjectList<DollPresetTab> tabs(UUID owner) {
+    public ObjectList<DollPresetTab> getTabs(UUID owner) {
         var tabs = tabsByOwner.get(owner);
         return tabs == null ? ObjectImmutableList.of() : new ObjectImmutableList<>(tabs.values());
     }
 
-    ObjectList<UUID> hiddenSkins(UUID owner) {
+    public ObjectList<UUID> getHiddenSkins(UUID owner) {
         return new ObjectImmutableList<>(hiddenByOwner.getOrDefault(owner, List.of()));
     }
 
     // Library membership is personal. Other players, presets and placed dolls still reference the same PNG.
-    void removeFromLibrary(UUID owner, UUID skin) throws IOException {
+    public void removeFromLibrary(UUID owner, UUID skin) throws IOException {
         var entry = skins.get(skin);
         if (entry == null || !entry.selectableBy(owner)) throw new IOException("Skin unavailable: " + skin);
         var previous = hiddenByOwner.getOrDefault(owner, List.of());
@@ -108,7 +106,7 @@ public final class SkinRepository {
         }
     }
 
-    DollPresetTab createTab(UUID owner, DollAppearance base) throws IOException {
+    public DollPresetTab createTab(UUID owner, DollAppearance base) throws IOException {
         var tabs = tabsByOwner.computeIfAbsent(owner, id -> new Object2ObjectLinkedOpenHashMap<>());
         if (tabs.size() >= DollPresetTab.MAX_TABS) throw new IOException("Doll preset tab capacity reached");
         var tab = new DollPresetTab(UUID.randomUUID(), owner, base, ObjectImmutableList.of());
@@ -122,7 +120,7 @@ public final class SkinRepository {
         }
     }
 
-    boolean deleteTab(UUID owner, UUID tabId) throws IOException {
+    public boolean deleteTab(UUID owner, UUID tabId) throws IOException {
         var tabs = tabsByOwner.get(owner);
         if (tabs == null || !tabs.containsKey(tabId)) return false;
         var remaining = tabs.clone();
@@ -138,7 +136,7 @@ public final class SkinRepository {
         return true;
     }
 
-    DollPresetTab editTab(UUID owner, UUID tabId, UnaryOperator<DollPresetTab> edit) throws IOException {
+    public DollPresetTab editTab(UUID owner, UUID tabId, UnaryOperator<DollPresetTab> edit) throws IOException {
         var tabs = tabsByOwner.get(owner);
         var tab = tabs == null ? null : tabs.get(tabId);
         if (tab == null) throw new IOException("Doll preset tab unavailable: " + tabId);
@@ -154,7 +152,7 @@ public final class SkinRepository {
         }
     }
 
-    SkinEntry add(UUID owner, String name, SkinPng png, boolean shared, boolean slim) throws IOException {
+    public SkinEntry add(UUID owner, String name, SkinPng png, boolean shared, boolean slim) throws IOException {
         int owned = 0;
         for (SkinEntry entry : skins.values()) {
             if (!entry.owner().equals(owner) || entry.profile().isPresent()) continue;
@@ -169,20 +167,20 @@ public final class SkinRepository {
         return put(new SkinEntry(UUID.randomUUID(), owner, name, png.hash(), shared, slim, Optional.empty()), owner);
     }
 
-    SkinEntry official(MinecraftSkinProfiles.ProfileSkin imported, @Nullable UUID importer) throws IOException {
+    public SkinEntry official(MinecraftSkinProfiles.ProfileSkin imported, @Nullable UUID importer) throws IOException {
         UUID id = imported.profile().getId();
         SkinPng png = imported.png();
         storeTexture(png);
         return put(new SkinEntry(id, id, imported.profile().getName(), png.hash(), true, imported.slim(), Optional.of(id)), importer);
     }
 
-    SkinEntry share(UUID id, UUID owner, boolean shared) throws IOException {
+    public SkinEntry share(UUID id, UUID owner, boolean shared) throws IOException {
         SkinEntry entry = skins.get(id);
         if (entry == null || !entry.owner().equals(owner)) throw new IOException("Skin sharing permission changed");
         return put(entry.withVisibility(shared), null);
     }
 
-    byte[] read(SkinEntry entry) throws IOException {
+    public byte[] read(SkinEntry entry) throws IOException {
         try (var input = Files.newInputStream(texture(entry.hash()))) {
             byte[] bytes = input.readNBytes(SkinPng.MAX_BYTES + 1);
             if (bytes.length > SkinPng.MAX_BYTES || !entry.hash().equals(SkinPng.hash(bytes))) {
@@ -231,7 +229,7 @@ public final class SkinRepository {
     private void save() throws IOException {
         var tabs = new ObjectArrayList<DollPresetTab>();
         for (var ownerTabs : tabsByOwner.values()) tabs.addAll(ownerTabs.values());
-        var payload = Index.CODEC.encodeStart(JsonOps.INSTANCE, new Index(library, snapshot(), tabs, hiddenByOwner)).getOrThrow();
+        var payload = Index.CODEC.encodeStart(JsonOps.INSTANCE, new Index(library, getEntries(), tabs, hiddenByOwner)).getOrThrow();
         writeAtomic(directory.resolve("index.json"), JSON.toJson(payload).getBytes(StandardCharsets.UTF_8));
     }
 

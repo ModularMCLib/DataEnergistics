@@ -29,7 +29,7 @@ public final class DollWanderGoal extends Goal {
         if (!doll.mayWander() || doll.tickCount < nextSearch) return false;
 
         boolean returning = !doll.isWithinRestriction(doll.blockPosition());
-        Vec3 target = returning ? LandRandomPos.getPosTowards(doll, 7, 3, Vec3.atBottomCenterOf(doll.home())) : LandRandomPos.getPos(doll, 6, 2);
+        Vec3 target = returning ? LandRandomPos.getPosTowards(doll, 7, 3, Vec3.atBottomCenterOf(doll.getHome())) : LandRandomPos.getPos(doll, 6, 2);
         nextSearch = doll.tickCount + 20 + doll.getRandom().nextInt(41);
         if (target == null) return false;
 

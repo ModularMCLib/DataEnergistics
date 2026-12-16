@@ -41,10 +41,10 @@ public final class WoodenCrankRenderer implements BlockEntityRenderer<WoodenCran
         draw(crank, BASE, pose, buffers, random, overlay);
 
         pose.translate(0.5, 0.5, 0.5);
-        pose.mulPose(Axis.YP.rotation(crank.angle(frame)));
+        pose.mulPose(Axis.YP.rotation(crank.getAngle(frame)));
         pose.translate(-0.5, -0.5, -0.5);
         draw(crank, HANDLE, pose, buffers, random, overlay);
-        for (int rods = crank.rodMask(); rods != 0; rods &= rods - 1) {
+        for (int rods = crank.getRodMask(); rods != 0; rods &= rods - 1) {
             int arm = Integer.numberOfTrailingZeros(rods);
             pose.pushPose();
             pose.translate(0.5, 0.5, 0.5);
@@ -58,7 +58,7 @@ public final class WoodenCrankRenderer implements BlockEntityRenderer<WoodenCran
 
     @Override
     public AABB getRenderBoundingBox(WoodenCrankBlockEntity crank) {
-        return new AABB(crank.getBlockPos()).inflate(crank.rodMask() == 0 ? 0 : CrankRodGeometry.MAX_BLOCK_EXTENSION);
+        return new AABB(crank.getBlockPos()).inflate(crank.getRodMask() == 0 ? 0 : CrankRodGeometry.MAX_BLOCK_EXTENSION);
     }
 
     private void draw(WoodenCrankBlockEntity crank, ModelResourceLocation id, PoseStack pose, MultiBufferSource buffers,

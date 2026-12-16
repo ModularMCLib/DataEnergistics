@@ -44,7 +44,7 @@ public final class CrankRodInteraction {
         var level = player.serverLevel();
         if (!level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) || !player.mayInteract(level, pos) || !(level.getBlockEntity(pos) instanceof WoodenCrankBlockEntity crank)) return;
         var hit = ray(player).hit(crank, attach);
-        if (hit == null || crank.turningManually() || crank.occupiedByDolls()) return;
+        if (hit == null || crank.isTurningManually() || crank.isOccupiedByDolls()) return;
 
         int arm = hit.arm();
         if (attach) {
@@ -67,10 +67,10 @@ public final class CrankRodInteraction {
 
         public CrankRodGeometry.@Nullable Hit hit(WoodenCrankBlockEntity crank, boolean attach) {
             if (attach && !CrankRodGeometry.horizontal(crank)) return null;
-            if (!attach && crank.rodMask() == 0) return null;
+            if (!attach && crank.getRodMask() == 0) return null;
 
-            var geometry = new CrankRodGeometry(crank, crank.angle(0));
-            var hit = geometry.hit(eye, limit, crank.rodMask());
+            var geometry = new CrankRodGeometry(crank, crank.getAngle(0));
+            var hit = geometry.hit(eye, limit, crank.getRodMask());
             if (hit == null || (!attach && !hit.rod())) return null;
             if (obstruction.getType() != HitResult.Type.MISS && !obstruction.getBlockPos().equals(crank.getBlockPos()) && obstructionDistance + 1e-6 < hit.distance()) return null;
             return hit;

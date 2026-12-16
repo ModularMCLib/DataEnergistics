@@ -27,20 +27,20 @@ public final class DollPreview extends UIElement {
     public DollPreview(DollMenu menu, Supplier<DollAppearance> selection) {
         this.menu = menu;
         this.selection = selection;
-        this.preview = Objects.requireNonNull(DEEntities.DOLL.get().create(menu.player().level()));
+        this.preview = Objects.requireNonNull(DEEntities.DOLL.get().create(menu.getPlayer().level()));
         preview.yBodyRotO = preview.yBodyRot = 180.0F;
         preview.setYRot(180.0F);
         setAllowHitTest(false);
         addEventListener(UIEvents.TICK, event -> {
             preview.tickCount++;
-            preview.walkAnimation.update(menu.view().walkAnimationSpeed(), 0.4F);
+            preview.walkAnimation.update(menu.getView().walkAnimationSpeed(), 0.4F);
         });
     }
 
     @Override
     public void drawBackgroundAdditional(GUIContext context) {
         super.drawBackgroundAdditional(context);
-        preview.preview(menu.view(), selection.get(), menu.dollInventory());
+        preview.preview(menu.getView(), selection.get(), menu.getDollInventory());
         int x = (int) getPositionX();
         int y = (int) getPositionY();
         int right = x + (int) getSizeWidth();
@@ -48,7 +48,7 @@ public final class DollPreview extends UIElement {
         float centerX = (x + right) / 2.0F;
         float centerY = (y + bottom) / 2.0F;
         // At the preview's scale, the standing face is above center while the seated face is near center.
-        float faceY = centerY - (preview.active() ? 9.0F : 1.0F);
+        float faceY = centerY - (preview.isActive() ? 9.0F : 1.0F);
         float yaw = (float) Math.atan((centerX - context.mouseX) / 24.0F) * 30.0F;
         float pitch = (float) Math.atan((context.mouseY - faceY) / 24.0F) * 22.0F;
         preview.yHeadRotO = preview.yHeadRot = preview.yBodyRot + yaw;

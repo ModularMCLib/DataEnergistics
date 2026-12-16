@@ -15,10 +15,10 @@ import org.jspecify.annotations.Nullable;
 public interface DollHost {
 
     /** Returns the authoritative inventory for this host's lifetime. */
-    DollInventory dollInventory();
+    DollInventory getDollInventory();
 
     /** Returns the current appearance and status for synchronization with the menu. */
-    View dollView();
+    View getDollView();
 
     /** Applies an already authorized appearance on the server thread. */
     void applyAppearance(DollAppearance appearance);
@@ -36,9 +36,6 @@ public interface DollHost {
 
     /** Selects the behavior for this host on the server thread, including while inactive. */
     void setBehavior(Behavior behavior);
-
-    /** Releases any legacy block editing reservation owned by the player. */
-    default void closeMenu(Player player) {}
 
     enum Behavior implements StringRepresentable {
 

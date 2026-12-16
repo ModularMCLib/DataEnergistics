@@ -14,17 +14,17 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 import java.util.UUID;
 
-public record CrankWorkSnapshot(float angle, ObjectList<Worker> workers) {
+public record CrankWorkState(float angle, ObjectList<Worker> workers) {
 
-    public static final CrankWorkSnapshot EMPTY = new CrankWorkSnapshot(0, ObjectImmutableList.of());
-    public static final Codec<CrankWorkSnapshot> CODEC = RecordCodecBuilder.<CrankWorkSnapshot>create(instance -> instance.group(
-            Codec.floatRange(0, Mth.TWO_PI).fieldOf("angle").forGetter(CrankWorkSnapshot::angle),
+    public static final CrankWorkState EMPTY = new CrankWorkState(0, ObjectImmutableList.of());
+    public static final Codec<CrankWorkState> CODEC = RecordCodecBuilder.<CrankWorkState>create(instance -> instance.group(
+            Codec.floatRange(0, Mth.TWO_PI).fieldOf("angle").forGetter(CrankWorkState::angle),
             Worker.CODEC.listOf(0, CrankRodGeometry.ARM_COUNT)
                     .<ObjectList<Worker>>xmap(ObjectImmutableList::new, workers -> workers)
-                    .optionalFieldOf("workers", ObjectImmutableList.of()).forGetter(CrankWorkSnapshot::workers))
-            .apply(instance, CrankWorkSnapshot::new)).validate(CrankWorkSnapshot::validate);
+                    .optionalFieldOf("workers", ObjectImmutableList.of()).forGetter(CrankWorkState::workers))
+            .apply(instance, CrankWorkState::new)).validate(CrankWorkState::validate);
 
-    private DataResult<CrankWorkSnapshot> validate() {
+    private DataResult<CrankWorkState> validate() {
         if (!Float.isFinite(angle) || angle >= Mth.TWO_PI) return DataResult.error(() -> "Invalid crank work angle");
         int slots = 0;
         var dolls = new ObjectOpenHashSet<UUID>(workers.size());

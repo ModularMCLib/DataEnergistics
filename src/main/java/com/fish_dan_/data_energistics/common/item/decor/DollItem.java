@@ -24,7 +24,7 @@ public final class DollItem extends BlockItem {
     public Component getName(ItemStack stack) {
         var contents = stack.get(DEDataComponents.DOLL_CONTENTS.get());
         if (contents != null && contents.appearance().skin().isPresent() && Data_Energistics.isClientThread()) {
-            var cached = ClientDollSkins.name(contents.appearance().skin().orElseThrow());
+            var cached = ClientDollSkins.getName(contents.appearance().skin().orElseThrow());
             if (cached != null) return Component.literal(cached);
         }
         return super.getName(stack);

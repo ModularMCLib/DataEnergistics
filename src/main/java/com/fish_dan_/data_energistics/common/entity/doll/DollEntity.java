@@ -40,6 +40,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -61,12 +62,15 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     private static final ObjectList<EntityDataAccessor<ItemStack>> DISPLAY = ObjectImmutableList.of(
             equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData(), equipmentData());
 
+    @Getter(onMethod_ = @Override)
     private final DollInventory dollInventory = new DollInventory();
     private Optional<UUID> owner = Optional.empty();
+    @Getter
     private BlockPos home = BlockPos.ZERO;
     private boolean locked;
     private Behavior behavior = Behavior.CRANK;
     private @Nullable BlockPos crankPosition;
+    @Getter
     private boolean navigatingToCrank;
     private Work crankWork = Work.ROAMING;
     private int crankWorkers;
@@ -127,20 +131,16 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         dollInventory.restore(contents.slots());
     }
 
-    public BlockPos home() {
-        return home;
-    }
-
-    public boolean active() {
+    public boolean isActive() {
         return entityData.get(ACTIVE);
     }
 
     public boolean mayWander() {
-        return active() && isAlive() && crankPosition == null;
+        return isActive() && isAlive() && crankPosition == null;
     }
 
     public boolean canApproachCrank() {
-        return availableForCrank() && tickCount >= nextCrankSearch && isWithinRestriction(blockPosition());
+        return isAvailableForCrank() && tickCount >= nextCrankSearch && isWithinRestriction(blockPosition());
     }
 
     @Override
@@ -152,7 +152,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     }
 
     /** Allows a crank to reconnect a saved worker without applying the new-recruit cooldown. */
-    public boolean availableForCrank() {
+    public boolean isAvailableForCrank() {
         return behavior == Behavior.CRANK && mayWander();
     }
 
@@ -177,10 +177,6 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         return true;
     }
 
-    public boolean navigatingToCrank() {
-        return navigatingToCrank;
-    }
-
     public void finishCrankApproach() {
         getNavigation().stop();
         navigatingToCrank = false;
@@ -188,14 +184,14 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     }
 
     public boolean isWorkingAtCrank(BlockPos position) {
-        return active() && isAlive() && position.equals(crankPosition);
+        return isActive() && isAlive() && position.equals(crankPosition);
     }
 
     public void leaveCrank(BlockPos position) {
         if (position.equals(crankPosition)) clearCrank();
     }
 
-    public double crankWalkingSpeed() {
+    public double getCrankWalkingSpeed() {
         return Math.min(WALK_SPEED, getAttributeValue(Attributes.MOVEMENT_SPEED));
     }
 
@@ -222,11 +218,11 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         crankWorkers = workers;
     }
 
-    public BlockPos crankAnchor() {
+    public BlockPos getCrankAnchor() {
         return entityData.get(CRANK_POS);
     }
 
-    public int crankArm() {
+    public int getCrankArm() {
         return entityData.get(CRANK_ARM);
     }
 
@@ -247,7 +243,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         showCrankWork(Work.ROAMING, 0);
     }
 
-    public DollAppearance appearance() {
+    public DollAppearance getAppearance() {
         return new DollAppearance(entityData.get(SKIN), entityData.get(SLIM));
     }
 
@@ -267,26 +263,21 @@ public final class DollEntity extends PathfinderMob implements DollHost {
             var name = DollSkinServer.name(serverLevel, id);
             if (name != null) return Component.literal(name);
         } else {
-            var name = ClientDollSkins.name(id);
+            var name = ClientDollSkins.getName(id);
             if (name != null) return Component.literal(name);
         }
         return super.getName();
     }
 
     @Override
-    public DollInventory dollInventory() {
-        return dollInventory;
-    }
-
-    @Override
-    public View dollView() {
+    public View getDollView() {
         float speed = walkAnimation.speed();
         if (crankPosition != null && !navigatingToCrank) {
             speed = crankWork != Work.BLOCKED && level().getGameTime() - lastCrankStep <= 1 ? crankStepSpeed : 0;
         }
-        int walkSpeed = active() ? Math.round(speed * View.WALK_SPEED_STEPS) : 0;
+        int walkSpeed = isActive() ? Math.round(speed * View.WALK_SPEED_STEPS) : 0;
         Work work = crankPosition != null ? crankWork : walkSpeed > 0 ? Work.ROAMING : Work.IDLE;
-        return new View(appearance(), getHealth(), active(), locked, work, crankWorkers, walkSpeed, behavior);
+        return new View(getAppearance(), getHealth(), isActive(), locked, work, crankWorkers, walkSpeed, behavior);
     }
 
     private static float animationSpeed(double stepDistance) {
@@ -324,7 +315,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     @Override
     public @Nullable String toggleActivation(ServerPlayer player) {
-        if (active()) {
+        if (isActive()) {
             var block = DollPlacement.deactivate(player, this);
             if (block == null) return "doll.data_energistics.blocked_deactivation";
             clearCrank();
@@ -339,7 +330,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     @Override
     public @Nullable String toggleLock() {
-        if (active()) return "doll.data_energistics.stop_first";
+        if (isActive()) return "doll.data_energistics.stop_first";
         locked = !locked;
         return null;
     }
@@ -351,7 +342,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         if (!(player instanceof ServerPlayer serverPlayer) || !mayEdit(player)) return InteractionResult.PASS;
 
         if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
-            ItemStack packed = contents().asItem(getCustomName());
+            ItemStack packed = getContents().asItem(getCustomName());
             discard();
             player.getInventory().placeItemBackInInventory(packed);
         } else {
@@ -369,18 +360,18 @@ public final class DollEntity extends PathfinderMob implements DollHost {
             ItemStack item = dollInventory.removeItemNoUpdate(slot);
             if (!item.isEmpty()) spawnAtLocation(item);
         }
-        spawnAtLocation(DollContents.empty(appearance(), behavior).asItem(getCustomName()));
+        spawnAtLocation(DollContents.empty(getAppearance(), behavior).asItem(getCustomName()));
     }
 
-    /** Snapshots the entity's portable state on the server thread. */
-    public DollContents contents() {
-        return dollInventory.snapshot(appearance(), getHealth(), behavior);
+    /** Copies the entity's portable state on the server thread. */
+    public DollContents getContents() {
+        return dollInventory.createContents(getAppearance(), getHealth(), behavior);
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        SavedDoll state = new SavedDoll(owner, home, contents(), active(), locked);
+        SavedDoll state = new SavedDoll(owner, home, getContents(), isActive(), locked);
         tag.put(SAVE_KEY, SavedDoll.CODEC.encodeStart(registryAccess().createSerializationContext(NbtOps.INSTANCE), state).getOrThrow());
     }
 
@@ -404,7 +395,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
                     setHealth(state.contents().health());
                     dollInventory.restore(state.contents().slots());
                     entityData.set(ACTIVE, state.active() && DollInventory.canActivate(dollInventory.getItem(DollInventory.CARRIER)));
-                    locked = state.locked() || active();
+                    locked = state.locked() || isActive();
                 });
     }
 

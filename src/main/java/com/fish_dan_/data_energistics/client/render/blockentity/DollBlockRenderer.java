@@ -35,11 +35,11 @@ public final class DollBlockRenderer implements BlockEntityRenderer<DollBlockEnt
         if (preview == null) return;
         if (!(entityRenderer.getRenderer(preview) instanceof DollRenderer renderer)) return;
 
-        var view = doll.dollView();
+        var view = doll.getDollView();
         view.appearance().skin().ifPresent(id -> {
-            if (DollPresetLibrary.variant(id) == null) ClientDollSkins.blockTexture(id, doll.getBlockPos());
+            if (DollPresetLibrary.getVariant(id) == null) ClientDollSkins.getBlockTexture(id, doll.getBlockPos());
         });
-        preview.preview(view, view.appearance(), doll.dollInventory());
+        preview.preview(view, view.appearance(), doll.getDollInventory());
         float yaw = state.getValue(DollBlock.FACING).toYRot();
         preview.yBodyRotO = preview.yBodyRot = yaw;
         preview.yHeadRotO = preview.yHeadRot = yaw;

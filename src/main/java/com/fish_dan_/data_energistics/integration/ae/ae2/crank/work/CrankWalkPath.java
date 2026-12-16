@@ -17,10 +17,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** Checks a horizontal circuit at one ground height and the swept box of each actual step. */
-record CrankWalkPath(int segment, double feetY, float offset) {
+public record CrankWalkPath(int segment, double feetY, float offset) {
 
-    static @Nullable CrankWalkPath prepare(ServerLevel level, WoodenCrankBlockEntity crank, DollEntity doll,
-                                           int segment, float angle, CrankRodGeometry geometry) {
+    public static @Nullable CrankWalkPath prepare(ServerLevel level, WoodenCrankBlockEntity crank, DollEntity doll,
+                                                  int segment, float angle, CrankRodGeometry geometry) {
         Vec3 probe = geometry.floorProbe(segment, doll.getScale());
         if (!chunksLoaded(level, new AABB(probe, probe).inflate(1))) return null;
 
@@ -42,11 +42,11 @@ record CrankWalkPath(int segment, double feetY, float offset) {
         return path;
     }
 
-    Vec3 stand(CrankRodGeometry geometry) {
+    public Vec3 stand(CrankRodGeometry geometry) {
         return geometry.stand(segment, feetY, offset);
     }
 
-    static boolean clearStep(ServerLevel level, DollEntity doll, Vec3 to) {
+    public static boolean clearStep(ServerLevel level, DollEntity doll, Vec3 to) {
         Vec3 change = to.subtract(doll.position());
         AABB current = doll.getBoundingBox();
         AABB swept = current.expandTowards(change);

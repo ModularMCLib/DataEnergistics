@@ -41,11 +41,11 @@ public record DollPresetTab(UUID id, UUID owner, DollAppearance base, ObjectList
         return indexOf(skin) >= 0;
     }
 
-    DollPresetTab withBase(DollAppearance appearance) {
+    public DollPresetTab withBase(DollAppearance appearance) {
         return new DollPresetTab(id, owner, appearance, variants);
     }
 
-    DollPresetTab withVariant(DollAppearance appearance, Optional<UUID> previous) {
+    public DollPresetTab withVariant(DollAppearance appearance, Optional<UUID> previous) {
         UUID skin = appearance.skin().orElseThrow();
         int slot = previous.map(this::indexOf).orElse(-1);
         int existing = indexOf(skin);
@@ -59,7 +59,7 @@ public record DollPresetTab(UUID id, UUID owner, DollAppearance base, ObjectList
         return new DollPresetTab(id, owner, base, new ObjectImmutableList<>(updated));
     }
 
-    DollPresetTab withoutVariant(UUID skin) {
+    public DollPresetTab withoutVariant(UUID skin) {
         int slot = indexOf(skin);
         if (slot < 0) throw new IllegalArgumentException("Doll preset variant no longer exists");
         var updated = new ObjectArrayList<>(variants);

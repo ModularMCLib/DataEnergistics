@@ -99,7 +99,7 @@ public class DollBlock extends Block implements EntityBlock {
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof DollBlockEntity doll && doll.mayEdit(player)) {
             if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
                 if (CommonHooks.fireBlockBreak(level, serverPlayer.gameMode.getGameModeForPlayer(), serverPlayer, pos, state).isCanceled() || !doll.mayEdit(player)) return InteractionResult.FAIL;
-                var packed = doll.contents().asItem(doll.getCustomName());
+                var packed = doll.getContents().asItem(doll.getCustomName());
                 if (!level.removeBlock(pos, false)) return InteractionResult.FAIL;
                 player.getInventory().placeItemBackInInventory(packed);
                 return InteractionResult.CONSUME;
@@ -119,7 +119,7 @@ public class DollBlock extends Block implements EntityBlock {
                 if (!drop.is(asItem())) continue;
                 var result = new ObjectArrayList<>(drops);
                 ItemStack item = drop.transmuteCopy(DEItems.DOLL.get());
-                item.set(DEDataComponents.DOLL_CONTENTS.get(), doll.contents());
+                item.set(DEDataComponents.DOLL_CONTENTS.get(), doll.getContents());
                 if (doll.hasCustomName()) item.set(DataComponents.CUSTOM_NAME, doll.getCustomName());
                 result.set(index, item);
                 return result;

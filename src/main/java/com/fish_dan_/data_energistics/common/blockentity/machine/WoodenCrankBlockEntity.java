@@ -8,7 +8,7 @@ import com.fish_dan_.data_energistics.common.entity.doll.DollEntity;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.CrankRodGeometry;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.CrankCrew;
 import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.CrankMotion;
-import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.CrankWorkSnapshot;
+import com.fish_dan_.data_energistics.integration.ae.ae2.crank.work.CrankWorkState;
 
 import appeng.api.implementations.blockentities.ICrankable;
 import appeng.blockentity.AEBaseBlockEntity;
@@ -26,6 +26,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.mojang.serialization.Codec;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -39,6 +40,7 @@ public final class WoodenCrankBlockEntity extends AEBaseBlockEntity {
     private static final Codec<Integer> ROD_MASK_CODEC = Codec.intRange(0, CrankRodGeometry.ARM_MASK);
 
     private int remainingTicks;
+    @Getter
     private int rodMask;
     private @Nullable CrankCrew crew;
     private CrankMotion.@Nullable ClientView clientWork;
@@ -47,32 +49,32 @@ public final class WoodenCrankBlockEntity extends AEBaseBlockEntity {
         super(DEBlockEntities.WOODEN_CRANK.get(), pos, state);
     }
 
-    public @Nullable ICrankable crankable() {
+    public @Nullable ICrankable getCrankable() {
         var state = getBlockState();
         return ((WoodenCrankBlock) state.getBlock()).crankable(state, getLevel(), getBlockPos());
     }
 
     public void startTurn() {
-        if (turningManually() || occupiedByDolls()) return;
-        var receiver = crankable();
+        if (isTurningManually() || isOccupiedByDolls()) return;
+        var receiver = getCrankable();
         if (receiver == null || !receiver.canTurn()) return;
         remainingTicks = TURN_TICKS;
         markForUpdate();
     }
 
     public void serverTick() {
-        if (turningManually()) {
+        if (isTurningManually()) {
             if (--remainingTicks == 0) {
-                var receiver = crankable();
+                var receiver = getCrankable();
                 if (receiver != null) applyTurn(receiver);
                 markForUpdate();
             }
-        } else if (crew != null && crew.occupied() && level instanceof ServerLevel server) {
+        } else if (crew != null && crew.isOccupied() && level instanceof ServerLevel server) {
             if (CrankRodGeometry.horizontal(this)) {
                 crew.tick(server, this);
             } else {
                 crew.release(getBlockPos());
-                crew = new CrankCrew(new CrankWorkSnapshot(crew.angle(), CrankWorkSnapshot.EMPTY.workers()), rodMask);
+                crew = new CrankCrew(new CrankWorkState(crew.getAngle(), CrankWorkState.EMPTY.workers()), rodMask);
                 setChanged();
                 markForUpdate();
             }
@@ -91,18 +93,14 @@ public final class WoodenCrankBlockEntity extends AEBaseBlockEntity {
         if (clientWork != null) clientWork.tick();
     }
 
-    public float angle(float frame) {
-        float manual = turningManually() ? (TURN_TICKS - remainingTicks + frame) * Mth.TWO_PI / TURN_TICKS : 0;
-        if (clientWork != null) return manual + clientWork.angle(frame);
-        return manual + (crew == null ? 0 : crew.angle());
+    public float getAngle(float frame) {
+        float manual = isTurningManually() ? (TURN_TICKS - remainingTicks + frame) * Mth.TWO_PI / TURN_TICKS : 0;
+        if (clientWork != null) return manual + clientWork.getAngle(frame);
+        return manual + (crew == null ? 0 : crew.getAngle());
     }
 
-    public boolean turningManually() {
+    public boolean isTurningManually() {
         return remainingTicks > 0;
-    }
-
-    public int rodMask() {
-        return rodMask;
     }
 
     public boolean hasRod(int arm) {
@@ -116,13 +114,13 @@ public final class WoodenCrankBlockEntity extends AEBaseBlockEntity {
         markForUpdate();
     }
 
-    public boolean occupiedByDolls() {
-        return crew != null && crew.occupied();
+    public boolean isOccupiedByDolls() {
+        return crew != null && crew.isOccupied();
     }
 
     public boolean tryAssignWorker(DollEntity doll) {
-        if (rodMask == 0 || turningManually() || isRemoved() || !(level instanceof ServerLevel server) || !CrankRodGeometry.horizontal(this)) return false;
-        if (crew == null) crew = new CrankCrew(CrankWorkSnapshot.EMPTY, rodMask);
+        if (rodMask == 0 || isTurningManually() || isRemoved() || !(level instanceof ServerLevel server) || !CrankRodGeometry.horizontal(this)) return false;
+        if (crew == null) crew = new CrankCrew(CrankWorkState.EMPTY, rodMask);
         return crew.tryAssign(server, this, rodMask, doll);
     }
 
@@ -135,7 +133,7 @@ public final class WoodenCrankBlockEntity extends AEBaseBlockEntity {
                 .resultOrPartial(error -> Data_Energistics.LOGGER.warn("Invalid crank rods at {}: {}", getBlockPos(), error))
                 .orElse(0) : 0;
         if (tag.contains(WORK_KEY)) {
-            CrankWorkSnapshot.CODEC.parse(NbtOps.INSTANCE, tag.get(WORK_KEY))
+            CrankWorkState.CODEC.parse(NbtOps.INSTANCE, tag.get(WORK_KEY))
                     .resultOrPartial(error -> Data_Energistics.LOGGER.warn("Invalid crank work at {}: {}", getBlockPos(), error))
                     .ifPresent(state -> crew = new CrankCrew(state, rodMask));
         }
@@ -145,8 +143,8 @@ public final class WoodenCrankBlockEntity extends AEBaseBlockEntity {
     public void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (rodMask != 0) tag.put(RODS_KEY, ROD_MASK_CODEC.encodeStart(NbtOps.INSTANCE, rodMask).getOrThrow());
-        if (crew != null && (crew.angle() != 0 || crew.occupied())) {
-            tag.put(WORK_KEY, CrankWorkSnapshot.CODEC.encodeStart(NbtOps.INSTANCE, crew.snapshot()).getOrThrow());
+        if (crew != null && (crew.getAngle() != 0 || crew.isOccupied())) {
+            tag.put(WORK_KEY, CrankWorkState.CODEC.encodeStart(NbtOps.INSTANCE, crew.getWorkState()).getOrThrow());
         }
     }
 
@@ -175,7 +173,7 @@ public final class WoodenCrankBlockEntity extends AEBaseBlockEntity {
         super.writeToStream(buffer);
         buffer.writeByte(remainingTicks);
         buffer.writeByte(rodMask);
-        CrankMotion.STREAM_CODEC.encode(buffer, crew == null ? CrankMotion.REST : crew.motion());
+        CrankMotion.STREAM_CODEC.encode(buffer, crew == null ? CrankMotion.REST : crew.getMotion());
     }
 
     @Override

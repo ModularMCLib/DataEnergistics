@@ -37,6 +37,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
@@ -60,11 +61,14 @@ public final class ClientDollSkins {
     private static final Object2ObjectLinkedOpenHashMap<UUID, Wanted> DOWNLOADS = new Object2ObjectLinkedOpenHashMap<>();
     private static final Object2LongOpenHashMap<UUID> RETRY = new Object2LongOpenHashMap<>();
     private static final Gson JSON = new Gson();
-    private static final ObjectList<DollPresets.Group> BUILTIN_PRESETS = new ObjectImmutableList<>(DollPresetLibrary.groups());
+    private static final ObjectList<DollPresets.Group> BUILTIN_PRESETS = new ObjectImmutableList<>(DollPresetLibrary.getGroups());
 
     private static UUID library = DollSkinPackets.NONE;
+    @Getter
     private static ObjectList<SkinEntry> entries = ObjectImmutableList.of();
+    @Getter
     private static ObjectList<DollPresets.Group> presets = BUILTIN_PRESETS;
+    @Getter
     private static ObjectList<DollPresetTab> tabs = ObjectImmutableList.of();
     private static @Nullable Wanted current;
     private static @Nullable ByteArrayOutputStream receiving;
@@ -72,6 +76,7 @@ public final class ClientDollSkins {
     private static long ticks;
     private static long deadline;
     private static long generation;
+    @Getter
     private static long revision;
     private static boolean dirty;
     private static CompletableFuture<Void> indexWrite = CompletableFuture.completedFuture(null);
@@ -79,49 +84,33 @@ public final class ClientDollSkins {
 
     private ClientDollSkins() {}
 
-    public static ObjectList<SkinEntry> entries() {
-        return entries;
-    }
-
-    public static ObjectList<DollPresets.Group> presets() {
-        return presets;
-    }
-
-    public static ObjectList<DollPresetTab> tabs() {
-        return tabs;
-    }
-
-    public static @Nullable DollPresetTab tab(@Nullable UUID id) {
+    public static @Nullable DollPresetTab getTab(@Nullable UUID id) {
         return TABS.get(id);
     }
 
-    public static void tabs(DollSkinPackets.Tabs update) {
+    public static void updateTabs(DollSkinPackets.Tabs update) {
         update.removed().ifPresent(TABS::remove);
         for (var tab : update.tabs()) TABS.put(tab.id(), tab);
         tabs = new ObjectImmutableList<>(TABS.values());
         revision++;
     }
 
-    public static void hiddenSkins(ObjectList<UUID> ids) {
+    public static void setHiddenSkins(ObjectList<UUID> ids) {
         HIDDEN.clear();
         HIDDEN.addAll(ids);
         revision++;
     }
 
-    public static boolean hidden(UUID id) {
+    public static boolean isHidden(UUID id) {
         return HIDDEN.contains(id);
     }
 
-    public static long revision() {
-        return revision;
-    }
-
-    public static @Nullable SkinEntry entry(UUID id) {
+    public static @Nullable SkinEntry getEntry(UUID id) {
         return CATALOG.get(id);
     }
 
-    public static @Nullable String name(UUID id) {
-        var entry = entry(id);
+    public static @Nullable String getName(UUID id) {
+        var entry = getEntry(id);
         return entry == null ? null : entry.name();
     }
 
@@ -129,7 +118,7 @@ public final class ClientDollSkins {
         return RESPONSES.isEmpty() ? null : RESPONSES.dequeue();
     }
 
-    public static void result(Result message) {
+    public static void receiveResult(Result message) {
         if (message.outcome() == DollSkinPackets.Outcome.PREVIEW_READY && HIDDEN.remove(message.id())) revision++;
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.containerMenu instanceof DollMenu) || player.containerMenu.containerId != message.menuId()) return;
@@ -137,12 +126,12 @@ public final class ClientDollSkins {
         revision++;
     }
 
-    public static void presets(ObjectList<DollPresets.Group> groups) {
+    public static void setPresets(ObjectList<DollPresets.Group> groups) {
         presets = groups;
         revision++;
     }
 
-    public static void catalog(Catalog packet) {
+    public static void updateCatalog(Catalog packet) {
         if (packet.reset() || !packet.library().equals(library)) {
             clear();
             library = packet.library();
@@ -159,23 +148,23 @@ public final class ClientDollSkins {
         revision++;
     }
 
-    public static void offer(Offer packet) {
+    public static void receiveOffer(Offer packet) {
         if (!SkinEntry.validHash(packet.hash())) return;
         Wanted wanted = new Wanted(packet.id(), packet.hash(), packet.entityId(), null, false);
         OFFERS.put(wanted.id(), wanted);
         enqueue(wanted);
     }
 
-    public static @Nullable ResourceLocation texture(UUID id, int entityId) {
-        return texture(id, entityId, null, false);
+    public static @Nullable ResourceLocation getTexture(UUID id, int entityId) {
+        return getTexture(id, entityId, null, false);
     }
 
-    public static @Nullable ResourceLocation blockTexture(UUID id, BlockPos pos) {
-        return texture(id, -1, pos, false);
+    public static @Nullable ResourceLocation getBlockTexture(UUID id, BlockPos pos) {
+        return getTexture(id, -1, pos, false);
     }
 
-    public static @Nullable ResourceLocation itemTexture(UUID id) {
-        return texture(id, -1, null, true);
+    public static @Nullable ResourceLocation getItemTexture(UUID id) {
+        return getTexture(id, -1, null, true);
     }
 
     public static void prioritizePreview(SkinEntry entry) {
@@ -183,7 +172,7 @@ public final class ClientDollSkins {
         if (canQueue(wanted)) DOWNLOADS.putAndMoveToFirst(wanted.id(), wanted);
     }
 
-    private static @Nullable ResourceLocation texture(UUID id, int entityId, @Nullable BlockPos blockPos, boolean item) {
+    private static @Nullable ResourceLocation getTexture(UUID id, int entityId, @Nullable BlockPos blockPos, boolean item) {
         SkinEntry available = CATALOG.get(id);
         Wanted wanted = OFFERS.get(id);
         if (available != null) {
@@ -227,10 +216,10 @@ public final class ClientDollSkins {
         dirty = false;
         if (library.equals(DollSkinPackets.NONE)) return;
         UUID root = library;
-        var snapshot = new SkinRepository.Index(root, entries(), List.of(), Map.of());
+        var index = new SkinRepository.Index(root, getEntries(), List.of(), Map.of());
         indexWrite = indexWrite.thenRunAsync(() -> {
             try {
-                var json = SkinRepository.Index.CODEC.encodeStart(JsonOps.INSTANCE, snapshot).getOrThrow();
+                var json = SkinRepository.Index.CODEC.encodeStart(JsonOps.INSTANCE, index).getOrThrow();
                 SkinRepository.writeAtomic(path(root).resolve("index.json"), JSON.toJson(json).getBytes(StandardCharsets.UTF_8));
             } catch (IOException | RuntimeException error) {
                 Data_Energistics.LOGGER.warn("Unable to cache doll skin index {}", root, error);
@@ -281,7 +270,7 @@ public final class ClientDollSkins {
         }
     }
 
-    public static void blob(Blob packet) {
+    public static void receiveBlob(Blob packet) {
         Wanted wanted = current;
         if (!library.equals(packet.library()) || wanted == null || !wanted.id().equals(packet.id()) || !SkinEntry.validHash(packet.hash()) || (!wanted.hash().isEmpty() && !wanted.hash().equals(packet.hash()))) return;
 
@@ -336,7 +325,7 @@ public final class ClientDollSkins {
     }
 
     private static Path path(UUID library) {
-        return SkinRepository.root().resolve("client").resolve("cache").resolve(library.toString()).resolve("skin");
+        return SkinRepository.getRoot().resolve("client").resolve("cache").resolve(library.toString()).resolve("skin");
     }
 
     private static void register(String hash, NativeImage image) {

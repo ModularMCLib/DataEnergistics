@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterMode;
 
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEmitter;
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEventBuilder;
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -36,9 +37,11 @@ public final class TimeEmitterUi {
     static final int INK = 0xFF404054;
     static final int ERROR = 0xFF992827;
     private static final TimeEmitterMode[] MODES = TimeEmitterMode.values();
+    private static final int SIDEBAR_HOVER_OFFSET = 2;
     private static final SpriteTexture TICK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/tick.png");
-    private static final SpriteTexture SUNRISE_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/sunrise.png");
     private static final SpriteTexture CLOCK_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/clock.png");
+    private static final IGuiTexture SUNRISE_ICON = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/sunrise.png")
+            .transform(0f, 2f);
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
@@ -121,19 +124,20 @@ public final class TimeEmitterUi {
         var toggle = at(new Button(), 3, 3, 18, 20);
         toggle.layout(layout -> layout.paddingAll(0));
         toggle.noText();
-        toggle.buttonStyle(style -> style.baseTexture(toolbarFrame(176))
-                .hoverTexture(toolbarFrame(212)).pressedTexture(toolbarFrame(194)));
+        toggle.buttonStyle(style -> style.baseTexture(toolbarFrame(176, 0))
+                .hoverTexture(toolbarFrame(212, SIDEBAR_HOVER_OFFSET))
+                .pressedTexture(toolbarFrame(194, SIDEBAR_HOVER_OFFSET)));
         rail.addChild(toggle);
         icon.setAllowHitTest(false);
         toggle.addChild(icon);
-        toggle.addEventListener(UIEvents.MOUSE_ENTER, event -> icon.layout(layout -> layout.top(3)));
+        toggle.addEventListener(UIEvents.MOUSE_ENTER, event -> icon.layout(layout -> layout.top(1 + SIDEBAR_HOVER_OFFSET)));
         toggle.addEventListener(UIEvents.MOUSE_LEAVE, event -> icon.layout(layout -> layout.top(1)));
         tip(toggle, () -> text("cycle_mode", modeName(selected), modeName(nextMode())));
         toggle.setOnClick(event -> switchMode(nextMode()));
     }
 
-    private static SpriteTexture toolbarFrame(int x) {
-        return SpriteTexture.of("ae2:textures/guis/states.png").setSprite(x, 128, 18, 20);
+    private static IGuiTexture toolbarFrame(int x, float yOffset) {
+        return SpriteTexture.of("ae2:textures/guis/states.png").setSprite(x, 128, 18, 20).transform(0f, yOffset);
     }
 
     private TimeEmitterMode nextMode() {

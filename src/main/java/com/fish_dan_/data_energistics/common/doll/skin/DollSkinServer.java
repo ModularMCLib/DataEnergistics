@@ -38,8 +38,8 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import com.google.common.base.Throwables;
 import com.mojang.authlib.GameProfile;
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -66,10 +66,12 @@ import java.util.function.Consumer;
 public final class DollSkinServer {
 
     private static final int PROFILE_REFRESH_TICKS = 5 * 60 * 20;
+    private static final int[] PROFILE_RETRY_SECONDS = { 5, 20, 60 };
     private static final Reference2ObjectOpenHashMap<MinecraftServer, DollSkinServer> SERVERS = new Reference2ObjectOpenHashMap<>();
 
     private final MinecraftServer server;
     private final ExecutorService io = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("DE doll skins").factory());
+    private final ExecutorService profiles = Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon().name("DE doll profile ", 1).factory());
     private final CompletableFuture<Loaded> disk;
     private final Object2ObjectLinkedOpenHashMap<UUID, SkinEntry> catalog = new Object2ObjectLinkedOpenHashMap<>();
     private final Object2ObjectOpenHashMap<UUID, PendingUpload> uploads = new Object2ObjectOpenHashMap<>();
@@ -77,7 +79,7 @@ public final class DollSkinServer {
     private final ObjectOpenHashSet<UUID> busy = new ObjectOpenHashSet<>();
     private final ObjectOpenHashSet<UUID> fetching = new ObjectOpenHashSet<>();
     private final ObjectOpenHashSet<UUID> resolving = new ObjectOpenHashSet<>();
-    private final Object2LongOpenHashMap<UUID> retryProfileAt = new Object2LongOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<UUID, ProfileRetry> retries = new Object2ObjectOpenHashMap<>();
     private DollPresets presets = new DollPresets(ObjectImmutableList.of(), Map.of());
     private UUID library = DollSkinPackets.NONE;
     private boolean ready;
@@ -109,7 +111,10 @@ public final class DollSkinServer {
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) {
         var skins = SERVERS.remove(event.getServer());
-        if (skins != null) skins.io.shutdown();
+        if (skins != null) {
+            skins.profiles.shutdownNow();
+            skins.io.shutdown();
+        }
     }
 
     @SubscribeEvent
@@ -134,10 +139,11 @@ public final class DollSkinServer {
     public static void tick(ServerTickEvent.Post event) {
         var server = event.getServer();
         int tick = server.getTickCount();
-        if (tick % 100 != 0) return;
+        if (tick % 20 != 0) return;
         var skins = SERVERS.get(server);
         if (skins == null || !skins.ready) return;
-        skins.uploads.values().removeIf(upload -> upload.expires() < tick);
+        if (!skins.retries.isEmpty()) skins.retryProfiles(tick);
+        if (tick % 100 == 0) skins.uploads.values().removeIf(upload -> upload.expires() < tick);
         if (tick % PROFILE_REFRESH_TICKS == 0 && server.getPlayerCount() > 0) {
             for (var group : skins.presets.presets()) skins.resolvePreset(group.account());
         }
@@ -340,26 +346,52 @@ public final class DollSkinServer {
     }
 
     private void resolvePreset(UUID id) {
-        if (DollPresetLibrary.getVariant(id) != null) return;
+        if (!ready || DollPresetLibrary.getVariant(id) != null || retries.containsKey(id)) return;
         var cached = catalog.get(id);
-        if (!ready || (cached != null && cached.profile().isEmpty()) || retryProfileAt.getLong(id) > server.getTickCount() || !resolving.add(id)) return;
+        if (cached != null && cached.profile().isEmpty()) return;
+        resolveProfile(id, 0);
+    }
+
+    private void resolveProfile(UUID id, int attempt) {
+        if (!resolving.add(id)) return;
         readProfile(id).whenComplete((skin, error) -> server.execute(() -> {
+            if (SERVERS.get(server) != this) return;
             if (error != null) {
-                resolving.remove(id);
-                retryProfileAt.put(id, server.getTickCount() + 1200L);
-                Data_Energistics.LOGGER.debug("Could not resolve doll skin {}", id, error);
+                profileFailed(id, attempt, "fetch", error);
                 return;
             }
             onDisk(repository -> repository.official(skin, null), entry -> {
                 resolving.remove(id);
-                retryProfileAt.removeLong(id);
                 publish(entry);
-            }, cause -> {
-                resolving.remove(id);
-                retryProfileAt.put(id, server.getTickCount() + 1200L);
-                Data_Energistics.LOGGER.warn("Unable to cache configured doll skin {}", id, cause);
-            });
+            }, cause -> profileFailed(id, attempt, "store", cause));
         }));
+    }
+
+    private void profileFailed(UUID id, int attempt, String stage, Throwable error) {
+        resolving.remove(id);
+        // Only configured profiles warrant background retries. Unknown item IDs need fresh demand.
+        boolean retry = attempt < PROFILE_RETRY_SECONDS.length && DollPresets.findBySkin(presets.presets(), id) != null;
+        int delay = retry ? PROFILE_RETRY_SECONDS[attempt] : 60;
+        retries.put(id, new ProfileRetry(server.getTickCount() + delay * 20, retry ? attempt + 1 : 0));
+        if (retry) {
+            Data_Energistics.LOGGER.info("Doll profile {} {} failed ({}), retrying in {}s", id, stage, Throwables.getRootCause(error).toString(), delay);
+        } else if (attempt > 0) {
+            Data_Energistics.LOGGER.warn("Doll profile {} {} failed after {} attempts, cached entry: {}", id, stage, attempt + 1, catalog.containsKey(id), error);
+        } else {
+            Data_Energistics.LOGGER.debug("Doll profile {} {} failed", id, stage, error);
+        }
+    }
+
+    private void retryProfiles(int tick) {
+        var iterator = retries.object2ObjectEntrySet().fastIterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            var retry = entry.getValue();
+            if (tick - retry.due() < 0) continue;
+            var id = entry.getKey();
+            iterator.remove();
+            if (retry.attempt() > 0) resolveProfile(id, retry.attempt());
+        }
     }
 
     private void sendCatalog(ServerPlayer player) {
@@ -382,6 +414,7 @@ public final class DollSkinServer {
     }
 
     private void publish(SkinEntry entry) {
+        retries.remove(entry.id());
         var old = catalog.put(entry.id(), entry);
         if (entry.equals(old)) return;
         Catalog add = new Catalog(library, false, ObjectImmutableList.of(entry), Optional.empty());
@@ -449,7 +482,12 @@ public final class DollSkinServer {
             }
         }, error -> {
             fetching.remove(player.getUUID());
-            Data_Energistics.LOGGER.warn("Unable to read doll skin {}", entry.id(), error);
+            if (entry.profile().isPresent()) {
+                if (entry.equals(catalog.get(id))) resolvePreset(id);
+                Data_Energistics.LOGGER.debug("Unable to read cached account skin {}", id, error);
+            } else {
+                Data_Energistics.LOGGER.warn("Unable to read uploaded doll skin {}", id, error);
+            }
         });
     }
 
@@ -528,7 +566,7 @@ public final class DollSkinServer {
             } catch (Exception error) {
                 throw new CompletionException(error);
             }
-        }, Util.ioPool());
+        }, profiles);
     }
 
     private void acceptUpload(ServerPlayer player, Upload packet) {
@@ -624,6 +662,8 @@ public final class DollSkinServer {
     }
 
     private record Loaded(SkinRepository repository, DollPresets presets) {}
+
+    private record ProfileRetry(int due, int attempt) {}
 
     private record SearchResult(int menuId, UUID draft, GameProfile profile) {}
 

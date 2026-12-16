@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.common.doll.skin;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.ProfileLookupCallback;
@@ -9,11 +11,9 @@ import com.mojang.authlib.yggdrasil.YggdrasilEnvironment;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.Proxy;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -25,7 +25,12 @@ public final class MinecraftSkinProfiles {
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
     private static final Pattern UUID_HEX = Pattern.compile("[0-9a-fA-F]{32}");
     private static final Pattern TEXTURE = Pattern.compile("/texture/[a-fA-F0-9]{32,64}");
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).followRedirects(HttpClient.Redirect.NEVER).build();
+    // The CDN path identifies immutable content. Account names and model types still come from each fresh profile.
+    private static final Cache<URI, SkinPng> TEXTURES = CacheBuilder.newBuilder()
+            .maximumWeight(8 * 1024 * 1024)
+            .weigher((URI url, SkinPng png) -> png.bytes().length)
+            .expireAfterAccess(Duration.ofMinutes(15))
+            .build();
 
     // Lookups run off-thread and use the public Minecraft service independently of game login.
     private static final YggdrasilAuthenticationService AUTHENTICATION = new YggdrasilAuthenticationService(
@@ -69,17 +74,28 @@ public final class MinecraftSkinProfiles {
         }
 
         URI url = URI.create("https://textures.minecraft.net" + source.getPath());
-        var request = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(10)).GET().build();
-        HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        try (InputStream input = response.body()) {
-            if (response.statusCode() != 200) throw new IOException("Minecraft skin download returned " + response.statusCode());
-            return new ProfileSkin(profile, SkinPng.decode(input.readNBytes(SkinPng.MAX_BYTES + 1)), "slim".equals(skin.getMetadata("model")));
+        return new ProfileSkin(profile, TEXTURES.get(url, () -> download(url)), "slim".equals(skin.getMetadata("model")));
+    }
+
+    private static SkinPng download(URI url) throws IOException {
+        var connection = (HttpURLConnection) url.toURL().openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(10000);
+        try {
+            int status = connection.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) throw new IOException("Minecraft skin download returned " + status);
+            try (InputStream input = connection.getInputStream()) {
+                return SkinPng.decode(input.readNBytes(SkinPng.MAX_BYTES + 1));
+            }
+        } finally {
+            connection.disconnect();
         }
     }
 
     private static GameProfile profile(UUID id) throws IOException {
         var result = SESSION.fetchProfile(id, true);
-        if (result == null) throw new IOException("Minecraft profile not found for " + id);
+        if (result == null) throw new IOException("Minecraft profile unavailable for " + id);
         return result.profile();
     }
 

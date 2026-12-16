@@ -35,7 +35,9 @@ public final class DollScreen extends AbstractContainerScreen<DollMenu> {
 
     @Override
     public void onFilesDrop(List<Path> files) {
-        if (!DollSkinDialogs.drop(menu, files)) super.onFilesDrop(files);
+        if (DollSkinDialogs.drop(menu, files)) return;
+        ModularUI ui = Objects.requireNonNull(((IModularUIHolderMenu) (Object) menu).getModularUI());
+        if (!ui.onFilesDrop(files.stream().map(Path::toFile).toList())) super.onFilesDrop(files);
     }
 
     @Override

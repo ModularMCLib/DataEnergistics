@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.SkinRepository;
 import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
 
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -76,30 +77,39 @@ public final class DollSkinDialogs {
 
     public static boolean drop(DollMenu menu, List<Path> files) {
         var modal = window;
-        if (modal == null || modal.menu != menu || modal.mode != Mode.UPLOAD) return false;
+        if (modal == null || modal.menu != menu) return false;
+        if (modal.mode != Mode.UPLOAD || modal.sending) return true;
         if (files.size() == 1) modal.read(files.getFirst());
-        else modal.working.setText(text("skin_single_png"));
+        else {
+            modal.clearPreview();
+            modal.working.setText(text("skin_single_png"));
+        }
         return true;
     }
 
-    public static void receive(DollMenu menu, DollSkinPackets.Result result) {
+    public static boolean receive(DollMenu menu, DollSkinPackets.Result result) {
         var modal = window;
-        if (modal == null || modal.menu != menu) return;
+        if (modal == null || modal.menu != menu) return false;
         switch (result.outcome()) {
             case ERROR -> {
                 UUID target = modal.mode == Mode.UPLOAD ? result.draftId() : result.id();
-                if (!target.equals(modal.targetId)) return;
+                if (!target.equals(modal.targetId)) return false;
+                modal.sending = false;
                 modal.working.setText(text(result.message()));
                 modal.confirm.setActive(modal.mode == Mode.DELETE || modal.pending != null);
             }
             case PREVIEW_READY -> {
-                if (modal.mode == Mode.UPLOAD && result.draftId().equals(modal.targetId)) modal.dialog.close();
+                if (modal.mode == Mode.UPLOAD && result.draftId().equals(modal.targetId)) {
+                    modal.dialog.close();
+                    return true;
+                }
             }
             case TAB_DELETED -> {
                 if (modal.mode == Mode.DELETE && result.id().equals(modal.targetId)) modal.dialog.close();
             }
             case FOUND, SAVED, TAB_SAVED -> {}
         }
+        return false;
     }
 
     public static void close(DollMenu menu) {
@@ -140,6 +150,7 @@ public final class DollSkinDialogs {
         private Button arm = new Button();
         private boolean slim;
         private boolean shared;
+        private boolean sending;
         private int request;
         private @Nullable SkinPng pending;
 
@@ -172,10 +183,17 @@ public final class DollSkinDialogs {
             dialog.addContent(root);
         }
 
-        private void read(Path file) {
-            int ticket = ++request;
+        private void clearPreview() {
+            request++;
             pending = null;
             confirm.setActive(false);
+            preview.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
+        }
+
+        private void read(Path file) {
+            if (sending) return;
+            clearPreview();
+            int ticket = request;
             working.setText(text("skin_loading"));
             CompletableFuture.supplyAsync(() -> {
                 try {
@@ -205,7 +223,8 @@ public final class DollSkinDialogs {
 
         private void sendUpload() {
             SkinPng selected = pending;
-            if (selected == null) return;
+            if (selected == null || sending) return;
+            sending = true;
             confirm.setActive(false);
             working.setText(text("skin_loading"));
             UUID transfer = UUID.randomUUID();

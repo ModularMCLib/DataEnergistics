@@ -133,7 +133,14 @@ public final class DollSkinPanel {
         DollSkinPackets.Result reply;
         while ((reply = ClientDollSkins.pollResponse()) != null) {
             if (reply.menuId() != menu.containerId) continue;
-            DollSkinDialogs.receive(menu, reply);
+            if (DollSkinDialogs.receive(menu, reply) && !editor.editing()) {
+                var entry = ClientDollSkins.entry(reply.id());
+                if (entry != null) {
+                    selectAppearance(appearance(entry));
+                    ClientDollSkins.prioritizePreview(entry);
+                    if (group == null) revealPreset = DollSkinPackets.NONE;
+                }
+            }
             var saved = editor.receive(reply);
             if (reply.outcome() == DollSkinPackets.Outcome.PREVIEW_READY && editor.preview() != null) {
                 gallery.horizontalScroller.setValue(0.0F);
@@ -160,7 +167,12 @@ public final class DollSkinPanel {
     }
 
     private void updateApplied(DollAppearance appearance) {
-        observed = selected = appearance;
+        observed = appearance;
+        selectAppearance(appearance);
+    }
+
+    private void selectAppearance(DollAppearance appearance) {
+        selected = appearance;
         var tab = ClientDollSkins.tab(group);
         if (tab != null) {
             if (tab.base().skin().equals(appearance.skin())) {
@@ -274,7 +286,7 @@ public final class DollSkinPanel {
             rebuild();
         });
         if (Objects.equals(id, group) && !editor.editing(PresetEdit.CREATE)) card.addClass("doll-card-selected");
-        if (revealPreset != null && revealPreset.equals(id)) {
+        if (revealPreset != null && revealPreset.equals(id == null ? DollSkinPackets.NONE : id)) {
             card.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
                 if (presetsView.scrollToChild(card)) {
                     revealPreset = null;
@@ -301,7 +313,7 @@ public final class DollSkinPanel {
             for (var tab : ClientDollSkins.tabs()) {
                 for (var skin : tab.variants()) grouped.add(skin.skin());
             }
-            for (var entry : ClientDollSkins.entries()) {
+            for (var entry : ClientDollSkins.entries().reversed()) {
                 if (!grouped.contains(entry.id())) entries.add(new SkinCard(Component.literal(entry.name()), appearance(entry)));
             }
             return entries;

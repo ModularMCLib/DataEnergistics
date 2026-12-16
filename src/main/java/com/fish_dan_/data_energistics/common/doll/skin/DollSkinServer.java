@@ -231,8 +231,9 @@ public final class DollSkinServer {
             return;
         }
         DollAppearance appearance = request.appearance();
-        boolean accountBase = request.edit() != PresetEdit.CREATE || appearance.skin().map(skins.catalog::get).filter(entry -> entry.profile().isPresent()).isPresent();
-        if (!accountBase || (request.edit() != PresetEdit.BASE && appearance.skin().isEmpty()) || (request.edit() == PresetEdit.VARIANT) != request.previous().isPresent() || !selectable(player, appearance)) {
+        boolean validBase = request.edit() != PresetEdit.CREATE || appearance.skin().map(skins.catalog::get)
+                .filter(entry -> entry.profile().isPresent() || entry.owner().equals(player.getUUID())).isPresent();
+        if (!validBase || (request.edit() != PresetEdit.BASE && appearance.skin().isEmpty()) || (request.edit() == PresetEdit.VARIANT) != request.previous().isPresent() || !selectable(player, appearance)) {
             reply(player, request.menuId(), Outcome.ERROR, DollSkinPackets.NONE, "skin_tab_invalid", request.draft());
             return;
         }

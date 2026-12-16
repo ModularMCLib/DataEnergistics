@@ -21,6 +21,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
+import java.io.File;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -50,8 +51,13 @@ public final class DollPresetEditor {
         search = DollUi.iconButton("doll-account-search", this::search);
         search.style(style -> style.tooltips(DollSkinDialogs.text("skin_search")));
         confirm = DollSkinDialogs.button("doll-preset-confirm", "skin_use_account", this::confirmAccount);
-        upload = DollSkinDialogs.button("doll-upload", "skin_upload", () -> {
-            if (draft != null) DollSkinDialogs.upload(menu, parent, draft.id());
+        upload = DollSkinDialogs.button("doll-upload", "skin_upload", () -> openUpload(parent));
+        upload.style(style -> style.tooltips(DollSkinDialogs.text("skin_drop")));
+        parent.addEventListener(UIEvents.FILE_DROP, event -> {
+            if (waiting) return;
+            openUpload(parent);
+            DollSkinDialogs.drop(menu, event.droppedFiles.stream().map(File::toPath).toList());
+            event.stopPropagation();
         });
         save = DollSkinDialogs.button("doll-preset-edit-action", "skin_tab_save", this::save);
         cancel = DollSkinDialogs.button("doll-preset-edit-action", "skin_cancel", () -> {
@@ -85,6 +91,10 @@ public final class DollPresetEditor {
         imports.addChild(upload);
         actions.addChildren(cancel, save);
         updateControls();
+    }
+
+    private void openUpload(UIElement parent) {
+        DollSkinDialogs.upload(menu, parent, draft == null ? UUID.randomUUID() : draft.id());
     }
 
     public void begin(PresetEdit edit, UUID tabId, Optional<UUID> previous, @Nullable DollAppearance initial) {
@@ -215,7 +225,6 @@ public final class DollPresetEditor {
         status.setDisplay(visible);
         confirm.setDisplay(visible && account != null);
         confirm.setActive(!waiting);
-        upload.setDisplay(visible && !editing(PresetEdit.CREATE));
         upload.setActive(!waiting);
         save.setDisplay(visible);
         save.setActive(preview != null && !waiting && loadingSkin == null);

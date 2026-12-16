@@ -47,6 +47,7 @@ public final class CraftingPlanTreeSession {
     }
 
     public @Nullable CraftingPlanTreeResult result() {
+        if (this.result != null) this.result = this.result.pollGraph();
         return this.result;
     }
 
@@ -78,7 +79,7 @@ public final class CraftingPlanTreeSession {
         requireOwner(owner);
         if (this.calculation != null) this.calculation.cancel(true);
         this.revision = Math.incrementExact(this.revision);
-        this.result = null;
+        discardResult();
         this.calculation = calculation;
     }
 
@@ -94,6 +95,7 @@ public final class CraftingPlanTreeSession {
     public void publish(Object owner, CraftingPlanTreeResult result) {
         requireOwner(owner);
         if (this.calculation != null) throw new IllegalStateException("Cannot publish over a pending calculation");
+        if (this.result != result) discardResult();
         this.result = result;
     }
 
@@ -102,9 +104,14 @@ public final class CraftingPlanTreeSession {
         if (this.owner != candidate) return;
         if (this.calculation != null) this.calculation.cancel(true);
         this.calculation = null;
-        this.result = null;
+        discardResult();
         this.selectedCpu = null;
         this.owner = null;
+    }
+
+    private void discardResult() {
+        if (this.result != null && this.result.pendingGraph() != null) this.result.pendingGraph().cancel(true);
+        this.result = null;
     }
 
     private void requireOwner(Object candidate) {

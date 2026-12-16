@@ -4,7 +4,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPl
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.TrinityPlanningDiagnosticCode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.TrinityAlgorithmResult;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.diagnostic.TrinityDiagnosticField;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraphSnapshot;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.graph.TrinityCraftingGraph;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import net.minecraft.network.chat.Component;
@@ -29,7 +29,7 @@ public final class ReusableReplanGraphCapture {
     public record Waiting() implements Result {}
 
     /** Complete captured value retained until installation/cancellation or a publication identity change. */
-    public record Ready(TrinityCraftingGraphSnapshot snapshot, long publicationScope) implements Result {}
+    public record Ready(TrinityCraftingGraph graph, long publicationScope) implements Result {}
 
     /** Original bounded-capture diagnostic, retained during same-publication retry cooldown. */
     public record Rejected(TrinityPlanningDiagnostic diagnostic, long retryAtTick) implements Result {}
@@ -42,7 +42,7 @@ public final class ReusableReplanGraphCapture {
     private long revision = -1;
     private long generation;
     private int nextRetryDelay = 1;
-    private @Nullable CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> pending;
+    private @Nullable CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> pending;
     private @Nullable Result retained;
 
     /**
@@ -51,7 +51,7 @@ public final class ReusableReplanGraphCapture {
      * must return the complete result of ReusableInputGraphCaptureAccess, never a raw fallback graph.
      */
     public Result advance(long publicationScope, long revision, long currentTick, int maxRetryTicks,
-                          Supplier<CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>>> beginCapture) {
+                          Supplier<CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>>> beginCapture) {
         if (publicationScope <= 0 || revision < 0 || currentTick < 0 || maxRetryTicks <= 0) {
             throw new IllegalArgumentException("Reusable replan capture requires a positive scope/retry cap and non-negative revision/tick");
         }
@@ -67,7 +67,7 @@ public final class ReusableReplanGraphCapture {
         }
         if (this.pending == null) {
             long attemptGeneration = this.generation;
-            CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> started;
+            CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> started;
             try {
                 started = beginCapture.get();
             } catch (RuntimeException exception) {
@@ -80,12 +80,12 @@ public final class ReusableReplanGraphCapture {
             this.pending = started;
             this.retained = null;
         }
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> capture = this.pending;
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> capture = this.pending;
         if (!capture.isDone()) {
             return WAITING;
         }
         this.pending = null;
-        TrinityAlgorithmResult<TrinityCraftingGraphSnapshot> result;
+        TrinityAlgorithmResult<TrinityCraftingGraph> result;
         try {
             result = capture.join();
         } catch (CompletionException exception) {
@@ -97,15 +97,15 @@ public final class ReusableReplanGraphCapture {
         if (!result.successful()) {
             return retainRejection(result.diagnostic(), currentTick, maxRetryTicks);
         }
-        TrinityCraftingGraphSnapshot snapshot = result.value();
-        if (snapshot.revision() != revision) {
+        TrinityCraftingGraph graph = result.value();
+        if (graph.revision() != revision) {
             return retainRejection(new TrinityPlanningDiagnostic(TrinityPlanningDiagnosticCode.STALE_GRAPH,
                     Component.translatable("gui.data_energistics.trinity_planning.diagnostic.stale_graph"),
-                    FastUtilCollections.mapOf(TrinityDiagnosticField.EXPECTED_REVISION, revision, TrinityDiagnosticField.CAPTURED_REVISION, snapshot.revision())),
+                    FastUtilCollections.mapOf(TrinityDiagnosticField.EXPECTED_REVISION, revision, TrinityDiagnosticField.CAPTURED_REVISION, graph.revision())),
                     currentTick, maxRetryTicks);
         }
         this.nextRetryDelay = 1;
-        Ready ready = new Ready(snapshot, publicationScope);
+        Ready ready = new Ready(graph, publicationScope);
         this.retained = ready;
         return ready;
     }
@@ -114,7 +114,7 @@ public final class ReusableReplanGraphCapture {
      * Clears pending capture, retained success/diagnostic, and retry state after cancel, close, or plan installation.
      */
     public void cancel() {
-        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraphSnapshot>> previous = this.pending;
+        CompletableFuture<TrinityAlgorithmResult<TrinityCraftingGraph>> previous = this.pending;
         this.pending = null;
         this.retained = null;
         this.publicationScope = 0;

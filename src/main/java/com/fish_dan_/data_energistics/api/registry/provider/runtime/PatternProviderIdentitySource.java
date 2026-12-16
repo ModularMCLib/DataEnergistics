@@ -14,7 +14,7 @@ public interface PatternProviderIdentitySource<T> {
      * Reads the stable identity without changing the provider or loading chunks.
      *
      * @param provider live instance selected by the runtime registration
-     * @return versioned external provider identity
+     * @return external provider identity
      */
     ExternalPatternProviderIdentity providerIdentity(T provider);
 }

@@ -33,12 +33,11 @@ registry.patternProviders().registerRuntime(PatternProviderRuntimeRegistration
         .providerType(ExampleContainer.class)
         .identitySource(container -> new ExternalPatternProviderIdentity(
                 ResourceLocation.fromNamespaceAndPath("example_mod", "provider_family"),
-                1,
                 ObjectList.of(container.networkId(), container.providerId())))
         .build());
 ```
 
-`type` 和正数 `schemaVersion` 必须与 `ProviderIdentityDescriptor.External` 一致；`canonicalFields` 必须有固定顺序，并在服务器重启后仍能确定同一 live provider。不要使用显示文本、对象 hash code 或每次启动变化的随机值。
+`type` 必须与 `ProviderIdentityDescriptor.External` 一致。`canonicalFields` 必须保持固定顺序，并且在服务器重启后仍能标识同一供应器。如果两个供应器使用不同的标识规则，请为它们分配不同的 `type`。不要使用显示文本、对象哈希值或每次启动都会变化的随机值。
 
 示例中的 `ExampleContainer` 是集成方自己的原生类型，`networkId()` 和 `providerId()` 提供稳定的字符串 ID。身份回调注册在 container 类型上；publication 和终端同步共享同一身份解析路径，每次解析只读取一次身份。
 

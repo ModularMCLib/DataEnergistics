@@ -27,6 +27,9 @@ public final class FormattingUtils {
             "Dtt", "Ctt", "Btt", "Att"
     };
     private static final BigDecimal SCIENTIFIC_THRESHOLD = new BigDecimal(UNIT_BASE.pow(COMPACT_UNITS.length));
+    // DecimalFormat is mutable. Reuse the two fixed ROOT formats only on their owning thread.
+    private static final ThreadLocal<DecimalFormat> COMPACT = ThreadLocal.withInitial(() -> decimalFormat("#,##0.#"));
+    private static final ThreadLocal<DecimalFormat> SCIENTIFIC = ThreadLocal.withInitial(() -> decimalFormat("0.00E00"));
 
     private FormattingUtils() {}
 
@@ -78,7 +81,22 @@ public final class FormattingUtils {
      * @return compact display text
      */
     public static String format(long value) {
-        return format(BigInteger.valueOf(value));
+        if (value == Long.MIN_VALUE) return formatParts(value).text();
+        long magnitude = Math.abs(value);
+        if (magnitude < 1000) return Long.toString(value);
+        // Divide before scaling so even Long.MAX_VALUE rounds exactly to one fractional digit.
+        int unit = 1;
+        long divisor = 100;
+        while (magnitude / divisor >= 10_000) {
+            divisor *= 1000;
+            unit++;
+        }
+        long tenths = magnitude / divisor;
+        long remainder = magnitude % divisor;
+        if (remainder > divisor / 2 || remainder == divisor / 2 && (tenths & 1) != 0) tenths++;
+        String digits = tenths == 10_000 ? "1,000" : Long.toString(tenths / 10);
+        if (tenths % 10 != 0) digits += "." + tenths % 10;
+        return (value < 0 ? "-" : "") + digits + COMPACT_UNITS[unit];
     }
 
     /**
@@ -88,6 +106,7 @@ public final class FormattingUtils {
      * @return compact display text
      */
     public static String format(BigInteger value) {
+        if (value.bitLength() < Long.SIZE) return format(value.longValue());
         return formatParts(value).text();
     }
 
@@ -136,12 +155,11 @@ public final class FormattingUtils {
     }
 
     private static String formatScientific(BigDecimal amount) {
-        DecimalFormat format = decimalFormat("0.00E00");
-        return format.format(amount);
+        return SCIENTIFIC.get().format(amount);
     }
 
     private static DecimalFormat compactFormat() {
-        return decimalFormat("#,##0.#");
+        return COMPACT.get();
     }
 
     private static DecimalFormat decimalFormat(String pattern) {

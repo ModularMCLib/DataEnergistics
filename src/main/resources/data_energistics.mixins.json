@@ -207,6 +207,7 @@
 		"normal.appeng.client.gui.implementations.CondenserScreenMixin",
 		"normal.appeng.client.gui.implementations.KeyTypeCheckboxesMixin",
 		"normal.appeng.client.gui.implementations.KeyTypeSelectionScreenMixin",
+		"normal.appeng.client.gui.me.common.PendingCraftingJobsMixin",
 		"normal.appeng.client.gui.me.common.TerminalSettingsScreenMixin",
 		"normal.appeng.client.gui.me.crafting.CraftAmountScreenMixin",
 		"normal.appeng.client.gui.me.crafting.CraftConfirmScreenMixin",

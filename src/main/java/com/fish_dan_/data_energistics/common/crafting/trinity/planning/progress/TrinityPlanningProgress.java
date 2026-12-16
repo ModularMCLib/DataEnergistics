@@ -4,7 +4,7 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress
  * Immutable worker-to-menu progress value for one planning revision.
  *
  * <p>
- * The snapshot contains neither a plan nor a game object. It is therefore safe to publish through the asynchronous
+ * The update contains neither a plan nor a game object. It is therefore safe to publish through the asynchronous
  * planning channel and to serialize after the owning menu accepts it on the server thread.
  * </p>
  *
@@ -19,22 +19,22 @@ package com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress
  * @param jointStates     observed joint-search state count
  * @param solverNanos     observed solver duration
  */
-public record TrinityPlanningProgressSnapshot(
-                                              TrinityPlanningProgressPhase phase,
-                                              TrinityPlanningProgressMeasure measure,
-                                              int completedUnits,
-                                              int totalUnits,
-                                              int routeStates,
-                                              int routeStateLimit,
-                                              int solverPasses,
-                                              int solverModels,
-                                              int jointStates,
-                                              long solverNanos) {
+public record TrinityPlanningProgress(
+                                      TrinityPlanningProgressPhase phase,
+                                      TrinityPlanningProgressMeasure measure,
+                                      int completedUnits,
+                                      int totalUnits,
+                                      int routeStates,
+                                      int routeStateLimit,
+                                      int solverPasses,
+                                      int solverModels,
+                                      int jointStates,
+                                      long solverNanos) {
 
-    public TrinityPlanningProgressSnapshot {
+    public TrinityPlanningProgress {
         if (completedUnits < 0 || totalUnits < 0 || routeStates < 0 || routeStateLimit < 0 || solverPasses < 0 ||
                 solverModels < 0 || jointStates < 0 || solverNanos < 0L) {
-            throw new IllegalArgumentException("A Trinity planning progress snapshot contains invalid values");
+            throw new IllegalArgumentException("A Trinity planning progress update contains invalid values");
         }
         if (measure == TrinityPlanningProgressMeasure.EXACT && (totalUnits == 0 || completedUnits > totalUnits)) {
             throw new IllegalArgumentException("Exact Trinity planning progress requires completed units within a positive total");
@@ -47,18 +47,18 @@ public record TrinityPlanningProgressSnapshot(
         }
     }
 
-    /** Creates a no-counter snapshot for a queue, indeterminate, or terminal phase. */
-    public static TrinityPlanningProgressSnapshot withoutUnits(TrinityPlanningProgressPhase phase,
-                                                               TrinityPlanningProgressMeasure measure) {
+    /** Creates a no-counter update for a queue, indeterminate, or terminal phase. */
+    public static TrinityPlanningProgress withoutUnits(TrinityPlanningProgressPhase phase,
+                                                       TrinityPlanningProgressMeasure measure) {
         if (measure == TrinityPlanningProgressMeasure.EXACT) {
-            throw new IllegalArgumentException("An exact planning snapshot requires a finite work total");
+            throw new IllegalArgumentException("An exact planning update requires a finite work total");
         }
-        return new TrinityPlanningProgressSnapshot(phase, measure, 0, 0, 0, 0, 0, 0, 0, 0L);
+        return new TrinityPlanningProgress(phase, measure, 0, 0, 0, 0, 0, 0, 0, 0L);
     }
 
-    /** Creates one exact finite-stage snapshot. */
-    public static TrinityPlanningProgressSnapshot exact(TrinityPlanningProgressPhase phase, int completed, int total) {
-        return new TrinityPlanningProgressSnapshot(
+    /** Creates one exact finite-stage update. */
+    public static TrinityPlanningProgress exact(TrinityPlanningProgressPhase phase, int completed, int total) {
+        return new TrinityPlanningProgress(
                 phase,
                 TrinityPlanningProgressMeasure.EXACT,
                 completed,
@@ -72,19 +72,19 @@ public record TrinityPlanningProgressSnapshot(
     }
 
     /**
-     * Creates an indeterminate solver snapshot. Route-state bounds remain visible as counters and must not be mapped
+     * Creates an indeterminate solver update. Route-state bounds remain visible as counters and must not be mapped
      * to a completion percentage.
      */
-    public static TrinityPlanningProgressSnapshot solving(TrinityPlanningProgressPhase phase,
-                                                          int routeStates,
-                                                          int routeStateLimit,
-                                                          int solverPasses,
-                                                          int solverModels,
-                                                          int jointStates,
-                                                          long solverNanos) {
+    public static TrinityPlanningProgress solving(TrinityPlanningProgressPhase phase,
+                                                  int routeStates,
+                                                  int routeStateLimit,
+                                                  int solverPasses,
+                                                  int solverModels,
+                                                  int jointStates,
+                                                  long solverNanos) {
         int observedStates = Math.max(routeStates, jointStates);
         int comparableLimit = routeStateLimit >= observedStates ? routeStateLimit : 0;
-        return new TrinityPlanningProgressSnapshot(
+        return new TrinityPlanningProgress(
                 phase,
                 comparableLimit == 0 ? TrinityPlanningProgressMeasure.INDETERMINATE : TrinityPlanningProgressMeasure.COUNTER,
                 observedStates,

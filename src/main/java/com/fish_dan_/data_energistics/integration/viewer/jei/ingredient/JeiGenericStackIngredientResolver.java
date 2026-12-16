@@ -6,15 +6,33 @@ import com.fish_dan_.data_energistics.Data_Energistics.MOD;
 import appeng.api.stacks.GenericStack;
 import appeng.items.misc.WrappedGenericStack;
 
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.ingredients.IIngredientType;
+import mezz.jei.api.ingredients.ITypedIngredient;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Resolves one AE generic stack to the native JEI identity selected by the installed converter registry.
  */
-final class JeiGenericStackIngredientResolver {
+public final class JeiGenericStackIngredientResolver {
 
     private JeiGenericStackIngredientResolver() {}
+
+    /** Converts a recipe ingredient with its native units, using installed converters for addon key types. */
+    public static @Nullable GenericStack toGenericStack(ITypedIngredient<?> ingredient) {
+        return switch (ingredient.getIngredient()) {
+            case ItemStack item -> {
+                var wrapped = GenericStack.unwrapItemStack(item);
+                yield wrapped == null ? GenericStack.fromItemStack(item) : wrapped;
+            }
+            case FluidStack fluid -> GenericStack.fromFluidStack(fluid);
+            case GenericStack stack -> stack;
+            default -> MOD.AE2_JEI_INTEGRATION.isLoaded() ? Ae2JeiGenericStackIngredientResolver.toGenericStack(ingredient) : null;
+        };
+    }
 
     /**
      * Uses AE2 JEI Integration converters first and retains one wrapped-key fallback for installations without it.

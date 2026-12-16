@@ -84,6 +84,8 @@ public record TrinityBoundPatternInput(
      * @return exact amount consumed by one logical firing
      */
     public BigInteger consumedAmount() {
+        if (this.multiplier == 1) return BigInteger.valueOf(this.template.amount());
+        if (this.template.amount() == 1) return BigInteger.valueOf(this.multiplier);
         return BigInteger.valueOf(this.template.amount()).multiply(BigInteger.valueOf(this.multiplier));
     }
 

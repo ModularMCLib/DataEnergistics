@@ -30,16 +30,12 @@ public final class DollWanderGoal extends Goal {
 
         boolean returning = !doll.isWithinRestriction(doll.blockPosition());
         Vec3 target = returning ? LandRandomPos.getPosTowards(doll, 7, 3, Vec3.atBottomCenterOf(doll.getHome())) : LandRandomPos.getPos(doll, 6, 2);
-        nextSearch = doll.tickCount + 20 + doll.getRandom().nextInt(41);
+        deferSearch();
         if (target == null) return false;
 
         Path candidate = doll.getNavigation().createPath(BlockPos.containing(target), 0);
         if (candidate == null || !candidate.canReach()) return false;
-        if (!returning) {
-            for (int index = 0; index < candidate.getNodeCount(); index++) {
-                if (!doll.isWithinRestriction(candidate.getNodePos(index))) return false;
-            }
-        }
+        if (!returning && !doll.isPathWithinRestriction(candidate)) return false;
         path = candidate;
         return true;
     }
@@ -59,6 +55,10 @@ public final class DollWanderGoal extends Goal {
         // Joining a crank replaces the wander route before this goal is stopped.
         if (doll.mayWander()) doll.getNavigation().stop();
         path = null;
+        deferSearch();
+    }
+
+    private void deferSearch() {
         nextSearch = doll.tickCount + 20 + doll.getRandom().nextInt(41);
     }
 }

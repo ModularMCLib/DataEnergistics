@@ -20,6 +20,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -81,7 +82,7 @@ public final class DollEntity extends PathfinderMob implements DollHost {
     public DollEntity(EntityType<? extends DollEntity> type, Level level) {
         super(type, level);
         setPersistenceRequired();
-        dollInventory.addListener(inventory -> syncEquipment());
+        if (!level.isClientSide()) dollInventory.addListener(this::syncEquipment);
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -137,6 +138,13 @@ public final class DollEntity extends PathfinderMob implements DollHost {
 
     public boolean mayWander() {
         return isActive() && isAlive() && crankPosition == null;
+    }
+
+    public boolean isPathWithinRestriction(Path path) {
+        for (int index = 0; index < path.getNodeCount(); index++) {
+            if (!isWithinRestriction(path.getNodePos(index))) return false;
+        }
+        return true;
     }
 
     public boolean canApproachCrank() {
@@ -259,14 +267,8 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         var skin = entityData.get(SKIN);
         if (hasCustomName() || skin.isEmpty()) return super.getName();
         UUID id = skin.orElseThrow();
-        if (level() instanceof ServerLevel serverLevel) {
-            var name = DollSkinServer.name(serverLevel, id);
-            if (name != null) return Component.literal(name);
-        } else {
-            var name = ClientDollSkins.getName(id);
-            if (name != null) return Component.literal(name);
-        }
-        return super.getName();
+        var name = level() instanceof ServerLevel serverLevel ? DollSkinServer.getName(serverLevel, id) : ClientDollSkins.getName(id);
+        return name == null ? super.getName() : Component.literal(name);
     }
 
     @Override
@@ -275,9 +277,10 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         if (crankPosition != null && !navigatingToCrank) {
             speed = crankWork != Work.BLOCKED && level().getGameTime() - lastCrankStep <= 1 ? crankStepSpeed : 0;
         }
-        int walkSpeed = isActive() ? Math.round(speed * View.WALK_SPEED_STEPS) : 0;
+        boolean active = isActive();
+        int walkSpeed = active ? Math.round(speed * View.WALK_SPEED_STEPS) : 0;
         Work work = crankPosition != null ? crankWork : walkSpeed > 0 ? Work.ROAMING : Work.IDLE;
-        return new View(getAppearance(), getHealth(), isActive(), locked, work, crankWorkers, walkSpeed, behavior);
+        return new View(getAppearance(), getHealth(), active, locked, work, crankWorkers, walkSpeed, behavior);
     }
 
     private static float animationSpeed(double stepDistance) {
@@ -288,17 +291,15 @@ public final class DollEntity extends PathfinderMob implements DollHost {
         applyAppearance(appearance);
         entityData.set(ACTIVE, view.active());
         entityData.set(CRANK_ARM, (byte) (view.work() == Work.CRANKING || view.work() == Work.BLOCKED ? 0 : -1));
-        for (int slot = 0; slot < DISPLAY.size(); slot++) setDisplayItem(slot, inventory.getItem(slot));
+        syncEquipment(inventory);
     }
 
-    private void syncEquipment() {
-        if (level().isClientSide()) return;
-        for (int slot = 0; slot < DISPLAY.size(); slot++) setDisplayItem(slot, dollInventory.getItem(slot));
-    }
-
-    private void setDisplayItem(int slot, ItemStack stack) {
-        EntityDataAccessor<ItemStack> accessor = DISPLAY.get(slot);
-        if (!ItemStack.matches(entityData.get(accessor), stack)) entityData.set(accessor, stack.copy());
+    private void syncEquipment(Container inventory) {
+        for (int slot = 0; slot < DISPLAY.size(); slot++) {
+            var accessor = DISPLAY.get(slot);
+            ItemStack stack = inventory.getItem(slot);
+            if (!ItemStack.matches(entityData.get(accessor), stack)) entityData.set(accessor, stack.copy());
+        }
     }
 
     @Override

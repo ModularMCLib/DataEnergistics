@@ -180,7 +180,7 @@ public final class DollSkinServer {
         return new DollAppearance(Optional.of(id), entry != null && entry.slim());
     }
 
-    public static @Nullable String name(ServerLevel level, UUID id) {
+    public static @Nullable String getName(ServerLevel level, UUID id) {
         var skins = SERVERS.get(level.getServer());
         var entry = skins == null ? null : skins.catalog.get(id);
         return entry == null ? null : entry.name();

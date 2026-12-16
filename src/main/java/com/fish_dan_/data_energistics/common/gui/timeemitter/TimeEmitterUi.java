@@ -69,7 +69,8 @@ public final class TimeEmitterUi {
         this.menu = menu;
         root.layout(layout -> layout.width(176).height(202));
         root.setOverflowVisible(true);
-        root.style(style -> style.backgroundTexture(SpriteTexture.of("data_energistics:textures/guis/background.png")));
+        root.style(style -> style.backgroundTexture(SpriteTexture.of("data_energistics:textures/guis/background.png")
+                .setBorder(2, 2, 2, 4)));
         label(root, 8, 5, 96, Component.translatable("item.data_energistics.time_emitter"));
         label(root, CONDITION_STATUS_X, TimeEmitterSettingsPanel.TOP, TimeEmitterSettingsPanel.FIELD_WIDTH,
                 text("condition_status"));

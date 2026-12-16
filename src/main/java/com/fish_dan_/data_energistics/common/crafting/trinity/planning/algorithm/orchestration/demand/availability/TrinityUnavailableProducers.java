@@ -8,7 +8,6 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -38,6 +37,18 @@ public final class TrinityUnavailableProducers {
                                                         TrinityCraftingTopology topology,
                                                         TrinityPlanningInventory inventory,
                                                         TrinityPlanningControl control) {
+        // Exclusion needs a missing leaf to start. Remainders can only add producers to this index.
+        boolean missingLeaf = false;
+        for (AEKey key : topology.componentByKey().keySet()) {
+            if (control.cancellationRequested() || control.deadlineExceeded()) return ObjectSets.emptySet();
+            if (topology.variantsByOutputKey().getOrDefault(key, ObjectLists.emptyList()).isEmpty() &&
+                    hasNoInventorySource(inventory, key)) {
+                missingLeaf = true;
+                break;
+            }
+        }
+        if (!missingLeaf) return ObjectSets.emptySet();
+
         ObjectOpenHashSet<TrinityPatternVariant> variants = new ObjectOpenHashSet<>();
         Object2IntOpenHashMap<AEKey> remainingProducers = new Object2IntOpenHashMap<>();
         for (var entry : topology.variantsByOutputKey().entrySet()) {
@@ -79,64 +90,6 @@ public final class TrinityUnavailableProducers {
             }
         }
         return FastUtilCollections.immutableSet(excluded);
-    }
-
-    /**
-     * Proves a net-new target unreachable even with unlimited leaf inputs. A key with a runnable producer is
-     * treated as unlimited, and inputs keep their initial stock throughout the scan. If even this relaxation
-     * cannot fire any producer of new target units, no executable order can deliver them.
-     *
-     * @return true only after the scan has exhausted every potentially runnable producer
-     */
-    public static boolean provesTargetUnreachable(
-                                                  TrinityCraftingTopology topology,
-                                                  ObjectList<TrinityPatternVariant> variants,
-                                                  TrinityPlanningInventory inventory,
-                                                  AEKey target,
-                                                  TrinityPlanningControl control) {
-        if (!topology.variantsByOutputKey().containsKey(target)) {
-            return false;
-        }
-
-        var waitingForInput = new Object2ObjectOpenHashMap<AEKey, IntArrayList>();
-        int[] unavailableInputs = new int[variants.size()];
-        IntArrayList runnable = new IntArrayList(variants.size());
-        for (int index = 0; index < variants.size(); index++) {
-            if (control.cancellationRequested() || control.deadlineExceeded()) {
-                return false;
-            }
-            for (var requirement : variants.get(index).inputs().object2ObjectEntrySet()) {
-                AEKey input = requirement.getKey();
-                if (topology.variantsByOutputKey().containsKey(input) && !inventory.covers(input, requirement.getValue())) {
-                    waitingForInput.computeIfAbsent(input, ignored -> new IntArrayList()).add(index);
-                    unavailableInputs[index]++;
-                }
-            }
-            if (unavailableInputs[index] == 0) {
-                runnable.add(index);
-            }
-        }
-
-        for (int next = 0; next < runnable.size(); next++) {
-            if (control.cancellationRequested() || control.deadlineExceeded()) {
-                return false;
-            }
-            TrinityPatternVariant variant = variants.get(runnable.getInt(next));
-            if (variant.netChange().containsKey(target) && variant.netChange().get(target).signum() > 0) {
-                return false;
-            }
-            for (AEKey output : variant.outputs().keySet()) {
-                IntArrayList consumers = waitingForInput.remove(output);
-                if (consumers == null) continue;
-                for (int index = 0; index < consumers.size(); index++) {
-                    int consumer = consumers.getInt(index);
-                    if (--unavailableInputs[consumer] == 0) {
-                        runnable.add(consumer);
-                    }
-                }
-            }
-        }
-        return !control.cancellationRequested() && !control.deadlineExceeded();
     }
 
     private static boolean hasNoInventorySource(TrinityPlanningInventory inventory, AEKey key) {

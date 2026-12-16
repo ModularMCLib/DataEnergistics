@@ -232,7 +232,7 @@ public final class CraftingPlanTreeMenu extends AEBaseMenu implements ISubMenu, 
         refreshCpuSelection(this.session, grid);
         if (result != null) {
             this.planningNanos = result.planningNanos();
-            if (this.sentRevision != this.planRevision) {
+            if (result.pendingGraph() == null && this.sentRevision != this.planRevision) {
                 this.graphError = result.graphError();
                 if (result.graph() != null) {
                     try {

@@ -10,8 +10,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.mip.model.TrinityCycleFeasibilitySolution;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.cycle.seed.TrinityCycleSeedRequirement;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.optimization.TrinityExactConservationVerifier;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.optimization.TrinityFiringVector;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.optimization.TrinityLexicographicObjective;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.schedule.TrinityCompressedSchedule;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.schedule.TrinityCompressedScheduler;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm.schedule.TrinityMinimumSeedSchedule;
@@ -27,7 +25,6 @@ import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
@@ -87,7 +84,8 @@ public final class TrinityJointCandidateEvaluator {
         if (variants.isEmpty() || internalKeys.isEmpty() || maxScheduleStates <= 0 || solverPasses < 0 || solverNanos < 0L) {
             throw new IllegalArgumentException("A Trinity joint candidate evaluation request is incomplete");
         }
-        ObjectList<TrinityPatternVariant> orderedVariants = variants.stream().sorted().collect(ObjectArrayList.toList());
+        // Search sessions already use the immutable template's sorted firing axes.
+        var orderedVariants = variants;
         ObjectSet<AEKey> externalKeys = externalReserveKeys(orderedVariants, internalKeys, demand);
         CandidateAccounting accounting = accountCandidate(solution.firings(), internalKeys, demand)
                 .orElseThrow(() -> new IllegalStateException(
@@ -159,15 +157,7 @@ public final class TrinityJointCandidateEvaluator {
                 solverPasses,
                 solverNanos,
                 solution.quality());
-        TrinityLexicographicObjective objective = new TrinityLexicographicObjective(
-                sum(plan.externalInputs()),
-                sum(plan.minimumSeed()),
-                sum(plan.firings()),
-                TrinityFiringVector.from(orderedVariants, plan.firings()));
-        return TrinityAlgorithmResult.success(new TrinityJointCandidateEvaluation(
-                plan,
-                objective,
-                adjustedSchedule.statesVisited()));
+        return TrinityAlgorithmResult.success(new TrinityJointCandidateEvaluation(plan, adjustedSchedule.statesVisited()));
     }
 
     private TrinityAlgorithmResult<TrinityMinimumSeedSchedule> findFirstExecutableInputs(

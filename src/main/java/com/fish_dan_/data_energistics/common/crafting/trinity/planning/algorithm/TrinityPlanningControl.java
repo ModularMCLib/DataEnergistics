@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.crafting.trinity.planning.algorithm;
 
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
@@ -122,6 +123,11 @@ public final class TrinityPlanningControl {
     /** Records route-selection states charged to this request. */
     public void recordRouteStates(int states) {
         this.metrics.recordRouteStates(states);
+    }
+
+    /** Provides optional worker-local timing without publishing extra progress events. */
+    public TrinityStageBreakdown breakdown() {
+        return this.metrics.breakdown();
     }
 
     /** Publishes a real planner boundary through the request-local progress metrics. */

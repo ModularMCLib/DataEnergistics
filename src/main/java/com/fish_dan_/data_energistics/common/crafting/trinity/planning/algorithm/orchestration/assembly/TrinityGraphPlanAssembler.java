@@ -21,6 +21,8 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanStage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanningStatistics;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.projection.TrinityAe2AmountProjection;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityStageBreakdown;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinitySubstage;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
@@ -28,13 +30,9 @@ import appeng.api.stacks.GenericStack;
 
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.ints.Int2IntMap;
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSets;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -44,7 +42,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.math.BigInteger;
-import java.util.Comparator;
 
 /**
  * Converts solved graph demands into compact execution stages and final immutable Trinity crafting plans.
@@ -97,7 +94,7 @@ public final class TrinityGraphPlanAssembler {
                 acyclicPlan.externalInputs(),
                 stages,
                 stageOrder,
-                ObjectList.of());
+                ObjectList.of(), TrinityStageBreakdown.DISABLED);
         return new TrinityGraphPlanAssembly(
                 acyclicPlan.externalInputs(),
                 FastUtilCollections.immutableMap(patternFirings),
@@ -121,12 +118,13 @@ public final class TrinityGraphPlanAssembler {
     public TrinityAlgorithmResult<TrinityGraphPlanAssembly> assembleDemand(
                                                                            AEKey target,
                                                                            TrinityCraftingTopology topology,
-                                                                           TrinityGraphDemandSolution demandSolution) {
+                                                                           TrinityGraphDemandSolution demandSolution, TrinityStageBreakdown timing) {
+        long started = timing.start();
         if (target == null || topology == null || demandSolution == null) {
             throw new IllegalArgumentException("A Trinity aggregate plan assembly request is incomplete");
         }
-        Int2IntMap topologicalPositions = topologicalPositions(topology);
-        ObjectArrayList<OrderedUnit> units = new ObjectArrayList<>();
+        int unitCount = demandSolution.acyclicFirings().size() + demandSolution.cycleSolutions().size();
+        ObjectArrayList<OrderedUnit> units = new ObjectArrayList<>(unitCount);
         demandSolution.acyclicFirings().forEach((variant, firing) -> units.add(new AcyclicUnit(
                 firing.rank(),
                 variant,
@@ -134,18 +132,23 @@ public final class TrinityGraphPlanAssembler {
         for (int index = 0; index < demandSolution.cycleSolutions().size(); index++) {
             TrinityCycleSelection cycle = demandSolution.cycleSolutions().get(index);
             units.add(new CycleUnit(
-                    Math.multiplyExact(topologicalPositions.get(cycle.componentIndex()), 2),
+                    Math.multiplyExact(topology.position(cycle.componentIndex()), 2),
                     index,
                     cycle));
         }
-        units.sort(Comparator
-                .comparingInt(OrderedUnit::rank)
-                .thenComparing(OrderedUnit::stableKey));
+        units.sort((left, right) -> {
+            int rank = Integer.compare(left.rank(), right.rank());
+            if (rank != 0) return rank;
+            if (left instanceof AcyclicUnit a) {
+                return right instanceof AcyclicUnit b ? a.variant().compareTo(b.variant()) : -1;
+            }
+            return right instanceof CycleUnit b ? Integer.compare(((CycleUnit) left).sequence(), b.sequence()) : 1;
+        });
 
-        ObjectArrayList<TrinityPlanStage> stages = new ObjectArrayList<>();
-        IntArrayList stageOrder = new IntArrayList();
+        ObjectArrayList<TrinityPlanStage> stages = new ObjectArrayList<>(unitCount);
+        IntArrayList stageOrder = new IntArrayList(unitCount);
         ObjectArrayList<TrinityCycleRepeatBlock> repeatBlocks = new ObjectArrayList<>();
-        Object2ObjectLinkedOpenHashMap<TrinityPatternIdentity, BigInteger> patternFirings = new Object2ObjectLinkedOpenHashMap<>();
+        var patternFirings = new Object2ObjectLinkedOpenHashMap<TrinityPatternIdentity, BigInteger>(unitCount);
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> netChange = new Object2ObjectLinkedOpenHashMap<>();
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> minimumSeed = new Object2ObjectLinkedOpenHashMap<>();
         Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> retainedSeed = new Object2ObjectLinkedOpenHashMap<>();
@@ -223,17 +226,16 @@ public final class TrinityGraphPlanAssembler {
                     INSUFFICIENT_INPUT_KEY,
                     FastUtilCollections.mapOf(TrinityDiagnosticField.TARGET, target));
         }
+        timing.record(TrinitySubstage.STAGE_BUILD, started);
+        started = timing.start();
         ObjectList<TrinityPlanStage> plannedStages = TrinityStageDependencyPlanner.plan(
                 demandSolution.initialInputs(),
                 stages,
                 stageOrder,
-                repeatBlocks);
+                repeatBlocks, timing);
+        timing.record(TrinitySubstage.DEPENDENCIES, started);
         Object2ObjectMap<AEKey, BigInteger> retainedSeedFinal = terminalSeedBalances(
-                demandSolution.initialInputs(),
-                plannedStages,
-                stageOrder,
-                repeatBlocks,
-                retainedSeed);
+                demandSolution.initialInputs(), netChange, retainedSeed);
         Object2ObjectMap.Entry<AEKey, BigInteger> lostSeed = retainedSeed.object2ObjectEntrySet().stream()
                 .filter(entry -> retainedSeedFinal.getOrDefault(entry.getKey(), BigInteger.ZERO)
                         .compareTo(entry.getValue()) < 0)
@@ -267,35 +269,17 @@ public final class TrinityGraphPlanAssembler {
 
     private static Object2ObjectMap<AEKey, BigInteger> terminalSeedBalances(
                                                                             Object2ObjectMap<AEKey, BigInteger> initialInputs,
-                                                                            ObjectList<TrinityPlanStage> stages,
-                                                                            IntList stageOrder,
-                                                                            ObjectList<TrinityCycleRepeatBlock> repeatBlocks,
+                                                                            Object2ObjectMap<AEKey, BigInteger> netChange,
                                                                             Object2ObjectMap<AEKey, BigInteger> retainedSeed) {
         if (retainedSeed.isEmpty()) {
             return FastUtilCollections.mapOf();
         }
-        Int2ObjectOpenHashMap<TrinityPlanStage> stagesByIndex = new Int2ObjectOpenHashMap<>();
-        stages.forEach(stage -> stagesByIndex.put(stage.index(), stage));
-        Int2ObjectOpenHashMap<TrinityCycleRepeatBlock> blocksByStage = new Int2ObjectOpenHashMap<>();
-        repeatBlocks.forEach(block -> block.stageOrder().forEach(
-                stageIndex -> blocksByStage.put(stageIndex, block)));
-        IntOpenHashSet completedBlocks = new IntOpenHashSet();
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> balances = new Object2ObjectLinkedOpenHashMap<>(initialInputs);
-        for (int stageIndex : stageOrder) {
-            TrinityPlanStage stage = stagesByIndex.get(stageIndex);
-            if (!stage.cycleStage()) {
-                mergeScaled(balances, stage.netChange(), BigInteger.ONE);
-                continue;
-            }
-            TrinityCycleRepeatBlock block = blocksByStage.get(stageIndex);
-            if (completedBlocks.add(block.index())) {
-                mergeScaled(balances, block.netChange(), BigInteger.ONE);
-            }
+        // Final balances depend on the total effect. Stage ordering is checked by dependency planning and plan
+        // validation.
+        var retainedBalances = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(retainedSeed.size());
+        for (var key : retainedSeed.keySet()) {
+            retainedBalances.put(key, initialInputs.getOrDefault(key, BigInteger.ZERO).add(netChange.getOrDefault(key, BigInteger.ZERO)));
         }
-        removeZeros(balances);
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> retainedBalances = new Object2ObjectLinkedOpenHashMap<>();
-        retainedSeed.keySet().forEach(
-                key -> retainedBalances.put(key, balances.getOrDefault(key, BigInteger.ZERO)));
         return FastUtilCollections.immutableMap(retainedBalances);
     }
 
@@ -449,7 +433,8 @@ public final class TrinityGraphPlanAssembler {
     private static Object2ObjectMap<AEKey, BigInteger> requiredAtStart(
                                                                        TrinityPatternVariant variant,
                                                                        BigInteger count) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> required = new Object2ObjectLinkedOpenHashMap<>();
+        if (BigInteger.ONE.equals(count)) return variant.inputs();
+        var required = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(variant.inputs().size());
         variant.inputs().forEach((key, input) -> required.put(key, variant.requiredInputAtStart(key, input, count)));
         return FastUtilCollections.immutableMap(required);
     }
@@ -457,7 +442,8 @@ public final class TrinityGraphPlanAssembler {
     private static Object2ObjectMap<AEKey, BigInteger> multiplySigned(
                                                                       Object2ObjectMap<AEKey, BigInteger> amounts,
                                                                       BigInteger multiplier) {
-        Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> result = new Object2ObjectLinkedOpenHashMap<>();
+        if (BigInteger.ONE.equals(multiplier)) return amounts;
+        var result = new Object2ObjectLinkedOpenHashMap<AEKey, BigInteger>(amounts.size());
         amounts.forEach((key, amount) -> {
             BigInteger multiplied = amount.multiply(multiplier);
             if (multiplied.signum() != 0) {
@@ -465,14 +451,6 @@ public final class TrinityGraphPlanAssembler {
             }
         });
         return FastUtilCollections.immutableMap(result);
-    }
-
-    private static Int2IntMap topologicalPositions(TrinityCraftingTopology topology) {
-        Int2IntOpenHashMap positions = new Int2IntOpenHashMap();
-        for (int position = 0; position < topology.topologicalOrder().size(); position++) {
-            positions.put(topology.topologicalOrder().getInt(position), position);
-        }
-        return positions;
     }
 
     private static boolean hasMultiplePaths(ObjectList<TrinityPatternVariant> variants) {
@@ -498,6 +476,11 @@ public final class TrinityGraphPlanAssembler {
     /** Reusable tools are charged separately by their physical reservation. */
     private static void chargeStacks(Object2ObjectMap<AEKey, BigInteger> requests, TrinityPatternVariant variant, BigInteger count) {
         var productiveOutputs = variant.dependencyOutputs();
+        if (productiveOutputs == variant.outputs() && variant.lifetimeTools().isEmpty()) {
+            mergeScaled(requests, variant.inputs(), count);
+            mergeScaled(requests, variant.outputs(), count);
+            return;
+        }
         boolean hasRetained = productiveOutputs != variant.outputs();
         for (var amounts : ObjectList.of(variant.inputs(), variant.outputs())) {
             amounts.forEach((key, amount) -> {
@@ -515,7 +498,11 @@ public final class TrinityGraphPlanAssembler {
                                     Object2ObjectMap<AEKey, BigInteger> target,
                                     Object2ObjectMap<AEKey, BigInteger> source,
                                     BigInteger multiplier) {
-        source.forEach((key, amount) -> target.merge(key, amount.multiply(multiplier), BigInteger::add));
+        if (BigInteger.ONE.equals(multiplier)) {
+            source.forEach((key, amount) -> target.merge(key, amount, BigInteger::add));
+        } else {
+            source.forEach((key, amount) -> target.merge(key, amount.multiply(multiplier), BigInteger::add));
+        }
     }
 
     private static void removeZeros(Object2ObjectMap<AEKey, BigInteger> amounts) {
@@ -539,31 +526,17 @@ public final class TrinityGraphPlanAssembler {
     private sealed interface OrderedUnit permits AcyclicUnit, CycleUnit {
 
         int rank();
-
-        String stableKey();
     }
 
     private record AcyclicUnit(
                                int rank,
                                TrinityPatternVariant variant,
                                BigInteger count)
-            implements OrderedUnit {
-
-        @Override
-        public String stableKey() {
-            return "0:" + this.variant.patternIdentity().publicationEncoding() + ':' + this.variant.ordinal();
-        }
-    }
+            implements OrderedUnit {}
 
     private record CycleUnit(
                              int rank,
                              int sequence,
                              TrinityCycleSelection solution)
-            implements OrderedUnit {
-
-        @Override
-        public String stableKey() {
-            return "1:" + String.format("%010d", this.sequence);
-        }
-    }
+            implements OrderedUnit {}
 }

@@ -10,10 +10,10 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.gateway.T
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityCraftingPlan;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanStage;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningElapsedTime;
+import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgress;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressChannel;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressMeasure;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
-import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressSnapshot;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityCraftingRequestContext;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.request.TrinityPlanningProgressContext;
 import com.fish_dan_.data_energistics.common.menu.crafting.TrinityCraftAmountMenuState;
@@ -40,6 +40,7 @@ import appeng.api.networking.crafting.ICraftingCPU;
 import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.ISubMenuHost;
 import appeng.core.network.clientbound.CraftConfirmPlanPacket;
 import appeng.crafting.execution.CraftingSubmitResult;
@@ -63,6 +64,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -120,6 +122,10 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     public boolean dataEnergistics$treeReady;
     @Unique
     private @Nullable CraftingPlanTreeSession dataEnergistics$treeSession;
+    @Unique
+    private @Nullable KeyCounter dataEnergistics$treeStock;
+    @Unique
+    private @Nullable ICraftingPlan dataEnergistics$metadataPlan;
     @Unique
     private @Nullable ICraftingCPU dataEnergistics$restoreTreeCpu;
 
@@ -201,7 +207,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     private @Nullable TrinityPlanningProgressChannel dataEnergistics$planningProgressChannel;
 
     @Unique
-    private @Nullable TrinityPlanningProgressSnapshot dataEnergistics$clientPlanningProgress;
+    private @Nullable TrinityPlanningProgress dataEnergistics$clientPlanningProgress;
 
     @Unique
     private long dataEnergistics$clientPlanningProgressRevision = -1L;
@@ -216,7 +222,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     private long dataEnergistics$lastPlanningProgressTick = Long.MIN_VALUE;
 
     @Unique
-    private @Nullable TrinityPlanningProgressSnapshot dataEnergistics$lastSentPlanningProgress;
+    private @Nullable TrinityPlanningProgress dataEnergistics$lastSentPlanningProgress;
 
     protected CraftConfirmMenuMixin(MenuType<?> menuType, int id, Inventory playerInventory, Object host) {
         super(menuType, id, playerInventory, host);
@@ -242,14 +248,16 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
         this.dataEnergistics$hasTrinityCpu = currentGrid != null && currentGrid.getCraftingService().getCpus().stream()
                 .anyMatch(cpu -> cpu instanceof TrinityDataCoreVirtualCpu);
 
+        this.dataEnergistics$planningNanos = this.dataEnergistics$planningElapsedTime.sample(System.nanoTime(), this.result != null);
         this.dataEnergistics$planReady = this.result != null;
+        if (this.dataEnergistics$metadataPlan == this.result && this.result != null) return;
+        this.dataEnergistics$metadataPlan = this.result;
         this.dataEnergistics$trinityOnly = false;
         this.dataEnergistics$dynamicMaterialWarning = false;
         this.dataEnergistics$hasDiagnostic = false;
         this.dataEnergistics$diagnostic = Component.empty();
         this.dataEnergistics$diagnosticDetail = Component.empty();
         this.dataEnergistics$ae2FallbackEstimate = false;
-        this.dataEnergistics$planningNanos = this.dataEnergistics$planningElapsedTime.sample(System.nanoTime(), this.result != null);
 
         if (this.result instanceof TrinityCraftingPlan plan) {
             this.dataEnergistics$quantityMode = plan.quantityMode().ordinal();
@@ -320,33 +328,41 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
                                                                    ICraftingPlan job,
                                                                    Operation<CraftingPlanSummary> original) {
         if (job instanceof TrinityCraftingPlan trinityPlan) {
-            CraftingPlanSummary planSummary = TrinityCraftingPlanSummaryProjection.create(trinityPlan);
-            dataEnergistics$syncCycleSummary(grid, trinityPlan);
-            return planSummary;
+            var stock = new KeyCounter();
+            if (!trinityPlan.initialExpectedInputs().isEmpty()) {
+                var available = grid.getStorageService().getInventory().getAvailableStacks();
+                trinityPlan.initialExpectedInputs().keySet().forEach(key -> stock.add(key, available.get(key)));
+            }
+            this.dataEnergistics$treeStock = stock;
+            var confirmation = TrinityCraftingPlanSummaryProjection.create(trinityPlan, stock);
+            dataEnergistics$syncCycleSummary(confirmation.cycles());
+            return confirmation.nativeSummary();
         }
         if (job instanceof TrinityDiagnosedCraftingPlan diagnosed) {
             if (diagnosed.ae2FallbackEstimate()) {
                 return original.call(grid, actionSource, diagnosed.delegate());
             }
             CraftingPlanSummary planSummary = TrinityCraftingPlanSummaryProjection.createDiagnostic(diagnosed);
-            dataEnergistics$syncCycleSummary(TrinityCraftingCycleSummaryProjection.create(
-                    diagnosed,
-                    grid.getStorageService().getInventory().getAvailableStacks()));
+            var diagnostic = diagnosed.diagnostic();
+            var stock = new KeyCounter();
+            if (diagnostic.inputShortage().isPresent() || diagnostic.partialPlan().isPresent()) {
+                var available = grid.getStorageService().getInventory().getAvailableStacks();
+                diagnostic.inputShortage().ifPresent(shortage -> stock.set(shortage.key(), available.get(shortage.key())));
+                diagnostic.partialPlan().ifPresent(partial -> {
+                    partial.usedItems().keySet().forEach(key -> stock.set(key, available.get(key)));
+                    partial.inputRequirements().keySet().forEach(key -> stock.set(key, available.get(key)));
+                });
+            }
+            this.dataEnergistics$treeStock = stock;
+            dataEnergistics$syncCycleSummary(TrinityCraftingCycleSummaryProjection.create(diagnosed, stock));
             return planSummary;
         }
         return original.call(grid, actionSource, job);
     }
 
     @Unique
-    private void dataEnergistics$syncCycleSummary(IGrid grid, TrinityCraftingPlan plan) {
-        TrinityCraftingCycleSummary summary = TrinityCraftingCycleSummaryProjection.create(
-                plan,
-                grid.getStorageService().getInventory().getAvailableStacks());
-        dataEnergistics$syncCycleSummary(summary);
-    }
-
-    @Unique
     private void dataEnergistics$syncCycleSummary(TrinityCraftingCycleSummary summary) {
+        data_energistics$receiveCycleSummary(this.dataEnergistics$planRevision, summary);
         ServerPlayer player = (ServerPlayer) this.getPlayer();
         for (TrinityCraftConfirmCyclePayload payload : TrinityCraftConfirmCyclePayload.batches(
                 this.containerId,
@@ -426,6 +442,8 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
 
     @Unique
     private void dataEnergistics$clearPlanReadiness() {
+        this.dataEnergistics$metadataPlan = null;
+        this.dataEnergistics$treeStock = null;
         this.dataEnergistics$planReady = false;
         this.dataEnergistics$planningNanos = 0L;
         this.dataEnergistics$cycleSummaryRevision = -1L;
@@ -630,7 +648,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     @Override
     public void data_energistics$receivePlanningProgress(long revision,
                                                          long sequence,
-                                                         TrinityPlanningProgressSnapshot snapshot) {
+                                                         TrinityPlanningProgress update) {
         if (revision != this.dataEnergistics$planRevision ||
                 this.dataEnergistics$clientPlanningProgressRevision == revision &&
                         sequence <= this.dataEnergistics$clientPlanningProgressSequence) {
@@ -638,11 +656,11 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
         }
         this.dataEnergistics$clientPlanningProgressRevision = revision;
         this.dataEnergistics$clientPlanningProgressSequence = sequence;
-        this.dataEnergistics$clientPlanningProgress = snapshot;
+        this.dataEnergistics$clientPlanningProgress = update;
     }
 
     @Override
-    public @Nullable TrinityPlanningProgressSnapshot data_energistics$planningProgress() {
+    public @Nullable TrinityPlanningProgress data_energistics$planningProgress() {
         return this.dataEnergistics$clientPlanningProgressRevision == this.dataEnergistics$planRevision ?
                 this.dataEnergistics$clientPlanningProgress : null;
     }
@@ -662,16 +680,16 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
                     this.result instanceof TrinityDiagnosedCraftingPlan ?
                             TrinityPlanningProgressPhase.DIAGNOSTIC :
                             TrinityPlanningProgressPhase.DELEGATED_TO_AE2;
-            channel.publish(TrinityPlanningProgressSnapshot.withoutUnits(phase, TrinityPlanningProgressMeasure.NONE));
+            channel.publish(TrinityPlanningProgress.withoutUnits(phase, TrinityPlanningProgressMeasure.NONE));
         }
-        TrinityPlanningProgressSnapshot snapshot = channel.latest();
-        if (snapshot == null || snapshot == this.dataEnergistics$lastSentPlanningProgress) {
+        TrinityPlanningProgress update = channel.latest();
+        if (update == null || update == this.dataEnergistics$lastSentPlanningProgress) {
             return;
         }
         long currentTick = this.getPlayer().level().getGameTime();
         boolean phaseChanged = this.dataEnergistics$lastSentPlanningProgress == null ||
-                this.dataEnergistics$lastSentPlanningProgress.phase() != snapshot.phase();
-        boolean terminal = dataEnergistics$terminalPlanningPhase(snapshot);
+                this.dataEnergistics$lastSentPlanningProgress.phase() != update.phase();
+        boolean terminal = dataEnergistics$terminalPlanningPhase(update);
         if (!phaseChanged && !terminal && currentTick - this.dataEnergistics$lastPlanningProgressTick < 2L) {
             return;
         }
@@ -680,14 +698,14 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
                 this.containerId,
                 this.dataEnergistics$planRevision,
                 this.dataEnergistics$planningProgressSequence,
-                snapshot));
-        this.dataEnergistics$lastSentPlanningProgress = snapshot;
+                update));
+        this.dataEnergistics$lastSentPlanningProgress = update;
         this.dataEnergistics$lastPlanningProgressTick = currentTick;
     }
 
     @Unique
-    private static boolean dataEnergistics$terminalPlanningPhase(@Nullable TrinityPlanningProgressSnapshot snapshot) {
-        return snapshot != null && snapshot.phase().terminal;
+    private static boolean dataEnergistics$terminalPlanningPhase(@Nullable TrinityPlanningProgress update) {
+        return update != null && update.phase().terminal;
     }
 
     @Unique
@@ -735,7 +753,7 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
     }
 
     @Inject(method = "broadcastChanges", at = @At("TAIL"))
-    private void dataEnergistics$preparePlanTreeSession(CallbackInfo ci) {
+    private void dataEnergistics$updateTreeReadiness(CallbackInfo ci) {
         if (!isServerSide() || getPlayer().containerMenu != this) return;
         CraftConfirmMenu self = (CraftConfirmMenu) (Object) this;
         IGrid grid = getGrid();
@@ -753,23 +771,44 @@ public abstract class CraftConfirmMenuMixin extends AEBaseMenu implements Trinit
             this.dataEnergistics$treeReady = false;
             return;
         }
-        if (this.dataEnergistics$treeSession == null || this.dataEnergistics$treeSession.result() == null || this.dataEnergistics$treeSession.result().plan() != this.result) {
-            if (this.dataEnergistics$treeSession != null) this.dataEnergistics$treeSession.closeIfOwnedBy(this);
-            var request = new CraftingPlanTreeRequest(getPlayer().getUUID(),
-                    this.whatToCraft == null ? this.result.finalOutput().what() : this.whatToCraft,
-                    this.dataEnergistics$requestedAmount.signum() > 0 ?
-                            this.dataEnergistics$requestedAmount : BigInteger.valueOf(this.result.finalOutput().amount()),
-                    this.dataEnergistics$exactTrinityPlanning,
-                    data_energistics$quantityMode(), getLocator(), self.getHost(), this.autoCraftingQueue,
-                    this.requestedSlots == null ? null : new IntArrayList(this.requestedSlots));
-            long elapsed = this.dataEnergistics$planningElapsedTime.sample(System.nanoTime(), true);
-            var projected = CraftingPlanTreeResult.create(this.result, request, grid, getActionSrc());
-            var outcome = new CraftingPlanTreeResult(projected.plan(), projected.summary(), projected.cycles(), elapsed,
-                    projected.graph(), projected.graphError());
-            this.dataEnergistics$treeSession = new CraftingPlanTreeSession(request, outcome,
-                    this.dataEnergistics$planRevision, this, this.selectedCpu);
+        if (this.dataEnergistics$treeSession != null && (this.dataEnergistics$treeSession.result() == null ||
+                this.dataEnergistics$treeSession.result().plan() != this.result)) {
+            this.dataEnergistics$treeSession.closeIfOwnedBy(this);
+            this.dataEnergistics$treeSession = null;
+        }
+        // Freeze the menu timer on completion even when the player never opens the optional graph.
+        this.dataEnergistics$planningNanos = this.dataEnergistics$planningElapsedTime.sample(System.nanoTime(), true);
+        if (this.dataEnergistics$treeSession == null) {
+            var stock = this.dataEnergistics$treeStock;
+            if (stock == null) {
+                // Estimated native plans expose live counters. Detach only keys used in the graph's stock ratios.
+                stock = new KeyCounter();
+                var used = this.result.usedItems();
+                if (!used.isEmpty()) {
+                    var available = grid.getStorageService().getInventory().getAvailableStacks();
+                    for (var entry : used) stock.set(entry.getKey(), available.get(entry.getKey()));
+                }
+            }
+            dataEnergistics$buildTreeSession(self, this.result, self.getPlan(), stock);
         }
         this.dataEnergistics$treeReady = true;
+    }
+
+    @Unique
+    private void dataEnergistics$buildTreeSession(CraftConfirmMenu self, ICraftingPlan plan, CraftingPlanSummary summary, KeyCounter stock) {
+        var request = new CraftingPlanTreeRequest(getPlayer().getUUID(),
+                this.whatToCraft == null ? plan.finalOutput().what() : this.whatToCraft,
+                this.dataEnergistics$requestedAmount.signum() > 0 ?
+                        this.dataEnergistics$requestedAmount : BigInteger.valueOf(plan.finalOutput().amount()),
+                this.dataEnergistics$exactTrinityPlanning,
+                data_energistics$quantityMode(), getLocator(), self.getHost(),
+                this.autoCraftingQueue == null ? null : new ObjectImmutableList<>(this.autoCraftingQueue),
+                this.requestedSlots == null ? null : new IntArrayList(this.requestedSlots));
+        var outcome = CraftingPlanTreeResult.fromConfirmation(plan, request, summary, data_energistics$cycleSummary(),
+                stock, this.dataEnergistics$planningNanos);
+        this.dataEnergistics$treeSession = new CraftingPlanTreeSession(request, outcome,
+                this.dataEnergistics$planRevision, this, this.selectedCpu);
+        this.dataEnergistics$treeStock = null;
     }
 
     @Override

@@ -19,7 +19,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.Trin
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.plan.TrinityPlanStage;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
-import appeng.api.crafting.IPatternDetails;
 import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
@@ -43,6 +42,9 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.math.BigInteger;
+import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Projects only retained planning facts; native AE2 pattern/input binding remains explicitly estimated. */
 public final class CraftingPlanGraphProjection {
@@ -51,6 +53,12 @@ public final class CraftingPlanGraphProjection {
 
     public static CraftingPlanGraph create(ICraftingPlan plan, CraftingQuantityMode quantityMode,
                                            BigInteger requestedAmount, KeyCounter available, long planningNanos) {
+        return prepare(plan, quantityMode, requestedAmount, available, planningNanos).get();
+    }
+
+    /** Captures live AE2 bindings on the server. The returned computation owns the detached inventory snapshot. */
+    public static Supplier<CraftingPlanGraph> prepare(ICraftingPlan plan, CraftingQuantityMode quantityMode,
+                                                      BigInteger requestedAmount, KeyCounter available, long planningNanos) {
         Kind kind = plan instanceof TrinityCraftingPlan ? Kind.EXACT : Kind.ESTIMATE;
         Component diagnostic = Component.empty();
         if (plan instanceof TrinityDiagnosedCraftingPlan diagnosed) {
@@ -71,15 +79,42 @@ public final class CraftingPlanGraphProjection {
         Header header = new Header(plan.finalOutput().what(), exactRequestedAmount,
                 plan instanceof TrinityCraftingPlan exact ? exact.exactBytes() : BigInteger.valueOf(plan.bytes()),
                 kind, quantityMode, planningNanos, diagnostic);
-        Projection projection = new Projection(header, exactRequestedAmount, available);
+        Consumer<Projection> populate;
         if (plan instanceof TrinityCraftingPlan exact) {
-            projection.exact(exact);
+            populate = projection -> projection.exact(exact);
         } else if (plan instanceof TrinityDiagnosedCraftingPlan diagnosed && !diagnosed.ae2FallbackEstimate()) {
-            projection.diagnostic(diagnosed.diagnostic());
+            var detail = diagnosed.diagnostic();
+            populate = projection -> projection.diagnostic(detail);
         } else {
-            projection.estimate(plan);
+            populate = captureEstimate(plan);
         }
-        return projection.build();
+        return () -> {
+            var projection = new Projection(header, exactRequestedAmount, available);
+            populate.accept(projection);
+            return projection.build();
+        };
+    }
+
+    private record EstimateInput(long multiplier, GenericStack[] candidates) {}
+
+    private record EstimatePattern(AEKey primary, long count, ObjectList<EstimateInput> inputs, ObjectList<GenericStack> outputs) {}
+
+    private static Consumer<Projection> captureEstimate(ICraftingPlan plan) {
+        var used = new KeyCounter();
+        var missing = new KeyCounter();
+        var emitted = new KeyCounter();
+        used.addAll(plan.usedItems());
+        missing.addAll(plan.missingItems());
+        emitted.addAll(plan.emittedItems());
+        var patterns = new ObjectArrayList<EstimatePattern>();
+        plan.patternTimes().forEach((pattern, count) -> {
+            var inputs = new ObjectArrayList<EstimateInput>();
+            for (var input : pattern.getInputs()) {
+                inputs.add(new EstimateInput(input.getMultiplier(), input.getPossibleInputs().clone()));
+            }
+            patterns.add(new EstimatePattern(pattern.getPrimaryOutput().what(), count, inputs, new ObjectArrayList<>(pattern.getOutputs())));
+        });
+        return projection -> projection.estimate(used, missing, emitted, patterns);
     }
 
     private static final class Projection {
@@ -91,6 +126,8 @@ public final class CraftingPlanGraphProjection {
         private final ObjectList<Process> processes = new ObjectArrayList<>();
         private final ObjectList<Edge> edges = new ObjectArrayList<>();
         private final ObjectList<Cycle> cycles = new ObjectArrayList<>();
+        private final Int2ObjectMap<IntArrayList> cycleProcesses = new Int2ObjectOpenHashMap<>();
+        private final Int2ObjectMap<IntSet> cycleMaterials = new Int2ObjectOpenHashMap<>();
         private int nextId;
 
         private Projection(Header header, BigInteger requestedAmount, KeyCounter available) {
@@ -127,7 +164,9 @@ public final class CraftingPlanGraphProjection {
         private void firing(int stage, String identity, int variant, AEKey primary, BigInteger count,
                             boolean estimated, IntList memberships, Object2ObjectMap<AEKey, BigInteger> inputs,
                             Object2ObjectMap<AEKey, BigInteger> outputs, Object2ObjectMap<AEKey, BigInteger> remainders) {
+            if (Thread.currentThread().isInterrupted()) throw new CancellationException("Plan tree projection cancelled");
             int processId = this.nextId++;
+            int firstEdge = this.edges.size();
             this.processes.add(new Process(processId, stage, identity, variant, primary, count, estimated, memberships));
             inputs.forEach((key, value) -> {
                 BigInteger amount = value.multiply(count);
@@ -137,6 +176,16 @@ public final class CraftingPlanGraphProjection {
             });
             outputEdges(processId, count, outputs, Role.OUTPUT);
             outputEdges(processId, count, remainders, Role.REMAINDER);
+            // Preserve firing and edge order without rescanning the whole graph for each cycle.
+            for (int i = 0; i < memberships.size(); i++) {
+                int id = memberships.getInt(i);
+                this.cycleProcesses.computeIfAbsent(id, ignored -> new IntArrayList()).add(processId);
+                IntSet members = this.cycleMaterials.computeIfAbsent(id, ignored -> new IntLinkedOpenHashSet());
+                for (int edgeIndex = firstEdge; edgeIndex < this.edges.size(); edgeIndex++) {
+                    Edge edge = this.edges.get(edgeIndex);
+                    members.add(edge.source() == processId ? edge.target() : edge.source());
+                }
+            }
         }
 
         private void outputEdges(int process, BigInteger count, Object2ObjectMap<AEKey, BigInteger> outputs, Role role) {
@@ -151,16 +200,10 @@ public final class CraftingPlanGraphProjection {
         private void cycle(int id, int ordinal, IntList stages, BigInteger repetitions,
                            Object2ObjectMap<AEKey, BigInteger> seed, Object2ObjectMap<AEKey, BigInteger> net) {
             IntSet ids = new IntLinkedOpenHashSet();
-            IntSet processIds = new IntLinkedOpenHashSet();
-            for (Process process : this.processes) {
-                if (process.cycleIds().contains(id)) processIds.add(process.id());
-            }
-            ids.addAll(processIds);
-            for (Edge edge : this.edges) {
-                if (processIds.contains(edge.source()) || processIds.contains(edge.target())) {
-                    ids.add(edge.source());
-                    ids.add(edge.target());
-                }
+            var processes = this.cycleProcesses.remove(id);
+            if (processes != null) {
+                ids.addAll(processes);
+                ids.addAll(this.cycleMaterials.remove(id));
             }
             seed.keySet().forEach(key -> ids.add(material(key).id));
             net.keySet().forEach(key -> ids.add(material(key).id));
@@ -227,35 +270,34 @@ public final class CraftingPlanGraphProjection {
                     variant.inputs(), variant.declaredOutputs(), remainders);
         }
 
-        private void estimate(ICraftingPlan plan) {
-            plan.usedItems().forEach(entry -> material(entry.getKey()).stored = BigInteger.valueOf(entry.getLongValue()));
-            plan.missingItems().forEach(entry -> material(entry.getKey()).missing = BigInteger.valueOf(entry.getLongValue()));
+        private void estimate(KeyCounter used, KeyCounter missing, KeyCounter emitted, ObjectList<EstimatePattern> patterns) {
+            used.forEach(entry -> material(entry.getKey()).stored = BigInteger.valueOf(entry.getLongValue()));
+            missing.forEach(entry -> material(entry.getKey()).missing = BigInteger.valueOf(entry.getLongValue()));
             int stage = 0;
-            for (var entry : plan.patternTimes().entrySet()) {
-                IPatternDetails pattern = entry.getKey();
-                BigInteger count = BigInteger.valueOf(entry.getValue());
+            for (var pattern : patterns) {
+                BigInteger count = BigInteger.valueOf(pattern.count());
                 Object2ObjectMap<AEKey, BigInteger> outputs = new Object2ObjectLinkedOpenHashMap<>();
-                pattern.getOutputs().forEach(output -> outputs.merge(output.what(), BigInteger.valueOf(output.amount()), BigInteger::add));
+                pattern.outputs().forEach(output -> outputs.merge(output.what(), BigInteger.valueOf(output.amount()), BigInteger::add));
                 Object2ObjectMap<AEKey, BigInteger> inputs = new Object2ObjectLinkedOpenHashMap<>();
-                for (var input : pattern.getInputs()) {
-                    GenericStack[] candidates = input.getPossibleInputs();
+                for (var input : pattern.inputs()) {
+                    GenericStack[] candidates = input.candidates();
                     if (candidates.length == 1) {
                         inputs.merge(candidates[0].what(), BigInteger.valueOf(candidates[0].amount())
-                                .multiply(BigInteger.valueOf(input.getMultiplier())), BigInteger::add);
+                                .multiply(BigInteger.valueOf(input.multiplier())), BigInteger::add);
                     } else {
                         // Native summary does not retain which substitute was selected. Do not fabricate an input edge.
                         for (GenericStack candidate : candidates) {
                             Amounts material = material(candidate.what());
                             material.unresolved = material.unresolved.add(BigInteger.valueOf(candidate.amount())
-                                    .multiply(BigInteger.valueOf(input.getMultiplier())).multiply(count));
+                                    .multiply(BigInteger.valueOf(input.multiplier())).multiply(count));
                         }
                     }
                 }
-                firing(stage, "ae2-estimate:" + stage, 0, pattern.getPrimaryOutput().what(), count,
+                firing(stage, "ae2-estimate:" + stage, 0, pattern.primary(), count,
                         true, IntList.of(), inputs, outputs, FastUtilCollections.mapOf());
                 stage++;
             }
-            plan.emittedItems().forEach(entry -> {
+            emitted.forEach(entry -> {
                 Amounts material = material(entry.getKey());
                 material.crafting = material.crafting.max(BigInteger.valueOf(entry.getLongValue()));
             });

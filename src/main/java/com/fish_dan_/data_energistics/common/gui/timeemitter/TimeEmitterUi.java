@@ -45,12 +45,8 @@ public final class TimeEmitterUi {
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
-    private final Label status = label(root, 8, 121, 162, Component.empty());
+    private final Label status = label(root, 8, 106, 162, Component.empty());
     private final TimeEmitterClockPanel clocks;
-    private final Button format = headerButton(140, 28, Component.literal("24h"));
-    private final Button half = headerButton(108, 30, Component.empty());
-    private boolean twelve;
-    private final Label real = label(root, 8, 41, 160, text("real"));
     private final UIElement icon = at(new UIElement(), 1, 1, 16, 16);
     private final RPCEmitter apply;
     private TimeEmitterMode selected = TimeEmitterMode.TICKS;
@@ -62,31 +58,20 @@ public final class TimeEmitterUi {
 
     public static ModularUI create(TimeEmitterMenu menu, Player player) {
         var ui = new TimeEmitterUi(menu, player);
-        ui.root.addChild(at(SharedBackpackStyles.createInventory(), 7, 151, 162, 76));
+        ui.root.addChild(at(SharedBackpackStyles.createInventory(), 7, 136, 162, 76));
         return ModularUI.of(UI.of(ui.root, ObjectList.of(DEStylesheets.SHARED_BACKPACK.get())), player);
     }
 
     private TimeEmitterUi(TimeEmitterMenu menu, Player player) {
         this.menu = menu;
-        root.layout(layout -> layout.width(176).height(236));
+        root.layout(layout -> layout.width(176).height(221));
         root.setOverflowVisible(true);
         root.style(style -> style.backgroundTexture(SpriteTexture.of("data_energistics:textures/guis/background.png")));
         label(root, 8, 5, 96, Component.translatable("item.data_energistics.time_emitter"));
-        label(root, 8, 140, 162, Component.translatable("container.inventory"));
+        label(root, 8, 125, 162, Component.translatable("container.inventory"));
         clocks = new TimeEmitterClockPanel(root, menu);
         apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
         addSidebar();
-        format.setOnClick(event -> {
-            if (received != null && panels[selected.ordinal()].error().isEmpty()) setTwelve(!twelve);
-        });
-        tip(format, () -> text("format_help"));
-        half.setOnClick(event -> {
-            var panel = panels[selected.ordinal()];
-            panel.cycleHalf();
-            updateHalf();
-            if (panel.error().isEmpty()) save();
-        });
-        tip(half, () -> text("half_help"));
         for (var mode : MODES) {
             panels[mode.ordinal()] = new TimeEmitterSettingsPanel(root, mode, this::save);
         }
@@ -95,23 +80,6 @@ public final class TimeEmitterUi {
             var config = menu.received();
             if (config != null && menu.status().wallMillis() != 0) refresh(config);
         });
-    }
-
-    private void setTwelve(boolean enabled) {
-        twelve = enabled;
-        clocks.setTwelve(enabled);
-        format.setText(Component.literal(enabled ? "12h" : "24h"));
-        for (var panel : panels) panel.setTwelve(enabled);
-        updateHalf();
-    }
-
-    private void updateHalf() {
-        half.setDisplay(twelve);
-        half.setText(text(switch (panels[selected.ordinal()].notation()) {
-            case AM -> "am";
-            case PM -> "pm";
-            case BOTH -> "both";
-        }));
     }
 
     private void addSidebar() {
@@ -166,14 +134,12 @@ public final class TimeEmitterUi {
 
     private void select(TimeEmitterMode mode) {
         selected = mode;
-        real.setDisplay(mode == TimeEmitterMode.REAL);
         icon.style(style -> style.backgroundTexture(switch (mode) {
             case TICKS -> TICK_ICON;
             case GAME -> CLOCK_ICON;
             case REAL -> SUNRISE_ICON;
         }));
         for (var entry : MODES) panels[entry.ordinal()].show(entry == mode);
-        updateHalf();
     }
 
     private void save() {
@@ -188,7 +154,6 @@ public final class TimeEmitterUi {
         clocks.tick();
         boolean zoneChanged = clientOffset != clocks.clientOffset();
         if ((config != received || zoneChanged) && (received == null || !panels[selected.ordinal()].editing())) {
-            boolean initial = received == null;
             received = config;
             boolean acknowledged = config.equals(submitted);
             if (acknowledged) submitted = null;
@@ -198,7 +163,6 @@ public final class TimeEmitterUi {
                 panels[0].load(current.ticks(), clientOffset);
                 panels[1].load(current.game(), clientOffset);
                 panels[2].load(current.real(), clientOffset);
-                if (initial && current.selected().twice()) setTwelve(true);
                 select(current.mode());
             }
         }
@@ -239,25 +203,5 @@ public final class TimeEmitterUi {
     static void tip(UIElement element, Supplier<Component> tooltip) {
         element.setAllowHitTest(true);
         element.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = new HoverTooltips(List.of(tooltip.get()), null, null, null));
-    }
-
-    private Button headerButton(int x, int width, Component text) {
-        var button = at(new Button(), x, 2, width, 14);
-        button.layout(layout -> layout.paddingAll(0).paddingBottom(2));
-        button.setText(text);
-        button.textStyle(style -> style.fontSize(8).textColor(0xFFF2F2F2).textShadow(false));
-        var normal = SpriteTexture.of("ae2:textures/gui/sprites/button.png").setBorder(3);
-        var hover = SpriteTexture.of("ae2:textures/gui/sprites/button_highlighted.png").setBorder(3);
-        button.buttonStyle(style -> style.baseTexture(normal).hoverTexture(hover).pressedTexture(hover));
-        button.addEventListener(UIEvents.MOUSE_ENTER, event -> {
-            button.textStyle(style -> style.textColor(0xFF517497));
-            button.layout(layout -> layout.paddingBottom(0));
-        });
-        button.addEventListener(UIEvents.MOUSE_LEAVE, event -> {
-            button.textStyle(style -> style.textColor(0xFFF2F2F2));
-            button.layout(layout -> layout.paddingBottom(2));
-        });
-        root.addChild(button);
-        return button;
     }
 }

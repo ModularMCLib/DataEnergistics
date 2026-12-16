@@ -23,7 +23,8 @@ final class TimeEmitterSettingsPanel {
     private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
     private static final int INPUT_TEXT = 0xFFEFEFEF;
     private static final int TIMING_FIELD_WIDTH = 76;
-    private final UIElement panel = at(new UIElement(), 8, 56, 160, 59);
+    private static final String REPEAT_PREFIX = "2x ";
+    private final UIElement panel = at(new UIElement(), 8, 41, 160, 59);
     private final UIElement periodColumn = at(new UIElement(), 0, 30, TIMING_FIELD_WIDTH, 24);
     private final TimeEmitterMode mode;
     private final TextField expression;
@@ -33,9 +34,6 @@ final class TimeEmitterSettingsPanel {
     private String error = "";
     private int clientOffset;
     private String displayed = "";
-    private boolean twelve;
-    private ClockNotation notation = ClockNotation.AM;
-    private boolean autoFormatted;
     private TimeEmitterSettings original = settings;
 
     TimeEmitterSettingsPanel(UIElement root, TimeEmitterMode mode, Runnable save) {
@@ -58,10 +56,7 @@ final class TimeEmitterSettingsPanel {
         input.style(style -> style.backgroundTexture(SpriteTexture.of("ae2:textures/guis/text_field.png")
                 .setSprite(0, 0, 128, 12).setBorder(1, 0, 1, 0)));
         input.textFieldStyle(style -> style.fontSize(9).textColor(INPUT_TEXT).textShadow(true));
-        input.setTextResponder(value -> {
-            if (input == expression) autoFormatted = false;
-            validate();
-        });
+        input.setTextResponder(value -> validate());
         input.addEventListener(UIEvents.KEY_DOWN, event -> {
             if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 event.stopPropagation();
@@ -69,7 +64,11 @@ final class TimeEmitterSettingsPanel {
             }
         });
         input.addEventListener(UIEvents.BLUR, event -> {
-            if (error.isEmpty()) save.run();
+            if (error.isEmpty()) {
+                if (input == period) input.setText(Integer.toString(settings.period()), false);
+                if (input == width) input.setText(Integer.toString(settings.width()), false);
+                save.run();
+            }
         });
         parent.addChild(input);
         return input;
@@ -97,39 +96,11 @@ final class TimeEmitterSettingsPanel {
         original = settings;
         this.settings = settings;
         displayed = TimeEmitterClockPanel.shift(settings, mode, clientOffset);
-        renderExpression();
-        period.setText(settings.period() + "t", false);
-        width.setText(settings.width() + "t", false);
+        expression.setText(settings.twice() ? REPEAT_PREFIX + displayed : displayed, false);
+        period.setText(Integer.toString(settings.period()), false);
+        width.setText(Integer.toString(settings.width()), false);
         error = "";
         updateFields();
-    }
-
-    void setTwelve(boolean twelve) {
-        this.twelve = twelve;
-        renderExpression();
-        error = "";
-        updateFields();
-    }
-
-    private void renderExpression() {
-        String local = settings == original ? displayed : settings.text();
-        notation = ClockNotation.forText(local, settings.twice());
-        autoFormatted = true;
-        expression.setText(twelve ? notation.display(local) : settings.twice() ? "2x " + local : local, false);
-    }
-
-    ClockNotation notation() {
-        return notation;
-    }
-
-    void cycleHalf() {
-        // Only discard suffixes inserted for display. Explicit endpoint markers belong to the player.
-        if (autoFormatted) {
-            String local = settings == original ? displayed : settings.text();
-            expression.setText(ClockNotation.BOTH.display(local), false);
-        }
-        notation = notation.next();
-        validate();
     }
 
     private void validate() {
@@ -138,9 +109,10 @@ final class TimeEmitterSettingsPanel {
         try {
             String input = expression.getRawText().strip();
             if (input.length() > 48) throw new IllegalArgumentException("syntax");
-            var local = notation.read(input, twelve);
-            var parsed = TimeEmitterSettings.parse(mode, local.text(),
-                    interval > 0 ? interval : settings.period(), pulse, local.twice());
+            boolean twice = input.startsWith(REPEAT_PREFIX);
+            String condition = twice ? input.substring(REPEAT_PREFIX.length()) : input;
+            var parsed = TimeEmitterSettings.parse(mode, condition,
+                    interval > 0 ? interval : settings.period(), pulse, twice);
             if (interval <= 0 && !parsed.condition().point()) throw new IllegalArgumentException("positive");
             settings = parsed;
             error = "";

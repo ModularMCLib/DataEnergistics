@@ -84,11 +84,7 @@ public final class DollSkinPanel {
         apply.style(style -> style.tooltips(DollSkinDialogs.text("apply")));
         arms = button("doll-arms", "skin_wide", this::toggleArms);
         visibility = button("doll-visibility", "skin_private", this::switchVisibility);
-        delete = DollUi.iconButton("doll-tab-delete", () -> {
-            var tab = ClientDollSkins.tab(group);
-            if (tab != null) DollSkinDialogs.deleteTab(menu, parent, tab.id(), tabTitle(tab));
-        });
-        delete.style(style -> style.tooltips(DollSkinDialogs.text("skin_tab_delete_hint")));
+        delete = DollUi.iconButton("doll-tab-delete", () -> removeSelection(parent));
         edit = button("doll-preset-edit-action", "skin_tab_edit", this::editSelection);
         nextGallery = styled("doll-gallery-page", Component.literal("›"), () -> {
             galleryPage++;
@@ -116,6 +112,26 @@ public final class DollSkinPanel {
         if (editor.editing()) editor.toggleArms();
         else selected = new DollAppearance(selected.skin(), !selected.slim());
         rebuild();
+    }
+
+    private void removeSelection(UIElement parent) {
+        var tab = ClientDollSkins.tab(group);
+        if (tab != null && variant == null) {
+            DollSkinDialogs.confirmRemoval(menu, parent, tab.id(),
+                    Component.translatable("doll.data_energistics.skin_tab_delete_confirm", tabTitle(tab)),
+                    new DollSkinPackets.Request(DollSkinPackets.Action.DELETE_TAB, menu.containerId, tab.id(), "", false));
+            return;
+        }
+        if (group != null && tab == null) return;
+        selected.skin().ifPresent(id -> {
+            var entry = ClientDollSkins.entry(id);
+            var builtin = DollPresetLibrary.variant(id);
+            var name = builtin != null ? Component.translatable(builtin.label()) :
+                    Component.literal(entry == null ? id.toString() : entry.name());
+            String key = tab == null ? "skin_library_remove_confirm" : "skin_variant_remove_confirm";
+            DollSkinDialogs.confirmRemoval(menu, parent, id, Component.translatable("doll.data_energistics." + key, name),
+                    new DollSkinPackets.RemoveSkin(menu.containerId, Optional.ofNullable(group), id));
+        });
     }
 
     private void editSelection() {
@@ -156,9 +172,20 @@ public final class DollSkinPanel {
         editor.tick();
         boolean removedGroup = changed && group != null && ClientDollSkins.tab(group) == null && ClientDollSkins.presets().stream().noneMatch(preset -> preset.account().equals(group));
         if (removedGroup) editor.close();
-        if (removedGroup || !applied.equals(observed)) {
+        if (!applied.equals(observed)) {
             updateApplied(applied);
             changed = true;
+        } else if (removedGroup) {
+            openGroup(null);
+            selected = DollAppearance.DEFAULT;
+        } else if (changed && group == null && selected.skin().filter(ClientDollSkins::hidden).isPresent()) {
+            selected = applied.skin().equals(selected.skin()) ? applied : DollAppearance.DEFAULT;
+        } else if (changed && variant != null) {
+            var tab = ClientDollSkins.tab(group);
+            if (tab != null && !tab.hasVariant(variant)) {
+                variant = null;
+                selected = tab.base();
+            }
         }
         if (changed) {
             revision = currentRevision;
@@ -268,8 +295,10 @@ public final class DollSkinPanel {
         }
         arms.setText(DollSkinDialogs.text(selection().slim() ? "skin_slim" : "skin_wide"));
         arms.setActive(!editor.editing() || editor.preview() != null);
-        delete.setDisplay(!editor.editing());
-        delete.setActive(personal != null);
+        boolean librarySkin = group == null && selected.skin().filter(id -> !ClientDollSkins.hidden(id) && ClientDollSkins.entry(id) != null).isPresent();
+        delete.setDisplay(!editor.editing() && (personal != null || librarySkin));
+        String hint = personal == null ? "skin_library_remove_hint" : variant == null ? "skin_tab_delete_hint" : "skin_variant_remove_hint";
+        delete.style(style -> style.tooltips(DollSkinDialogs.text(hint)));
         edit.setDisplay(personal != null && !editor.editing());
         edit.setText(DollSkinDialogs.text(variant == null ? "skin_edit_base" : "skin_edit_variant"));
         SkinEntry owned = ownedUpload();
@@ -311,10 +340,11 @@ public final class DollSkinPanel {
                 grouped.addAll(preset.variants());
             }
             for (var tab : ClientDollSkins.tabs()) {
+                tab.base().skin().ifPresent(grouped::add);
                 for (var skin : tab.variants()) grouped.add(skin.skin());
             }
             for (var entry : ClientDollSkins.entries().reversed()) {
-                if (!grouped.contains(entry.id())) entries.add(new SkinCard(Component.literal(entry.name()), appearance(entry)));
+                if (!grouped.contains(entry.id()) && !ClientDollSkins.hidden(entry.id())) entries.add(new SkinCard(Component.literal(entry.name()), appearance(entry)));
             }
             return entries;
         }

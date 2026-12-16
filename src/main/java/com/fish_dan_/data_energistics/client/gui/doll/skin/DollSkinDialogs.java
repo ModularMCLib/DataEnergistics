@@ -17,6 +17,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -55,15 +56,15 @@ public final class DollSkinDialogs {
         modal.root.addChildren(choose, arm, modal.preview.addClass("doll-dialog-preview"));
     }
 
-    public static void deleteTab(DollMenu menu, UIElement parent, UUID tabId, Component name) {
-        var modal = open(menu, parent, Mode.DELETE, tabId);
-        modal.working.setText(Component.translatable("doll.data_energistics.skin_tab_delete_confirm", name));
+    public static void confirmRemoval(DollMenu menu, UIElement parent, UUID target, Component prompt, CustomPacketPayload request) {
+        var modal = open(menu, parent, Mode.DELETE, target);
+        modal.working.setText(prompt);
+        modal.working.style(style -> style.tooltips(prompt));
         modal.confirm.setActive(true);
         modal.confirm.setOnClick(event -> {
             modal.confirm.setActive(false);
             modal.working.setText(text("skin_loading"));
-            PacketDistributor.sendToServer(new DollSkinPackets.Request(DollSkinPackets.Action.DELETE_TAB,
-                    menu.containerId, tabId, "", false));
+            PacketDistributor.sendToServer(request);
         });
     }
 
@@ -104,7 +105,7 @@ public final class DollSkinDialogs {
                     return true;
                 }
             }
-            case TAB_DELETED -> {
+            case TAB_DELETED, SKIN_REMOVED -> {
                 if (modal.mode == Mode.DELETE && result.id().equals(modal.targetId)) modal.dialog.close();
             }
             case FOUND, SAVED, TAB_SAVED -> {}

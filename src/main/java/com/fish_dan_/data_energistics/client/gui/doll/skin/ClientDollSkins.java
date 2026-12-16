@@ -36,6 +36,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
@@ -51,6 +52,7 @@ public final class ClientDollSkins {
 
     private static final Object2ObjectLinkedOpenHashMap<UUID, SkinEntry> CATALOG = new Object2ObjectLinkedOpenHashMap<>();
     private static final Object2ObjectLinkedOpenHashMap<UUID, DollPresetTab> TABS = new Object2ObjectLinkedOpenHashMap<>();
+    private static final ObjectOpenHashSet<UUID> HIDDEN = new ObjectOpenHashSet<>();
     private static final Object2ObjectOpenHashMap<UUID, Wanted> OFFERS = new Object2ObjectOpenHashMap<>();
     private static final Object2ObjectOpenHashMap<String, ResourceLocation> TEXTURES = new Object2ObjectOpenHashMap<>();
     private static final Object2ObjectLinkedOpenHashMap<UUID, Wanted> DOWNLOADS = new Object2ObjectLinkedOpenHashMap<>();
@@ -98,6 +100,16 @@ public final class ClientDollSkins {
         revision++;
     }
 
+    public static void hiddenSkins(ObjectList<UUID> ids) {
+        HIDDEN.clear();
+        HIDDEN.addAll(ids);
+        revision++;
+    }
+
+    public static boolean hidden(UUID id) {
+        return HIDDEN.contains(id);
+    }
+
     public static long revision() {
         return revision;
     }
@@ -116,6 +128,7 @@ public final class ClientDollSkins {
     }
 
     public static void result(Result message) {
+        if (message.outcome() == DollSkinPackets.Outcome.PREVIEW_READY && HIDDEN.remove(message.id())) revision++;
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.containerMenu instanceof DollMenu) || player.containerMenu.containerId != message.menuId()) return;
         RESPONSES.enqueue(message);
@@ -350,6 +363,7 @@ public final class ClientDollSkins {
         for (ResourceLocation texture : TEXTURES.values()) textures.release(texture);
         TEXTURES.clear();
         CATALOG.clear();
+        HIDDEN.clear();
         entries = ObjectImmutableList.of();
         OFFERS.clear();
         DOWNLOADS.clear();

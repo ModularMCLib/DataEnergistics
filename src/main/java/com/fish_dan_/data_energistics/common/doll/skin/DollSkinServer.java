@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPacket
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Action;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Blob;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Catalog;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.HiddenSkins;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Offer;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.Outcome;
 import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets.PresetEdit;
@@ -257,6 +258,43 @@ public final class DollSkinServer {
         });
     }
 
+    public static void removeSkin(ServerPlayer player, DollSkinPackets.RemoveSkin request) {
+        int menu = request.menuId();
+        if (!validMenu(player, menu)) return;
+        var skins = SERVERS.get(player.serverLevel().getServer());
+        UUID owner = player.getUUID();
+        UUID id = request.skin();
+        if (skins == null || !skins.ready) {
+            reply(player, menu, Outcome.ERROR, id, "skin_unavailable");
+            return;
+        }
+        if (request.tab().isEmpty() && skins.presets.presets().stream().anyMatch(group -> group.account().equals(id) || group.variants().contains(id))) {
+            reply(player, menu, Outcome.ERROR, id, "skin_remove_failed");
+            return;
+        }
+        if (!skins.busy.add(owner)) {
+            reply(player, menu, Outcome.ERROR, id, "skin_busy");
+            return;
+        }
+        skins.onDisk(repository -> {
+            if (request.tab().isPresent()) {
+                var tab = repository.editTab(owner, request.tab().orElseThrow(), current -> current.withoutVariant(id));
+                return new Tabs(ObjectImmutableList.of(tab));
+            }
+            repository.removeFromLibrary(owner, id);
+            return new HiddenSkins(repository.hiddenSkins(owner));
+        }, update -> {
+            skins.busy.remove(owner);
+            var recipient = skins.server.getPlayerList().getPlayer(owner);
+            if (recipient != null) PacketDistributor.sendToPlayer(recipient, update);
+            if (skins.connected(player)) reply(player, menu, Outcome.SKIN_REMOVED, id, "");
+        }, error -> {
+            skins.busy.remove(owner);
+            Data_Energistics.LOGGER.warn("Unable to remove doll skin {} for {}", id, owner, error);
+            if (skins.connected(player)) reply(player, menu, Outcome.ERROR, id, "skin_remove_failed");
+        });
+    }
+
     private void deleteTab(ServerPlayer player, Request request) {
         UUID owner = player.getUUID();
         UUID tabId = request.id();
@@ -306,7 +344,7 @@ public final class DollSkinServer {
                 Data_Energistics.LOGGER.debug("Could not resolve doll skin {}", id, error);
                 return;
             }
-            onDisk(repository -> repository.official(skin), entry -> {
+            onDisk(repository -> repository.official(skin, null), entry -> {
                 resolving.remove(id);
                 retryProfileAt.removeLong(id);
                 publish(entry);
@@ -332,6 +370,9 @@ public final class DollSkinServer {
         onDisk(repository -> repository.tabs(player.getUUID()), tabs -> {
             if (connected(player) && !tabs.isEmpty()) PacketDistributor.sendToPlayer(player, new Tabs(tabs));
         }, error -> Data_Energistics.LOGGER.warn("Unable to read doll presets for {}", player.getUUID(), error));
+        onDisk(repository -> repository.hiddenSkins(player.getUUID()), hidden -> {
+            if (connected(player) && !hidden.isEmpty()) PacketDistributor.sendToPlayer(player, new HiddenSkins(hidden));
+        }, error -> Data_Energistics.LOGGER.warn("Unable to read hidden doll skins for {}", player.getUUID(), error));
     }
 
     private void publish(SkinEntry entry) {
@@ -467,7 +508,7 @@ public final class DollSkinServer {
                 if (connected(player)) reply(player, request.contextId(), Outcome.ERROR, request.id(), "skin_profile_failed", request.draftId());
                 return;
             }
-            onDisk(repository -> repository.official(skin), entry -> {
+            onDisk(repository -> repository.official(skin, player.getUUID()), entry -> {
                 selections.remove(player.getUUID(), selected);
                 readyPreview(player, request.contextId(), request.draftId(), entry);
             }, cause -> failure(player, request.contextId(), request.draftId(), cause));

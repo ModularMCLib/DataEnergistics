@@ -181,7 +181,7 @@ public final class DollPresetEditor {
                 close();
                 return saved;
             }
-            case SAVED, TAB_DELETED -> {}
+            case SAVED, TAB_DELETED, SKIN_REMOVED -> {}
         }
         updateControls();
         return null;

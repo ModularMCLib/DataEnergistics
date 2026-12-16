@@ -11,9 +11,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -31,7 +34,7 @@ import java.util.function.UnaryOperator;
 public final class SkinRepository {
 
     private static final Gson JSON = new Gson();
-    private static final int MAX_ENTRIES = 4096;
+    public static final int MAX_ENTRIES = 4096;
     private static final int MAX_PER_PLAYER = 64;
 
     public static Path root() {
@@ -41,11 +44,13 @@ public final class SkinRepository {
     private final UUID library;
     private final Path directory;
     private final Object2ObjectLinkedOpenHashMap<UUID, SkinEntry> skins = new Object2ObjectLinkedOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<UUID, List<UUID>> hiddenByOwner = new Object2ObjectOpenHashMap<>();
     private final Object2ObjectLinkedOpenHashMap<UUID, Object2ObjectLinkedOpenHashMap<UUID, DollPresetTab>> tabsByOwner = new Object2ObjectLinkedOpenHashMap<>();
 
     private SkinRepository(Path directory, Index index) {
         this.directory = directory;
         library = index.library();
+        hiddenByOwner.putAll(index.hiddenSkins());
         for (SkinEntry entry : index.skin()) {
             if (skins.putIfAbsent(entry.id(), entry) != null) throw new IllegalArgumentException("Duplicate skin ID " + entry.id());
         }
@@ -79,6 +84,28 @@ public final class SkinRepository {
     ObjectList<DollPresetTab> tabs(UUID owner) {
         var tabs = tabsByOwner.get(owner);
         return tabs == null ? ObjectImmutableList.of() : new ObjectImmutableList<>(tabs.values());
+    }
+
+    ObjectList<UUID> hiddenSkins(UUID owner) {
+        return new ObjectImmutableList<>(hiddenByOwner.getOrDefault(owner, List.of()));
+    }
+
+    // Library membership is personal. Other players, presets and placed dolls still reference the same PNG.
+    void removeFromLibrary(UUID owner, UUID skin) throws IOException {
+        var entry = skins.get(skin);
+        if (entry == null || !entry.selectableBy(owner)) throw new IOException("Skin unavailable: " + skin);
+        var previous = hiddenByOwner.getOrDefault(owner, List.of());
+        if (previous.contains(skin)) return;
+        var updated = new ObjectArrayList<>(previous);
+        updated.add(skin);
+        hiddenByOwner.put(owner, updated);
+        try {
+            save();
+        } catch (IOException | RuntimeException error) {
+            if (previous.isEmpty()) hiddenByOwner.remove(owner);
+            else hiddenByOwner.put(owner, previous);
+            throw error;
+        }
     }
 
     DollPresetTab createTab(UUID owner, DollAppearance base) throws IOException {
@@ -133,26 +160,26 @@ public final class SkinRepository {
             if (!entry.owner().equals(owner) || entry.profile().isPresent()) continue;
             if (entry.hash().equals(png.hash()) && entry.slim() == slim) {
                 storeTexture(png);
-                return put(new SkinEntry(entry.id(), owner, name, png.hash(), shared, slim, Optional.empty()));
+                return put(new SkinEntry(entry.id(), owner, name, png.hash(), shared, slim, Optional.empty()), owner);
             }
             owned++;
         }
         if (skins.size() >= MAX_ENTRIES || owned >= MAX_PER_PLAYER) throw new IOException("Skin library capacity reached");
         storeTexture(png);
-        return put(new SkinEntry(UUID.randomUUID(), owner, name, png.hash(), shared, slim, Optional.empty()));
+        return put(new SkinEntry(UUID.randomUUID(), owner, name, png.hash(), shared, slim, Optional.empty()), owner);
     }
 
-    SkinEntry official(MinecraftSkinProfiles.ProfileSkin imported) throws IOException {
+    SkinEntry official(MinecraftSkinProfiles.ProfileSkin imported, @Nullable UUID importer) throws IOException {
         UUID id = imported.profile().getId();
         SkinPng png = imported.png();
         storeTexture(png);
-        return put(new SkinEntry(id, id, imported.profile().getName(), png.hash(), true, imported.slim(), Optional.of(id)));
+        return put(new SkinEntry(id, id, imported.profile().getName(), png.hash(), true, imported.slim(), Optional.of(id)), importer);
     }
 
     SkinEntry share(UUID id, UUID owner, boolean shared) throws IOException {
         SkinEntry entry = skins.get(id);
         if (entry == null || !entry.owner().equals(owner)) throw new IOException("Skin sharing permission changed");
-        return put(entry.withVisibility(shared));
+        return put(entry.withVisibility(shared), null);
     }
 
     byte[] read(SkinEntry entry) throws IOException {
@@ -179,15 +206,24 @@ public final class SkinRepository {
         writeAtomic(target, png.bytes());
     }
 
-    private SkinEntry put(SkinEntry entry) throws IOException {
+    private SkinEntry put(SkinEntry entry, @Nullable UUID importer) throws IOException {
         var previous = skins.put(entry.id(), entry);
-        if (entry.equals(previous)) return entry;
+        var hidden = importer == null ? null : hiddenByOwner.get(importer);
+        boolean restore = hidden != null && hidden.contains(entry.id());
+        if (entry.equals(previous) && !restore) return entry;
+        if (restore) {
+            var updated = new ObjectArrayList<>(hidden);
+            updated.remove(entry.id());
+            if (updated.isEmpty()) hiddenByOwner.remove(importer);
+            else hiddenByOwner.put(importer, updated);
+        }
         try {
             save();
             return entry;
         } catch (IOException | RuntimeException error) {
             if (previous == null) skins.remove(entry.id());
             else skins.put(entry.id(), previous);
+            if (restore) hiddenByOwner.put(importer, hidden);
             throw error;
         }
     }
@@ -195,7 +231,7 @@ public final class SkinRepository {
     private void save() throws IOException {
         var tabs = new ObjectArrayList<DollPresetTab>();
         for (var ownerTabs : tabsByOwner.values()) tabs.addAll(ownerTabs.values());
-        var payload = Index.CODEC.encodeStart(JsonOps.INSTANCE, new Index(library, snapshot(), tabs)).getOrThrow();
+        var payload = Index.CODEC.encodeStart(JsonOps.INSTANCE, new Index(library, snapshot(), tabs, hiddenByOwner)).getOrThrow();
         writeAtomic(directory.resolve("index.json"), JSON.toJson(payload).getBytes(StandardCharsets.UTF_8));
     }
 
@@ -215,13 +251,19 @@ public final class SkinRepository {
         }
     }
 
-    public record Index(UUID library, List<SkinEntry> skin, List<DollPresetTab> presetTabs) {
+    public record Index(UUID library, List<SkinEntry> skin, List<DollPresetTab> presetTabs, Map<UUID, List<UUID>> hiddenSkins) {
 
         public static final Codec<Index> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("library").forGetter(Index::library),
                 SkinEntry.CODEC.listOf().fieldOf("skin").forGetter(Index::skin),
-                DollPresetTab.CODEC.listOf().optionalFieldOf("preset_tabs", List.of()).forGetter(Index::presetTabs))
+                DollPresetTab.CODEC.listOf().optionalFieldOf("preset_tabs", List.of()).forGetter(Index::presetTabs),
+                Codec.unboundedMap(UUIDUtil.STRING_CODEC, UUIDUtil.CODEC.listOf(0, MAX_ENTRIES))
+                        .optionalFieldOf("hidden_skins", Map.of()).forGetter(Index::hiddenSkins))
                 .apply(instance, Index::new));
+
+        public Index(UUID library, List<SkinEntry> skin, List<DollPresetTab> presetTabs) {
+            this(library, skin, presetTabs, Map.of());
+        }
 
         public Index(UUID library, List<SkinEntry> skin) {
             this(library, skin, List.of());

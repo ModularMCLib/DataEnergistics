@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.doll.skin.DollPresets;
 import com.fish_dan_.data_energistics.common.doll.skin.DollSkinServer;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinEntry;
 import com.fish_dan_.data_energistics.common.doll.skin.SkinPng;
+import com.fish_dan_.data_energistics.common.doll.skin.SkinRepository;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 
 import net.minecraft.core.BlockPos;
@@ -38,9 +39,11 @@ public final class DollSkinPackets {
         registrar.playToServer(BlockFetch.TYPE, BlockFetch.STREAM_CODEC, BlockFetch::handle);
         registrar.playToServer(Upload.TYPE, Upload.STREAM_CODEC, Upload::handle);
         registrar.playToServer(SavePreset.TYPE, SavePreset.STREAM_CODEC, SavePreset::handle);
+        registrar.playToServer(RemoveSkin.TYPE, RemoveSkin.STREAM_CODEC, RemoveSkin::handle);
         registrar.playToClient(Catalog.TYPE, Catalog.STREAM_CODEC, Catalog::handle);
         registrar.playToClient(Presets.TYPE, Presets.STREAM_CODEC, Presets::handle);
         registrar.playToClient(Tabs.TYPE, Tabs.STREAM_CODEC, Tabs::handle);
+        registrar.playToClient(HiddenSkins.TYPE, HiddenSkins.STREAM_CODEC, HiddenSkins::handle);
         registrar.playToClient(Offer.TYPE, Offer.STREAM_CODEC, Offer::handle);
         registrar.playToClient(Blob.TYPE, Blob.STREAM_CODEC, Blob::handle);
         registrar.playToClient(Result.TYPE, Result.STREAM_CODEC, Result::handle);
@@ -216,6 +219,43 @@ public final class DollSkinPackets {
         }
     }
 
+    public record RemoveSkin(int menuId, Optional<UUID> tab, UUID skin) implements CustomPacketPayload {
+
+        private static final Type<RemoveSkin> TYPE = new Type<>(Data_Energistics.id("doll_remove_skin"));
+        private static final StreamCodec<RegistryFriendlyByteBuf, RemoveSkin> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RemoveSkin::menuId,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), RemoveSkin::tab,
+                UUIDUtil.STREAM_CODEC, RemoveSkin::skin,
+                RemoveSkin::new);
+
+        private static void handle(RemoveSkin packet, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                if (context.player() instanceof ServerPlayer player) DollSkinServer.removeSkin(player, packet);
+            });
+        }
+
+        @Override
+        public Type<RemoveSkin> type() {
+            return TYPE;
+        }
+    }
+
+    public record HiddenSkins(ObjectList<UUID> ids) implements CustomPacketPayload {
+
+        private static final Type<HiddenSkins> TYPE = new Type<>(Data_Energistics.id("doll_hidden_skins"));
+        private static final StreamCodec<RegistryFriendlyByteBuf, HiddenSkins> STREAM_CODEC = UUIDUtil.STREAM_CODEC
+                .apply(ByteBufCodecs.list(SkinRepository.MAX_ENTRIES)).map(ids -> new HiddenSkins(new ObjectImmutableList<>(ids)), HiddenSkins::ids).cast();
+
+        private static void handle(HiddenSkins packet, IPayloadContext context) {
+            context.enqueueWork(() -> ClientDollSkins.hiddenSkins(packet.ids()));
+        }
+
+        @Override
+        public Type<HiddenSkins> type() {
+            return TYPE;
+        }
+    }
+
     public record Tabs(ObjectList<DollPresetTab> tabs, Optional<UUID> removed) implements CustomPacketPayload {
 
         private static final Type<Tabs> TYPE = new Type<>(Data_Energistics.id("doll_skin_tabs"));
@@ -288,7 +328,8 @@ public final class DollSkinPackets {
         SAVED,
         TAB_SAVED,
         TAB_DELETED,
-        PREVIEW_READY;
+        PREVIEW_READY,
+        SKIN_REMOVED;
 
         private static final Outcome[] VALUES = values();
         private static final StreamCodec<RegistryFriendlyByteBuf, Outcome> STREAM_CODEC = ByteBufCodecs.VAR_INT

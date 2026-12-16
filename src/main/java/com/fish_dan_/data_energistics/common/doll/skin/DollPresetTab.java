@@ -62,6 +62,14 @@ public record DollPresetTab(UUID id, UUID owner, String name, DollAppearance bas
         return new DollPresetTab(id, owner, name, base, new ObjectImmutableList<>(updated));
     }
 
+    DollPresetTab withoutVariant(UUID skin) {
+        int slot = indexOf(skin);
+        if (slot < 0) throw new IllegalArgumentException("Doll preset variant no longer exists");
+        var updated = new ObjectArrayList<>(variants);
+        updated.remove(slot);
+        return new DollPresetTab(id, owner, name, base, new ObjectImmutableList<>(updated));
+    }
+
     private int indexOf(UUID skin) {
         for (int index = 0; index < variants.size(); index++) {
             if (variants.get(index).skin().equals(skin)) return index;

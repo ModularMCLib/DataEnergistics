@@ -21,6 +21,7 @@ import static com.fish_dan_.data_energistics.common.gui.timeemitter.TimeEmitterU
 final class TimeEmitterSettingsPanel {
 
     private static final Pattern DURATION = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*(s|秒|t|ticks?|刻)?", Pattern.CASE_INSENSITIVE);
+    private static final int INPUT_TEXT = 0xFFEFEFEF;
     private final UIElement panel = at(new UIElement(), 8, 56, 160, 59);
     private final UIElement periodRow = at(new UIElement(), 0, 20, 160, 17);
     private final TimeEmitterMode mode;
@@ -50,12 +51,12 @@ final class TimeEmitterSettingsPanel {
 
     private TextField field(UIElement row, String key, String help, int y, Runnable save) {
         tip(label(row, 0, y + 4, 49, text(key)), () -> text(help));
-        var input = at(new TextField(), 50, y, 110, 16);
+        var input = at(new TextField(), 50, y + 2, 83, 12);
         input.setAnyString();
-        input.layout(layout -> layout.paddingAll(3));
-        input.style(style -> style.backgroundTexture(SpriteTexture.of(
-                "data_energistics:textures/guis/states/top_surface/text_box_0.png")));
-        input.textFieldStyle(style -> style.fontSize(8).textColor(INK).textShadow(false));
+        input.layout(layout -> layout.paddingAll(2).paddingBottom(1));
+        input.style(style -> style.backgroundTexture(SpriteTexture.of("ae2:textures/guis/text_field.png")
+                .setSprite(0, 0, 128, 12).setBorder(1, 0, 1, 0)));
+        input.textFieldStyle(style -> style.fontSize(9).textColor(INPUT_TEXT).textShadow(true));
         input.setTextResponder(value -> {
             if (input == expression) autoFormatted = false;
             validate();
@@ -150,9 +151,9 @@ final class TimeEmitterSettingsPanel {
 
     private void updateFields() {
         boolean numeric = error.equals("positive") || error.equals("period_error");
-        expression.textFieldStyle(style -> style.textColor(!numeric && !error.isEmpty() ? ERROR : INK));
-        period.textFieldStyle(style -> style.textColor(numeric ? ERROR : INK));
-        width.textFieldStyle(style -> style.textColor(numeric ? ERROR : INK));
+        expression.textFieldStyle(style -> style.textColor(!numeric && !error.isEmpty() ? ERROR : INPUT_TEXT));
+        period.textFieldStyle(style -> style.textColor(numeric ? ERROR : INPUT_TEXT));
+        width.textFieldStyle(style -> style.textColor(numeric ? ERROR : INPUT_TEXT));
         periodRow.setDisplay(!error.isEmpty() || !settings.condition().point());
     }
 

@@ -48,7 +48,7 @@ public final class TimeEmitterUi {
     private final Button half = headerButton(108, 30, Component.empty());
     private boolean twelve;
     private final Label real = label(root, 8, 41, 160, text("real"));
-    private final UIElement icon = at(new UIElement(), 1, 2, 16, 16);
+    private final UIElement icon = at(new UIElement(), 1, 1, 16, 16);
     private final RPCEmitter apply;
     private TimeEmitterMode selected = TimeEmitterMode.TICKS;
     private @Nullable TimeEmitterConfig received;
@@ -127,7 +127,7 @@ public final class TimeEmitterUi {
         icon.setAllowHitTest(false);
         toggle.addChild(icon);
         toggle.addEventListener(UIEvents.MOUSE_ENTER, event -> icon.layout(layout -> layout.top(3)));
-        toggle.addEventListener(UIEvents.MOUSE_LEAVE, event -> icon.layout(layout -> layout.top(2)));
+        toggle.addEventListener(UIEvents.MOUSE_LEAVE, event -> icon.layout(layout -> layout.top(1)));
         tip(toggle, () -> text("cycle_mode", modeName(selected), modeName(nextMode())));
         toggle.setOnClick(event -> switchMode(nextMode()));
     }
@@ -165,8 +165,8 @@ public final class TimeEmitterUi {
         real.setDisplay(mode == TimeEmitterMode.REAL);
         icon.style(style -> style.backgroundTexture(switch (mode) {
             case TICKS -> TICK_ICON;
-            case GAME -> SUNRISE_ICON;
-            case REAL -> CLOCK_ICON;
+            case GAME -> CLOCK_ICON;
+            case REAL -> SUNRISE_ICON;
         }));
         for (var entry : MODES) panels[entry.ordinal()].show(entry == mode);
         updateHalf();

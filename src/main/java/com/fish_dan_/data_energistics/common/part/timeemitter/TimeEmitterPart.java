@@ -20,13 +20,17 @@ import appeng.parts.PartModel;
 import appeng.parts.automation.StorageLevelEmitterPart;
 import appeng.util.Platform;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import com.mojang.serialization.Codec;
@@ -44,6 +48,7 @@ public final class TimeEmitterPart extends AEBasePart implements IGridTickable {
     private static final PartModel BOOTING = new PartModel(OFF, StorageLevelEmitterPart.MODEL_STATUS_ON);
     private static final PartModel READY = new PartModel(OFF, StorageLevelEmitterPart.MODEL_STATUS_HAS_CHANNEL);
     private static final PartModel EMITTING = new PartModel(ON, StorageLevelEmitterPart.MODEL_STATUS_HAS_CHANNEL);
+    private static final DustParticleOptions PULSE_DUST = new DustParticleOptions(Vec3.fromRGB24(0xFFDB4C).toVector3f(), 1.0F);
     private static final TickingRequest REQUEST = new TickingRequest(1, 10, false, 1);
 
     private TimeEmitterConfig config = TimeEmitterConfig.INITIAL;
@@ -184,6 +189,17 @@ public final class TimeEmitterPart extends AEBasePart implements IGridTickable {
         if (!isPowered()) return UNPOWERED;
         if (!isActive()) return BOOTING;
         return emitting ? EMITTING : READY;
+    }
+
+    @Override
+    public void animateTick(Level level, BlockPos pos, RandomSource random) {
+        if (!emitting) return;
+        var side = getSide();
+        level.addParticle(PULSE_DUST,
+                pos.getX() + 0.5 + side.getStepX() * 0.45 + (random.nextFloat() - 0.5) * 0.2,
+                pos.getY() + 0.5 + side.getStepY() * 0.45 + (random.nextFloat() - 0.5) * 0.2,
+                pos.getZ() + 0.5 + side.getStepZ() * 0.45 + (random.nextFloat() - 0.5) * 0.2,
+                0, 0, 0);
     }
 
     @Override

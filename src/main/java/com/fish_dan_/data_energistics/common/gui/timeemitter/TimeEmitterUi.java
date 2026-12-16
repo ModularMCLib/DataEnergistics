@@ -45,7 +45,8 @@ public final class TimeEmitterUi {
     private final TimeEmitterMenu menu;
     private final UIElement root = new UIElement();
     private final TimeEmitterSettingsPanel[] panels = new TimeEmitterSettingsPanel[MODES.length];
-    private final Label status = label(root, 8, 106, 162, Component.empty());
+    private final Label status = label(root, 8 + TimeEmitterSettingsPanel.CONDITION_LABEL_WIDTH,
+            TimeEmitterSettingsPanel.TOP, 160 - TimeEmitterSettingsPanel.CONDITION_LABEL_WIDTH, Component.empty());
     private final TimeEmitterClockPanel clocks;
     private final UIElement icon = at(new UIElement(), 1, 1, 16, 16);
     private final RPCEmitter apply;
@@ -58,17 +59,17 @@ public final class TimeEmitterUi {
 
     public static ModularUI create(TimeEmitterMenu menu, Player player) {
         var ui = new TimeEmitterUi(menu, player);
-        ui.root.addChild(at(SharedBackpackStyles.createInventory(), 7, 136, 162, 76));
+        ui.root.addChild(at(SharedBackpackStyles.createInventory(), 7, 117, 162, 76));
         return ModularUI.of(UI.of(ui.root, ObjectList.of(DEStylesheets.SHARED_BACKPACK.get())), player);
     }
 
     private TimeEmitterUi(TimeEmitterMenu menu, Player player) {
         this.menu = menu;
-        root.layout(layout -> layout.width(176).height(221));
+        root.layout(layout -> layout.width(176).height(202));
         root.setOverflowVisible(true);
         root.style(style -> style.backgroundTexture(SpriteTexture.of("data_energistics:textures/guis/background.png")));
         label(root, 8, 5, 96, Component.translatable("item.data_energistics.time_emitter"));
-        label(root, 8, 125, 162, Component.translatable("container.inventory"));
+        label(root, 8, 106, 162, Component.translatable("container.inventory"));
         clocks = new TimeEmitterClockPanel(root, menu);
         apply = root.addRPCEvent(RPCEventBuilder.simple(CompoundTag.class, data -> menu.apply(player, data)));
         addSidebar();
@@ -177,7 +178,8 @@ public final class TimeEmitterUi {
         if (previousStatus.equals(key) && previousCountdown == ticks) return;
         previousStatus = key;
         previousCountdown = ticks;
-        status.setText(text(key, ticks));
+        var message = text(key, ticks);
+        status.setText(error.isEmpty() ? text("condition_status", message) : message);
         status.textStyle(style -> style.textColor(!error.isEmpty() || menu.status().emitting() ? ERROR :
                 menu.status().online() && menu.status().configured() && ticks > 0 ? 0xFF236036 : INK));
     }

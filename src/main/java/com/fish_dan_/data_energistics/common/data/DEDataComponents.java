@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.data;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.entity.doll.DollContents;
 import com.fish_dan_.data_energistics.common.item.carrier.CropDataCarrierItemData;
 import com.fish_dan_.data_energistics.common.item.carrier.MobDataCarrierItemData;
 import com.fish_dan_.data_energistics.common.item.carrier.OreDataCarrierItemData;
@@ -347,6 +348,10 @@ public final class DEDataComponents {
                     .networkSynchronized(ResourceLocation.STREAM_CODEC)
                     .cacheEncoding()
                     .build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<DollContents>> DOLL_CONTENTS = DATA_COMPONENT_TYPES.register(
+            "doll_contents", () -> DataComponentType.<DollContents>builder()
+                    .persistent(DollContents.CODEC).networkSynchronized(DollContents.STREAM_CODEC).build());
 
     private DEDataComponents() {}
 

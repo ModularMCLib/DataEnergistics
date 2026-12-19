@@ -24,6 +24,7 @@ public final class GunNavigation {
     private final FlightRoute route;
     private final GunFlightEngagement engagement = new GunFlightEngagement();
     private final GunFlightSpacing spacing = new GunFlightSpacing();
+    private final GunPatrol patrol;
     private Vec3 destination;
     private Vec3 facing;
     private Vec3 previousOwnerPosition;
@@ -36,6 +37,7 @@ public final class GunNavigation {
         this.player = player;
         this.platform = platform;
         this.slot = slot;
+        patrol = new GunPatrol(slot);
         flight = new FloatingGunFlight(player, form, this);
         route = new FlightRoute((from, to) -> FlightClearance.clear(flight, from, to));
         previousOwnerPosition = player.position();
@@ -58,8 +60,20 @@ public final class GunNavigation {
         return rallyCommand != null && !rallyComplete;
     }
 
+    public boolean patrolling() {
+        return patrol.active();
+    }
+
+    public void standby(GunForm form, @Nullable GunRallyPoint rally) {
+        steer(form, null, rally, false);
+    }
+
     /** Return the shot still valid after relocation and navigation, before the slot pays for it. */
     public @Nullable GunTarget command(GunForm form, @Nullable GunTarget target, @Nullable GunRallyPoint rally) {
+        return steer(form, target, rally, form != GunForm.MEDICAL);
+    }
+
+    private @Nullable GunTarget steer(GunForm form, @Nullable GunTarget target, @Nullable GunRallyPoint rally, boolean patrolEnabled) {
         flight.setForm(form);
         var level = flight.level();
         commandedAt = level.getGameTime();
@@ -80,10 +94,12 @@ public final class GunNavigation {
             flight.setDeltaMovement(Vec3.ZERO);
             route.cancel();
             engagement.stop();
+            patrol.stop();
             target = null;
         } else {
             Vec3 center = flight.getBoundingBox().getCenter();
             Vec3 station = null;
+            if (target == null && patrolEnabled && rally == null && center.distanceToSqr(player.position()) > 32 * 32) returning = true;
             if (returning) {
                 station = following();
                 if (center.distanceToSqr(station) < 4) returning = false;
@@ -95,9 +111,17 @@ public final class GunNavigation {
                 station = engagement.destination(flight, target, slot, commandedAt);
                 if (station == null) target = null;
             }
+            if (patrolEnabled && target == null && station == null && rally == null) {
+                station = patrol.next(flight, player.position(), center, commandedAt);
+            } else if (patrol.active()) {
+                patrol.stop();
+                route.cancel();
+            }
             destination = station == null ? following() : station;
         }
-        facing = target == null ? destination.add(player.getViewVector(1).scale(10)) : target.solution().impact();
+        if (target != null) facing = target.solution().impact();
+        else if (patrol.active()) facing = destination;
+        else facing = destination.add(player.getViewVector(1).scale(10));
         return target;
     }
 
@@ -121,11 +145,14 @@ public final class GunNavigation {
             return;
         }
         long now = flight.level().getGameTime();
-        if (now - commandedAt > 10) command(flight.form(), null, rallyCommand);
+        if (now - commandedAt > 10) standby(flight.form(), rallyCommand);
         Vec3 center = flight.getBoundingBox().getCenter();
         Vec3 next = route.next(center, destination, now);
         if (next == null) {
-            if (engagement.pathFailed(now)) route.cancel();
+            if (patrol.active()) {
+                patrol.blocked(now);
+                route.cancel();
+            } else if (engagement.pathFailed(now)) route.cancel();
             else {
                 rallyComplete = true;
                 returning = true;

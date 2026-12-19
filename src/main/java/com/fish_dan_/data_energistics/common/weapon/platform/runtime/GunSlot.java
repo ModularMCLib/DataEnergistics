@@ -73,11 +73,11 @@ public final class GunSlot {
         else if (!tick.connected) state = GunState.NETWORK;
         if (state != null) {
             // The HUD can keep tracking a target while the drone follows its owner or rally point.
-            navigation.command(form, null, rally);
+            navigation.standby(form, rally);
         } else {
             target = navigation.command(form, target, rally);
             if (tick.now < retryAt) state = GunState.ERROR;
-            else if (target == null) state = GunState.SEARCHING;
+            else if (target == null) state = navigation.patrolling() ? GunState.PATROLLING : GunState.SEARCHING;
             else if (!target.clear()) state = GunState.APPROACHING;
             else if (thermal.readyAt() > tick.now) state = GunState.COOLDOWN;
             else {

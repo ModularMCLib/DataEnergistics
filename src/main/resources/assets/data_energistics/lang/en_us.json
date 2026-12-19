@@ -1127,6 +1127,7 @@
 	"gui.data_energistics.weapon_platform.state.firing": "Firing",
 	"gui.data_energistics.weapon_platform.state.network": "Offline",
 	"gui.data_energistics.weapon_platform.state.overheated": "Overheated",
+	"gui.data_energistics.weapon_platform.state.patrolling": "Patrolling",
 	"gui.data_energistics.weapon_platform.state.ready": "Ready",
 	"gui.data_energistics.weapon_platform.state.resources": "Missing resources",
 	"gui.data_energistics.weapon_platform.state.searching": "Searching",

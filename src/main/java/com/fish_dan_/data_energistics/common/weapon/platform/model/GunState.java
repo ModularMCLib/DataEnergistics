@@ -14,6 +14,7 @@ public enum GunState implements StringRepresentable {
     OVERHEATED,
     NETWORK,
     SEARCHING,
+    PATROLLING,
     APPROACHING,
     COOLDOWN,
     RESOURCES,

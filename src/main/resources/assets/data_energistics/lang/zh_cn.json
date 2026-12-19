@@ -1127,6 +1127,7 @@
 	"gui.data_energistics.weapon_platform.state.firing": "发射",
 	"gui.data_energistics.weapon_platform.state.network": "断网",
 	"gui.data_energistics.weapon_platform.state.overheated": "过热",
+	"gui.data_energistics.weapon_platform.state.patrolling": "巡逻中",
 	"gui.data_energistics.weapon_platform.state.ready": "就绪",
 	"gui.data_energistics.weapon_platform.state.resources": "资源不足",
 	"gui.data_energistics.weapon_platform.state.searching": "搜索目标",

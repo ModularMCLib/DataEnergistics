@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.effect.reboot.RadixReboot;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainStasis;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
@@ -63,8 +64,8 @@ public final class PlatformRpc {
     public static final String SHIELD_APPEARANCE = "data_energistics:weapon_platform_shield_appearance";
     public static final String HUD_SETTINGS = "data_energistics:weapon_platform_hud_settings";
     public static final String SHIELD_VISUAL = "data_energistics:weapon_platform_shield_visual";
-    public static final int OPEN = 0, LOCK = 1, TARGETS = 4, PROTECTION = 7, ATTACK = 8, HUD = 9;
-    public static final int LOCK_TOGGLE = 0, LOCK_SWEEP_START = 1, LOCK_SWEEP_END = 2, LOCK_SWEEP_REMOVE = 3;
+    public static final String LOCK = "data_energistics:weapon_platform_lock";
+    public static final int OPEN = 0, TARGETS = 4, PROTECTION = 7, ATTACK = 8, HUD = 9;
     public static final int REBOOT = 12;
     public static final int ABILITY = 13, SCAN_RADIUS = 15;
     public static final int INPUT = 16;
@@ -323,29 +324,29 @@ public final class PlatformRpc {
         push(player, PlatformSnapshot.capture(runtime));
     }
 
-    static @Nullable PlatformRuntime menu(RPCSender sender) {
+    private static @Nullable PlatformRuntime active(RPCSender sender) {
         var player = sender.asPlayer();
-        return player != null && WeaponPlatformMenu.isOpen(player) && !DomainStasis.frozen(player) ? WeaponPlatformTicker.runtime(player) : null;
+        return player == null || DomainStasis.frozen(player) ? null : WeaponPlatformTicker.runtime(player);
+    }
+
+    static @Nullable PlatformRuntime menu(RPCSender sender) {
+        var runtime = active(sender);
+        return runtime != null && WeaponPlatformMenu.isOpen(runtime.player) ? runtime : null;
+    }
+
+    @RPCPacket(LOCK)
+    public static void lock(RPCSender sender, GunLockAction action) {
+        var runtime = active(sender);
+        if (runtime == null) return;
+        runtime.lock(action);
+        push(runtime.player, PlatformSnapshot.capture(runtime));
     }
 
     @RPCPacket(REQUEST)
     public static void request(RPCSender sender, int operation, int slot, int argument) {
-        ServerPlayer player = sender.asPlayer();
-        if (player == null) return;
-        PlatformRuntime runtime = WeaponPlatformTicker.runtime(player);
+        var runtime = active(sender);
         if (runtime == null) return;
-        if (DomainStasis.frozen(player)) return;
-        if (operation == RALLY) {
-            if (player.containerMenu != player.inventoryMenu) return;
-            runtime.rally();
-            push(player, PlatformSnapshot.capture(runtime));
-            return;
-        }
-        if (operation == DOMAIN) {
-            StasisDomainSavedData.get(player.serverLevel().getServer()).toggle(player);
-            push(player, PlatformSnapshot.capture(runtime));
-            return;
-        }
+        var player = runtime.player;
         if (operation == INPUT) {
             if (argument < 0 || argument > 127) return;
             var motion = player.getData(DEAttachments.PLATFORM_MOTION);
@@ -357,18 +358,11 @@ public final class PlatformRpc {
             WeaponPlatformMenu.open(player);
             return;
         }
-        if (operation == LOCK) {
-            switch (argument) {
-                case LOCK_TOGGLE -> runtime.toggleLock();
-                case LOCK_SWEEP_START, LOCK_SWEEP_REMOVE -> {
-                    runtime.sweepingLocks = player.containerMenu == player.inventoryMenu;
-                    runtime.removingLocks = argument == LOCK_SWEEP_REMOVE;
-                }
-                case LOCK_SWEEP_END -> runtime.sweepingLocks = false;
-                default -> {
-                    return;
-                }
-            }
+        if (operation == RALLY) {
+            if (player.containerMenu != player.inventoryMenu) return;
+            runtime.rally();
+        } else if (operation == DOMAIN) {
+            StasisDomainSavedData.get(runtime.level.getServer()).toggle(player);
         } else {
             if (!WeaponPlatformMenu.isOpen(player) && !(operation == ABILITY && argument == PlatformAbility.PROSPECTING.ordinal())) return;
             if (operation == ABILITY || operation == SCAN_RADIUS || operation == DOMAIN_SIZE || operation == FLIGHT_SPEED || operation == PERMANENT_FLIGHT || operation == THERMAL_PALETTE || operation == LOW_LIGHT || operation == INERTIA_CANCELLATION || operation == DISARM_PROTECTION) {

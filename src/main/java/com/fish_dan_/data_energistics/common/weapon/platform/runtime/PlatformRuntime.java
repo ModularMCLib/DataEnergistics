@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformAbi
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetScan;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunRallyPoint;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.PlatformOreSurvey;
@@ -48,8 +49,7 @@ public final class PlatformRuntime {
     private final GunSlot[] slots = new GunSlot[WeaponPlatformInventory.CHIP_SLOT];
     public boolean failed;
     public boolean snapshotSyncFailed;
-    public boolean sweepingLocks;
-    public boolean removingLocks;
+    private GunLockAction sweep = GunLockAction.STOP;
 
     public PlatformRuntime(ServerPlayer player, ItemStack platform) {
         this.player = player;
@@ -73,13 +73,12 @@ public final class PlatformRuntime {
         abilities.tick(this, connection);
         locks.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !scan.inRange(living) || !targeting.canAttack(living));
         long now = level.getGameTime();
-        if (player.containerMenu != player.inventoryMenu) sweepingLocks = false;
-        if (sweepingLocks) {
+        if (player.containerMenu != player.inventoryMenu) sweep = GunLockAction.STOP;
+        if (sweep != GunLockAction.STOP) {
             LivingEntity aimed = scan.aimed();
             if (aimed != null) {
-                if (removingLocks) {
-                    locks.remove(aimed.getUUID());
-                } else locks.add(aimed.getUUID());
+                if (sweep == GunLockAction.REMOVE) locks.remove(aimed.getUUID());
+                else locks.add(aimed.getUUID());
             }
         }
         var tick = new GunSlot.Tick(scan, capacity, attackEnabled, connection != null, cooling, now);
@@ -94,7 +93,7 @@ public final class PlatformRuntime {
         abilities.close(player);
         var shield = platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD, ShieldState.EMPTY);
         if (shield.active()) platform.set(DEDataComponents.PLATFORM_SHIELD, new ShieldState(shield.charge(), shield.overloadedUntil(), false));
-        sweepingLocks = false;
+        sweep = GunLockAction.STOP;
         for (var slot : slots) slot.close();
     }
 
@@ -106,7 +105,11 @@ public final class PlatformRuntime {
         return new GunTargetScan(targeting, locks, platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()));
     }
 
-    public void toggleLock() {
+    public void lock(GunLockAction action) {
+        if (action != GunLockAction.TOGGLE) {
+            sweep = action;
+            return;
+        }
         LivingEntity aimed = scan(targeting()).aimed();
         if (aimed != null && !locks.remove(aimed.getUUID())) locks.add(aimed.getUUID());
     }

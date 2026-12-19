@@ -41,20 +41,20 @@ public final class TacticalWeaponRow extends UIElement {
         addChildren(preview, heat, name, ammunition);
     }
 
-    public void arrange(WeaponHudSide side) {
+    public void arrange(WeaponHudSide side, int textColor) {
+        name.textStyle(style -> style.textColor(textColor).textShadow(true));
+        ammunition.textStyle(style -> style.textColor(textColor).textShadow(true));
         if (side == WeaponHudSide.RIGHT) addClass("platform-hud-weapon-right");
         else removeClass("platform-hud-weapon-right");
     }
 
-    public void refresh(GunSnapshot gun, PlatformNetworkSnapshot network, HudModuleStyle fields, int textColor) {
+    public void refresh(GunSnapshot gun, PlatformNetworkSnapshot network, HudModuleStyle fields) {
         model.setItems(gun.item());
         heat.setDisplay(fields.shows(HudField.HEAT));
         heat.setHeat(gun.heat(), gun.overheated());
         var title = Component.literal(Integer.toString(gun.slot() + 1)).append(" ");
         if (fields.shows(HudField.NAME)) title.append(gun.item().getHoverName());
         name.setValue(title);
-        name.textStyle(style -> style.textColor(textColor).textShadow(true));
-        ammunition.textStyle(style -> style.textColor(textColor).textShadow(true));
         boolean showAmmunition = fields.shows(HudField.AMMUNITION);
         ammunition.setDisplay(showAmmunition);
         if (showAmmunition) {

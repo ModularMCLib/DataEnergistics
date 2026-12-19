@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 
 import java.util.EnumMap;
 
@@ -37,14 +38,17 @@ public final class TacticalNavigationHeader extends UIElement {
     private int viewportWidth, viewportHeight, compassFields = -1;
     private float scale = 1, frameX, frameY, bearingX, bearingY;
     private boolean showCompass, showBearing;
+    private int bearing = -1;
+    private Component bearingLabel = Component.empty();
 
     public TacticalNavigationHeader() {
         setAllowHitTest(false);
         compass.setAllowHitTest(false);
         addChild(compass);
-        for (TacticalHudWidget widget : TacticalHudWidget.values()) {
+        for (var content : TacticalInformationWidget.Content.ALL) {
+            var widget = content.widget;
             if (!widget.fixedToHeader()) continue;
-            TacticalInformationWidget element = new TacticalInformationWidget(widget, true);
+            TacticalInformationWidget element = new TacticalInformationWidget(content);
             element.setAllowHitTest(false);
             information.put(widget, element);
             addChild(element);
@@ -52,7 +56,6 @@ public final class TacticalNavigationHeader extends UIElement {
     }
 
     public void refresh(PlatformSnapshot snapshot, LocalPlayer player, int width, int height) {
-        if (width <= 0 || height <= 0) return;
         long now = System.nanoTime() / 1_000_000_000L;
         var compassStyle = TacticalHudPreferences.get(HudModule.COMPASS);
         boolean changed = revision != TacticalHudPreferences.getRevision() || width != viewportWidth || height != viewportHeight || now != second || !position.equals(player.blockPosition()) || showCompass != compassStyle.visible() || compassFields != compassStyle.fields();
@@ -135,7 +138,12 @@ public final class TacticalNavigationHeader extends UIElement {
             graphics.pose().pushPose();
             graphics.pose().translate(bearingX, bearingY, 0);
             graphics.pose().scale(scale, scale, 1);
-            graphics.drawCenteredString(context.mc.font, Math.round(TacticalCompass.bearing(context.mc.player, context.partialTick)) + "°", 0, 0, style.textColor());
+            int degrees = Math.round(TacticalCompass.bearing(context.mc.player, context.partialTick));
+            if (degrees != bearing) {
+                bearing = degrees;
+                bearingLabel = Component.literal(Integer.toString(degrees)).append("°");
+            }
+            graphics.drawCenteredString(context.mc.font, bearingLabel, 0, 0, style.textColor());
             graphics.pose().popPose();
         }
     }

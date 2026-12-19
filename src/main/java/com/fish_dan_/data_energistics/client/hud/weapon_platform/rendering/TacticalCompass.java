@@ -15,27 +15,30 @@ import net.minecraft.util.Mth;
 public final class TacticalCompass extends UIElement {
 
     public static final int WIDTH = 260, HEIGHT = 18;
+    private static final Component[] DIRECTIONS = {
+            Component.translatable("hud.data_energistics.weapon_platform.north"),
+            Component.translatable("hud.data_energistics.weapon_platform.east"),
+            Component.translatable("hud.data_energistics.weapon_platform.south"),
+            Component.translatable("hud.data_energistics.weapon_platform.west")
+    };
+    private static final String[] BEARINGS = { "0", "30", "60", "90", "120", "150", "180", "210", "240", "270", "300", "330" };
 
     @Override
     public void drawBackgroundAdditional(GUIContext context) {
         if (context.mc.player == null) return;
-        float yaw = bearing(context.mc.player, context.partialTick);
+        int yaw = Math.round(bearing(context.mc.player, context.partialTick));
         int x = Math.round(getPositionX()), y = Math.round(getPositionY()), center = Math.round(x + getSizeWidth() / 2);
         HudModuleStyle style = TacticalHudPreferences.get(HudModule.COMPASS);
         var graphics = context.graphics;
-        for (int delta = -60; delta <= 60; delta++) {
-            int bearing = Mth.positiveModulo(Math.round(yaw) + delta, 360);
+        boolean ticks = style.shows(HudField.TICKS);
+        boolean directions = style.shows(HudField.DIRECTIONS);
+        boolean bearings = style.shows(HudField.BEARING);
+        for (int delta = -60 + Mth.positiveModulo(-yaw, 5); delta <= 60; delta += 5) {
+            int bearing = Mth.positiveModulo(yaw + delta, 360);
             int tickX = center + delta * 2;
-            if (style.shows(HudField.TICKS) && bearing % 5 == 0) graphics.fill(tickX, y + 10, tickX + 1, y + (bearing % 15 == 0 ? 15 : 12), style.textColor());
-            if (bearing % 90 == 0 && style.shows(HudField.DIRECTIONS)) {
-                String direction = switch (bearing) {
-                    case 0 -> "north";
-                    case 90 -> "east";
-                    case 180 -> "south";
-                    default -> "west";
-                };
-                graphics.drawCenteredString(context.mc.font, Component.translatable("hud.data_energistics.weapon_platform." + direction), tickX, y, style.textColor());
-            } else if (bearing % 30 == 0 && style.shows(HudField.BEARING)) graphics.drawCenteredString(context.mc.font, Integer.toString(bearing), tickX, y, style.textColor());
+            if (ticks) graphics.fill(tickX, y + 10, tickX + 1, y + (bearing % 15 == 0 ? 15 : 12), style.textColor());
+            if (directions && bearing % 90 == 0) graphics.drawCenteredString(context.mc.font, DIRECTIONS[bearing / 90], tickX, y, style.textColor());
+            else if (bearings && bearing % 30 == 0) graphics.drawCenteredString(context.mc.font, BEARINGS[bearing / 30], tickX, y, style.textColor());
         }
         graphics.fill(center - 1, y + 13, center + 2, y + 17, style.textColor());
     }

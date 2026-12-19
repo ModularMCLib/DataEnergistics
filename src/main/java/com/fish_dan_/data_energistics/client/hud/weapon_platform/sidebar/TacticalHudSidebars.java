@@ -45,22 +45,23 @@ public final class TacticalHudSidebars extends UIElement {
     private final HudSnapPreview snapPreview = new HudSnapPreview();
     private HudSidebarLayout layout = HudSidebarLayout.EMPTY;
     private PlatformSnapshot displayed = PlatformSnapshot.EMPTY;
-    private long revision = -1, informationSecond = -1;
-    private int occupiedMask = -1;
+    private long revision = -1;
+    private int occupiedMask;
     private int viewportWidth, viewportHeight;
     private boolean interactive;
 
     public TacticalHudSidebars() {
         setAllowHitTest(false);
-        for (WeaponHudSide side : WeaponHudSide.values()) {
+        for (WeaponHudSide side : WeaponHudSide.ALL) {
             TacticalHudSidebar column = new TacticalHudSidebar(side);
             columns.put(side, column);
             WindowDragHelper.setDragMove(column.getHandle(), column, event -> interactive && event.button == 0, event -> savePosition(column));
             addChild(column);
         }
-        for (TacticalHudWidget widget : TacticalHudWidget.values()) {
-            if (widget.weapons() || widget.fixedToHeader()) continue;
-            TacticalInformationWidget element = new TacticalInformationWidget(widget);
+        for (var content : TacticalInformationWidget.Content.ALL) {
+            var widget = content.widget;
+            if (widget.fixedToHeader()) continue;
+            TacticalInformationWidget element = new TacticalInformationWidget(content);
             information.put(widget, element);
             installDrag(element, new HudSidebarEntry.Information(widget), new TextTexture(Component.translatable(widget.translationKey()).getString()));
             addChild(element);
@@ -69,16 +70,18 @@ public final class TacticalHudSidebars extends UIElement {
     }
 
     public void refresh(PlatformSnapshot snapshot, LocalPlayer player, boolean editing, int width, int height) {
-        if (width <= 0 || height <= 0) return;
-        int mask = 0;
-        for (var gun : snapshot.guns()) mask |= 1 << gun.slot();
+        boolean dataChanged = displayed != snapshot;
+        int mask = occupiedMask;
+        if (dataChanged) {
+            mask = 0;
+            for (var gun : snapshot.guns()) mask |= 1 << gun.slot();
+        }
         boolean settingsChanged = revision != TacticalHudPreferences.getRevision() || !displayed.systems().hud().equals(snapshot.systems().hud());
         boolean changed = mask != occupiedMask || settingsChanged || interactive != editing || displayed.connected() != snapshot.connected() || viewportWidth != width || viewportHeight != height;
         interactive = editing;
         viewportWidth = width;
         viewportHeight = height;
         occupiedMask = mask;
-        boolean dataChanged = displayed != snapshot;
         displayed = snapshot;
         if (changed) {
             HudSidebarLayout saved = TacticalHudPreferences.appearance().weapons();
@@ -88,18 +91,9 @@ public final class TacticalHudSidebars extends UIElement {
         }
         if (changed || dataChanged) {
             var fields = TacticalHudPreferences.get(HudModule.WEAPONS);
-            for (WeaponHudSide side : WeaponHudSide.values()) {
-                int color = TacticalHudPreferences.get(side.getWidget()).textColor();
-                for (HudSidebarEntry entry : visible.get(side)) {
-                    if (entry instanceof HudSidebarEntry.Weapon(int slot)) {
-                        for (var gun : snapshot.guns()) if (gun.slot() == slot) rows.get(slot).refresh(gun, snapshot.network(), fields, color);
-                    }
-                }
+            if (interactive || fields.visible()) {
+                for (var gun : snapshot.guns()) rows.get(gun.slot()).refresh(gun, snapshot.network(), fields);
             }
-        }
-        long second = System.nanoTime() / 1_000_000_000L;
-        if (changed || dataChanged || informationSecond != second) {
-            informationSecond = second;
             for (TacticalInformationWidget element : information.values()) element.refresh(snapshot, player.position(), player.clientLevel.getDayTime(),
                     layout.contains(new HudSidebarEntry.Information(element.getWidget())));
         }
@@ -123,6 +117,7 @@ public final class TacticalHudSidebars extends UIElement {
                 }
             }
             int offset = 0;
+            var style = TacticalHudPreferences.get(column.getSide().getWidget());
             for (HudSidebarEntry entry : entries) {
                 UIElement element = element(entry);
                 int height = entryHeight(entry);
@@ -132,7 +127,7 @@ public final class TacticalHudSidebars extends UIElement {
                     element.style(value -> value.transform2D(Transform2D.identity().pivot(0, 0).scale(scale)));
                     info.configure(TacticalHudSidebar.WIDTH - 24, 28);
                 } else {
-                    ((TacticalWeaponRow) element).arrange(column.getSide());
+                    ((TacticalWeaponRow) element).arrange(column.getSide(), style.textColor());
                     WeaponPlatformStyle.place(element, 0, offset, contentWidth, height);
                     element.style(value -> value.transform2D(Transform2D.identity()));
                 }
@@ -141,7 +136,6 @@ public final class TacticalHudSidebars extends UIElement {
                 column.getList().addChild(element);
                 offset += height;
             }
-            var style = TacticalHudPreferences.get(column.getSide().getWidget());
             int height = column.configure(offset, contentWidth, style, interactive);
             var bounds = HudViewportPlacement.resolve(viewportWidth, viewportHeight, contentWidth + 24, height, style.scale(), style.x(), style.y());
             place(column, bounds);
@@ -302,10 +296,7 @@ public final class TacticalHudSidebars extends UIElement {
     }
 
     private int entryHeight(HudSidebarEntry entry) {
-        return switch (entry) {
-            case HudSidebarEntry.Weapon weapon -> TacticalHudSidebar.ROW_HEIGHT;
-            case HudSidebarEntry.Information(TacticalHudWidget widget) -> Math.round(28 * TacticalHudPreferences.get(widget).scale());
-        };
+        return entry instanceof HudSidebarEntry.Information info ? Math.round(28 * TacticalHudPreferences.get(info.widget()).scale()) : TacticalHudSidebar.ROW_HEIGHT;
     }
 
     private static void place(UIElement element, HudViewportPlacement bounds) {

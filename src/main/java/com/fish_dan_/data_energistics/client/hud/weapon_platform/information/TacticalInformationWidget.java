@@ -18,25 +18,41 @@ import net.minecraft.world.phys.Vec3;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.joml.Vector2f;
 
 /** A single reusable information component, either freely placed or inserted into a sidebar. */
 public final class TacticalInformationWidget extends UIElement {
 
     public static final int HEIGHT = 18;
+    private static final ObjectList<Vector2f> CLOCK = clockOutline();
+
+    @RequiredArgsConstructor
+    public enum Content {
+
+        REAL_TIME(TacticalHudWidget.REAL_TIME, 64),
+        GAME_TIME(TacticalHudWidget.GAME_TIME, 64),
+        SESSION_TIME(TacticalHudWidget.SESSION_TIME, 82),
+        CONNECTION(TacticalHudWidget.CONNECTION, 220),
+        ENERGY(TacticalHudWidget.ENERGY, 240),
+        FLOW(TacticalHudWidget.FLOW, 240),
+        COORDINATES(TacticalHudWidget.COORDINATES, 184);
+
+        public static final ObjectList<Content> ALL = ObjectList.of(values());
+        public final TacticalHudWidget widget;
+        private final int width;
+    }
+
+    private final Content content;
     @Getter
     private final TacticalHudWidget widget;
-    private static final ObjectList<Vector2f> CLOCK = clockOutline();
     private final Label label = new Label();
     private final boolean compact;
 
-    public TacticalInformationWidget(TacticalHudWidget widget) {
-        this(widget, false);
-    }
-
-    public TacticalInformationWidget(TacticalHudWidget widget, boolean compact) {
-        this.widget = widget;
-        this.compact = compact;
+    public TacticalInformationWidget(Content content) {
+        this.content = content;
+        widget = content.widget;
+        compact = widget.fixedToHeader();
         label.addClasses("platform-hud-label", "platform-hud-information-label");
         label.setAllowHitTest(false);
         style(style -> style.tooltips(Component.translatable(widget.translationKey())));
@@ -44,14 +60,7 @@ public final class TacticalInformationWidget extends UIElement {
     }
 
     public int freeWidth() {
-        return switch (widget) {
-            case REAL_TIME, GAME_TIME -> 64;
-            case SESSION_TIME -> 82;
-            case CONNECTION -> 220;
-            case ENERGY, FLOW -> 240;
-            case COORDINATES -> 184;
-            default -> throw new IllegalStateException("Sidebar containers are not information widgets");
-        };
+        return content.width;
     }
 
     public void configure(int width, int height) {
@@ -65,13 +74,16 @@ public final class TacticalInformationWidget extends UIElement {
     public void refresh(PlatformSnapshot snapshot, Vec3 position, long dayTime, boolean docked) {
         var style = TacticalHudPreferences.get(widget);
         label.textStyle(value -> value.textColor(style.textColor()).textShadow(true));
-        Component value = switch (widget) {
+        Component value = switch (content) {
             case REAL_TIME -> Component.literal(TacticalHudClock.realTime());
             case GAME_TIME -> Component.literal(TacticalHudClock.gameTime(dayTime));
             case SESSION_TIME -> Component.literal(TacticalHudClock.playtime());
-            case COORDINATES -> Component.literal("X " + (int) Math.floor(position.x) + (docked ? "\nY " : "  Y ") + (int) Math.floor(position.y) + "  Z " + (int) Math.floor(position.z));
+            case COORDINATES -> Component.literal("X ").append(Integer.toString((int) Math.floor(position.x)))
+                    .append(docked ? "\nY " : "  Y ").append(Integer.toString((int) Math.floor(position.y)))
+                    .append("  Z ").append(Integer.toString((int) Math.floor(position.z)));
             case CONNECTION -> {
-                var connection = Component.translatable("gui.data_energistics.weapon_platform.network_short." + (snapshot.failed() ? "error" : snapshot.connected() ? "connected" : "disconnected"));
+                var connection = Component.translatable(snapshot.failed() ? "gui.data_energistics.weapon_platform.network_short.error" :
+                        snapshot.connected() ? "gui.data_energistics.weapon_platform.network_short.connected" : "gui.data_energistics.weapon_platform.network_short.disconnected");
                 if (snapshot.connected()) connection.append(docked ? "\n" : " · ").append(Component.translatable("hud.data_energistics.weapon_platform.quantum_link", snapshot.network().frequency()));
                 yield connection;
             }
@@ -79,7 +91,6 @@ public final class TacticalInformationWidget extends UIElement {
                     amount(snapshot.network().stored()), amount(snapshot.network().capacity())) : unavailable();
             case FLOW -> snapshot.connected() ? Component.translatable(docked ? "hud.data_energistics.weapon_platform.energy_flow_stacked" : "hud.data_energistics.weapon_platform.energy_flow",
                     amount(snapshot.network().input()), amount(snapshot.network().usage())) : unavailable();
-            default -> throw new IllegalStateException("Sidebar containers are not information widgets");
         };
         if (!value.equals(label.getValue())) label.setValue(value);
     }
@@ -96,7 +107,7 @@ public final class TacticalInformationWidget extends UIElement {
         var graphics = context.graphics;
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);
-        switch (widget) {
+        switch (content) {
             case REAL_TIME, GAME_TIME, SESSION_TIME -> {
                 DrawerHelper.drawLines(graphics, CLOCK, color, color, 1);
                 graphics.fill(4, 2, 5, 5, color);
@@ -125,7 +136,6 @@ public final class TacticalInformationWidget extends UIElement {
                 graphics.fill(0, 4, 9, 5, color);
                 graphics.renderOutline(2, 2, 5, 5, color);
             }
-            default -> throw new IllegalStateException("Sidebar containers are not information widgets");
         }
         graphics.pose().popPose();
         if (!compact && style.lineWidth() > 0) graphics.fill(Math.round(getPositionX()), Math.round(getPositionY() + getSizeHeight() - style.lineWidth()),

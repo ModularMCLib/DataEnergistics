@@ -35,7 +35,6 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.ticks.LevelChunkTicks;
 import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
-import net.minecraft.world.ticks.TickPriority;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -56,7 +55,7 @@ import java.util.UUID;
 public final class StasisDomainSavedData extends SavedData {
 
     public static final ResourceLocation EXPANSION = Data_Energistics.id("biochip/specialized/weapon_platform/domain_expansion");
-    private static final String NAME = Data_Energistics.MOD_ID + "_stasis_domains";
+    private static final String NAME = "data_energistics_stasis_domains";
     private static final Reference2ObjectOpenHashMap<MinecraftServer, StasisDomainSavedData> SERVERS = new Reference2ObjectOpenHashMap<>();
     private static final Reference2ObjectOpenHashMap<LevelTicks<?>, ServerLevel> TICK_LEVELS = new Reference2ObjectOpenHashMap<>();
     private static final Codec<StasisDomainSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -279,7 +278,7 @@ public final class StasisDomainSavedData extends SavedData {
         ResourceLocation type = fluid ? BuiltInRegistries.FLUID.getKey((Fluid) tick.type()) : BuiltInRegistries.BLOCK.getKey((Block) tick.type());
         DomainChunkState state = chunkState(level, ChunkPos.asLong(tick.pos()));
         for (var existing : state.ticks()) if (existing.fluid() == fluid && existing.position().equals(tick.pos()) && existing.type().equals(type)) return true;
-        state.ticks().add(new FrozenChunkTicks(tick.pos(), type, fluid, Math.max(0, tick.triggerTick() - level.getGameTime()), tick.priority().getValue(), tick.subTickOrder()));
+        state.ticks().add(new FrozenChunkTicks(tick.pos(), type, fluid, Math.max(0, tick.triggerTick() - level.getGameTime()), tick.priority(), tick.subTickOrder()));
         setDirty();
         return true;
     }
@@ -325,9 +324,8 @@ public final class StasisDomainSavedData extends SavedData {
             try {
                 for (var tick : state.ticks()) {
                     long at = level.getGameTime() + tick.delay();
-                    var priority = TickPriority.byValue(tick.priority());
-                    if (tick.fluid()) level.getFluidTicks().schedule(new ScheduledTick<>(BuiltInRegistries.FLUID.get(tick.type()), tick.position(), at, priority, tick.order()));
-                    else level.getBlockTicks().schedule(new ScheduledTick<>(BuiltInRegistries.BLOCK.get(tick.type()), tick.position(), at, priority, tick.order()));
+                    if (tick.fluid()) level.getFluidTicks().schedule(new ScheduledTick<>(BuiltInRegistries.FLUID.get(tick.type()), tick.position(), at, tick.priority(), tick.order()));
+                    else level.getBlockTicks().schedule(new ScheduledTick<>(BuiltInRegistries.BLOCK.get(tick.type()), tick.position(), at, tick.priority(), tick.order()));
                 }
             } finally {
                 replaying--;

@@ -70,7 +70,7 @@ public final class GunNavigation {
 
     /** Return the shot still valid after relocation and navigation, before the slot pays for it. */
     public @Nullable GunTarget command(GunForm form, @Nullable GunTarget target, @Nullable GunRallyPoint rally) {
-        return steer(form, target, rally, form != GunForm.MEDICAL);
+        return steer(form, target, rally, target == null && form != GunForm.MEDICAL);
     }
 
     private @Nullable GunTarget steer(GunForm form, @Nullable GunTarget target, @Nullable GunRallyPoint rally, boolean patrolEnabled) {
@@ -99,7 +99,7 @@ public final class GunNavigation {
         } else {
             Vec3 center = flight.getBoundingBox().getCenter();
             Vec3 station = null;
-            if (target == null && patrolEnabled && rally == null && center.distanceToSqr(player.position()) > 32 * 32) returning = true;
+            if (patrolEnabled && rally == null && center.distanceToSqr(player.position()) > 32 * 32) returning = true;
             if (returning) {
                 station = following();
                 if (center.distanceToSqr(station) < 4) returning = false;
@@ -111,7 +111,7 @@ public final class GunNavigation {
                 station = engagement.destination(flight, target, slot, commandedAt);
                 if (station == null) target = null;
             }
-            if (patrolEnabled && target == null && station == null && rally == null) {
+            if (patrolEnabled && station == null && rally == null) {
                 station = patrol.next(flight, player.position(), center, commandedAt);
             } else if (patrol.active()) {
                 patrol.stop();

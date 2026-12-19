@@ -1,72 +1,70 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.runtime;
 
-import net.minecraft.core.BlockPos;
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.SensorRay;
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.SensorRay.Detection;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 
-import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
-import lombok.RequiredArgsConstructor;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
-import java.util.function.BiFunction;
-import java.util.function.Predicate;
+import java.util.function.Function;
 
-/** The wearer's sight line is shared by radar and weapon guides for one server tick. Drones aim independently. */
+/** Shared optical contacts for fire control and HUD. Only the wearer contributes anonymous radar returns. */
 @NullMarked
-@RequiredArgsConstructor
 public final class TargetSight {
 
+    private static final int SCOUT_RANGE = 48;
     private final ServerPlayer player;
-    private final Reference2BooleanOpenHashMap<LivingEntity> results = new Reference2BooleanOpenHashMap<>();
-    private final Predicate<LivingEntity> trace = this::trace;
-    private final BiFunction<Vec3, BlockPos, @Nullable Boolean> test = this::testBlock;
-    private Vec3 eye = Vec3.ZERO;
-    private CollisionContext collision = CollisionContext.empty();
-    private @Nullable LevelChunk chunk;
+    private final SensorRay wearer;
+    private final ObjectArrayList<SensorRay> scouts = new ObjectArrayList<>();
+    private final Reference2ObjectOpenHashMap<LivingEntity, Detection> results = new Reference2ObjectOpenHashMap<>();
+    private final Function<LivingEntity, Detection> trace = this::trace;
     private long sampledAt = Long.MIN_VALUE;
+
+    public TargetSight(ServerPlayer player) {
+        this.player = player;
+        wearer = new SensorRay(player);
+    }
+
+    void begin() {
+        scouts.clear();
+        clear();
+    }
+
+    void relay(SensorRay observer) {
+        scouts.add(observer);
+    }
 
     public boolean visible(int target) {
         return player.serverLevel().getEntity(target) instanceof LivingEntity entity && visible(entity);
     }
 
     boolean visible(LivingEntity entity) {
-        long now = player.level().getGameTime();
-        if (sampledAt != now) {
-            sampledAt = now;
-            clear();
-            eye = player.getEyePosition();
-            collision = CollisionContext.of(player);
-        }
+        return detect(entity) == Detection.VISUAL;
+    }
+
+    Detection detect(LivingEntity entity) {
+        if (sampledAt != player.level().getGameTime()) begin();
         return results.computeIfAbsent(entity, trace);
     }
 
     void clear() {
+        sampledAt = player.level().getGameTime();
         results.clear();
-        chunk = null;
     }
 
-    private boolean trace(LivingEntity entity) {
-        if (!entity.isAlive() || entity.level() != player.level() || entity.isSpectator()) return false;
+    private Detection trace(LivingEntity entity) {
+        if (!entity.isAlive() || entity.level() != player.level() || entity.isSpectator()) return Detection.NONE;
         var center = entity.getBoundingBox().getCenter();
-        return BlockGetter.traverseBlocks(eye, center, center, test, end -> true);
-    }
-
-    /** A null result continues the ray. Use the visual shape here; physical obstructions belong to the shot. */
-    private @Nullable Boolean testBlock(Vec3 end, BlockPos pos) {
-        int x = pos.getX() >> 4, z = pos.getZ() >> 4;
-        if (chunk == null || chunk.getPos().x != x || chunk.getPos().z != z) {
-            chunk = player.serverLevel().getChunkSource().getChunkNow(x, z);
-            if (chunk == null) return false;
+        Detection direct = wearer.sample(center);
+        if (entity.isInvisibleTo(player)) return direct == Detection.NONE ? Detection.NONE : Detection.RADAR;
+        if (direct == Detection.VISUAL) return direct;
+        for (int i = 0; i < scouts.size(); i++) {
+            if (scouts.get(i).sees(center, SCOUT_RANGE)) return Detection.VISUAL;
         }
-        var state = chunk.getBlockState(pos);
-        if (state.isAir()) return null;
-        var shape = ClipContext.Block.VISUAL.get(state, player.level(), pos, collision);
-        return shape.clip(eye, end, pos) == null ? null : Boolean.FALSE;
+        return direct;
     }
 }

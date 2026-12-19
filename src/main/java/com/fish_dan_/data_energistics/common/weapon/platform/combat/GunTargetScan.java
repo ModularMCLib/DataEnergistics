@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** One platform tick. Only a sweep or a gun needing new candidates pays for the spatial query. */
 @RequiredArgsConstructor
@@ -25,6 +26,18 @@ public final class GunTargetScan {
     private final ObjectSet<UUID> locks;
     private final int inheritedMask;
     private @Nullable ObjectList<LivingEntity> candidates;
+    private @Nullable Predicate<LivingEntity> sharedSight;
+
+    public void shareSight(Predicate<LivingEntity> sight) {
+        sharedSight = sight;
+    }
+
+    /** Automatic fire needs positive identification. Explicit orders and immediate defense have their own rules. */
+    boolean identified(SensorRay camera, LivingEntity entity, double priority, boolean medical) {
+        if (medical || priority != AttackPriority.AUTOMATIC.ordinal()) return true;
+        if (sharedSight != null) return sharedSight.test(entity);
+        return !entity.isInvisibleTo(targeting.owner()) && camera.sample(entity.getBoundingBox().getCenter()) == SensorRay.Detection.VISUAL;
+    }
 
     public ObjectList<LivingEntity> candidates() {
         if (candidates == null) {

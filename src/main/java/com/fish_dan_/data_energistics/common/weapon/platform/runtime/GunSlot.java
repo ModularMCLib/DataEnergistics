@@ -41,6 +41,16 @@ public final class GunSlot {
     public record Status(int slot, GunThermalState thermal, GunAmmunition actual, int target, GunState state,
                          int flight, Vec3 origin, Vec3 destination) {}
 
+    /** Snapshot the existing cameras before selection, so a later slot can spot for an earlier one. */
+    void relayTo(TargetSight sight, Tick tick) {
+        if (deployment == null || slot >= tick.capacity) return;
+        var flight = deployment.navigation.flight;
+        if (flight.isRemoved() || flight.distanceToSqr(tick.scan.getTargeting().owner()) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED) return;
+        var gun = mounted.get(slot);
+        if (gun.isEmpty() || GunForm.of(gun) == GunForm.MEDICAL) return;
+        if (gun.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT).enabled()) sight.relay(deployment.selector.camera);
+    }
+
     /** An empty or newly locked slot releases its entity and contributes no telemetry. */
     public @Nullable Status tick(Tick tick) {
         ItemStack gun = slot < tick.capacity ? mounted.get(slot) : ItemStack.EMPTY;
@@ -75,7 +85,8 @@ public final class GunSlot {
             // The HUD can keep tracking a target while the drone follows its owner or rally point.
             navigation.standby(form, rally);
         } else {
-            target = navigation.command(form, target, rally);
+            if (target == null && active.selector.guarding()) navigation.standby(form, rally);
+            else target = navigation.command(form, target, rally);
             if (tick.now < retryAt) state = GunState.ERROR;
             else if (target == null) state = navigation.patrolling() ? GunState.PATROLLING : GunState.SEARCHING;
             else if (!target.clear()) state = GunState.APPROACHING;

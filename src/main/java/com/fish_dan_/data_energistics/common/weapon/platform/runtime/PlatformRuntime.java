@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetSca
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunRallyPoint;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.PlatformOreSurvey;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.PlatformShield;
@@ -83,6 +84,13 @@ public final class PlatformRuntime {
             }
         }
         var tick = new GunSlot.Tick(scan, chip.capacity, attackEnabled, connection != null, chip.cooling, now);
+        sight.begin();
+        if (chip.unlocks.has(Feature.RADAR)) {
+            scan.shareSight(sight::visible);
+            if (attackEnabled && tick.connected()) {
+                for (var slot : slots) slot.relayTo(sight, tick);
+            }
+        }
         try {
             for (var slot : slots) {
                 var status = slot.tick(tick);

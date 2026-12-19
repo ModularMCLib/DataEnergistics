@@ -36,6 +36,10 @@ public final class GunTargetOrder {
         distances[index] = distance;
     }
 
+    double priority(int index) {
+        return priorities[index];
+    }
+
     private int compare(int left, int right) {
         int priority = Double.compare(priorities[left], priorities[right]);
         if (priority != 0) return priority;

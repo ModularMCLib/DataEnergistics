@@ -1,21 +1,30 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering;
 
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 import it.unimi.dsi.fastutil.ints.IntArrays;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 
 import java.util.Arrays;
 
 /** Only annotations compete for space. Each frame starts with an empty viewport, regardless of entity count. */
 final class TacticalLabelSpace {
 
+    private final Reference2IntOpenHashMap<Component> widths = new Reference2IntOpenHashMap<>();
     private int[] cells = IntArrays.EMPTY_ARRAY;
     private float cellSize;
     private int columns;
     private int rows;
     private int owner;
 
+    TacticalLabelSpace() {
+        widths.defaultReturnValue(-1);
+    }
+
     void begin(int width, int height, float scale) {
+        widths.clear();
         cellSize = Math.max(1, 2 * scale);
         columns = Mth.ceil(width / cellSize);
         rows = Mth.ceil(height / cellSize);
@@ -27,6 +36,20 @@ final class TacticalLabelSpace {
 
     void nextTarget() {
         owner++;
+    }
+
+    // Measurements last one frame. Changes to fonts or language take effect immediately.
+    int width(Font font, Component text) {
+        int pixels = widths.getInt(text);
+        if (pixels >= 0) return pixels;
+        pixels = font.width(text);
+        widths.put(text, pixels);
+        return pixels;
+    }
+
+    boolean available(float centerX, float y) {
+        int occupied = cells[Mth.clamp((int) (y / cellSize), 0, rows - 1) * columns + (int) (centerX / cellSize)];
+        return occupied == 0 || occupied == owner;
     }
 
     boolean reserve(float left, float top, float right, float bottom) {

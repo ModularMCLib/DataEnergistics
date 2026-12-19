@@ -13,28 +13,39 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import com.mojang.math.Axis;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 
+import static com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalReadout.distance;
+import static com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalReadout.speed;
+
 /** Resolve label priority after every visible border and health bar has been emitted. */
 record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int width, int height, float scale, HudModuleStyle style, TacticalLabelSpace space) {
 
-    private static final Comparator<Contact> PRIORITY = Comparator.comparingInt(Contact::priority)
+    private static final @Nullable Component[] LAYERS = new @Nullable Component[33];
+    private static final Comparator<Contact> PRIORITY = Comparator.comparing(Contact::priority)
             .thenComparingDouble(Contact::distanceSquared).thenComparingInt(contact -> contact.target.entity());
+
+    private enum Priority {
+        LOCKED,
+        ASSIGNED,
+        AIMED,
+        NEARBY
+    }
 
     record Contact(TargetSnapshot target, TacticalProjection.Bounds bounds, int left, int top, int right, int bottom, int color,
                    boolean locked, boolean aimed, @Nullable Component assignment, double distanceSquared) {
 
-        private int priority() {
-            if (locked) return 0;
-            if (assignment != null) return 1;
-            return aimed ? 2 : 3;
+        private Priority priority() {
+            if (locked) return Priority.LOCKED;
+            if (assignment != null) return Priority.ASSIGNED;
+            return aimed ? Priority.AIMED : Priority.NEARBY;
         }
     }
 
-    void draw(ObjectArrayList<Contact> contacts) {
+    void draw(ObjectList<Contact> contacts) {
         boolean showName = style.shows(HudField.NAME), showBinary = style.shows(HudField.BINARY);
         boolean showDistance = style.shows(HudField.DISTANCE), showSpeed = style.shows(HudField.SPEED);
         boolean showAltitude = style.shows(HudField.ALTITUDE), showMotion = style.shows(HudField.MOTION);
@@ -48,11 +59,12 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
             var target = contact.target;
             float centerX = (contact.left + contact.right) / 2f;
             float nameY = contact.top - 12 * scale;
-            if (showBinary && target.binary() > 0) {
-                var caption = showName ? target.name().copy() : Component.empty();
-                caption.append(" [").append(Integer.toString(target.binary())).append("/32]");
-                centered(caption, centerX, nameY, contact.color);
-            } else if (showName) centered(target.name(), centerX, nameY, contact.color);
+            if ((showName || showBinary) && space.available(centerX, nameY + 4 * scale)) {
+                if (showBinary && target.binary() > 0) {
+                    var suffix = layers(target.binary());
+                    centered(showName ? target.name().copy().append(suffix) : suffix, centerX, nameY, contact.color);
+                } else if (showName) centered(target.name(), centerX, nameY, contact.color);
+            }
             if (showDistance || showSpeed) {
                 Component first = showDistance ? distance(Math.sqrt(contact.distanceSquared), false) : speed(target.velocity());
                 Component second = showDistance && showSpeed ? speed(target.velocity()) : null;
@@ -61,7 +73,7 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
             int lines = lowerLines + (contact.assignment == null ? 0 : 1);
             float lowerY = Math.min(contact.bottom + gap, height - (lines * 12 + 1) * scale);
             if (showAltitude) {
-                centered(distance(contact.bounds.baseY() - playerY, true), centerX, lowerY, contact.color);
+                if (space.available(centerX, lowerY + 4 * scale)) centered(distance(contact.bounds.baseY() - playerY, true), centerX, lowerY, contact.color);
                 lowerY += 12 * scale;
             }
             if (showMotion) {
@@ -72,14 +84,19 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
         }
     }
 
+    private static Component layers(int count) {
+        if (LAYERS[count] == null) LAYERS[count] = Component.literal(" [").append(Integer.toString(count)).append("/32]");
+        return LAYERS[count];
+    }
+
     private void centered(Component text, float center, float y, int color) {
-        int pixels = context.mc.font.width(text);
+        int pixels = space.width(context.mc.font, text);
         if (pixels > 0) draw(text, null, pixels, center - pixels * scale / 2, y, color);
     }
 
     private void telemetry(Component first, @Nullable Component second, int left, int right, float centerY, int color) {
-        int pixels = context.mc.font.width(first);
-        if (second != null) pixels = Math.max(pixels, context.mc.font.width(second));
+        int pixels = space.width(context.mc.font, first);
+        if (second != null) pixels = Math.max(pixels, space.width(context.mc.font, second));
         float x = right + 4 * scale;
         if (x + (pixels + 2) * scale > width) x = left - (pixels + 4) * scale;
         draw(first, second, pixels, x, centerY - (second == null ? 5 : 10) * scale, color);
@@ -105,10 +122,6 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
         return clipped ? Language.getInstance().getVisualOrder(context.mc.font.substrByWidth(text, pixels)) : text.getVisualOrderText();
     }
 
-    private static Component speed(Vec3 velocity) {
-        return Component.literal(Double.toString(Math.round(velocity.length() * 200) / 10d)).append(" m/s");
-    }
-
     private void motion(Vec3 origin, Vec3 velocity, float x, float y, int color) {
         if (!space.reserve(x - 8 * scale, y - 8 * scale, x + 8 * scale, y + 8 * scale)) return;
         var projected = velocity.lengthSqr() == 0 ? null : TacticalProjection.project(origin, origin.add(velocity.scale(20)), width, height);
@@ -126,12 +139,5 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
         batch.fill(context, -3, -1, -2, 1, color);
         batch.fill(context, 2, -1, 3, 1, color);
         graphics.pose().popPose();
-    }
-
-    static Component distance(double meters, boolean signed) {
-        boolean kilometers = Math.abs(meters) >= 1000;
-        double value = Math.round((kilometers ? meters / 1000 : meters) * 10) / 10d;
-        var text = Component.literal(Double.toString(value)).append(kilometers ? " km" : " m");
-        return signed && value >= 0 ? Component.literal("+").append(text) : text;
     }
 }

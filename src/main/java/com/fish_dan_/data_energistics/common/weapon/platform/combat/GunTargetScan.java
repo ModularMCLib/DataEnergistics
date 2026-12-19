@@ -12,6 +12,7 @@ import net.minecraft.world.level.entity.EntityTypeTest;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +24,7 @@ public final class GunTargetScan {
 
     private static final EntityTypeTest<Entity, LivingEntity> LIVING = EntityTypeTest.forClass(LivingEntity.class);
 
+    @Getter
     private final GunTargeting targeting;
     private final ObjectSet<UUID> locks;
     private final int inheritedMask;

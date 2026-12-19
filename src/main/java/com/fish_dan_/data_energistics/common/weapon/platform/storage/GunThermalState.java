@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.storage;
 
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -18,9 +20,16 @@ public record GunThermalState(double heat, long updatedAt, long readyAt, boolean
             Codec.BOOL.fieldOf("overheated").forGetter(GunThermalState::overheated)).apply(instance, GunThermalState::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, GunThermalState> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
 
-    public double currentHeat(long now, double cooling) {
-        // Previously 100 -> 40: taking 2.3 times that duration to reach zero needs 1 / (0.6 * 2.3) cooling.
+    /** Reuse the component until cooling actually changes it. Overheat clears only at zero. */
+    public GunThermalState cooled(long now, double cooling) {
+        if (heat == 0 || now <= updatedAt) return this;
         if (overheated) cooling /= 0.6 * 2.3;
-        return Math.max(0, heat - Math.max(0, now - updatedAt) * cooling);
+        double remaining = Math.max(0, heat - (now - updatedAt) * cooling);
+        return new GunThermalState(remaining, now, readyAt, overheated && remaining > 0);
+    }
+
+    public GunThermalState fired(long now, GunForm form) {
+        double next = heat + form.heat;
+        return new GunThermalState(Math.min(100, next), now, now + form.interval, next >= 100);
     }
 }

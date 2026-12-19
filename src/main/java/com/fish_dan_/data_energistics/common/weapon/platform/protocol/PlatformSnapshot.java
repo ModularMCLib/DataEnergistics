@@ -57,7 +57,7 @@ public record PlatformSnapshot(boolean present, boolean connected, boolean hud, 
         var guns = new ObjectArrayList<GunSnapshot>(runtime.guns.size());
         for (var gun : runtime.guns) {
             ItemStack item = runtime.inventory.getStackInSlot(gun.slot());
-            if (!item.isEmpty()) guns.add(GunSnapshot.capture(gun.slot(), item, gun.heat(), gun.overheated(), gun.actual(),
+            if (!item.isEmpty()) guns.add(GunSnapshot.capture(gun.slot(), item, gun.thermal().heat(), gun.thermal().overheated(), gun.actual(),
                     gun.target(), gun.state(), gun.flight(), gun.origin(), gun.destination()));
         }
         var locks = new IntOpenHashSet();

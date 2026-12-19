@@ -54,7 +54,7 @@ public final class GunFlightEngagement {
         }
         if (active.position != null && targetCenter.distanceToSqr(active.targetPosition) < 4) {
             if (now < active.refreshAt) return active.position;
-            if (FlightPathSearch.clear(gun, active.position, active.position) && GunFiringSolution.aimed(requestedForm, active.position, target).clear(gun.level(), gun)) {
+            if (FlightClearance.canOccupy(gun, active.position) && GunFiringSolution.aimed(requestedForm, active.position, target).clear(gun.level(), gun)) {
                 active.refreshAt = now + 20;
                 return active.position;
             }
@@ -71,7 +71,7 @@ public final class GunFlightEngagement {
                 double angle = direction * Math.PI / 4 + (slot - 3.5) * .04;
                 double height = elevation == 0 ? 1.5 : elevation == 1 ? 0 : 4.5;
                 Vec3 candidate = targetCenter.add(outward.yRot((float) angle).scale(radius)).add(0, height, 0);
-                if (active.rejected.stream().anyMatch(point -> point.distanceToSqr(candidate) < 4) || !FlightPathSearch.clear(gun, candidate, candidate)) continue;
+                if (active.rejected.stream().anyMatch(point -> point.distanceToSqr(candidate) < 4) || !FlightClearance.canOccupy(gun, candidate)) continue;
                 double score = center.distanceToSqr(candidate) + elevation * 4 + ring * 2 + GunFlightSpacing.penalty(candidate, neighbors);
                 candidates.add(new Position(candidate, score));
             }
@@ -83,7 +83,7 @@ public final class GunFlightEngagement {
         for (Position candidate : candidates) {
             if (!GunFiringSolution.aimed(requestedForm, candidate.point(), target).clear(gun.level(), gun)) continue;
             if (nearest == null) nearest = candidate.point();
-            if (FlightPathSearch.clear(gun, center, candidate.point())) return active.position = candidate.point();
+            if (FlightClearance.clear(gun, center, candidate.point())) return active.position = candidate.point();
             if (++windows == 6) break;
         }
         active.position = nearest == null && firing ? center : nearest;

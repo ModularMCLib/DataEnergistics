@@ -21,7 +21,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -42,11 +41,7 @@ public final class FloatingGunFlight extends Entity {
     private Vec3 destination = Vec3.ZERO;
     private Vec3 facing = Vec3.ZERO;
     private Vec3 previousOwnerPosition = Vec3.ZERO;
-    private @Nullable FlightPathSearch search;
-    private ObjectList<Vec3> path = ObjectList.of();
-    private int waypoint;
-    private long retryAt;
-    private Vec3 pathGoal = Vec3.ZERO;
+    private final FlightRoute route = new FlightRoute((from, to) -> FlightClearance.clear(this, from, to));
     private boolean returning;
     private @Nullable GunRallyPoint rallyCommand;
     private boolean rallyComplete;
@@ -134,11 +129,7 @@ public final class FloatingGunFlight extends Entity {
             rallyCommand = rally;
             rallyComplete = false;
             if (rally != null) returning = false;
-            if (search != null) search.cancel();
-            search = null;
-            path = ObjectList.of();
-            waypoint = 0;
-            retryAt = 0;
+            route.cancel();
         }
         if (rally != null) {
             BlockPos anchor = BlockPos.containing(rally.position());
@@ -159,11 +150,7 @@ public final class FloatingGunFlight extends Entity {
             returning = false;
             setPos(following.subtract(0, getBbHeight() / 2, 0));
             setDeltaMovement(Vec3.ZERO);
-            if (search != null) search.cancel();
-            search = null;
-            path = ObjectList.of();
-            waypoint = 0;
-            retryAt = 0;
+            route.cancel();
             target = null;
             engagement.stop();
         }
@@ -220,57 +207,16 @@ public final class FloatingGunFlight extends Entity {
         if (level().getGameTime() - commandedAt > 10) command(form(), null, rallyCommand);
         Vec3 center = getBoundingBox().getCenter();
         long now = level().getGameTime();
-        if (search != null && search.goal().distanceToSqr(destination) > 9) {
-            search.cancel();
-            search = null;
-            path = ObjectList.of();
+        Vec3 next = route.next(center, destination, now);
+        if (next == null) {
+            if (engagement.pathFailed(now)) {
+                route.cancel();
+            } else {
+                rallyComplete = true;
+                returning = true;
+            }
+            next = center;
         }
-        if (!path.isEmpty() && pathGoal.distanceToSqr(destination) > 9) {
-            path = ObjectList.of();
-            waypoint = 0;
-        }
-        boolean direct = FlightPathSearch.clear(this, center, destination);
-        if (direct) {
-            path = ObjectList.of();
-            waypoint = 0;
-            if (search != null) search.cancel();
-            search = null;
-        } else {
-            if (search != null && search.complete()) {
-                var result = search.result();
-                pathGoal = search.goal();
-                path = result == null ? ObjectList.of() : result;
-                waypoint = 0;
-                search = null;
-                retryAt = now + 20;
-                if (path.isEmpty()) {
-                    if (engagement.pathFailed(now)) {
-                        destination = center;
-                        retryAt = now + 1;
-                    } else {
-                        rallyComplete = true;
-                        returning = true;
-                        destination = spacing.following(this, player.position().add(GunFormation.offset(player, slot)), player.getEyePosition());
-                    }
-                }
-            }
-            while (waypoint < path.size() && center.distanceToSqr(path.get(waypoint)) < 0.25) waypoint++;
-            for (int shortcut = 0; shortcut < 4 && waypoint + 1 < path.size() && FlightPathSearch.clear(this, center, path.get(waypoint + 1)); shortcut++) waypoint++;
-            if (waypoint == path.size()) {
-                path = ObjectList.of();
-                waypoint = 0;
-            }
-            if (waypoint < path.size() && !FlightPathSearch.clear(this, center, path.get(waypoint))) {
-                path = ObjectList.of();
-                waypoint = 0;
-                retryAt = now;
-            }
-            if (path.isEmpty() && search == null && now >= retryAt) {
-                search = new FlightPathSearch(this, destination);
-                FlightPathScheduler.submit(search);
-            }
-        }
-        Vec3 next = waypoint < path.size() ? path.get(waypoint) : direct ? destination : center;
         Vec3 delta = next.subtract(center);
         double speed = Math.min(0.55, delta.length() * 0.16);
         Vec3 direction = delta.normalize();
@@ -284,6 +230,12 @@ public final class FloatingGunFlight extends Entity {
         entityData.set(AIM_YAW, aim.yaw());
         setYRot(Mth.approachDegrees(getYRot(), aim.yaw(), 12));
         setXRot(aim.pitch());
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        route.cancel();
+        super.onRemovedFromLevel();
     }
 
     @Override

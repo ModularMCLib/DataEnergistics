@@ -20,7 +20,7 @@ public final class GunFlightSpacing {
         if (now < refreshAt && desired.distanceToSqr(requestedStation) < .25) return followStation;
         requestedStation = desired;
         refreshAt = now + 10;
-        if (FlightPathSearch.clear(gun, desired, desired)) return followStation = desired;
+        if (FlightClearance.canOccupy(gun, desired)) return followStation = desired;
         var neighbors = gun.level().getEntitiesOfClass(FloatingGunFlight.class, AABB.ofSize(desired, 12, 8, 12), other -> other != gun);
         Vec3 selected = fallback;
         double best = Double.POSITIVE_INFINITY;
@@ -28,7 +28,7 @@ public final class GunFlightSpacing {
             for (int direction = 0; direction < (ring == 0 ? 1 : 8); direction++) {
                 double angle = direction * Math.PI / 4;
                 Vec3 candidate = desired.add(Math.cos(angle) * ring * 1.5, height, Math.sin(angle) * ring * 1.5);
-                if (!FlightPathSearch.clear(gun, candidate, candidate)) continue;
+                if (!FlightClearance.canOccupy(gun, candidate)) continue;
                 double score = candidate.distanceToSqr(desired) + penalty(candidate, neighbors);
                 if (score < best) {
                     best = score;
@@ -59,7 +59,7 @@ public final class GunFlightSpacing {
         }
         Vec3 motion = preferred.add(separation);
         if (motion.lengthSqr() > .55 * .55) motion = motion.normalize().scale(.55);
-        return FlightPathSearch.clear(gun, center, center.add(motion.scale(2))) ? motion : preferred;
+        return FlightClearance.clear(gun, center, center.add(motion.scale(2))) ? motion : preferred;
     }
 
     public static double penalty(Vec3 station, Iterable<FloatingGunFlight> neighbors) {

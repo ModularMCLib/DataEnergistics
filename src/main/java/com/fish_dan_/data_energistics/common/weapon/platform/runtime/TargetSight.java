@@ -21,6 +21,7 @@ public final class TargetSight {
 
     private final ServerPlayer player;
     private final SensorRay wearer;
+    final ObjectArrayList<LivingEntity> echoes = new ObjectArrayList<>();
     private final ObjectArrayList<SensorRay> scouts = new ObjectArrayList<>();
     private final Reference2ObjectOpenHashMap<LivingEntity, Detection> results = new Reference2ObjectOpenHashMap<>();
     private final Function<LivingEntity, Detection> trace = this::trace;
@@ -61,6 +62,7 @@ public final class TargetSight {
         sampledAt = player.level().getGameTime();
         visitedBlocks = 0;
         results.clear();
+        echoes.clear();
     }
 
     private Detection sample(SensorRay camera, Vec3 center, Detection channel) {
@@ -70,6 +72,12 @@ public final class TargetSight {
     }
 
     private Detection trace(LivingEntity entity) {
+        var detection = identify(entity);
+        if (detection == Detection.RADAR) echoes.add(entity);
+        return detection;
+    }
+
+    private Detection identify(LivingEntity entity) {
         if (!entity.isAlive() || entity.level() != player.level() || entity.isSpectator()) return Detection.NONE;
         var center = entity.getBoundingBox().getCenter();
         var channel = Detection.channel(player, entity, thermal);

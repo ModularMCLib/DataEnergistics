@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetSca
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetSelector;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunNavigation;
+import com.fish_dan_.data_energistics.common.weapon.platform.flight.ScoutSearch;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunState;
@@ -52,7 +53,8 @@ public final class GunSlot {
     }
 
     /** An empty or newly locked slot releases its entity and contributes no telemetry. */
-    public @Nullable Status tick(Tick tick) {
+    @Nullable
+    Status tick(Tick tick, @Nullable ScoutSearch order) {
         ItemStack gun = slot < tick.capacity ? mounted.get(slot) : ItemStack.EMPTY;
         if (gun.isEmpty()) {
             close();
@@ -86,8 +88,10 @@ public final class GunSlot {
             navigation.standby(form, rally);
         } else {
             if (target == null && active.selector.guarding()) navigation.standby(form, rally);
+            else if (order != null && target == null && rally == null && !medical) navigation.investigate(form, order);
             else target = navigation.command(form, target, rally);
             if (tick.now < retryAt) state = GunState.ERROR;
+            else if (navigation.scouting()) state = GunState.SCOUTING;
             else if (target == null) state = navigation.patrolling() ? GunState.PATROLLING : GunState.SEARCHING;
             else if (!target.clear()) state = GunState.APPROACHING;
             else if (thermal.readyAt() > tick.now) state = GunState.COOLDOWN;

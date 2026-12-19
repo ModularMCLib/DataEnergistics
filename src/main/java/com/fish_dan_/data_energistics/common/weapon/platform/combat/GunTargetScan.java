@@ -29,10 +29,13 @@ public final class GunTargetScan {
     private @Nullable ObjectList<LivingEntity> candidates;
     private @Nullable Predicate<LivingEntity> sharedSight;
     private boolean thermal;
+    @Getter
+    private boolean newContact;
 
-    public void sensors(boolean thermal, @Nullable Predicate<LivingEntity> sight) {
+    public void sensors(boolean thermal, @Nullable Predicate<LivingEntity> sight, boolean newContact) {
         this.thermal = thermal;
         sharedSight = sight;
+        this.newContact = newContact;
     }
 
     /** An unseen threat can interrupt patrol. Only a prior manual order can pursue without a current sighting. */
@@ -60,12 +63,16 @@ public final class GunTargetScan {
         return targeting.aimed(candidates());
     }
 
+    public int targetMask(GunConfiguration settings) {
+        return settings.inheritTargets() ? inheritedMask : settings.targetMask();
+    }
+
     /** Lower scores win. A negative score excludes the candidate irrespective of distance. */
     public double priority(LivingEntity entity, GunConfiguration settings, boolean medical) {
         if (medical) return supportPriority(entity, settings);
         if (!targeting.canAttack(entity)) return -1;
         boolean locked = locks.contains(entity.getUUID());
-        if (!locked && !GunTargetType.of(entity).selected(settings.inheritTargets() ? inheritedMask : settings.targetMask())) return -1;
+        if (!locked && !GunTargetType.of(entity).selected(targetMask(settings))) return -1;
         var owner = targeting.owner();
         if (owner.distanceToSqr(entity) < 32 * 32) {
             if (entity instanceof Mob mob && mob.getTarget() == owner) return AttackPriority.THREAT.ordinal();

@@ -51,7 +51,6 @@ final class PlatformRadar {
                 contacts.clear();
                 echoes.clear();
                 previous = RadarSweep.EMPTY;
-                runtime.sight.clear();
                 present.clear();
                 cursor = 0;
                 candidates.clear();

@@ -19,7 +19,8 @@ public enum GunState implements StringRepresentable {
     COOLDOWN,
     RESOURCES,
     FIRING,
-    ERROR;
+    ERROR,
+    SCOUTING;
 
     public static final Codec<GunState> CODEC = StringRepresentable.fromValues(GunState::values);
 

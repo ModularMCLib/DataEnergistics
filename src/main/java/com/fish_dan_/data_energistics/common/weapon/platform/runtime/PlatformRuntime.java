@@ -49,6 +49,7 @@ public final class PlatformRuntime {
     public final PlatformAbilityRuntime abilities = new PlatformAbilityRuntime();
     public final PlatformOreSurvey oreSurvey = new PlatformOreSurvey();
     private final MountedGuns mounted;
+    private final ScoutDispatch scouts;
     private final GunSlot[] slots = new GunSlot[WeaponPlatformInventory.CHIP_SLOT];
     public boolean failed;
     public boolean snapshotSyncFailed;
@@ -61,6 +62,7 @@ public final class PlatformRuntime {
         this.inventory = new WeaponPlatformInventory(platform);
         sight = new TargetSight(player);
         mounted = new MountedGuns(platform);
+        scouts = new ScoutDispatch(mounted);
         for (int index = 0; index < slots.length; index++) slots[index] = new GunSlot(index, platform, mounted);
     }
 
@@ -80,21 +82,24 @@ public final class PlatformRuntime {
         boolean thermal = (abilities.active & PlatformAbility.THERMAL_IMAGING.flag) != 0;
         boolean linked = chip.unlocks.has(Feature.RADAR);
         sight.begin(thermal);
-        scan.sensors(thermal, linked ? sight::visible : null);
-        if (linked && attackEnabled && tick.connected()) {
+        boolean canScout = linked && attackEnabled && tick.connected();
+        if (canScout) {
             for (var slot : slots) slot.relayTo(sight, tick);
         }
+        boolean newContact = scouts.confirm(tick, sight, canScout);
+        scan.sensors(thermal, linked ? sight::visible : null, newContact);
         if (player.containerMenu != player.inventoryMenu) sweep = GunLockAction.STOP;
         if (sweep != GunLockAction.STOP) updateLock(scan, sweep);
         try {
-            for (var slot : slots) {
-                var status = slot.tick(tick);
+            for (int i = 0; i < slots.length; i++) {
+                var status = slots[i].tick(tick, scouts.orderFor(i));
                 if (status != null) guns.add(status);
             }
         } finally {
             mounted.flush();
         }
         radar.tick(this, targeting);
+        if (canScout) scouts.assign(tick, guns, sight.echoes);
     }
 
     /** Releases only derived flight entities; the equipped item remains the source of assembly and heat. */

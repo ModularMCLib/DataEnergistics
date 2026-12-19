@@ -38,9 +38,10 @@ public final class GunTargetSelector {
     }
 
     public @Nullable GunTarget select(GunTargetScan scan, GunForm form, GunConfiguration settings, long now) {
-        boolean tracking = now < selectAt;
-        if (tracking && current == null) return null;
         boolean medical = form == GunForm.MEDICAL;
+        // Wake idle weapons together on confirmation without interrupting a current engagement.
+        boolean tracking = now < selectAt && (current != null || medical || !scan.isNewContact());
+        if (tracking && current == null) return null;
         Vec3 origin = source.getBoundingBox().getCenter();
         GunTarget blocked = null;
         LivingEntity held = null;

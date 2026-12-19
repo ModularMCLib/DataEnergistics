@@ -16,6 +16,6 @@ public record ShotRefund(long frequency, GunAmmunition ammunition, double energy
             Codec.LONG.fieldOf("Frequency").forGetter(ShotRefund::frequency),
             GunAmmunition.CODEC.fieldOf("Ammunition").forGetter(ShotRefund::ammunition),
             Codec.DOUBLE.fieldOf("Energy").forGetter(ShotRefund::energy),
-            Codec.INT.xmap(Integer::longValue, Long::intValue).fieldOf("Amount").forGetter(ShotRefund::amount)).apply(instance, ShotRefund::new));
+            Codec.LONG.fieldOf("Amount").forGetter(ShotRefund::amount)).apply(instance, ShotRefund::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, ShotRefund> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
 }

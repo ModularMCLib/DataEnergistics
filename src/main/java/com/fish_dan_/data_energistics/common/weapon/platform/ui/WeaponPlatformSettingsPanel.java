@@ -1,8 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -78,19 +76,11 @@ final class WeaponPlatformSettingsPanel extends UIElement {
     }
 
     void bind(PlatformSnapshot value, @Nullable PlatformSettingCategory selected) {
-        var unlocks = value.unlocks();
         categories.get(PlatformSettingCategory.HUD).setOn(value.hudEnabled(), false);
         categories.get(PlatformSettingCategory.ATTACK).setOn(value.attackEnabled(), false);
         categories.get(PlatformSettingCategory.DEFENSE).setOn(value.friendlyProtection(), false);
         for (var category : PlatformSettingCategory.ALL) {
-            boolean available = switch (category) {
-                case HUD -> value.hud();
-                case MOBILITY -> unlocks.has(PlatformAbility.FLIGHT) || unlocks.has(PlatformAbility.MOVEMENT_PROTECTION) || unlocks.has(PlatformAbility.NOCLIP);
-                case SUPPORT -> unlocks.has(PlatformAbility.NIGHT_VISION) || unlocks.has(PlatformAbility.SATIETY) || unlocks.has(PlatformAbility.THERMAL_IMAGING) || unlocks.has(PlatformAbility.SONAR) || unlocks.has(PlatformAbility.LOW_LIGHT_VISION);
-                case PROSPECTING -> unlocks.has(PlatformAbility.PROSPECTING);
-                case EFFECTS -> unlocks.has(Feature.EFFECT_SUPPRESSION);
-                case ATTACK, DEFENSE -> true;
-            };
+            boolean available = category.available(value.unlocks());
             if (category.action != null) categories.get(category).setActive(available);
             Button gear = gears.get(category);
             gear.setActive(available);

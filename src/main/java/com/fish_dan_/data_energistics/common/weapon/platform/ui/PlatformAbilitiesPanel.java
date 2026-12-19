@@ -11,63 +11,62 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.network.chat.Component;
 
-import org.jspecify.annotations.Nullable;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
-import java.util.EnumMap;
+import java.util.function.Consumer;
 
 /** Player support, mobility and vision switches share the equipment menu's native toggle component. */
 final class PlatformAbilitiesPanel extends UIElement {
 
-    private final EnumMap<PlatformAbility, WeaponPlatformToggleRow> rows = new EnumMap<>(PlatformAbility.class);
-    private final EnumMap<PlatformAbility, PlatformOptionGroup> groups = new EnumMap<>(PlatformAbility.class);
-    private final Button palette = new Button();
-    private final boolean vision;
-    private final @Nullable PlatformLowLightPanel lowLight;
+    private final ObjectList<Consumer<PlatformSnapshot>> updates;
     private ThermalPalette selectedPalette = ThermalPalette.WHITE_HOT;
 
     PlatformAbilitiesPanel(PlatformSettingCategory category) {
         addClass("platform-shield-settings");
-        vision = category == PlatformSettingCategory.SUPPORT;
-        lowLight = vision ? new PlatformLowLightPanel() : null;
-        PlatformAbility[] abilities = switch (category) {
-            case DEFENSE -> new PlatformAbility[] { PlatformAbility.ARMOR, PlatformAbility.SUFFOCATION_PROTECTION, PlatformAbility.KEEP_INVENTORY };
-            case MOBILITY -> new PlatformAbility[] { PlatformAbility.MOVEMENT_PROTECTION, PlatformAbility.NOCLIP };
-            case SUPPORT -> new PlatformAbility[] { PlatformAbility.LOW_LIGHT_VISION, PlatformAbility.THERMAL_IMAGING, PlatformAbility.SONAR, PlatformAbility.NIGHT_VISION, PlatformAbility.SATIETY };
-            default -> new PlatformAbility[0];
-        };
-        for (PlatformAbility ability : abilities) {
+        updates = new ObjectArrayList<>(category.toggles.size());
+        for (var ability : category.toggles) {
             var row = new WeaponPlatformToggleRow(Component.translatable(ability.translationKey), on -> AbilitySettingsRpc.request(ability));
             row.addClass("platform-category-option");
             row.style(style -> style.tooltips(Component.translatable(ability.descriptionKey)));
-            rows.put(ability, row);
-            PlatformOptionGroup group = new PlatformOptionGroup(row);
-            if (ability == PlatformAbility.LOW_LIGHT_VISION && lowLight != null) {
-                group.addOptions(lowLight);
-                group.setOptionsVisible(false);
-            }
-            if (vision && ability == PlatformAbility.THERMAL_IMAGING) group.addOptions(palette);
-            groups.put(ability, group);
+            var group = new PlatformOptionGroup(row);
             addChild(group);
-        }
-        if (vision) {
-            palette.addClasses("platform-action", "platform-category-option");
-            palette.setOnClick(event -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.PALETTE,
-                    ThermalPalette.ALL.get((selectedPalette.ordinal() + 1) % ThermalPalette.ALL.size())));
+            switch (ability) {
+                case LOW_LIGHT_VISION -> {
+                    var controls = new PlatformLowLightPanel();
+                    group.addOptions(controls).setOptionsVisible(false);
+                    updates.add(snapshot -> {
+                        boolean researched = bindToggle(row, ability, snapshot);
+                        group.setOptionsVisible(controls.bind(snapshot.systems().settings(), researched));
+                    });
+                }
+                case THERMAL_IMAGING -> {
+                    var palette = new Button();
+                    palette.addClasses("platform-action", "platform-category-option");
+                    palette.setOnClick(event -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.PALETTE,
+                            ThermalPalette.ALL.get((selectedPalette.ordinal() + 1) % ThermalPalette.ALL.size())));
+                    group.addOptions(palette);
+                    updates.add(snapshot -> {
+                        boolean researched = bindToggle(row, ability, snapshot);
+                        palette.setActive(researched);
+                        selectedPalette = snapshot.systems().settings().thermalPalette();
+                        palette.setText(Component.translatable("gui.data_energistics.weapon_platform.thermal_palette",
+                                Component.translatable(selectedPalette.translationKey)));
+                    });
+                }
+                default -> updates.add(snapshot -> bindToggle(row, ability, snapshot));
+            }
         }
     }
 
+    private static boolean bindToggle(WeaponPlatformToggleRow row, PlatformAbility ability, PlatformSnapshot snapshot) {
+        boolean researched = snapshot.unlocks().has(ability);
+        row.setActive(researched);
+        row.toggle.setOn(snapshot.systems().settings().enabled(ability), false);
+        return researched;
+    }
+
     void bind(PlatformSnapshot snapshot) {
-        var unlocks = snapshot.unlocks();
-        for (var entry : rows.entrySet()) {
-            entry.getValue().setActive(unlocks.has(entry.getKey()));
-            entry.getValue().toggle.setOn(snapshot.systems().settings().enabled(entry.getKey()), false);
-        }
-        if (!vision) return;
-        if (lowLight != null) groups.get(PlatformAbility.LOW_LIGHT_VISION).setOptionsVisible(
-                lowLight.bind(snapshot.systems().settings(), unlocks.has(PlatformAbility.LOW_LIGHT_VISION)));
-        selectedPalette = snapshot.systems().settings().thermalPalette();
-        palette.setActive(unlocks.has(PlatformAbility.THERMAL_IMAGING));
-        palette.setText(Component.translatable("gui.data_energistics.weapon_platform.thermal_palette",
-                Component.translatable(selectedPalette.translationKey)));
+        for (var update : updates) update.accept(snapshot);
     }
 }

@@ -15,7 +15,7 @@ import org.jspecify.annotations.NullMarked;
 
 import java.util.function.Function;
 
-/** Shared optical contacts for fire control and HUD. Only the wearer contributes anonymous radar returns. */
+/** Shared optical and thermal contacts. Only the wearer contributes anonymous radar returns. */
 @NullMarked
 public final class TargetSight {
 
@@ -24,6 +24,7 @@ public final class TargetSight {
     private final ObjectArrayList<SensorRay> scouts = new ObjectArrayList<>();
     private final Reference2ObjectOpenHashMap<LivingEntity, Detection> results = new Reference2ObjectOpenHashMap<>();
     private final Function<LivingEntity, Detection> trace = this::trace;
+    private boolean thermal;
     private long sampledAt = Long.MIN_VALUE;
     @Getter(AccessLevel.PACKAGE)
     private int visitedBlocks;
@@ -33,7 +34,8 @@ public final class TargetSight {
         wearer = new SensorRay(player);
     }
 
-    void begin() {
+    void begin(boolean thermal) {
+        this.thermal = thermal;
         scouts.clear();
         clear();
     }
@@ -47,7 +49,7 @@ public final class TargetSight {
     }
 
     boolean visible(LivingEntity entity) {
-        return detect(entity) == Detection.VISUAL;
+        return detect(entity).confirmed();
     }
 
     Detection detect(LivingEntity entity) {
@@ -61,8 +63,8 @@ public final class TargetSight {
         results.clear();
     }
 
-    private Detection sample(SensorRay camera, Vec3 center) {
-        var detection = camera.sample(center);
+    private Detection sample(SensorRay camera, Vec3 center, Detection channel) {
+        var detection = camera.sample(center, channel);
         visitedBlocks += camera.getVisitedBlocks();
         return detection;
     }
@@ -70,18 +72,18 @@ public final class TargetSight {
     private Detection trace(LivingEntity entity) {
         if (!entity.isAlive() || entity.level() != player.level() || entity.isSpectator()) return Detection.NONE;
         var center = entity.getBoundingBox().getCenter();
-        Detection direct = sample(wearer, center);
-        if (entity.isInvisibleTo(player)) return direct == Detection.NONE ? Detection.NONE : Detection.RADAR;
-        if (direct == Detection.VISUAL) return direct;
+        var channel = Detection.channel(player, entity, thermal);
+        Detection direct = sample(wearer, center, channel);
+        if (direct.confirmed() || channel == Detection.RADAR) return direct;
         for (int i = 0; i < scouts.size(); i++) {
             var scout = scouts.get(i);
-            if (sample(scout, center) != Detection.VISUAL) continue;
+            if (!sample(scout, center, channel).confirmed()) continue;
             // Nearby targets often share cover. Try the last successful observer first for the next contact.
             if (i != 0) {
                 scouts.set(i, scouts.get(0));
                 scouts.set(0, scout);
             }
-            return Detection.VISUAL;
+            return channel;
         }
         return direct;
     }

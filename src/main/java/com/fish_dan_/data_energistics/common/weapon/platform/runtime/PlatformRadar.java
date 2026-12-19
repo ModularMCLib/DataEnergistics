@@ -130,7 +130,7 @@ final class PlatformRadar {
         var detection = runtime.player.distanceToSqr(entity) > RADIUS * RADIUS ? Detection.NONE : runtime.sight.detect(entity);
         if (detection == Detection.RADAR) echoes.add(entity);
         else if (!echoes.isEmpty()) echoes.remove(entity);
-        if (detection != Detection.VISUAL) {
+        if (!detection.confirmed()) {
             if (contacts.remove(entity) != null) retract(entity.getId());
         } else if (refresh || !contacts.containsKey(entity)) {
             report(runtime, targeting, entity);

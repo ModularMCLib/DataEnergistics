@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.combat;
 
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.SensorRay.Detection;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 
@@ -27,8 +28,10 @@ public final class GunTargetScan {
     private final int inheritedMask;
     private @Nullable ObjectList<LivingEntity> candidates;
     private @Nullable Predicate<LivingEntity> sharedSight;
+    private boolean thermal;
 
-    public void shareSight(Predicate<LivingEntity> sight) {
+    public void sensors(boolean thermal, @Nullable Predicate<LivingEntity> sight) {
+        this.thermal = thermal;
         sharedSight = sight;
     }
 
@@ -37,7 +40,8 @@ public final class GunTargetScan {
         if (medical || priority == AttackPriority.LOCKED.ordinal()) return true;
         if (priority == AttackPriority.THREAT.ordinal() && locks.contains(entity.getUUID())) return true;
         if (sharedSight != null) return sharedSight.test(entity);
-        return !entity.isInvisibleTo(targeting.owner()) && camera.sample(entity.getBoundingBox().getCenter()) == SensorRay.Detection.VISUAL;
+        var channel = Detection.channel(targeting.owner(), entity, thermal);
+        return channel.confirmed() && camera.sample(entity.getBoundingBox().getCenter(), channel).confirmed();
     }
 
     public ObjectList<LivingEntity> candidates() {

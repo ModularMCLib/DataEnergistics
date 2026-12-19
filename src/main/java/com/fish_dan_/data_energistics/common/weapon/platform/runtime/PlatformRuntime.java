@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetSca
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunRallyPoint;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.PlatformOreSurvey;
@@ -76,12 +77,12 @@ public final class PlatformRuntime {
         locks.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !scan.inRange(living) || !targeting.canAttack(living));
         long now = level.getGameTime();
         var tick = new GunSlot.Tick(scan, chip.capacity, attackEnabled, connection != null, chip.cooling, now);
-        sight.begin();
-        if (chip.unlocks.has(Feature.RADAR)) {
-            scan.shareSight(sight::visible);
-            if (attackEnabled && tick.connected()) {
-                for (var slot : slots) slot.relayTo(sight, tick);
-            }
+        boolean thermal = (abilities.active & PlatformAbility.THERMAL_IMAGING.flag) != 0;
+        boolean linked = chip.unlocks.has(Feature.RADAR);
+        sight.begin(thermal);
+        scan.sensors(thermal, linked ? sight::visible : null);
+        if (linked && attackEnabled && tick.connected()) {
+            for (var slot : slots) slot.relayTo(sight, tick);
         }
         if (player.containerMenu != player.inventoryMenu) sweep = GunLockAction.STOP;
         if (sweep != GunLockAction.STOP) updateLock(scan, sweep);

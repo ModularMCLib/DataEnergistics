@@ -3,12 +3,14 @@ package com.fish_dan_.data_energistics.common.weapon.platform.combat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.common.Tags;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -19,9 +21,21 @@ import org.jspecify.annotations.Nullable;
 public final class SensorRay {
 
     public enum Detection {
+
         NONE,
         RADAR,
-        VISUAL
+        VISUAL,
+        THERMAL;
+
+        /** Living targets emit heat even while invisible. Radar alone supplies no identity. */
+        public static Detection channel(Player owner, LivingEntity target, boolean thermal) {
+            if (!target.isInvisibleTo(owner)) return VISUAL;
+            return thermal ? THERMAL : RADAR;
+        }
+
+        public boolean confirmed() {
+            return this == VISUAL || this == THERMAL;
+        }
     }
 
     private final Entity observer;
@@ -35,7 +49,7 @@ public final class SensorRay {
     @Getter
     private int visitedBlocks;
 
-    public Detection sample(Vec3 center) {
+    public Detection sample(Vec3 center, Detection channel) {
         visitedBlocks = 0;
         if (!(observer instanceof Player) && (observer.isRemoved() || observer.distanceToSqr(center) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED)) return Detection.NONE;
         long now = observer.level().getGameTime();
@@ -46,7 +60,7 @@ public final class SensorRay {
             collision = CollisionContext.of(observer);
         }
         destination = center;
-        signal = Detection.VISUAL;
+        signal = channel;
         return BlockGetter.traverseBlocks(origin, center, this, SensorRay::testBlock, ray -> ray.signal);
     }
 
@@ -60,7 +74,7 @@ public final class SensorRay {
         }
         var state = chunk.getBlockState(pos);
         if (state.isAir()) return null;
-        if (state.is(BlockTags.LEAVES)) {
+        if (state.is(BlockTags.LEAVES) || signal == Detection.THERMAL && (state.is(Tags.Blocks.GLASS_BLOCKS) || state.is(Tags.Blocks.GLASS_PANES))) {
             signal = Detection.RADAR;
             return null;
         }

@@ -13,7 +13,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 final class PlatformDomainPanel extends UIElement {
 
@@ -21,12 +20,13 @@ final class PlatformDomainPanel extends UIElement {
     private final WeaponPlatformToggleRow size;
     private final Label status = new Label();
 
-    PlatformDomainPanel(Player player) {
+    PlatformDomainPanel() {
         addClass("platform-shield-settings");
         activate.addClasses("platform-action", "platform-category-option");
         activate.setText(Component.translatable("gui.data_energistics.weapon_platform.domain_toggle"));
-        activate.setOnClick(event -> Action.DOMAIN.send(player));
-        size = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.domain_expanded"), on -> { if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.DOMAIN_SIZE, on); });
+        activate.setOnClick(event -> Action.DOMAIN.send());
+        size = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.domain_expanded"),
+                on -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.DOMAIN_SIZE, on));
         size.addClass("platform-category-option");
         status.addClasses("platform-label", "platform-shield-status");
         addChild(new PlatformOptionGroup(activate).addOptions(size, status));

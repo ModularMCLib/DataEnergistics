@@ -12,7 +12,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 import org.jspecify.annotations.Nullable;
 
@@ -25,7 +24,7 @@ final class WeaponPlatformSettingsPanel extends UIElement {
     private final EnumMap<PlatformSettingCategory, WeaponPlatformSwitch> categories = new EnumMap<>(PlatformSettingCategory.class);
     private final EnumMap<PlatformSettingCategory, Button> gears = new EnumMap<>(PlatformSettingCategory.class);
 
-    WeaponPlatformSettingsPanel(Player player, ItemSlot chip, Consumer<PlatformSettingCategory> openCategory) {
+    WeaponPlatformSettingsPanel(ItemSlot chip, Consumer<PlatformSettingCategory> openCategory) {
         addClass("platform-settings");
         UIElement header = new UIElement();
         header.addClass("platform-settings-header");
@@ -55,7 +54,7 @@ final class WeaponPlatformSettingsPanel extends UIElement {
                 WeaponPlatformSwitch toggle = new WeaponPlatformSwitch();
                 toggle.addClass("platform-category-entry-toggle");
                 toggle.style(style -> style.tooltips(name));
-                toggle.setOnSwitchChanged(on -> category.action.send(player));
+                toggle.setOnSwitchChanged(on -> category.action.send());
                 categories.put(category, toggle);
                 row.addChild(toggle);
             }

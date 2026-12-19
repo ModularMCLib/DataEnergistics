@@ -101,8 +101,7 @@ public final class TacticalHudLayer {
             showEditor = !showEditor;
             preferencesRevision = -1;
         });
-        button(toolbar, "gui.data_energistics.weapon_platform.open", "platform-hud-open-platform",
-                () -> Action.OPEN.send(player));
+        button(toolbar, "gui.data_energistics.weapon_platform.open", "platform-hud-open-platform", Action.OPEN::send);
         root.addChild(toolbar);
         editor = new TacticalHudAppearancePanel(() -> {
             showEditor = false;

@@ -17,7 +17,6 @@ import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 
 import org.jspecify.annotations.Nullable;
 
@@ -49,8 +48,8 @@ public final class AbilitySettingsRpc {
         INERTIA_CANCELLATION
     }
 
-    public static void request(Player player, PlatformAbility ability) {
-        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(ABILITY, ability);
+    public static void request(PlatformAbility ability) {
+        RPCPacketDistributor.rpcToServer(ABILITY, ability);
     }
 
     @RPCPacket(ABILITY)

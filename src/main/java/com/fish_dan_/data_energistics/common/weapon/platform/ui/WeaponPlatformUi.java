@@ -161,7 +161,7 @@ final class WeaponPlatformUi {
         });
         settingsDetails.addChild(back);
         canvas.addChild(settingsDetails);
-        settings = new WeaponPlatformSettingsPanel(player, slots[WeaponPlatformInventory.CHIP_SLOT], selectedCategory -> {
+        settings = new WeaponPlatformSettingsPanel(slots[WeaponPlatformInventory.CHIP_SLOT], selectedCategory -> {
             expanded = false;
             if (category == selectedCategory) category = null;
             else {

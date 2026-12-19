@@ -34,7 +34,7 @@ final class PlatformProspectingPanel extends UIElement {
     PlatformProspectingPanel(Player player) {
         this.player = player;
         addClass("platform-shield-settings");
-        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.PROSPECTING.translationKey), on -> AbilitySettingsRpc.request(player, PlatformAbility.PROSPECTING));
+        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.PROSPECTING.translationKey), on -> AbilitySettingsRpc.request(PlatformAbility.PROSPECTING));
         enabled.addClass("platform-category-option");
         Label name = new Label();
         name.setValue(Component.translatable("gui.data_energistics.weapon_platform.scan_radius"));
@@ -45,16 +45,14 @@ final class PlatformProspectingPanel extends UIElement {
             String value = radius.getValue();
             if (value.matches("[0-9]{1,3}")) {
                 int amount = Integer.parseInt(value);
-                if (amount >= 16 && amount <= 384 && player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.SCAN_RADIUS, amount);
+                if (amount >= 16 && amount <= 384) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.SCAN_RADIUS, amount);
             }
             event.stopPropagation();
         });
         filters.addClass("platform-prospecting-filters");
         add.setText(Component.translatable("gui.data_energistics.weapon_platform.prospecting_add"));
         add.addClasses("platform-action", "platform-category-option");
-        add.setOnClick(event -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(ProspectingSettingsRpc.FILTER, 0, Edit.ADD, "");
-        });
+        add.setOnClick(event -> RPCPacketDistributor.rpcToServer(ProspectingSettingsRpc.FILTER, 0, Edit.ADD, ""));
         addChild(new PlatformOptionGroup(enabled).addOptions(name, radius));
         Label filterTitle = new Label();
         filterTitle.addClass("platform-label");

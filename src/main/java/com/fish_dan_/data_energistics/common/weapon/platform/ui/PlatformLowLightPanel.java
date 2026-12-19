@@ -9,7 +9,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 /** Image-intensifier controls expand directly below the requested low-light switch. */
 public final class PlatformLowLightPanel extends UIElement {
@@ -19,26 +18,24 @@ public final class PlatformLowLightPanel extends UIElement {
     private final WeaponPlatformToggleRow automatic;
     private final WeaponPlatformToggleRow infrared;
 
-    public PlatformLowLightPanel(Player player) {
+    public PlatformLowLightPanel() {
         addClass("platform-shield-settings");
         setDisplay(false);
-        gain = slider(player, LowLightVision.Level.GAIN);
-        automatic = toggle(player, LowLightVision.Toggle.AUTOMATIC_BRIGHTNESS);
-        noise = slider(player, LowLightVision.Level.NOISE);
-        infrared = toggle(player, LowLightVision.Toggle.INFRARED_ILLUMINATOR);
+        gain = slider(LowLightVision.Level.GAIN);
+        automatic = toggle(LowLightVision.Toggle.AUTOMATIC_BRIGHTNESS);
+        noise = slider(LowLightVision.Level.NOISE);
+        infrared = toggle(LowLightVision.Toggle.INFRARED_ILLUMINATOR);
         addChildren(gain, automatic, noise, infrared);
     }
 
-    private static PlatformPercentageSlider slider(Player player, LowLightVision.Level field) {
-        return new PlatformPercentageSlider(field.label, field.minimum, field.maximum, field.displayScale, value -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.LOW_LIGHT_LEVEL, field, value);
-        });
+    private static PlatformPercentageSlider slider(LowLightVision.Level field) {
+        return new PlatformPercentageSlider(field.label, field.minimum, field.maximum, field.displayScale,
+                value -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.LOW_LIGHT_LEVEL, field, value));
     }
 
-    private static WeaponPlatformToggleRow toggle(Player player, LowLightVision.Toggle field) {
-        var row = new WeaponPlatformToggleRow(Component.translatable(field.label.toLanguageKey("gui")), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.LOW_LIGHT_SWITCH, field, on);
-        });
+    private static WeaponPlatformToggleRow toggle(LowLightVision.Toggle field) {
+        var row = new WeaponPlatformToggleRow(Component.translatable(field.label.toLanguageKey("gui")),
+                on -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.LOW_LIGHT_SWITCH, field, on));
         row.addClass("platform-category-option");
         row.style(style -> style.tooltips(Component.translatable(field.label.toLanguageKey("gui", "description"))));
         return row;

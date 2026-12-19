@@ -15,7 +15,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 import org.lwjgl.glfw.GLFW;
 
@@ -29,25 +28,23 @@ public final class PlatformFlightPanel extends UIElement {
     private final WeaponPlatformToggleRow permanent;
     private final WeaponPlatformToggleRow inertia;
 
-    public PlatformFlightPanel(Player player) {
+    public PlatformFlightPanel() {
         addClass("platform-shield-settings");
-        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.FLIGHT.translationKey), on -> AbilitySettingsRpc.request(player, PlatformAbility.FLIGHT));
+        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.FLIGHT.translationKey), on -> AbilitySettingsRpc.request(PlatformAbility.FLIGHT));
         enabled.addClass("platform-category-option");
-        permanent = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.permanent_flight"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_TOGGLE, FlightToggle.PERMANENT, on);
-        });
+        permanent = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.permanent_flight"),
+                on -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_TOGGLE, FlightToggle.PERMANENT, on));
         permanent.addClass("platform-category-option");
-        inertia = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.inertia_cancellation"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_TOGGLE, FlightToggle.INERTIA_CANCELLATION, on);
-        });
+        inertia = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.inertia_cancellation"),
+                on -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_TOGGLE, FlightToggle.INERTIA_CANCELLATION, on));
         inertia.addClass("platform-category-option");
         PlatformOptionGroup group = new PlatformOptionGroup(enabled).addOptions(permanent, inertia);
-        addSpeed(group, player, normal, "gui.data_energistics.weapon_platform.normal_flight_speed", Speed.NORMAL);
-        addSpeed(group, player, maximum, "gui.data_energistics.weapon_platform.maximum_flight_speed", Speed.MAXIMUM);
+        addSpeed(group, normal, "gui.data_energistics.weapon_platform.normal_flight_speed", Speed.NORMAL);
+        addSpeed(group, maximum, "gui.data_energistics.weapon_platform.maximum_flight_speed", Speed.MAXIMUM);
         addChild(group);
     }
 
-    private void addSpeed(PlatformOptionGroup group, Player player, TextField field, String label, Speed setting) {
+    private static void addSpeed(PlatformOptionGroup group, TextField field, String label, Speed setting) {
         Label name = new Label();
         name.setValue(Component.translatable(label));
         name.addClasses("platform-label", "platform-shield-status");
@@ -57,7 +54,7 @@ public final class PlatformFlightPanel extends UIElement {
             String value = field.getValue();
             if (value.matches("[0-9]{1,3}(\\.[0-9]{1,2})?")) {
                 double speed = Double.parseDouble(value);
-                if (speed >= 5.6 && speed <= 100 && player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_SPEED, setting, (float) (speed / 20));
+                if (speed >= 5.6 && speed <= 100) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_SPEED, setting, (float) (speed / 20));
             }
             event.stopPropagation();
         });

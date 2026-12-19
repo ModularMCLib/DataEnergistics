@@ -10,19 +10,17 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 /** Research-gated protection defaults to the platform; extra groups remain independent user choices. */
 public final class PlatformEquipmentProtectionPanel extends UIElement {
 
     private final WeaponPlatformToggleRow[] rows = new WeaponPlatformToggleRow[Group.ALL.size()];
 
-    public PlatformEquipmentProtectionPanel(Player player) {
+    public PlatformEquipmentProtectionPanel() {
         addClass("platform-shield-settings");
         for (var group : Group.ALL) {
-            var row = new WeaponPlatformToggleRow(Component.translatable(group.translationKey), on -> {
-                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.DISARM, group, on);
-            });
+            var row = new WeaponPlatformToggleRow(Component.translatable(group.translationKey),
+                    on -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.DISARM, group, on));
             row.addClass("platform-category-option");
             rows[group.ordinal()] = row;
         }

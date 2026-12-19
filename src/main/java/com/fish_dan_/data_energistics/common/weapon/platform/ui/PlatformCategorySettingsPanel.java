@@ -30,7 +30,7 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
         addClass("platform-category-scroll");
         if (category == PlatformSettingCategory.EFFECTS) {
             verticalContainer.setDisplay(false);
-            var effects = new PlatformEffectSettingsPanel(player);
+            var effects = new PlatformEffectSettingsPanel();
             addChild(effects);
             updates.add(effects::bind);
             return;
@@ -39,15 +39,15 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
         content.addClass("platform-category-content");
         addScrollViewChild(content);
         switch (category) {
-            case ATTACK -> attack(player, content);
-            case DEFENSE -> defense(player, content);
+            case ATTACK -> attack(content);
+            case DEFENSE -> defense(content);
             case MOBILITY -> {
-                var flight = new PlatformFlightPanel(player);
+                var flight = new PlatformFlightPanel();
                 content.addChild(flight);
                 updates.add(flight::bind);
-                abilities(player, category, content);
+                abilities(category, content);
             }
-            case SUPPORT -> abilities(player, category, content);
+            case SUPPORT -> abilities(category, content);
             case PROSPECTING -> {
                 var prospecting = new PlatformProspectingPanel(player);
                 content.addChild(prospecting);
@@ -56,42 +56,40 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
         }
     }
 
-    private void attack(Player player, UIElement content) {
+    private void attack(UIElement content) {
         var title = new Label();
         title.addClass("platform-label");
         title.setValue(Component.translatable("gui.data_energistics.weapon_platform.section.targets"));
         var group = new PlatformOptionGroup(title);
-        var targets = new GunTargetOptions("platform-category-option", group::addOptions, type -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.TARGETS, type);
-        });
-        var domain = new PlatformDomainPanel(player);
+        var targets = new GunTargetOptions("platform-category-option", group::addOptions, type -> RPCPacketDistributor.rpcToServer(PlatformRpc.TARGETS, type));
+        var domain = new PlatformDomainPanel();
         content.addChildren(group, domain);
         updates.add(snapshot -> targets.bind(snapshot.targetMask(), true));
         updates.add(domain::bind);
     }
 
-    private void defense(Player player, UIElement content) {
-        var protection = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.protection"), on -> Action.PROTECTION.send(player));
+    private void defense(UIElement content) {
+        var protection = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.protection"), on -> Action.PROTECTION.send());
         protection.addClass("platform-category-option");
-        var shield = new PlatformShieldPanel(player);
-        var equipment = new PlatformEquipmentProtectionPanel(player);
+        var shield = new PlatformShieldPanel();
+        var equipment = new PlatformEquipmentProtectionPanel();
         content.addChildren(new PlatformOptionGroup(protection), shield, equipment);
         updates.add(snapshot -> protection.toggle.setOn(snapshot.friendlyProtection(), false));
         updates.add(shield::bind);
         updates.add(equipment::bind);
-        abilities(player, PlatformSettingCategory.DEFENSE, content);
+        abilities(PlatformSettingCategory.DEFENSE, content);
 
         var reboot = new Button();
         reboot.setText(Component.translatable("effect.data_energistics.radix_reboot"));
         reboot.addClasses("platform-action", "platform-category-option");
-        reboot.setOnClick(event -> Action.REBOOT.send(player));
+        reboot.setOnClick(event -> Action.REBOOT.send());
         content.addChild(new PlatformOptionGroup(reboot));
         updates.add(snapshot -> reboot.setActive(ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformChipUpgrades.REBOOT) &&
                 snapshot.systems().rebootCooldown() == 0));
     }
 
-    private void abilities(Player player, PlatformSettingCategory category, UIElement content) {
-        var abilities = new PlatformAbilitiesPanel(player, category);
+    private void abilities(PlatformSettingCategory category, UIElement content) {
+        var abilities = new PlatformAbilitiesPanel(category);
         content.addChild(abilities);
         updates.add(abilities::bind);
     }

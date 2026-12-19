@@ -16,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
-import net.minecraft.world.entity.player.Player;
 
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -27,7 +26,6 @@ import java.util.EnumMap;
 /** Registry-backed effect controls grouped into independently enabled and collapsible categories. */
 final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
 
-    private final Player player;
     private final EnumMap<MobEffectCategory, CategoryGroup> groups = new EnumMap<>(MobEffectCategory.class);
     private final UIElement pinnedHeading = new UIElement();
     private final WeaponPlatformToggleRow pinnedMaster;
@@ -36,8 +34,7 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
     private boolean restoreScrollPending;
     private float pendingScrollOffset;
 
-    PlatformEffectSettingsPanel(Player player) {
-        this.player = player;
+    PlatformEffectSettingsPanel() {
         addClass("platform-effect-settings");
         pinnedHeading.addClass("platform-effect-sticky-heading");
         pinnedMaster = createMaster(categoryName(pinnedCategory), on -> setCategorySuppressed(pinnedCategory, on));
@@ -129,10 +126,8 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         return master;
     }
 
-    private WeaponPlatformToggleRow createEffectRow(ResourceLocation id, MobEffect effect) {
-        var row = new WeaponPlatformToggleRow(effect.getDisplayName(), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(EffectSettingsRpc.TOGGLE, id);
-        });
+    private static WeaponPlatformToggleRow createEffectRow(ResourceLocation id, MobEffect effect) {
+        var row = new WeaponPlatformToggleRow(effect.getDisplayName(), on -> RPCPacketDistributor.rpcToServer(EffectSettingsRpc.TOGGLE, id));
         row.toggle.setOnSwitchChanged(on -> setEffectTooltip(row, on));
         row.addClass("platform-effect-row");
         setEffectTooltip(row, false);
@@ -148,8 +143,8 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         row.style(style -> style.tooltips(Component.translatable(suppressed ? "gui.data_energistics.weapon_platform.effect.suppressed_tooltip" : "gui.data_energistics.weapon_platform.effect.allowed_tooltip")));
     }
 
-    private void setCategorySuppressed(MobEffectCategory category, boolean suppressed) {
-        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(EffectSettingsRpc.CATEGORY, category, suppressed);
+    private static void setCategorySuppressed(MobEffectCategory category, boolean suppressed) {
+        RPCPacketDistributor.rpcToServer(EffectSettingsRpc.CATEGORY, category, suppressed);
     }
 
     private void updatePinnedHeading() {

@@ -9,7 +9,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 /** Shield activation and charge stay in defense; its appearance is edited in the HUD configuration. */
 final class PlatformShieldPanel extends UIElement {
@@ -17,9 +16,9 @@ final class PlatformShieldPanel extends UIElement {
     private final WeaponPlatformToggleRow enabled;
     private final Label status = new Label();
 
-    PlatformShieldPanel(Player player) {
+    PlatformShieldPanel() {
         addClass("platform-shield-settings");
-        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.SHIELD.translationKey), on -> AbilitySettingsRpc.request(player, PlatformAbility.SHIELD));
+        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.SHIELD.translationKey), on -> AbilitySettingsRpc.request(PlatformAbility.SHIELD));
         enabled.addClass("platform-category-option");
         status.addClass("platform-label");
         status.addClass("platform-shield-status");

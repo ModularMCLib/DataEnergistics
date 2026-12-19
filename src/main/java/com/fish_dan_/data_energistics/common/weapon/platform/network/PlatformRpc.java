@@ -24,7 +24,6 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -61,8 +60,8 @@ public final class PlatformRpc {
 
         private final boolean menuRequired;
 
-        public void send(Player player) {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(REQUEST, this);
+        public void send() {
+            RPCPacketDistributor.rpcToServer(REQUEST, this);
         }
     }
 

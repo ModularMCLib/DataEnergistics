@@ -35,7 +35,7 @@ public final class ProspectingSettingsRpc {
     @RPCPacket(FILTER)
     public static void filter(RPCSender sender, int index, Edit edit, String value) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        if (runtime == null || !runtime.inventory.upgrades().has(PlatformAbility.PROSPECTING)) return;
+        if (runtime == null || !runtime.inventory.upgrades().unlocks.has(PlatformAbility.PROSPECTING)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_PROSPECTING, ProspectingFilters.DEFAULT).entries();
         if (edit == Edit.ADD) {
             if (current.size() >= ProspectingFilters.MAX_ROWS) return;

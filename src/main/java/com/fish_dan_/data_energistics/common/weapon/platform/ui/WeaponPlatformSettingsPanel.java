@@ -3,7 +3,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -89,7 +89,7 @@ final class WeaponPlatformSettingsPanel extends UIElement {
                 case MOBILITY -> research.contains(PlatformAbility.FLIGHT.research) || research.contains(PlatformAbility.MOVEMENT_PROTECTION.research) || research.contains(PlatformAbility.NOCLIP.research);
                 case SUPPORT -> PlatformAbility.NIGHT_VISION.available(research) || research.contains(PlatformAbility.SATIETY.research) || research.contains(PlatformAbility.THERMAL_IMAGING.research) || research.contains(PlatformAbility.SONAR.research) || research.contains(PlatformAbility.LOW_LIGHT_VISION.research);
                 case PROSPECTING -> research.contains(PlatformAbility.PROSPECTING.research);
-                case EFFECTS -> research.contains(PlatformChipUpgrades.EFFECT_SUPPRESSION);
+                case EFFECTS -> research.contains(Feature.EFFECT_SUPPRESSION.research);
                 case ATTACK, DEFENSE -> true;
             };
             if (category.action != null) categories.get(category).setActive(available);

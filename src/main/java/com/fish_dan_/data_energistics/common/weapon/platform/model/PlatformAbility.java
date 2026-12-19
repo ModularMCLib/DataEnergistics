@@ -28,7 +28,8 @@ public enum PlatformAbility {
     LOW_LIGHT_VISION(32);
 
     public static final ObjectList<PlatformAbility> ALL = ObjectList.of(values());
-    public static final Codec<Integer> FLAGS_CODEC = Codec.intRange(0, (1 << ALL.size()) - 1);
+    static final int ALL_MASK = (1 << ALL.size()) - 1;
+    public static final Codec<Integer> FLAGS_CODEC = Codec.intRange(0, ALL_MASK);
 
     public final ResourceLocation research;
     public final String translationKey;

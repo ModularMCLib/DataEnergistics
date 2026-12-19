@@ -7,10 +7,10 @@ import com.fish_dan_.data_energistics.api.research.ResearchNode;
 import com.fish_dan_.data_energistics.api.research.ResearchScope;
 import com.fish_dan_.data_energistics.api.research.ResearchTarget;
 import com.fish_dan_.data_energistics.common.data.DEItems;
-import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldUpgrades;
 import com.fish_dan_.data_energistics.integration.ae.ae2.key.DataKey;
 
@@ -26,15 +26,15 @@ public final class WeaponPlatformResearch {
     public static void register(RegisterResearchNodesEvent event) {
         ResourceLocation chip = Data_Energistics.id("complexified_biochips");
         event.register(node(PlatformChipUpgrades.ROOT, chip, true).icon(Data_Energistics.id("digital_weapon_platform")).build());
-        for (ResourceLocation id : new ResourceLocation[] { PlatformChipUpgrades.CAPACITY_I, PlatformChipUpgrades.COOLING_I, PlatformChipUpgrades.HUD }) {
+        for (ResourceLocation id : new ResourceLocation[] { PlatformChipUpgrades.CAPACITY_I, PlatformChipUpgrades.COOLING_I, Feature.TACTICAL_HUD.research }) {
             event.register(node(id, chip, false).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
         }
         event.register(node(PlatformChipUpgrades.CAPACITY_II, chip, true).requiredPrerequisite(PlatformChipUpgrades.CAPACITY_I).build());
         event.register(node(PlatformChipUpgrades.COOLING_II, chip, true).requiredPrerequisite(PlatformChipUpgrades.COOLING_I).build());
         event.register(node(PlatformChipUpgrades.PLATFORM, chip, true).requiredPrerequisite(PlatformChipUpgrades.CAPACITY_II).build());
-        event.register(node(PlatformChipUpgrades.REBOOT, chip, true).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
-        event.register(node(PlatformChipUpgrades.DISARM_PROTECTION, chip, true).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
-        event.register(node(PlatformChipUpgrades.EFFECT_SUPPRESSION, chip, true).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
+        event.register(node(Feature.RADIX_REBOOT.research, chip, true).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
+        event.register(node(Feature.DISARM_PROTECTION.research, chip, true).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
+        event.register(node(Feature.EFFECT_SUPPRESSION.research, chip, true).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
         for (PlatformAbility ability : PlatformAbility.ALL) {
             var builder = node(ability.research, chip, true);
             if (ability == PlatformAbility.NIGHT_VISION) builder.requiredPrerequisite(PlatformAbility.THERMAL_IMAGING.research)
@@ -42,8 +42,8 @@ public final class WeaponPlatformResearch {
             else builder.requiredPrerequisite(ability == PlatformAbility.MOVEMENT_PROTECTION ? PlatformAbility.FLIGHT.research : PlatformChipUpgrades.ROOT);
             event.register(builder.build());
         }
-        event.register(node(StasisDomainSavedData.EXPANSION, chip, true).requiredPrerequisite(PlatformAbility.DOMAIN.research).build());
-        event.register(node(PlatformChipUpgrades.INERTIA_CANCELLATION, chip, true).requiredPrerequisite(PlatformAbility.FLIGHT.research).build());
+        event.register(node(Feature.DOMAIN_EXPANSION.research, chip, true).requiredPrerequisite(PlatformAbility.DOMAIN.research).build());
+        event.register(node(Feature.INERTIA_CANCELLATION.research, chip, true).requiredPrerequisite(PlatformAbility.FLIGHT.research).build());
         for (var stat : ShieldUpgrades.Line.ALL) {
             var line = stat.research;
             for (int index = 0; index < line.size(); index++) {

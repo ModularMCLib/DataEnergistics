@@ -3,7 +3,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.protocol;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalQuantumAccess;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.SuppressedEffects;
@@ -51,7 +51,7 @@ public record PlatformSnapshot(boolean present, boolean connected, boolean hud, 
     public static PlatformSnapshot capture(PlatformRuntime runtime) {
         ItemStack chip = runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT);
         var upgrades = runtime.inventory.upgrades();
-        boolean hud = upgrades.research.contains(PlatformChipUpgrades.HUD);
+        boolean hud = upgrades.unlocks.has(Feature.TACTICAL_HUD);
         boolean protection = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true);
         var guns = new ObjectArrayList<GunSnapshot>(runtime.guns.size());
         for (var gun : runtime.guns) {

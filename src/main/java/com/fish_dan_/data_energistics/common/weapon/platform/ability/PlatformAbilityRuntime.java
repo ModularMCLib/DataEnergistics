@@ -6,7 +6,7 @@ import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
@@ -38,8 +38,8 @@ public final class PlatformAbilityRuntime {
     public void tick(PlatformRuntime runtime, @Nullable TerminalConnection connection) {
         var player = runtime.player;
         var settings = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
-        var chip = runtime.inventory.upgrades();
-        int enabled = settings.enabled() & chip.abilities;
+        var unlocks = runtime.inventory.upgrades().unlocks;
+        int enabled = settings.enabled() & unlocks.abilities();
         active = enabled & PlatformAbility.KEEP_INVENTORY.flag;
         if (connection != null) {
             int paid = enabled & ~(PlatformAbility.SHIELD.flag | PlatformAbility.DOMAIN.flag | PlatformAbility.KEEP_INVENTORY.flag);
@@ -60,9 +60,9 @@ public final class PlatformAbilityRuntime {
         motion.normalFlightSpeed = settings.normalFlightSpeed();
         motion.maximumFlightSpeed = settings.maximumFlightSpeed();
         motion.flying = (active & PlatformAbility.FLIGHT.flag) != 0;
-        motion.inertiaCancellation = motion.flying && settings.inertiaCancellation() && chip.research.contains(PlatformChipUpgrades.INERTIA_CANCELLATION);
+        motion.inertiaCancellation = motion.flying && settings.inertiaCancellation() && unlocks.has(Feature.INERTIA_CANCELLATION);
         motion.permanentFlight = motion.flying && settings.permanentFlight();
-        if (chip.research.contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) suppressEffects(runtime);
+        if (unlocks.has(Feature.EFFECT_SUPPRESSION)) suppressEffects(runtime);
         boolean noclip = (active & PlatformAbility.NOCLIP.flag) != 0;
         if (!noclip && motion.noclip && !player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) {
             noclip = true;

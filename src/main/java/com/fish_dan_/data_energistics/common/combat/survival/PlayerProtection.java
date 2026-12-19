@@ -5,7 +5,7 @@ import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldState;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
@@ -34,6 +34,6 @@ public record PlayerProtection(ItemStack platform, @Nullable ShieldUpgrades shie
             ShieldState normalized = new ShieldState(Math.min(previous.charge(), shield.capacity()), shield.overloadTicks() == 0 ? 0 : previous.overloadedUntil(), true);
             if (!normalized.equals(previous)) platform.set(DEDataComponents.PLATFORM_SHIELD, normalized);
         }
-        return new PlayerProtection(platform, shield, research.contains(PlatformChipUpgrades.REBOOT));
+        return new PlayerProtection(platform, shield, research.contains(Feature.RADIX_REBOOT.research));
     }
 }

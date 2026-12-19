@@ -9,7 +9,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainStasis
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.OreSurveyDelta;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
@@ -151,7 +151,7 @@ public final class PlatformRpc {
             case PROTECTION -> platform.set(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, !platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true));
             case ATTACK -> platform.set(DEDataComponents.PLATFORM_ATTACK_ENABLED, !platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true));
             case HUD -> {
-                if (!runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD)) return;
+                if (!runtime.inventory.upgrades().unlocks.has(Feature.TACTICAL_HUD)) return;
                 platform.set(DEDataComponents.PLATFORM_HUD_ENABLED, !platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true));
             }
         }

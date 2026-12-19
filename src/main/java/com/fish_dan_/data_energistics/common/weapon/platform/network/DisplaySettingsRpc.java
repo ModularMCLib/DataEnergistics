@@ -4,7 +4,7 @@ import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldAppearance;
@@ -43,7 +43,7 @@ public final class DisplaySettingsRpc {
     @RPCPacket(SHIELD)
     public static void shieldAppearance(RPCSender sender, ShieldEdit edit, int value) {
         var runtime = PlatformRpc.active(sender.asPlayer());
-        if (runtime == null || !runtime.inventory.upgrades().has(PlatformAbility.SHIELD)) return;
+        if (runtime == null || !runtime.inventory.upgrades().unlocks.has(PlatformAbility.SHIELD)) return;
         if (edit == ShieldEdit.WIDTH && (value < 0 || value > 4)) return;
         var appearance = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, ShieldAppearance.DEFAULT);
         runtime.platform.set(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, switch (edit) {
@@ -81,7 +81,7 @@ public final class DisplaySettingsRpc {
 
     private static @Nullable PlatformRuntime hud(RPCSender sender) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        return runtime != null && runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD) ? runtime : null;
+        return runtime != null && runtime.inventory.upgrades().unlocks.has(Feature.TACTICAL_HUD) ? runtime : null;
     }
 
     private static void apply(PlatformRuntime runtime, PlatformHudDisplay display) {

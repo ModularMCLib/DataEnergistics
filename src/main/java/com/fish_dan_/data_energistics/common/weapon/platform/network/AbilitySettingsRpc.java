@@ -1,9 +1,8 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.network;
 
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.ThermalPalette;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
@@ -15,7 +14,6 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacket;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import org.jspecify.annotations.Nullable;
@@ -59,7 +57,7 @@ public final class AbilitySettingsRpc {
 
     public static void toggle(@Nullable ServerPlayer source, PlatformAbility ability) {
         var runtime = ability == PlatformAbility.PROSPECTING ? PlatformRpc.active(source) : PlatformRpc.menu(source);
-        if (runtime == null || !runtime.inventory.upgrades().has(ability)) return;
+        if (runtime == null || !runtime.inventory.upgrades().unlocks.has(ability)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         var player = runtime.player;
         if (ability == PlatformAbility.NOCLIP && current.enabled(ability) && !runtime.level.noCollision(player, player.getBoundingBox().deflate(0.01))) return;
@@ -69,7 +67,7 @@ public final class AbilitySettingsRpc {
     @RPCPacket(FLIGHT_SPEED)
     public static void speed(RPCSender sender, Speed speed, float blocksPerTick) {
         if (!(blocksPerTick >= 0.28f && blocksPerTick <= 5)) return;
-        edit(sender, PlatformAbility.FLIGHT.research, settings -> switch (speed) {
+        edit(sender, PlatformAbility.FLIGHT.flag, settings -> switch (speed) {
             case NORMAL -> settings.toBuilder().normalFlightSpeed(blocksPerTick).build();
             case MAXIMUM -> settings.toBuilder().maximumFlightSpeed(blocksPerTick).build();
         });
@@ -78,54 +76,50 @@ public final class AbilitySettingsRpc {
     @RPCPacket(FLIGHT_TOGGLE)
     public static void flight(RPCSender sender, FlightToggle field, boolean enabled) {
         switch (field) {
-            case PERMANENT -> edit(sender, PlatformAbility.FLIGHT.research, settings -> settings.toBuilder().permanentFlight(enabled).build());
-            case INERTIA_CANCELLATION -> edit(sender, PlatformChipUpgrades.INERTIA_CANCELLATION, settings -> settings.toBuilder().inertiaCancellation(enabled).build());
+            case PERMANENT -> edit(sender, PlatformAbility.FLIGHT.flag, settings -> settings.toBuilder().permanentFlight(enabled).build());
+            case INERTIA_CANCELLATION -> edit(sender, Feature.INERTIA_CANCELLATION.flag, settings -> settings.toBuilder().inertiaCancellation(enabled).build());
         }
     }
 
     @RPCPacket(PALETTE)
     public static void palette(RPCSender sender, ThermalPalette palette) {
-        edit(sender, PlatformAbility.THERMAL_IMAGING.research, settings -> settings.toBuilder().thermalPalette(palette).build());
+        edit(sender, PlatformAbility.THERMAL_IMAGING.flag, settings -> settings.toBuilder().thermalPalette(palette).build());
     }
 
     @RPCPacket(SCAN_RADIUS)
     public static void radius(RPCSender sender, int radius) {
         if (radius < 16 || radius > 384) return;
-        edit(sender, PlatformAbility.PROSPECTING.research, settings -> settings.toBuilder().scanRadius(radius).build());
+        edit(sender, PlatformAbility.PROSPECTING.flag, settings -> settings.toBuilder().scanRadius(radius).build());
     }
 
     @RPCPacket(DOMAIN_SIZE)
     public static void expansion(RPCSender sender, boolean expanded) {
-        var runtime = PlatformRpc.menu(sender.asPlayer());
-        if (runtime == null) return;
-        var research = runtime.inventory.upgrades().research;
-        if (!PlatformAbility.DOMAIN.available(research) || expanded && !research.contains(StasisDomainSavedData.EXPANSION)) return;
-        var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
-        save(runtime, current.toBuilder().domainChunks(expanded ? 5 : 3).build());
+        int required = PlatformAbility.DOMAIN.flag | (expanded ? Feature.DOMAIN_EXPANSION.flag : 0);
+        edit(sender, required, settings -> settings.toBuilder().domainChunks(expanded ? 5 : 3).build());
     }
 
     @RPCPacket(LOW_LIGHT_LEVEL)
     public static void level(RPCSender sender, LowLightVision.Level field, float value) {
         if (!(value >= field.minimum && value <= field.maximum)) return;
-        edit(sender, PlatformAbility.LOW_LIGHT_VISION.research, settings -> settings.toBuilder()
+        edit(sender, PlatformAbility.LOW_LIGHT_VISION.flag, settings -> settings.toBuilder()
                 .lowLight(settings.lowLight().withLevel(field, value)).build());
     }
 
     @RPCPacket(LOW_LIGHT_SWITCH)
     public static void visionSwitch(RPCSender sender, LowLightVision.Toggle field, boolean enabled) {
-        edit(sender, PlatformAbility.LOW_LIGHT_VISION.research, settings -> settings.toBuilder()
+        edit(sender, PlatformAbility.LOW_LIGHT_VISION.flag, settings -> settings.toBuilder()
                 .lowLight(settings.lowLight().withToggle(field, enabled)).build());
     }
 
     @RPCPacket(DISARM)
     public static void protection(RPCSender sender, DisarmProtection.Group group, boolean enabled) {
-        edit(sender, PlatformChipUpgrades.DISARM_PROTECTION, settings -> settings.toBuilder()
+        edit(sender, Feature.DISARM_PROTECTION.flag, settings -> settings.toBuilder()
                 .equipmentProtection(settings.equipmentProtection().withGroup(group, enabled)).build());
     }
 
-    private static void edit(RPCSender sender, ResourceLocation research, UnaryOperator<PlatformAbilities> update) {
+    private static void edit(RPCSender sender, int required, UnaryOperator<PlatformAbilities> update) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        if (runtime == null || !runtime.inventory.upgrades().research.contains(research)) return;
+        if (runtime == null || !runtime.inventory.upgrades().unlocks.includes(required)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         save(runtime, update.apply(current));
     }

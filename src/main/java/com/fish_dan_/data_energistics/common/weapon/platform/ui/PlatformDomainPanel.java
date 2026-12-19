@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
-import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc.Action;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
@@ -36,7 +36,7 @@ final class PlatformDomainPanel extends UIElement {
         var research = ItemResearchUpgrades.of(snapshot.chip()).ids();
         var systems = snapshot.systems();
         activate.setActive(research.contains(PlatformAbility.DOMAIN.research) && (systems.domainRemaining() > 0 || systems.domainCooldown() == 0));
-        size.setActive(research.contains(StasisDomainSavedData.EXPANSION));
+        size.setActive(research.contains(Feature.DOMAIN_EXPANSION.research));
         size.toggle.setOn(systems.settings().domainChunks() == 5, false);
         status.setValue(Component.translatable("gui.data_energistics.weapon_platform.domain_status", systems.domainRemaining() / 20, systems.domainCooldown() / 20));
     }

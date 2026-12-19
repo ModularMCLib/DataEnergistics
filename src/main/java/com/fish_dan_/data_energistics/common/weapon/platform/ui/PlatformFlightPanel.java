@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc.FlightToggle;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc.Speed;
@@ -68,7 +68,7 @@ public final class PlatformFlightPanel extends UIElement {
         enabled.toggle.setOn(snapshot.systems().settings().enabled(PlatformAbility.FLIGHT), false);
         permanent.setActive(researched);
         permanent.toggle.setOn(snapshot.systems().settings().permanentFlight(), false);
-        inertia.setActive(researched && research.contains(PlatformChipUpgrades.INERTIA_CANCELLATION));
+        inertia.setActive(researched && research.contains(Feature.INERTIA_CANCELLATION.research));
         inertia.toggle.setOn(snapshot.systems().settings().inertiaCancellation(), false);
         normal.setActive(researched);
         maximum.setActive(researched);

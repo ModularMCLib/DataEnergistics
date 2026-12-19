@@ -15,35 +15,22 @@ public final class PlatformChipUpgrades {
     public static final ResourceLocation CAPACITY_II = Data_Energistics.id("biochip/specialized/weapon_platform/capacity_2");
     public static final ResourceLocation COOLING_I = Data_Energistics.id("biochip/specialized/weapon_platform/cooling_1");
     public static final ResourceLocation COOLING_II = Data_Energistics.id("biochip/specialized/weapon_platform/cooling_2");
-    public static final ResourceLocation HUD = Data_Energistics.id("biochip/specialized/weapon_platform/tactical_hud");
-    public static final ResourceLocation REBOOT = Data_Energistics.id("biochip/specialized/weapon_platform/radix_reboot");
     public static final ResourceLocation PLATFORM = Data_Energistics.id("biochip/specialized/weapon_platform/floating_gun_platform");
-    public static final ResourceLocation EFFECT_SUPPRESSION = Data_Energistics.id("biochip/specialized/weapon_platform/effect_suppression");
-    public static final ResourceLocation DISARM_PROTECTION = Data_Energistics.id("biochip/specialized/weapon_platform/disarm_protection");
-    public static final ResourceLocation INERTIA_CANCELLATION = Data_Energistics.id("biochip/specialized/weapon_platform/inertia_cancellation");
 
     public static final PlatformChipUpgrades EMPTY = new PlatformChipUpgrades(ItemResearchUpgrades.EMPTY);
 
     public final ObjectList<ResourceLocation> research;
     public final int capacity;
     public final double cooling;
-    public final int abilities;
+    public final PlatformUnlocks unlocks;
     public final ShieldUpgrades shield;
 
     public PlatformChipUpgrades(ItemResearchUpgrades upgrades) {
         research = upgrades.ids();
         capacity = capacity(research);
         cooling = 0.5 * (1 + (research.contains(COOLING_I) ? 0.2 : 0) + (research.contains(COOLING_II) ? 0.2 : 0));
-        int flags = 0;
-        for (var ability : PlatformAbility.ALL) {
-            if (ability.available(research)) flags |= ability.flag;
-        }
-        abilities = flags;
+        unlocks = PlatformUnlocks.of(research);
         shield = ShieldUpgrades.of(research);
-    }
-
-    public boolean has(PlatformAbility ability) {
-        return (abilities & ability.flag) != 0;
     }
 
     public static int capacity(ObjectList<ResourceLocation> ids) {

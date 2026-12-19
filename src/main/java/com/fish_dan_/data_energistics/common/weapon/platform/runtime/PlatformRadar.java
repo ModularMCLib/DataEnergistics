@@ -3,7 +3,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.runtime;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.effect.RadixRedundancyEffectLogic;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
@@ -37,7 +37,7 @@ final class PlatformRadar {
 
     void tick(PlatformRuntime runtime, GunTargeting targeting) {
         var player = runtime.player;
-        if (!runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true) || !runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD)) {
+        if (!runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true) || !runtime.inventory.upgrades().unlocks.has(Feature.TACTICAL_HUD)) {
             if (state != State.DISABLED) {
                 PlatformRpc.radar(player, RadarDelta.CLEAR);
                 cache.clear();

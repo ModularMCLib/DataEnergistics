@@ -36,7 +36,7 @@ public final class PlatformShield {
 
     public static void tick(PlatformRuntime runtime, @Nullable TerminalConnection connection) {
         var chip = runtime.inventory.upgrades();
-        boolean researched = chip.has(PlatformAbility.SHIELD);
+        boolean researched = chip.unlocks.has(PlatformAbility.SHIELD);
         ShieldState previous = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD, ShieldState.EMPTY);
         ShieldUpgrades upgrades = chip.shield;
         int charge = Math.min(previous.charge(), upgrades.capacity());

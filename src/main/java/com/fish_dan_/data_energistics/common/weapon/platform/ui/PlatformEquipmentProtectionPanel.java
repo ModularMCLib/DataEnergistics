@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.DisarmProtection.Group;
@@ -31,7 +31,7 @@ public final class PlatformEquipmentProtectionPanel extends UIElement {
     }
 
     public void bind(PlatformSnapshot snapshot) {
-        boolean researched = ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformChipUpgrades.DISARM_PROTECTION);
+        boolean researched = ItemResearchUpgrades.of(snapshot.chip()).ids().contains(Feature.DISARM_PROTECTION.research);
         setDisplay(researched);
         var settings = snapshot.systems().settings().equipmentProtection();
         for (var group : Group.ALL) {

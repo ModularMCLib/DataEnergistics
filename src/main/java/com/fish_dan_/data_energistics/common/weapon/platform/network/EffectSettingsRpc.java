@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.network;
 
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.SuppressedEffects;
 
@@ -34,7 +34,7 @@ public final class EffectSettingsRpc {
 
     private static void edit(RPCSender sender, UnaryOperator<SuppressedEffects> update) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        if (runtime == null || !runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) return;
+        if (runtime == null || !runtime.inventory.upgrades().unlocks.has(Feature.EFFECT_SUPPRESSION)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_EFFECT_SUPPRESSION, SuppressedEffects.DEFAULT);
         runtime.platform.set(DEDataComponents.PLATFORM_EFFECT_SUPPRESSION, update.apply(current));
         PlatformRpc.push(runtime.player, PlatformSnapshot.capture(runtime));

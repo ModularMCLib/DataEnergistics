@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.terminal.player.connection.Terminal
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.DomainRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
@@ -54,7 +55,6 @@ import java.util.UUID;
 /** World-owned domain clock, delayed impacts and paused native updates. No chunk tickets are issued. */
 public final class StasisDomainSavedData extends SavedData {
 
-    public static final ResourceLocation EXPANSION = Data_Energistics.id("biochip/specialized/weapon_platform/domain_expansion");
     private static final String NAME = "data_energistics_stasis_domains";
     private static final Reference2ObjectOpenHashMap<MinecraftServer, StasisDomainSavedData> SERVERS = new Reference2ObjectOpenHashMap<>();
     private static final Reference2ObjectOpenHashMap<LevelTicks<?>, ServerLevel> TICK_LEVELS = new Reference2ObjectOpenHashMap<>();
@@ -140,7 +140,7 @@ public final class StasisDomainSavedData extends SavedData {
         var connection = TerminalQuantumAccess.resolve(player);
         if (connection == null) return;
         var settings = platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
-        int size = settings.domainChunks() == 5 && research.contains(EXPANSION) ? 5 : 3;
+        int size = settings.domainChunks() == 5 && research.contains(Feature.DOMAIN_EXPANSION.research) ? 5 : 3;
         var domain = new StasisDomain(player.getUUID(), player.level().dimension(), player.chunkPosition().x, player.chunkPosition().z, player.getY(), size, server.overworld().getGameTime() + 1200);
         NetworkShotPayment.pay(platform, connection, 64800, GunAmmunition.DATA_FLOW, 1000, true, ammo -> {
             domains.add(domain);

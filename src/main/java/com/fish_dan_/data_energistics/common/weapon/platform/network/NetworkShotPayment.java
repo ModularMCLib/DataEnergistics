@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * One server-thread shot transaction; rejected transfers remain on the platform until their original network accepts
@@ -32,6 +33,16 @@ public final class NetworkShotPayment {
      */
     public static @Nullable GunAmmunition pay(ItemStack platform, TerminalConnection connection, int energyCost,
                                               GunAmmunition selected, long resourceCost, boolean medical, Consumer<GunAmmunition> fire) {
+        var result = tryPay(platform, connection, energyCost, selected, resourceCost, medical, ammo -> {
+            fire.accept(ammo);
+            return true;
+        });
+        return result == null ? null : result.ammunition();
+    }
+
+    /** A missing payment returns null. A declined action rolls back its withdrawals through the refund journal. */
+    public static @Nullable Result tryPay(ItemStack platform, TerminalConnection connection, int energyCost,
+                                          GunAmmunition selected, long resourceCost, boolean medical, Predicate<GunAmmunition> fire) {
         if (!refund(platform, connection)) return null;
         var energy = connection.grid().getEnergyService();
         if (energy.extractAEPower(energyCost, Actionable.SIMULATE, PowerMultiplier.ONE) + 1e-7 < energyCost) return null;
@@ -54,14 +65,16 @@ public final class NetworkShotPayment {
                 platform.set(DEDataComponents.PLATFORM_REFUNDS, new ShotRefund(connection.frequency(), actual, takenEnergy, amount));
                 if (amount != resourceCost) return null;
             }
-            fire.accept(actual);
+            if (!fire.test(actual)) return new Result(actual, false);
             platform.remove(DEDataComponents.PLATFORM_REFUNDS);
             committed = true;
-            return actual;
+            return new Result(actual, true);
         } finally {
             if (!committed) refund(platform, connection);
         }
     }
+
+    public record Result(GunAmmunition ammunition, boolean accepted) {}
 
     public static boolean refund(ItemStack platform, TerminalConnection connection) {
         ShotRefund persisted = platform.get(DEDataComponents.PLATFORM_REFUNDS);

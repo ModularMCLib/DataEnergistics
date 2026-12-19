@@ -53,6 +53,7 @@ public final class PlatformRuntime {
     public final PlatformAbilityRuntime abilities = new PlatformAbilityRuntime();
     public final PlatformOreSurvey oreSurvey = new PlatformOreSurvey();
     private final @Nullable Deployment[] deployments = new Deployment[WeaponPlatformInventory.CHIP_SLOT];
+    private final long[] retryAt = new long[deployments.length];
     public boolean connected;
     public boolean failed;
     public boolean snapshotSyncFailed;
@@ -94,18 +95,13 @@ public final class PlatformRuntime {
             ItemStack gun = slot < capacity ? inventory.getStackInSlot(slot) : ItemStack.EMPTY;
             Deployment deployment = deployments[slot];
             if (gun.isEmpty()) {
+                retryAt[slot] = 0;
                 if (deployment == null) continue;
                 deployment.flight.discard();
                 deployments[slot] = null;
                 continue;
             }
             GunForm form = GunForm.of(gun);
-            if (deployment == null || deployment.flight.isRemoved() || deployment.flight.level() != level) {
-                var deployed = new FloatingGunFlight(player, platform, slot, form);
-                if (!level.addFreshEntity(deployed)) throw new IllegalStateException("Floating gun could not deploy from slot " + slot);
-                deployments[slot] = deployment = new Deployment(deployed);
-            }
-            FloatingGunFlight flight = deployment.flight;
             GunConfiguration settings = gun.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT);
             boolean medical = form == GunForm.MEDICAL;
             boolean enabled = settings.enabled() && (medical || attackEnabled);
@@ -113,6 +109,16 @@ public final class PlatformRuntime {
             double heat = thermal.currentHeat(now, cooling);
             boolean overheated = thermal.overheated() && heat > 0;
             GunAmmunition selected = medical ? GunAmmunition.BINARY : settings.ammunition();
+            if (deployment == null || deployment.flight.isRemoved() || deployment.flight.level() != level) {
+                deployment = deploy(slot, form, now);
+                deployments[slot] = deployment;
+                if (deployment == null) {
+                    Vec3 origin = player.getEyePosition();
+                    guns.add(new GunStatus(slot, form, heat, overheated, selected, selected, -1, "error", -1, origin, origin));
+                    continue;
+                }
+            }
+            FloatingGunFlight flight = deployment.flight;
             GunRallyPoint rally = gun.get(DEDataComponents.GUN_RALLY_POINT);
             GunTarget selectedTarget = deployment.select(scan, form, settings, enabled, now);
             boolean active = connected && !overheated;
@@ -126,6 +132,7 @@ public final class PlatformRuntime {
             if (!enabled) state = "disabled";
             else if (overheated) state = "overheated";
             else if (!connected) state = "network";
+            else if (now < retryAt[slot]) state = "error";
             else if (target == null) state = "searching";
             else if (!target.clear()) state = "approaching";
             else if (ready > now) state = "cooldown";
@@ -133,20 +140,22 @@ public final class PlatformRuntime {
                 // Each shot re-resolves the same public quantum access as the terminal; it does not charge terminal
                 // upkeep.
                 connection = TerminalQuantumAccess.resolve(player);
-                GunAmmunition paid = connection == null ? null : NetworkShotPayment.pay(platform, connection, form.energy, selected, medical,
+                var paid = connection == null ? null : NetworkShotPayment.tryPay(platform, connection, form.energy, selected, selected.amount, medical,
                         ammunition -> GunShot.fire(targeting, target.entity(), target.solution(), ammunition));
                 if (paid == null) state = "resources";
-                else {
-                    actual = paid;
+                else if (!paid.accepted()) {
+                    retryAt[slot] = now + form.interval;
+                    state = "error";
+                } else {
+                    actual = paid.ammunition();
                     heat = Math.min(100, heat + form.heat);
                     overheated = heat >= 100;
                     ready = now + form.interval;
                     state = overheated ? "overheated" : "firing";
                 }
             }
-            GunThermalState updated = new GunThermalState(heat, now, ready, overheated);
             if (heat != thermal.heat() || ready != thermal.readyAt() || overheated != thermal.overheated()) {
-                gun.set(DEDataComponents.GUN_THERMAL, updated);
+                gun.set(DEDataComponents.GUN_THERMAL, new GunThermalState(heat, now, ready, overheated));
                 changed = true;
             }
             if (changed) inventory.setStackInSlot(slot, gun);
@@ -160,6 +169,15 @@ public final class PlatformRuntime {
             }
             guns.add(new GunStatus(slot, form, heat, overheated, selected, actual, targetId, state, flight.getId(), origin, destination));
         }
+    }
+
+    private @Nullable Deployment deploy(int slot, GunForm form, long now) {
+        if (now < retryAt[slot]) return null;
+        var flight = new FloatingGunFlight(player, platform, slot, form);
+        if (level.addFreshEntity(flight)) return new Deployment(flight);
+        // Another mod can veto the join. Keep the equipped item and other slots operational.
+        retryAt[slot] = now + 20;
+        return null;
     }
 
     /** Releases only derived flight entities; the equipped item remains the source of assembly and heat. */

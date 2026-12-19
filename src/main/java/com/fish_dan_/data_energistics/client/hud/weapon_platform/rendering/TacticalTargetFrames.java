@@ -25,6 +25,7 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 public final class TacticalTargetFrames extends UIElement {
 
     private final TacticalTargetBatch batch = new TacticalTargetBatch();
+    private final TacticalGunMarkers markers = new TacticalGunMarkers();
 
     public TacticalTargetFrames() {
         style(value -> value.overflowVisible(true));
@@ -39,6 +40,8 @@ public final class TacticalTargetFrames extends UIElement {
         int width = client.getWindow().getGuiScaledWidth(), height = client.getWindow().getGuiScaledHeight();
         float annotationScale = style.scale() * Math.min(width / 854f, height / 480f);
         var snapshot = PlatformClientState.snapshot;
+        boolean showAssignments = style.shows(HudField.TARGET);
+        if (showAssignments) markers.update(snapshot);
         var graphics = context.graphics;
         graphics.flush();
         for (int targetIndex = PlatformClientState.targets.size() - 1; targetIndex >= 0; targetIndex--) {
@@ -106,7 +109,7 @@ public final class TacticalTargetFrames extends UIElement {
                         annotationScale, style.background(), annotationColor);
             }
 
-            boolean showAltitude = style.shows(HudField.ALTITUDE), showMotion = style.shows(HudField.MOTION), showAssignments = style.shows(HudField.TARGET);
+            boolean showAltitude = style.shows(HudField.ALTITUDE), showMotion = style.shows(HudField.MOTION);
             int lowerLines = (showAltitude ? 1 : 0) + (showMotion ? 1 : 0) + (showAssignments ? 1 : 0);
             float lowerY = Math.min(bottom + frameGap + (style.shows(HudField.HEALTH) ? 8 : 3) * annotationScale,
                     height - (lowerLines * 12 + 1) * annotationScale);
@@ -122,17 +125,9 @@ public final class TacticalTargetFrames extends UIElement {
                 lowerY += 12 * annotationScale;
             }
             if (showAssignments) {
-                var weapons = Component.empty();
-                for (var gun : snapshot.guns()) {
-                    if (gun.target() != target.entity() || !gun.settings().enabled()) continue;
-                    if (!weapons.getSiblings().isEmpty()) weapons.append(" · ");
-                    weapons.append("#" + (gun.slot() + 1));
-                }
-                if (!weapons.getSiblings().isEmpty()) {
-                    Component assignment = Component.translatable("hud.data_energistics.weapon_platform.target_weapons", weapons);
-                    drawAnnotation(context, ObjectList.of(assignment), (left + right - client.font.width(assignment) * annotationScale) / 2f,
-                            lowerY, annotationScale, style.background(), annotationColor);
-                }
+                var assignment = markers.caption(target.entity());
+                if (assignment != null) drawAnnotation(context, ObjectList.of(assignment), (left + right - client.font.width(assignment) * annotationScale) / 2f,
+                        lowerY, annotationScale, style.background(), annotationColor);
             }
             if (style.shows(HudField.HEALTH) && right > left) {
                 batch.fill(context, left, bottom + 2, right, bottom + 5, style.background());

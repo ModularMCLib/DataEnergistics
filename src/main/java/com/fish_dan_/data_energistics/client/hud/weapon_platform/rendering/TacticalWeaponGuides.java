@@ -78,7 +78,7 @@ public final class TacticalWeaponGuides extends UIElement {
                         points.add(to);
                     }
                 } else impact = laserEnd;
-                guides.add(new Guide(gun.slot(), origin, laserEnd, points, impact));
+                guides.add(new Guide(TacticalGunMarkers.marker(gun.slot()), origin, laserEnd, points, impact));
             }
         }
         HudModuleStyle style = TacticalHudPreferences.get(HudModule.GUIDES);
@@ -108,9 +108,8 @@ public final class TacticalWeaponGuides extends UIElement {
                 context.graphics.pose().pushPose();
                 context.graphics.pose().translate(x + radius + 2, y, 0);
                 context.graphics.pose().scale(scale, scale, 1);
-                String caption = "#" + (guide.slot + 1);
-                context.graphics.fill(-1, -1, client.font.width(caption) + 1, 9, style.background());
-                context.graphics.drawString(client.font, caption, 0, 0, style.textColor(), false);
+                context.graphics.fill(-1, -1, client.font.width(guide.marker) + 1, 9, style.background());
+                context.graphics.drawString(client.font, guide.marker, 0, 0, style.textColor(), false);
                 context.graphics.pose().popPose();
             }
         }
@@ -123,5 +122,5 @@ public final class TacticalWeaponGuides extends UIElement {
         DrawerHelper.drawLines(context.graphics, ObjectList.of(line.from(), line.to()), color, color, Math.max(0.5f, thickness));
     }
 
-    private record Guide(int slot, Vec3 origin, Vec3 laserEnd, ObjectList<Vec3> trajectory, @Nullable Vec3 impact) {}
+    private record Guide(String marker, Vec3 origin, Vec3 laserEnd, ObjectList<Vec3> trajectory, @Nullable Vec3 impact) {}
 }

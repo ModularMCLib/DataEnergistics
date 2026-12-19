@@ -20,7 +20,7 @@ public record HudSidebarLayout(ObjectList<HudSidebarEntry> left, ObjectList<HudS
             ENTRIES.optionalFieldOf("right", ObjectLists.emptyList()).forGetter(HudSidebarLayout::right))
             .apply(instance, HudSidebarLayout::new)).validate(layout -> {
                 var entries = new ObjectOpenHashSet<HudSidebarEntry>();
-                for (WeaponHudSide side : WeaponHudSide.values()) {
+                for (WeaponHudSide side : WeaponHudSide.ALL) {
                     for (HudSidebarEntry entry : layout.entries(side)) {
                         if (!entries.add(entry)) return DataResult.error(() -> "A component may only occur once in the sidebar layout");
                     }
@@ -86,15 +86,15 @@ public record HudSidebarLayout(ObjectList<HudSidebarEntry> left, ObjectList<HudS
 
     /** The insertion index counts visible entries after excluding the dragged entry. */
     public HudSidebarLayout move(HudSidebarEntry entry, WeaponHudSide side, int insertionIndex, Predicate<HudSidebarEntry> visibleEntry) {
-        var removed = remove(entry);
-        ObjectList<HudSidebarEntry> nextLeft = new ObjectArrayList<>(removed.left), nextRight = new ObjectArrayList<>(removed.right);
+        ObjectList<HudSidebarEntry> nextLeft = new ObjectArrayList<>(left), nextRight = new ObjectArrayList<>(right);
+        nextLeft.remove(entry);
+        nextRight.remove(entry);
         ObjectList<HudSidebarEntry> target = side == WeaponHudSide.LEFT ? nextLeft : nextRight;
         int index = 0, visible = 0;
         while (index < target.size() && visible < insertionIndex) {
             if (visibleEntry.test(target.get(index))) visible++;
             index++;
         }
-        if (visible != insertionIndex) throw new IllegalArgumentException("Insertion index exceeds the visible sidebar");
         target.add(index, entry);
         return new HudSidebarLayout(nextLeft, nextRight);
     }

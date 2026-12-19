@@ -74,7 +74,14 @@ public final class TargetSight {
         if (entity.isInvisibleTo(player)) return direct == Detection.NONE ? Detection.NONE : Detection.RADAR;
         if (direct == Detection.VISUAL) return direct;
         for (int i = 0; i < scouts.size(); i++) {
-            if (sample(scouts.get(i), center) == Detection.VISUAL) return Detection.VISUAL;
+            var scout = scouts.get(i);
+            if (sample(scout, center) != Detection.VISUAL) continue;
+            // Nearby targets often share cover. Try the last successful observer first for the next contact.
+            if (i != 0) {
+                scouts.set(i, scouts.get(0));
+                scouts.set(0, scout);
+            }
+            return Detection.VISUAL;
         }
         return direct;
     }

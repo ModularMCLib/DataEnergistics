@@ -226,7 +226,7 @@ public final class FloatingGunFlight extends Entity {
         Vec3 delta = next.subtract(center);
         double speed = Math.min(0.55, delta.length() * 0.16);
         Vec3 direction = delta.normalize();
-        Vec3 motion = GunFlightSpacing.steer(this, getDeltaMovement().scale(0.6).add(direction.scale(speed * 0.4)));
+        Vec3 motion = spacing.steer(this, getDeltaMovement().scale(0.6).add(direction.scale(speed * 0.4)));
         setDeltaMovement(motion);
         Vec3 beforeMove = position();
         move(MoverType.SELF, motion);

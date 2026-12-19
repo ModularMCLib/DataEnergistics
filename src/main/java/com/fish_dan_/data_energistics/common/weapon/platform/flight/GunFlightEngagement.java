@@ -12,7 +12,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
 import java.util.UUID;
 
 /** A flight's firing-position cache, progress tracking and temporary pursuit exclusions. Server thread only. */
@@ -47,6 +46,7 @@ public final class GunFlightEngagement {
             deferredUntil.removeLong(active.targetId);
             active.startedAt = active.progressedAt = now;
             if (separation >= distance * distance * .3 && separation <= distance * distance * 2.25) {
+                active.search = null;
                 active.position = center;
                 active.refreshAt = now + 10;
                 active.targetPosition = targetCenter;
@@ -56,43 +56,32 @@ public final class GunFlightEngagement {
             defer(active.targetId, now);
             return null;
         }
-        if (active.position != null && (firing || center.distanceToSqr(active.position) > .25) && targetCenter.distanceToSqr(active.targetPosition) < 4) {
+        boolean moved = targetCenter.distanceToSqr(active.targetPosition) >= 4;
+        if (!moved && active.position != null && (firing || center.distanceToSqr(active.position) > .25)) {
             if (now < active.refreshAt) return active.position;
-            if (FlightClearance.canOccupy(gun, active.position) && GunFiringSolution.aimed(requestedForm, active.position, target).clear(gun.level(), gun)) {
+            if (canFire(gun, selected, active.position)) {
                 active.refreshAt = now + 20;
                 return active.position;
             }
         }
-        active.targetPosition = targetCenter;
+        if (active.search == null || moved) {
+            active.position = null;
+            active.targetPosition = targetCenter;
+            var neighbors = GunFlightSpacing.stations(gun, target.getBoundingBox().inflate(distance + 4, 10, distance + 4));
+            active.search = new GunFiringPositions(center, targetCenter, distance, slot, active.rejected, neighbors);
+        }
+        Vec3 station = active.search.advance(point -> canFire(gun, selected, point), point -> FlightClearance.clear(gun, center, point));
+        if (station == null && !active.search.exhausted()) return center;
+        active.search = null;
         active.refreshAt = now + 20;
-        Vec3 outward = center.subtract(targetCenter).multiply(1, 0, 1).normalize();
-        if (outward.lengthSqr() < .5) outward = new Vec3(0, 0, 1);
-        var neighbors = gun.level().getEntitiesOfClass(FloatingGunFlight.class, target.getBoundingBox().inflate(distance + 4, 10, distance + 4), other -> other != gun);
-        var candidates = new ObjectArrayList<Position>();
-        for (int ring = 0; ring < 3; ring++) {
-            double radius = ring == 2 ? Math.min(2, distance * .3) : distance * (ring == 0 ? 1 : .6);
-            for (int elevation = 0; elevation < 3; elevation++) for (int direction = 0; direction < 8; direction++) {
-                double angle = direction * Math.PI / 4 + (slot - 3.5) * .04;
-                double height = elevation == 0 ? 1.5 : elevation == 1 ? 0 : 4.5;
-                Vec3 candidate = targetCenter.add(outward.yRot((float) angle).scale(radius)).add(0, height, 0);
-                if (active.rejected.stream().anyMatch(point -> point.distanceToSqr(candidate) < 4) || !FlightClearance.canOccupy(gun, candidate)) continue;
-                double score = center.distanceToSqr(candidate) + elevation * 4 + ring * 2 + GunFlightSpacing.penalty(candidate, neighbors);
-                candidates.add(new Position(candidate, score));
-            }
-        }
-        candidates.sort(Comparator.comparingDouble(Position::score));
-        Vec3 nearest = null;
-        int windows = 0;
-        // Examine nearby windows first; only a few swept routes are needed before yielding to incremental A*.
-        for (Position candidate : candidates) {
-            if (!GunFiringSolution.aimed(requestedForm, candidate.point(), target).clear(gun.level(), gun)) continue;
-            if (nearest == null) nearest = candidate.point();
-            if (FlightClearance.clear(gun, center, candidate.point())) return active.position = candidate.point();
-            if (++windows == 6) break;
-        }
-        active.position = nearest == null && firing ? center : nearest;
+        active.position = station == null && firing ? center : station;
         if (active.position == null) defer(active.targetId, now);
         return active.position;
+    }
+
+    private static boolean canFire(FloatingGunFlight gun, GunTarget selected, Vec3 point) {
+        if (point.distanceToSqr(selected.solution().origin()) < 1.0e-8) return selected.clear();
+        return FlightClearance.canOccupy(gun, point) && GunFiringSolution.aimed(selected.solution().form(), point, selected.entity()).clear(gun.level(), gun);
     }
 
     public boolean pathFailed(long now) {
@@ -125,14 +114,13 @@ public final class GunFlightEngagement {
         };
     }
 
-    private record Position(Vec3 point, double score) {}
-
     private static final class Pursuit {
 
         private final UUID targetId;
         private final GunForm form;
         private final ObjectArrayList<Vec3> rejected = new ObjectArrayList<>();
         private Vec3 targetPosition = Vec3.ZERO;
+        private @Nullable GunFiringPositions search;
         private @Nullable Vec3 position;
         private Vec3 progressPosition;
         private long refreshAt;

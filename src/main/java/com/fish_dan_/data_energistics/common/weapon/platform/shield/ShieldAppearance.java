@@ -16,7 +16,7 @@ public record ShieldAppearance(int color, int borderColor, int borderWidth, Disp
     public static final Codec<ShieldAppearance> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("color").forGetter(ShieldAppearance::color),
             Codec.INT.fieldOf("border_color").forGetter(ShieldAppearance::borderColor),
-            Codec.intRange(0, 4).fieldOf("border_width").forGetter(ShieldAppearance::borderWidth),
+            Codec.INT.fieldOf("border_width").forGetter(ShieldAppearance::borderWidth),
             StringRepresentable.fromEnum(Display::values).fieldOf("display").forGetter(ShieldAppearance::display)).apply(instance, ShieldAppearance::new));
 
     public enum Display implements StringRepresentable {

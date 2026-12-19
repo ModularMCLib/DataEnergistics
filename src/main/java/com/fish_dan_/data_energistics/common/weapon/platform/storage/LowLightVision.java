@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.Builder;
 
-/** Persisted image-intensifier controls. Saved data and RPC input validate their ranges at the boundary. */
+/** Image-intensifier controls. The server validates player edits before writing these values. */
 @Builder(toBuilder = true)
 public record LowLightVision(float gain, boolean automaticBrightness, float noise, boolean infraredIlluminator) {
 
@@ -16,9 +16,9 @@ public record LowLightVision(float gain, boolean automaticBrightness, float nois
     public static final Codec<Float> NOISE_CODEC = Codec.floatRange(MIN_NOISE, MAX_NOISE);
     public static final LowLightVision DEFAULT = new LowLightVision(2, true, 20, false);
     public static final Codec<LowLightVision> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            GAIN_CODEC.optionalFieldOf("gain", DEFAULT.gain()).forGetter(LowLightVision::gain),
+            Codec.FLOAT.optionalFieldOf("gain", DEFAULT.gain()).forGetter(LowLightVision::gain),
             Codec.BOOL.optionalFieldOf("automatic_brightness", DEFAULT.automaticBrightness()).forGetter(LowLightVision::automaticBrightness),
-            NOISE_CODEC.optionalFieldOf("noise", DEFAULT.noise()).forGetter(LowLightVision::noise),
+            Codec.FLOAT.optionalFieldOf("noise", DEFAULT.noise()).forGetter(LowLightVision::noise),
             Codec.BOOL.optionalFieldOf("infrared_illuminator", DEFAULT.infraredIlluminator()).forGetter(LowLightVision::infraredIlluminator))
             .apply(instance, LowLightVision::new));
 }

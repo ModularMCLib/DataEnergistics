@@ -8,10 +8,12 @@ public record DroneFlightPose(float forwardTilt, float sideTilt, float turnTilt,
 
     public static DroneFlightPose sample(double dx, double dy, double dz, double ax, double ay, double az, float yaw, float turnRate) {
         double radians = Math.toRadians(yaw);
-        double forward = dz * Math.cos(radians) - dx * Math.sin(radians);
-        double sideways = -dx * Math.cos(radians) - dz * Math.sin(radians);
-        double forwardAcceleration = az * Math.cos(radians) - ax * Math.sin(radians);
-        double sideAcceleration = -ax * Math.cos(radians) - az * Math.sin(radians);
+        double cos = Math.cos(radians);
+        double sin = Math.sin(radians);
+        double forward = dz * cos - dx * sin;
+        double sideways = -dx * cos - dz * sin;
+        double forwardAcceleration = az * cos - ax * sin;
+        double sideAcceleration = -ax * cos - az * sin;
         return new DroneFlightPose(limit(forward * 32 + forwardAcceleration * 120, 24),
                 limit(sideways * 32 + sideAcceleration * 120, 22), limit(turnRate * .75, 9), limit(dy * 12 + ay * 35, 5));
     }

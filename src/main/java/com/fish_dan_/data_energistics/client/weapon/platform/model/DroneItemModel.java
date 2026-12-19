@@ -55,7 +55,7 @@ public final class DroneItemModel extends BakedModelWrapper<BakedModel> {
 
     /** Rebuilt on each resource reload, so no baked models survive their atlas lifecycle. */
     public static void install(ModelEvent.ModifyBakingResult event) {
-        var forms = new ObjectArrayList<BakedModel>(GunForm.values().length);
+        var forms = new ObjectArrayList<BakedModel>(GunForm.ALL.size());
         ItemOverrides overrides = new ItemOverrides() {
 
             @Override
@@ -65,10 +65,10 @@ public final class DroneItemModel extends BakedModelWrapper<BakedModel> {
             }
         };
         var models = event.getModels();
-        for (GunForm form : GunForm.values()) {
-            DroneWeapon weapon = DroneWeapon.forForm(form);
-            forms.add(new DroneItemModel(models.get(DroneAirframe.forForm(form).getAssembled()),
-                    models.get(weapon.getMount()), models.get(weapon.getBarrel()), overrides));
+        for (GunForm form : GunForm.ALL) {
+            var assembly = DroneAssembly.forForm(form);
+            forms.add(new DroneItemModel(models.get(assembly.airframe().getAssembled()),
+                    models.get(assembly.weapon().getMount()), models.get(assembly.weapon().getBarrel()), overrides));
         }
         event.getModels().put(ModelResourceLocation.inventory(Data_Energistics.id("digital_floating_gun")),
                 forms.get(GunForm.NORMAL.ordinal()));

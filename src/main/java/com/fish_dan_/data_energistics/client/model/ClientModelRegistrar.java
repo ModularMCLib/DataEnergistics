@@ -11,8 +11,8 @@ import com.fish_dan_.data_energistics.client.render.item.trident.DataTridentMode
 import com.fish_dan_.data_energistics.client.render.orbital.model.OrbitalModelPart;
 import com.fish_dan_.data_energistics.client.render.research.ResearchStationRenderer;
 import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneAirframe;
+import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneAssembly;
 import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneItemModel;
-import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneWeapon;
 import com.fish_dan_.data_energistics.common.data.DEStorageCells;
 
 import appeng.api.client.StorageCellModels;
@@ -31,8 +31,8 @@ public final class ClientModelRegistrar {
 
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
         FloatingGunProjectileRenderer.registerModels(event);
-        DroneAirframe.registerModels(event);
-        DroneWeapon.registerModels(event);
+        DroneAssembly.PARTS.forEach(event::register);
+        for (var frame : DroneAirframe.values()) event.register(frame.getAssembled());
         event.register(DataTridentModel.GEOMETRY);
         StorageCellModels.models().values()
                 .forEach(model -> event.register(ModelResourceLocation.standalone(model)));

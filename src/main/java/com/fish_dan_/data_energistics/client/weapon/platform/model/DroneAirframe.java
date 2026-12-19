@@ -1,88 +1,95 @@
 package com.fish_dan_.data_energistics.client.weapon.platform.model;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+import com.fish_dan_.data_energistics.client.weapon.platform.animation.DronePose;
 
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.ModelEvent;
+import net.minecraft.util.Mth;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.joml.Quaternionf;
 import org.jspecify.annotations.NullMarked;
+
+import java.util.function.Consumer;
 
 /** Client geometry and wing-root calibration from the two Blockbench source models. */
 @NullMarked
 @Getter
 public enum DroneAirframe {
 
-    WHITE("white", ObjectList.of(
-            wing("white", "front_left", new Pivot(-4, 8.75f, -.1f), new Pivot(-9.5f, 8.7f, -2.1f),
-                    new Rotation(-12, -7, -10), true, true),
-            wing("white", "front_right", new Pivot(4, 8.75f, -.1f), new Pivot(9.5f, 8.7f, -2.1f),
-                    new Rotation(-12, 7, 10), true, false),
-            wing("white", "rear_left", new Pivot(-2.9f, 8.75f, 3.6f), new Pivot(-6.8f, 8.7f, 5.8f),
-                    new Rotation(12, 9, 14), false, true),
-            wing("white", "rear_right", new Pivot(2.9f, 8.75f, 3.6f), new Pivot(6.8f, 8.7f, 5.8f),
-                    new Rotation(12, -9, -14), false, false))),
-    BLACK("black", ObjectList.of(
-            wing("black", "front_left", new Pivot(-2.9f, 8.75f, -3.6f), new Pivot(-6.8f, 8.7f, -5.8f),
-                    new Rotation(-4, -7, 12), true, true),
-            wing("black", "front_right", new Pivot(2.9f, 8.75f, -3.6f), new Pivot(6.8f, 8.7f, -5.8f),
-                    new Rotation(-4, 7, -12), true, false),
-            wing("black", "rear_left", new Pivot(-3.35f, 8.75f, 1.8f), new Pivot(-9.5f, 8.7f, 2.1f),
-                    new Rotation(0, 5, 14), false, true),
-            wing("black", "rear_right", new Pivot(3.35f, 8.75f, 1.8f), new Pivot(9.5f, 8.7f, 2.1f),
-                    new Rotation(0, -5, -14), false, false)));
+    WHITE("item/weapon_platform/drones/white/", "textures/item/weapon_platform/floating_gun/drones/white.png",
+            new WingPair(new DronePivot(-4, 8.75f, -.1f), new DronePivot(-9.5f, 8.7f, -2.1f), -12, -7, -10),
+            new WingPair(new DronePivot(-2.9f, 8.75f, 3.6f), new DronePivot(-6.8f, 8.7f, 5.8f), 12, 9, 14)),
+    BLACK("item/weapon_platform/drones/black/", "textures/item/weapon_platform/floating_gun/drones/black.png",
+            new WingPair(new DronePivot(-2.9f, 8.75f, -3.6f), new DronePivot(-6.8f, 8.7f, -5.8f), -4, -7, 12),
+            new WingPair(new DronePivot(-3.35f, 8.75f, 1.8f), new DronePivot(-9.5f, 8.7f, 2.1f), 0, 5, 14));
 
     private final ModelResourceLocation body;
     private final ModelResourceLocation assembled;
     private final ResourceLocation texture;
     private final ObjectList<Wing> wings;
 
-    DroneAirframe(String variant, ObjectList<Wing> wings) {
-        body = model(variant, "body");
-        assembled = model(variant, "assembled");
-        texture = Data_Energistics.id("textures/item/weapon_platform/floating_gun/drones/" + variant + ".png");
-        this.wings = wings;
+    DroneAirframe(String path, String skin, WingPair front, WingPair rear) {
+        ResourceLocation root = Data_Energistics.id(path);
+        body = ModelResourceLocation.standalone(root.withSuffix("body"));
+        assembled = ModelResourceLocation.standalone(root.withSuffix("assembled"));
+        texture = Data_Energistics.id(skin);
+        wings = ObjectList.of(front.wing(root, Station.FRONT_LEFT), front.wing(root, Station.FRONT_RIGHT),
+                rear.wing(root, Station.REAR_LEFT), rear.wing(root, Station.REAR_RIGHT));
     }
 
-    public static DroneAirframe forForm(GunForm form) {
-        return switch (form) {
-            case NORMAL, MEDICAL -> WHITE;
-            case SNIPER, PLASMA, GRENADE -> BLACK;
-        };
-    }
-
-    public static void registerModels(ModelEvent.RegisterAdditional event) {
-        for (DroneAirframe airframe : values()) {
-            event.register(airframe.body);
-            event.register(airframe.assembled);
-            for (Wing wing : airframe.wings) {
-                event.register(wing.model);
-                event.register(wing.rotor);
-            }
+    public void pose(PoseStack poses, DronePose pose, Consumer<ModelResourceLocation> part) {
+        part.accept(body);
+        for (int index = 0; index < wings.size(); index++) {
+            Wing wing = wings.get(index);
+            poses.pushPose();
+            wing.tilt(poses, pose);
+            part.accept(wing.model);
+            float angle = pose.rotorAngle(index);
+            wing.rotorPivot.rotate(poses, Axis.YP.rotationDegrees(wing.station.front == wing.station.left ? angle : -angle));
+            part.accept(wing.rotor);
+            poses.popPose();
         }
     }
 
-    private static Wing wing(String variant, String section, Pivot hinge, Pivot rotorPivot,
-                             Rotation rest, boolean front, boolean left) {
-        return new Wing(model(variant, "wing_" + section), model(variant, "rotor_" + section),
-                hinge, rotorPivot, rest, front, left);
+    @RequiredArgsConstructor
+    public enum Station {
+
+        FRONT_LEFT("wing_front_left", "rotor_front_left", true, true),
+        FRONT_RIGHT("wing_front_right", "rotor_front_right", true, false),
+        REAR_LEFT("wing_rear_left", "rotor_rear_left", false, true),
+        REAR_RIGHT("wing_rear_right", "rotor_rear_right", false, false);
+
+        private final String wing;
+        private final String rotor;
+        private final boolean front;
+        private final boolean left;
     }
 
-    private static ModelResourceLocation model(String variant, String part) {
-        return ModelResourceLocation.standalone(
-                Data_Energistics.id("item/weapon_platform/drones/" + variant + "/" + part));
+    /** Mirror only the calibration. Each side keeps its own mesh, UVs and independent flight response. */
+    private record WingPair(DronePivot hinge, DronePivot rotor, float pitch, float sweep, float roll) {
+
+        private Wing wing(ResourceLocation root, Station station) {
+            return new Wing(ModelResourceLocation.standalone(root.withSuffix(station.wing)), ModelResourceLocation.standalone(root.withSuffix(station.rotor)),
+                    station.left ? hinge : hinge.mirrored(), station.left ? rotor : rotor.mirrored(),
+                    pitch, station.left ? sweep : -sweep, station.left ? roll : -roll, station);
+        }
     }
 
-    /** An unposed wing and its child rotor; pivots use Blockbench model units. */
-    public record Wing(ModelResourceLocation model, ModelResourceLocation rotor, Pivot hinge,
-                       Pivot rotorPivot, Rotation rest, boolean front, boolean left) {}
+    public record Wing(ModelResourceLocation model, ModelResourceLocation rotor, DronePivot hinge, DronePivot rotorPivot,
+                       float pitch, float sweep, float roll, Station station) {
 
-    /** Absolute coordinates before the OBJ loader's half-block X/Z centering offset. */
-    public record Pivot(float x, float y, float z) {}
-
-    /** Degrees in Blockbench's ZYX Euler order. */
-    public record Rotation(float x, float y, float z) {}
+        private void tilt(PoseStack poses, DronePose pose) {
+            var motion = pose.flight();
+            hinge.rotate(poses, new Quaternionf().rotationZYX(
+                    (roll + motion.roll(station.front, station.left)) * Mth.DEG_TO_RAD,
+                    (sweep + motion.sweep(station.front, station.left)) * Mth.DEG_TO_RAD,
+                    (pitch + motion.pitch(station.front, station.left)) * Mth.DEG_TO_RAD));
+        }
+    }
 }

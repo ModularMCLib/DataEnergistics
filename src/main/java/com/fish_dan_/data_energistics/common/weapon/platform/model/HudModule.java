@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.model;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 
 import net.minecraft.util.StringRepresentable;
 
@@ -32,5 +33,9 @@ public enum HudModule implements StringRepresentable {
         int mask = 0;
         for (var option : options) mask |= option.flag;
         fields = mask;
+    }
+
+    public boolean available(PlatformUnlocks unlocks) {
+        return unlocks.has(Feature.TACTICAL_HUD) && (this != TARGETS || unlocks.has(Feature.RADAR));
     }
 }

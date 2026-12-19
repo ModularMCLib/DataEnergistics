@@ -4,7 +4,6 @@ import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldAppearance;
@@ -59,7 +58,7 @@ public final class DisplaySettingsRpc {
 
     @RPCPacket(MODULE)
     public static void module(RPCSender sender, HudModule module, boolean enabled) {
-        var runtime = hud(sender);
+        var runtime = hud(sender, module);
         if (runtime == null) return;
         var previous = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT);
         int mask = 1 << module.ordinal();
@@ -69,7 +68,7 @@ public final class DisplaySettingsRpc {
 
     @RPCPacket(FIELD)
     public static void field(RPCSender sender, HudModule module, HudField field, boolean enabled) {
-        var runtime = hud(sender);
+        var runtime = hud(sender, module);
         if (runtime == null || !module.options.contains(field)) return;
         var previous = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT);
         var fields = new IntArrayList(previous.fields());
@@ -79,9 +78,9 @@ public final class DisplaySettingsRpc {
         apply(runtime, new PlatformHudDisplay(previous.visible(), fields));
     }
 
-    private static @Nullable PlatformRuntime hud(RPCSender sender) {
+    private static @Nullable PlatformRuntime hud(RPCSender sender, HudModule module) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        return runtime != null && runtime.inventory.upgrades().unlocks.has(Feature.TACTICAL_HUD) ? runtime : null;
+        return runtime != null && module.available(runtime.inventory.upgrades().unlocks) ? runtime : null;
     }
 
     private static void apply(PlatformRuntime runtime, PlatformHudDisplay display) {

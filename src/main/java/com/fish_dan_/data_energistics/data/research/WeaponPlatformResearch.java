@@ -29,6 +29,7 @@ public final class WeaponPlatformResearch {
         for (ResourceLocation id : new ResourceLocation[] { PlatformChipUpgrades.CAPACITY_I, PlatformChipUpgrades.COOLING_I, Feature.TACTICAL_HUD.research }) {
             event.register(node(id, chip, false).requiredPrerequisite(PlatformChipUpgrades.ROOT).build());
         }
+        event.register(node(Feature.RADAR.research, chip, true).requiredPrerequisite(Feature.TACTICAL_HUD.research).build());
         event.register(node(PlatformChipUpgrades.CAPACITY_II, chip, true).requiredPrerequisite(PlatformChipUpgrades.CAPACITY_I).build());
         event.register(node(PlatformChipUpgrades.COOLING_II, chip, true).requiredPrerequisite(PlatformChipUpgrades.COOLING_I).build());
         event.register(node(PlatformChipUpgrades.PLATFORM, chip, true).requiredPrerequisite(PlatformChipUpgrades.CAPACITY_II).build());

@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.storage;
 
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -26,6 +27,10 @@ public record PlatformHudDisplay(int visible, IntList fields) {
 
     public PlatformHudDisplay {
         fields = new IntImmutableList(fields);
+    }
+
+    public boolean tracksTargets(PlatformUnlocks unlocks) {
+        return visible(HudModule.TARGETS) && HudModule.TARGETS.available(unlocks);
     }
 
     public boolean visible(HudModule module) {

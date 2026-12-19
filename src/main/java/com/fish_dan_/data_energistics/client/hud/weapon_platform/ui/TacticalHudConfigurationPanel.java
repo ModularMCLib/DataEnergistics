@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.client.hud.weapon_platform.TacticalHudInte
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.DisplaySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformScrollView;
@@ -26,6 +27,7 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
 
     private final ObjectList<ModuleToggle> modules = new ObjectArrayList<>(HudModule.ALL.size());
     private PlatformHudDisplay displayed = PlatformHudDisplay.DEFAULT;
+    private PlatformUnlocks unlocks = PlatformUnlocks.NONE;
 
     public TacticalHudConfigurationPanel() {
         addClass("platform-category-scroll");
@@ -57,7 +59,8 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
         }
         addScrollViewChild(content);
         addEventListener(UIEvents.TICK, event -> {
-            if (!displayed.equals(PlatformClientState.snapshot.systems().hud())) refresh();
+            var snapshot = PlatformClientState.snapshot;
+            if (!displayed.equals(snapshot.systems().hud()) || !unlocks.equals(snapshot.unlocks())) refresh();
         });
         refresh();
     }
@@ -82,11 +85,21 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
     }
 
     private void refresh() {
-        displayed = PlatformClientState.snapshot.systems().hud();
+        var snapshot = PlatformClientState.snapshot;
+        displayed = snapshot.systems().hud();
+        unlocks = snapshot.unlocks();
         for (var group : modules) {
-            group.heading.toggle.setOn(displayed.visible(group.module), false);
+            boolean available = group.module.available(unlocks);
+            group.heading.setActive(available);
+            group.heading.toggle.setOn(available && displayed.visible(group.module), false);
+            if (group.module == HudModule.TARGETS) {
+                group.heading.label.setValue(Component.translatable(available ? group.module.translationKey : "hud.data_energistics.weapon_platform.module.targets_locked"));
+            }
             int flags = displayed.fields().getInt(group.module.ordinal());
-            for (var entry : group.fields) entry.row.toggle.setOn((flags & entry.field.flag) != 0, false);
+            for (var entry : group.fields) {
+                entry.row.setActive(available);
+                entry.row.toggle.setOn(available && (flags & entry.field.flag) != 0, false);
+            }
         }
     }
 

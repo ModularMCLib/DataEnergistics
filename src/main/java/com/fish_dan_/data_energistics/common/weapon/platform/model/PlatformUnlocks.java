@@ -26,7 +26,8 @@ public record PlatformUnlocks(int flags) {
         EFFECT_SUPPRESSION,
         DISARM_PROTECTION,
         INERTIA_CANCELLATION,
-        DOMAIN_EXPANSION;
+        DOMAIN_EXPANSION,
+        RADAR;
 
         public static final ObjectList<Feature> ALL = ObjectList.of(values());
         public final ResourceLocation research = Data_Energistics.id(name().toLowerCase(Locale.ROOT)).withPrefix("biochip/specialized/weapon_platform/");

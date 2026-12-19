@@ -24,8 +24,8 @@ public final class PlatformClientState {
 
     public static void accept(PlatformSnapshot value) {
         snapshot = value;
+        if (!value.hudEnabled() || value.failed() || !value.systems().hud().tracksTargets(value.unlocks())) RADAR.clear();
         if (!value.present()) {
-            RADAR.clear();
             PlatformVisionRenderer.clear();
             VisionSectionCache.clear();
         }

@@ -40,7 +40,6 @@ import static com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPla
 /** The reference layout is constructed from LDLib2 styles and scaled with all its native slots as one tree. */
 final class WeaponPlatformUi {
 
-    private final Player player;
     private final UIElement root = new UIElement();
     private final UIElement canvas = new UIElement();
     private final WeaponPlatformScrollView weapons = new WeaponPlatformScrollView();
@@ -68,7 +67,6 @@ final class WeaponPlatformUi {
     private @Nullable WeaponPlatformScrollView categoryScroll;
 
     private WeaponPlatformUi(Player player, ItemSlot[] slots) {
-        this.player = player;
         canvas.addClass("platform-window");
         root.addChild(canvas);
         UIElement surface = new UIElement();
@@ -99,7 +97,7 @@ final class WeaponPlatformUi {
         UIElement weaponFrameCover = createWeaponFrameCover();
         canvas.addChild(weaponFrameCover);
         for (int slot = 0; slot < rows.length; slot++) {
-            rows[slot] = new GunMountRow(player, slots[slot], this::select);
+            rows[slot] = new GunMountRow(slots[slot], this::select);
             weaponRows.addChild(rows[slot]);
         }
         weaponRows.addEventListener(UIEvents.LAYOUT_CHANGED, event -> updateConnection());
@@ -124,7 +122,7 @@ final class WeaponPlatformUi {
             });
         }
         enabled.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.enabled")));
-        enabled.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.ENABLED.send(player, selected));
+        enabled.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.ENABLED.send(selected));
         enabled.addClass("platform-gun-toggle");
         UIElement weaponConfiguration = new UIElement();
         weaponConfiguration.addClass("platform-weapon-details-content");
@@ -135,14 +133,14 @@ final class WeaponPlatformUi {
         configurationHost.addClass("platform-configuration-host");
         configurationHost.setAllowHitTest(false);
         weaponConfiguration.addChild(configurationHost);
-        gunTargets = new GunTargetSettingsPanel(player, () -> selected);
+        gunTargets = new GunTargetSettingsPanel(() -> selected);
         weaponConfiguration.addChild(gunTargets);
         label(weaponConfiguration, supportSelfName, Component.translatable("gui.data_energistics.weapon_platform.support_self_short"), "platform-support-self-name");
         label(weaponConfiguration, supportTeamName, Component.translatable("gui.data_energistics.weapon_platform.support_team_short"), "platform-support-team-name");
         supportSelf.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.support_self")));
         supportTeam.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.support_team")));
-        supportSelf.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.SUPPORT_SELF.send(player, selected));
-        supportTeam.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.SUPPORT_TEAM.send(player, selected));
+        supportSelf.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.SUPPORT_SELF.send(selected));
+        supportTeam.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.SUPPORT_TEAM.send(selected));
         supportSelf.addClass("platform-support-self-toggle");
         supportTeam.addClass("platform-support-team-toggle");
         weaponConfiguration.addChildren(supportSelf, supportTeam);
@@ -264,7 +262,7 @@ final class WeaponPlatformUi {
         Item item = active.item().getItem();
         if (configuration == null || configuration.item != item) {
             configurationHost.clearAllChildren();
-            configuration = new ConfiguredWeapon(item, WeaponConfigurationBindings.create(item, player, () -> selected));
+            configuration = new ConfiguredWeapon(item, WeaponConfigurationBindings.create(item, () -> selected));
             configurationHost.addChild(configuration.panel);
         }
         configuration.panel.bind(active);

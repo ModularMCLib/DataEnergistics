@@ -12,7 +12,6 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacket;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import org.jspecify.annotations.Nullable;
@@ -33,17 +32,17 @@ public final class GunSettingsRpc {
         SUPPORT_TEAM,
         INHERIT_TARGETS;
 
-        public void send(Player player, int slot) {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(TOGGLE, slot, this);
+        public void send(int slot) {
+            RPCPacketDistributor.rpcToServer(TOGGLE, slot, this);
         }
     }
 
-    public static void selectAmmunition(Player player, int slot, GunAmmunition ammunition) {
-        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AMMUNITION, slot, ammunition);
+    public static void selectAmmunition(int slot, GunAmmunition ammunition) {
+        RPCPacketDistributor.rpcToServer(AMMUNITION, slot, ammunition);
     }
 
-    public static void toggleTarget(Player player, int slot, GunTargetType type) {
-        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(TARGET, slot, type);
+    public static void toggleTarget(int slot, GunTargetType type) {
+        RPCPacketDistributor.rpcToServer(TARGET, slot, type);
     }
 
     @RPCPacket(TOGGLE)

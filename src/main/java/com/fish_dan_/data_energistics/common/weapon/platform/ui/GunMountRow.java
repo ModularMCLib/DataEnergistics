@@ -12,7 +12,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 import org.jspecify.annotations.Nullable;
 
@@ -28,7 +27,7 @@ final class GunMountRow extends UIElement {
     private final WeaponPlatformSwitch toggle = new WeaponPlatformSwitch();
     private @Nullable GunForm displayed;
 
-    GunMountRow(Player player, ItemSlot item, IntConsumer select) {
+    GunMountRow(ItemSlot item, IntConsumer select) {
         int slot = item.getSlot().getSlotIndex();
         addClass("platform-weapon-row");
         setAllowHitTest(false);
@@ -51,7 +50,7 @@ final class GunMountRow extends UIElement {
         WeaponPlatformStyle.label(summary, name, Component.translatable("gui.data_energistics.weapon_platform.empty"), "platform-summary-name");
         WeaponPlatformStyle.label(summary, form, Component.empty(), "platform-summary-form");
         toggle.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.enabled")));
-        toggle.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.ENABLED.send(player, slot));
+        toggle.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.ENABLED.send(slot));
         toggle.addClass("platform-gun-toggle");
         summary.addChild(toggle);
         addChildren(mount, heat, item, summary);

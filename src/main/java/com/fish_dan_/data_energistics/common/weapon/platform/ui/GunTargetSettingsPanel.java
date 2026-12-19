@@ -7,7 +7,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.protocol.GunSnapsho
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 import java.util.function.IntSupplier;
 
@@ -17,13 +16,13 @@ final class GunTargetSettingsPanel extends UIElement {
     private final WeaponPlatformToggleRow inherit;
     private final GunTargetOptions targets;
 
-    GunTargetSettingsPanel(Player player, IntSupplier selected) {
+    GunTargetSettingsPanel(IntSupplier selected) {
         addClass("platform-gun-target-settings");
         inherit = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.inherit_targets"),
-                on -> GunSettingsRpc.Toggle.INHERIT_TARGETS.send(player, selected.getAsInt()));
+                on -> GunSettingsRpc.Toggle.INHERIT_TARGETS.send(selected.getAsInt()));
         inherit.addClass("platform-gun-target-option");
         addChild(inherit);
-        targets = new GunTargetOptions("platform-gun-target-option", this::addChild, type -> GunSettingsRpc.toggleTarget(player, selected.getAsInt(), type));
+        targets = new GunTargetOptions("platform-gun-target-option", this::addChild, type -> GunSettingsRpc.toggleTarget(selected.getAsInt(), type));
     }
 
     void bind(GunSnapshot gun, int inheritedMask) {

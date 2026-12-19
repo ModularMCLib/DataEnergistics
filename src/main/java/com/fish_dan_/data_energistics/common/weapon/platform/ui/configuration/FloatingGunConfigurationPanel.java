@@ -10,7 +10,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -23,7 +22,7 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
     private final ObjectList<Effect> effects = new ObjectArrayList<>(GunAmmunition.SPECIAL.size());
     private final UIElement medical = new UIElement();
 
-    public FloatingGunConfigurationPanel(Player player, IntSupplier slot) {
+    public FloatingGunConfigurationPanel(IntSupplier slot) {
         addClass("platform-floating-gun-configuration");
         UIElement circuitLayer = new UIElement();
         circuitLayer.addClass("platform-gun-circuit-layer");
@@ -64,7 +63,7 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
             if (effect == GunAmmunition.BINARY) medical.style(style -> style.backgroundTexture(texture));
             icon.addClass("platform-ammunition-icon");
             button.addChild(icon);
-            button.setOnClick(event -> GunSettingsRpc.selectAmmunition(player, slot.getAsInt(), effect));
+            button.setOnClick(event -> GunSettingsRpc.selectAmmunition(slot.getAsInt(), effect));
             addChild(button);
         }
         medical.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.medical_ammunition")));

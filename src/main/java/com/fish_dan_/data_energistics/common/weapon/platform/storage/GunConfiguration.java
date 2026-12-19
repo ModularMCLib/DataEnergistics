@@ -22,7 +22,7 @@ public record GunConfiguration(boolean enabled, GunAmmunition ammunition, boolea
     public static final GunConfiguration DEFAULT = new GunConfiguration(true, GunAmmunition.AE, true, true, true, HOSTILE, false);
     public static final Codec<GunConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.fieldOf("enabled").forGetter(GunConfiguration::enabled),
-            Codec.intRange(0, 4).xmap(id -> GunAmmunition.values()[id], Enum::ordinal).fieldOf("ammunition").forGetter(GunConfiguration::ammunition),
+            GunAmmunition.CODEC.fieldOf("ammunition").forGetter(GunConfiguration::ammunition),
             Codec.BOOL.fieldOf("support_self").forGetter(GunConfiguration::supportSelf),
             Codec.BOOL.fieldOf("support_team").forGetter(GunConfiguration::supportTeam),
             Codec.BOOL.fieldOf("inherit_targets").forGetter(GunConfiguration::inheritTargets),

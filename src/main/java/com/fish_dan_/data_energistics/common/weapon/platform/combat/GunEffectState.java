@@ -40,7 +40,7 @@ public record GunEffectState(Optional<Stellar> stellar, ObjectList<Echo> echoes)
         public static final Codec<Echo> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("owner").forGetter(Echo::owner),
                 Codec.intRange(1, 60).fieldOf("remaining").forGetter(Echo::remaining),
-                Codec.intRange(0, GunForm.MEDICAL.ordinal() - 1).xmap(value -> GunForm.values()[value], GunForm::ordinal)
+                Codec.intRange(0, GunForm.MEDICAL.ordinal() - 1).xmap(GunForm.ALL::get, GunForm::ordinal)
                         .fieldOf("form").forGetter(Echo::form),
                 Codec.BOOL.fieldOf("protect").forGetter(Echo::protect)).apply(instance, Echo::new));
     }

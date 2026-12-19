@@ -12,6 +12,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.flight.FloatingGunF
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunRallyPoint;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunState;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.PlatformOreSurvey;
@@ -114,7 +115,7 @@ public final class PlatformRuntime {
                 deployments[slot] = deployment;
                 if (deployment == null) {
                     Vec3 origin = player.getEyePosition();
-                    guns.add(new GunStatus(slot, form, heat, overheated, selected, selected, -1, "error", -1, origin, origin));
+                    guns.add(new GunStatus(slot, form, heat, overheated, selected, selected, -1, GunState.ERROR, -1, origin, origin));
                     continue;
                 }
             }
@@ -128,30 +129,30 @@ public final class PlatformRuntime {
             if (changed) gun.remove(DEDataComponents.GUN_RALLY_POINT);
             GunAmmunition actual = selected;
             long ready = thermal.readyAt();
-            String state;
-            if (!enabled) state = "disabled";
-            else if (overheated) state = "overheated";
-            else if (!connected) state = "network";
-            else if (now < retryAt[slot]) state = "error";
-            else if (target == null) state = "searching";
-            else if (!target.clear()) state = "approaching";
-            else if (ready > now) state = "cooldown";
+            GunState state;
+            if (!enabled) state = GunState.DISABLED;
+            else if (overheated) state = GunState.OVERHEATED;
+            else if (!connected) state = GunState.NETWORK;
+            else if (now < retryAt[slot]) state = GunState.ERROR;
+            else if (target == null) state = GunState.SEARCHING;
+            else if (!target.clear()) state = GunState.APPROACHING;
+            else if (ready > now) state = GunState.COOLDOWN;
             else {
                 // Each shot re-resolves the same public quantum access as the terminal; it does not charge terminal
                 // upkeep.
                 connection = TerminalQuantumAccess.resolve(player);
                 var paid = connection == null ? null : NetworkShotPayment.tryPay(platform, connection, form.energy, selected, selected.amount, medical,
                         ammunition -> GunShot.fire(targeting, target.entity(), target.solution(), ammunition));
-                if (paid == null) state = "resources";
+                if (paid == null) state = GunState.RESOURCES;
                 else if (!paid.accepted()) {
                     retryAt[slot] = now + form.interval;
-                    state = "error";
+                    state = GunState.ERROR;
                 } else {
                     actual = paid.ammunition();
                     heat = Math.min(100, heat + form.heat);
                     overheated = heat >= 100;
                     ready = now + form.interval;
-                    state = overheated ? "overheated" : "firing";
+                    state = overheated ? GunState.OVERHEATED : GunState.FIRING;
                 }
             }
             if (heat != thermal.heat() || ready != thermal.readyAt() || overheated != thermal.overheated()) {
@@ -250,6 +251,6 @@ public final class PlatformRuntime {
         }
     }
 
-    public record GunStatus(int slot, GunForm form, double heat, boolean overheated, GunAmmunition selected, GunAmmunition actual, int target, String state,
+    public record GunStatus(int slot, GunForm form, double heat, boolean overheated, GunAmmunition selected, GunAmmunition actual, int target, GunState state,
                             int flight, Vec3 origin, Vec3 destination) {}
 }

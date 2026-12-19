@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.integration.ae.ae2.key.StellarFluxKey;
 
 import appeng.api.stacks.AEKey;
 
+import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,7 @@ public enum GunAmmunition {
     ECHO(EchoKey.of(), 5, 0xBA83FA);
 
     public static final ObjectList<GunAmmunition> ALL = ObjectList.of(values());
+    public static final Codec<GunAmmunition> CODEC = Codec.intRange(0, ALL.size() - 1).xmap(ALL::get, GunAmmunition::ordinal);
 
     public final @Nullable AEKey key;
     public final long amount;

@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
+import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
@@ -19,6 +20,7 @@ public enum GunForm {
 
     /** Immutable declaration order shared by synced entity data and the client model table. */
     public static final ObjectList<GunForm> ALL = ObjectList.of(values());
+    public static final Codec<GunForm> CODEC = Codec.intRange(0, ALL.size() - 1).xmap(ALL::get, GunForm::ordinal);
     private static final Object2ObjectOpenHashMap<ResourceLocation, GunForm> BY_RESEARCH = new Object2ObjectOpenHashMap<>(ALL.size());
 
     static {

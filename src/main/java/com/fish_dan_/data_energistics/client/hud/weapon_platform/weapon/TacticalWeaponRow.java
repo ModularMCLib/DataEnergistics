@@ -60,7 +60,7 @@ public final class TacticalWeaponRow extends UIElement {
         ammunition.setDisplay(showAmmunition);
         if (showAmmunition) {
             GunForm form = GunForm.of(gun.item());
-            GunAmmunition ammo = GunAmmunition.values()[gun.actualAmmunition()];
+            GunAmmunition ammo = gun.actualAmmunition();
             long shots = (long) (network.stored() / form.energy);
             if (ammo.key != null) {
                 long special = network.ammunition().getLong(ammo.ordinal() - 1) / ammo.amount;

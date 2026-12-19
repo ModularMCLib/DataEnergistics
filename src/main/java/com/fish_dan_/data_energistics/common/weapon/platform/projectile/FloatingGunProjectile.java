@@ -218,7 +218,7 @@ public final class FloatingGunProjectile extends Projectile {
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.put("Payload", GunProjectileState.CODEC.encodeStart(NbtOps.INSTANCE,
-                new GunProjectileState(form().ordinal(), ammunition().ordinal(), protectFriendlies, anchored, remaining, Optional.ofNullable(targetId), pierced, beam())).getOrThrow());
+                new GunProjectileState(form(), ammunition(), protectFriendlies, anchored, remaining, Optional.ofNullable(targetId), pierced, beam())).getOrThrow());
     }
 
     @Override
@@ -227,8 +227,8 @@ public final class FloatingGunProjectile extends Projectile {
         entityData.set(OWNER, OWNER_CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow());
         var state = GunProjectileState.CODEC.parse(NbtOps.INSTANCE, tag.get("Payload")).getOrThrow();
         remaining = state.remaining();
-        entityData.set(FORM, state.form());
-        entityData.set(AMMUNITION, state.ammunition());
+        entityData.set(FORM, state.form().ordinal());
+        entityData.set(AMMUNITION, state.ammunition().ordinal());
         protectFriendlies = state.protect();
         anchored = state.anchored();
         targetId = state.target().orElse(null);

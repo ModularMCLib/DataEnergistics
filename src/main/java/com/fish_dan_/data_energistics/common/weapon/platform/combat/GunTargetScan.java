@@ -1,0 +1,69 @@
+package com.fish_dan_.data_energistics.common.weapon.platform.combat;
+
+import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
+
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.entity.EntityTypeTest;
+
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+
+import java.util.UUID;
+
+/** One platform tick. Only a sweep or a gun needing new candidates pays for the spatial query. */
+@RequiredArgsConstructor
+public final class GunTargetScan {
+
+    private static final EntityTypeTest<Entity, LivingEntity> LIVING = EntityTypeTest.forClass(LivingEntity.class);
+
+    private final GunTargeting targeting;
+    private final ObjectSet<UUID> locks;
+    private final int inheritedMask;
+    private @Nullable ObjectList<LivingEntity> candidates;
+
+    public ObjectList<LivingEntity> candidates() {
+        if (candidates == null) {
+            var owner = targeting.owner();
+            candidates = new ObjectArrayList<>();
+            owner.serverLevel().getEntities(LIVING, owner.getBoundingBox().inflate(GunTargeting.FIRE_CONTROL_RADIUS), this::inRange, candidates);
+        }
+        return candidates;
+    }
+
+    public boolean inRange(LivingEntity entity) {
+        return targeting.owner().distanceToSqr(entity) <= GunTargeting.FIRE_CONTROL_RADIUS_SQUARED;
+    }
+
+    public @Nullable LivingEntity aimed() {
+        return targeting.aimed(candidates());
+    }
+
+    /** Lower scores win. A negative score excludes the candidate irrespective of distance. */
+    public double priority(LivingEntity entity, GunConfiguration settings, boolean medical) {
+        if (medical) return supportPriority(entity, settings);
+        if (!targeting.canAttack(entity)) return -1;
+        boolean locked = locks.contains(entity.getUUID());
+        if (!locked && !targeting.matches(entity, settings.inheritTargets() ? inheritedMask : settings.targetMask())) return -1;
+        var owner = targeting.owner();
+        if (owner.distanceToSqr(entity) < 32 * 32) {
+            if (entity instanceof Mob mob && mob.getTarget() == owner) return 0;
+            if (owner.getLastHurtByMob() == entity && owner.tickCount - owner.getLastHurtByMobTimestamp() <= 100) return 0;
+        }
+        return locked ? 1 : 2;
+    }
+
+    private double supportPriority(LivingEntity entity, GunConfiguration settings) {
+        if (!(entity instanceof Player ally) || !ally.isAlive() || ally.level() != targeting.owner().level() || ally.isSpectator()) return -1;
+        boolean enabled = ally == targeting.owner() ? settings.supportSelf() : settings.supportTeam();
+        if (!enabled || !targeting.allied(ally)) return -1;
+        if (ally.getHealth() < ally.getMaxHealth()) return ally.getHealth() / ally.getMaxHealth();
+        int missing = GunImpactEffects.missingSupport(ally);
+        return missing == 0 ? -1 : 2 + 1.0 / missing;
+    }
+}

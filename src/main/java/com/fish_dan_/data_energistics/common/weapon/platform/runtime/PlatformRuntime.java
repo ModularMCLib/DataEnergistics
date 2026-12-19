@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.common.terminal.player.connection.Terminal
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformAbilityRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunFiringSolution;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunShot;
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetScan;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetSelector;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.FloatingGunFlight;
@@ -51,8 +52,8 @@ public final class PlatformRuntime {
     public final PlatformRadar radar = new PlatformRadar();
     public final PlatformAbilityRuntime abilities = new PlatformAbilityRuntime();
     public final PlatformOreSurvey oreSurvey = new PlatformOreSurvey();
-    private final @Nullable FloatingGunFlight[] flights = new FloatingGunFlight[8];
-    private final GunTargetSelector[] selectors = new GunTargetSelector[8];
+    private final @Nullable FloatingGunFlight[] flights = new FloatingGunFlight[WeaponPlatformInventory.CHIP_SLOT];
+    private final GunTargetSelector[] selectors = new GunTargetSelector[flights.length];
     public boolean connected;
     public boolean failed;
     public boolean snapshotSyncFailed;
@@ -72,24 +73,19 @@ public final class PlatformRuntime {
         ItemStack chip = inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT);
         int capacity = PlatformChipUpgrades.capacity(chip);
         double cooling = PlatformChipUpgrades.cooling(chip);
-        GunTargeting targeting = new GunTargeting(player, platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true));
-        int targetMask = platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.HOSTILE);
+        GunTargeting targeting = targeting();
+        GunTargetScan scan = scan(targeting);
         boolean attackEnabled = platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true);
         var connection = TerminalQuantumAccess.resolve(player);
         connected = connection != null;
         if (connection != null) NetworkShotPayment.refund(platform, connection);
         PlatformShield.tick(this, connection);
         abilities.tick(this, connection);
-        for (var iterator = locks.iterator(); iterator.hasNext();) {
-            UUID id = iterator.next();
-            if (!(level.getEntity(id) instanceof LivingEntity living) || !targeting.canAttack(living) || player.distanceToSqr(living) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED) iterator.remove();
-        }
-        long now = player.level().getGameTime();
-        var candidates = player.serverLevel().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(GunTargeting.FIRE_CONTROL_RADIUS),
-                entity -> player.distanceToSqr(entity) <= GunTargeting.FIRE_CONTROL_RADIUS_SQUARED);
+        locks.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !scan.inRange(living) || !targeting.canAttack(living));
+        long now = level.getGameTime();
         if (player.containerMenu != player.inventoryMenu) sweepingLocks = false;
         if (sweepingLocks) {
-            LivingEntity aimed = targeting.aimed(candidates);
+            LivingEntity aimed = scan.aimed();
             if (aimed != null) {
                 if (removingLocks) {
                     locks.remove(aimed.getUUID());
@@ -97,32 +93,31 @@ public final class PlatformRuntime {
             }
         }
         for (int slot = 0; slot < flights.length; slot++) {
-            if (slot >= capacity || inventory.getStackInSlot(slot).isEmpty()) {
-                FloatingGunFlight flight = flights[slot];
-                if (flight != null) flight.discard();
+            ItemStack gun = slot < capacity ? inventory.getStackInSlot(slot) : ItemStack.EMPTY;
+            FloatingGunFlight flight = flights[slot];
+            if (gun.isEmpty()) {
+                if (flight == null) continue;
+                flight.discard();
                 flights[slot] = null;
                 selectors[slot].clear();
+                continue;
             }
-        }
-        for (int slot = 0; slot < capacity; slot++) {
-            ItemStack gun = inventory.getStackInSlot(slot);
-            if (gun.isEmpty()) continue;
             GunForm form = GunForm.of(gun);
-            FloatingGunFlight flight = flights[slot];
-            if (flight == null || flight.isRemoved() || flight.level() != player.level()) {
+            if (flight == null || flight.isRemoved() || flight.level() != level) {
                 flight = new FloatingGunFlight(player, platform, slot, form);
-                if (!player.serverLevel().addFreshEntity(flight)) throw new IllegalStateException("Floating gun could not deploy from slot " + slot);
+                if (!level.addFreshEntity(flight)) throw new IllegalStateException("Floating gun could not deploy from slot " + slot);
                 flights[slot] = flight;
                 selectors[slot].clear();
             }
             GunConfiguration settings = gun.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT);
-            boolean enabled = settings.enabled() && (form == GunForm.MEDICAL || attackEnabled);
+            boolean medical = form == GunForm.MEDICAL;
+            boolean enabled = settings.enabled() && (medical || attackEnabled);
             GunThermalState thermal = gun.getOrDefault(DEDataComponents.GUN_THERMAL, GunThermalState.COLD);
             double heat = thermal.currentHeat(now, cooling);
             boolean overheated = thermal.overheated() && heat > 0;
-            GunAmmunition selected = form == GunForm.MEDICAL ? GunAmmunition.BINARY : settings.ammunition();
+            GunAmmunition selected = medical ? GunAmmunition.BINARY : settings.ammunition();
             if (!enabled) selectors[slot].clear();
-            LivingEntity target = enabled ? selectors[slot].select(targeting, candidates, locks, form, settings, targetMask, flight, now) : null;
+            LivingEntity target = enabled ? selectors[slot].select(scan, form, settings, flight, now) : null;
             GunRallyPoint rally = gun.get(DEDataComponents.GUN_RALLY_POINT);
             flight.command(form, connected && enabled && !overheated ? target : null, rally);
             if (target != null && !flight.canPursue(target)) target = null;
@@ -139,7 +134,7 @@ public final class PlatformRuntime {
                 // upkeep.
                 connection = TerminalQuantumAccess.resolve(player);
                 LivingEntity firingTarget = target;
-                GunAmmunition paid = connection == null ? null : NetworkShotPayment.pay(platform, connection, form.energy, selected, form == GunForm.MEDICAL,
+                GunAmmunition paid = connection == null ? null : NetworkShotPayment.pay(platform, connection, form.energy, selected, medical,
                         ammunition -> GunShot.fire(targeting, firingTarget, solution, ammunition));
                 if (paid == null) state = "resources";
                 else {
@@ -170,11 +165,16 @@ public final class PlatformRuntime {
         for (FloatingGunFlight flight : flights) if (flight != null) flight.discard();
     }
 
+    private GunTargeting targeting() {
+        return new GunTargeting(player, platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true));
+    }
+
+    private GunTargetScan scan(GunTargeting targeting) {
+        return new GunTargetScan(targeting, locks, platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.HOSTILE));
+    }
+
     public void toggleLock() {
-        GunTargeting targeting = new GunTargeting(player, platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true));
-        var candidates = player.serverLevel().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(GunTargeting.FIRE_CONTROL_RADIUS),
-                entity -> player.distanceToSqr(entity) <= GunTargeting.FIRE_CONTROL_RADIUS_SQUARED);
-        LivingEntity aimed = targeting.aimed(candidates);
+        LivingEntity aimed = scan(targeting()).aimed();
         if (aimed != null && !locks.remove(aimed.getUUID())) locks.add(aimed.getUUID());
     }
 

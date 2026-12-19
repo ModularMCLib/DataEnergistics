@@ -369,14 +369,14 @@ public final class PlatformRpc {
                 var settings = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
                 var research = ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids();
                 if (operation == ABILITY) {
-                    if (argument < 0 || argument >= PlatformAbility.values().length) return;
-                    PlatformAbility ability = PlatformAbility.values()[argument];
+                    if (argument < 0 || argument >= PlatformAbility.ALL.size()) return;
+                    PlatformAbility ability = PlatformAbility.ALL.get(argument);
                     if (ability == PlatformAbility.NOCLIP && settings.enabled(ability) && !player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) return;
                     if (!ability.available(research)) return;
                     settings = settings.toBuilder().enabled(settings.enabled() ^ ability.flag).build();
                 } else if (operation == THERMAL_PALETTE) {
-                    if (argument < 0 || argument >= ThermalPalette.values().length || !PlatformAbility.THERMAL_IMAGING.available(research)) return;
-                    settings = settings.toBuilder().thermalPalette(ThermalPalette.values()[argument]).build();
+                    if (argument < 0 || argument >= ThermalPalette.ALL.size() || !PlatformAbility.THERMAL_IMAGING.available(research)) return;
+                    settings = settings.toBuilder().thermalPalette(ThermalPalette.ALL.get(argument)).build();
                 } else if (operation == LOW_LIGHT) {
                     if (!PlatformAbility.LOW_LIGHT_VISION.available(research)) return;
                     var lowLight = settings.lowLight().toBuilder();

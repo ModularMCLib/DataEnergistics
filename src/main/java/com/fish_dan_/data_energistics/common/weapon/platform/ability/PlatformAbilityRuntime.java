@@ -42,7 +42,7 @@ public final class PlatformAbilityRuntime {
         var settings = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         var research = ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids();
         active = 0;
-        for (PlatformAbility ability : PlatformAbility.values()) {
+        for (PlatformAbility ability : PlatformAbility.ALL) {
             if (ability == PlatformAbility.SHIELD || ability == PlatformAbility.DOMAIN || !settings.enabled(ability) || !ability.available(research)) continue;
             if (ability == PlatformAbility.LOW_LIGHT_VISION && (active & PlatformAbility.NIGHT_VISION.flag) != 0) continue;
             if (ability == PlatformAbility.KEEP_INVENTORY) active |= ability.flag;

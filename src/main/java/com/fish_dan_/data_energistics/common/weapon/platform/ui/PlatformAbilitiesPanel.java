@@ -38,11 +38,11 @@ final class PlatformAbilitiesPanel extends UIElement {
             default -> new PlatformAbility[0];
         };
         for (PlatformAbility ability : abilities) {
-            var row = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.ability." + ability.id), on -> {
+            var row = new WeaponPlatformToggleRow(Component.translatable(ability.translationKey), on -> {
                 if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.ABILITY, 0, ability.ordinal());
             });
             row.addClass("platform-category-option");
-            row.style(style -> style.tooltips(Component.translatable("research.data_energistics.biochip.specialized.weapon_platform." + ability.id + ".description")));
+            row.style(style -> style.tooltips(Component.translatable(ability.descriptionKey)));
             rows.put(ability, row);
             PlatformOptionGroup group = new PlatformOptionGroup(row);
             if (ability == PlatformAbility.LOW_LIGHT_VISION && lowLight != null) {
@@ -57,7 +57,7 @@ final class PlatformAbilitiesPanel extends UIElement {
             palette.addClasses("platform-action", "platform-category-option");
             palette.setOnClick(event -> {
                 if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.THERMAL_PALETTE, 0,
-                        (selectedPalette.ordinal() + 1) % ThermalPalette.values().length);
+                        (selectedPalette.ordinal() + 1) % ThermalPalette.ALL.size());
             });
         }
     }
@@ -74,6 +74,6 @@ final class PlatformAbilitiesPanel extends UIElement {
         selectedPalette = snapshot.systems().settings().thermalPalette();
         palette.setActive(PlatformAbility.THERMAL_IMAGING.available(research));
         palette.setText(Component.translatable("gui.data_energistics.weapon_platform.thermal_palette",
-                Component.translatable("gui.data_energistics.weapon_platform.thermal_palette." + selectedPalette.getSerializedName())));
+                Component.translatable(selectedPalette.translationKey)));
     }
 }

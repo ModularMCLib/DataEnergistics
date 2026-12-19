@@ -1,10 +1,14 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.shield;
 
+import com.fish_dan_.data_energistics.Data_Energistics;
+
 import net.minecraft.util.StringRepresentable;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import lombok.Builder;
+import lombok.Getter;
 
 import java.util.Locale;
 
@@ -17,7 +21,7 @@ public record ShieldAppearance(int color, int borderColor, int borderWidth, Disp
             Codec.INT.fieldOf("color").forGetter(ShieldAppearance::color),
             Codec.INT.fieldOf("border_color").forGetter(ShieldAppearance::borderColor),
             Codec.INT.fieldOf("border_width").forGetter(ShieldAppearance::borderWidth),
-            StringRepresentable.fromEnum(Display::values).fieldOf("display").forGetter(ShieldAppearance::display)).apply(instance, ShieldAppearance::new));
+            Display.CODEC.fieldOf("display").forGetter(ShieldAppearance::display)).apply(instance, ShieldAppearance::new));
 
     public enum Display implements StringRepresentable {
 
@@ -25,9 +29,14 @@ public record ShieldAppearance(int color, int borderColor, int borderWidth, Disp
         ALWAYS,
         HIDDEN;
 
-        @Override
-        public String getSerializedName() {
-            return name().toLowerCase(Locale.ROOT);
+        private static final ObjectList<Display> ALL = ObjectList.of(values());
+        private static final Codec<Display> CODEC = StringRepresentable.fromValues(Display::values);
+        @Getter
+        private final String serializedName = name().toLowerCase(Locale.ROOT);
+        public final String translationKey = Data_Energistics.id("weapon_platform.shield_display").toLanguageKey("hud", serializedName);
+
+        public Display cycle(int delta) {
+            return ALL.get(Math.floorMod(ordinal() + delta, ALL.size()));
         }
     }
 }

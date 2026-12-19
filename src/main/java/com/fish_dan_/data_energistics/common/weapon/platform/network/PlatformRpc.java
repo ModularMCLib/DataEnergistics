@@ -10,7 +10,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainStasis
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.ThermalPalette;
@@ -21,11 +20,9 @@ import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisualSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.WeaponPlatformTicker;
-import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldAppearance;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.LowLightVision;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.SuppressedEffects;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformMenu;
@@ -46,7 +43,6 @@ import net.minecraft.world.effect.MobEffectCategory;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JavaOps;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
@@ -61,8 +57,6 @@ public final class PlatformRpc {
     public static final String RADAR = "data_energistics:weapon_platform_radar";
     public static final String ORES = "data_energistics:weapon_platform_ores";
     public static final String ORE_FILTER = "data_energistics:weapon_platform_ore_filter";
-    public static final String SHIELD_APPEARANCE = "data_energistics:weapon_platform_shield_appearance";
-    public static final String HUD_SETTINGS = "data_energistics:weapon_platform_hud_settings";
     public static final String SHIELD_VISUAL = "data_energistics:weapon_platform_shield_visual";
     public static final String LOCK = "data_energistics:weapon_platform_lock";
     public static final int OPEN = 0, TARGETS = 4, PROTECTION = 7, ATTACK = 8, HUD = 9;
@@ -279,52 +273,7 @@ public final class PlatformRpc {
         push(player, PlatformSnapshot.capture(runtime));
     }
 
-    @RPCPacket(SHIELD_APPEARANCE)
-    public static void shieldAppearance(RPCSender sender, int channel, int value) {
-        ServerPlayer player = sender.asPlayer();
-        if (player == null || DomainStasis.frozen(player)) return;
-        var runtime = WeaponPlatformTicker.runtime(player);
-        if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformAbility.SHIELD.research)) return;
-        var appearance = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, ShieldAppearance.DEFAULT);
-        switch (channel) {
-            case 0 -> appearance = appearance.toBuilder().color(value).build();
-            case 1 -> appearance = appearance.toBuilder().borderColor(value).build();
-            case 2 -> {
-                if (value < 0 || value > 4) return;
-                appearance = appearance.toBuilder().borderWidth(value).build();
-            }
-            case 3 -> appearance = ShieldAppearance.DEFAULT;
-            case 4 -> {
-                if (value < 0 || value >= ShieldAppearance.Display.values().length) return;
-                appearance = appearance.toBuilder().display(ShieldAppearance.Display.values()[value]).build();
-            }
-            default -> {
-                return;
-            }
-        }
-        runtime.platform.set(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, appearance);
-        shield(player);
-        push(player, PlatformSnapshot.capture(runtime));
-    }
-
-    @RPCPacket(HUD_SETTINGS)
-    public static void hudSettings(RPCSender sender, int index, int field, boolean enabled) {
-        ServerPlayer player = sender.asPlayer();
-        if (player == null || !WeaponPlatformMenu.isOpen(player) || DomainStasis.frozen(player) || index < 0 || index >= HudModule.ALL.size()) return;
-        var runtime = WeaponPlatformTicker.runtime(player);
-        if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD)) return;
-        HudModule module = HudModule.ALL.get(index);
-        if (field != 0 && (Integer.bitCount(field) != 1 || (field & module.fields) == 0)) return;
-        var previous = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT);
-        int visible = previous.visible();
-        var fields = new IntArrayList(previous.fields());
-        if (field == 0) visible = enabled ? visible | 1 << index : visible & ~(1 << index);
-        else fields.set(index, enabled ? fields.getInt(index) | field : fields.getInt(index) & ~field);
-        runtime.platform.set(DEDataComponents.PLATFORM_HUD_SETTINGS, new PlatformHudDisplay(visible, fields));
-        push(player, PlatformSnapshot.capture(runtime));
-    }
-
-    private static @Nullable PlatformRuntime active(RPCSender sender) {
+    static @Nullable PlatformRuntime active(RPCSender sender) {
         var player = sender.asPlayer();
         return player == null || DomainStasis.frozen(player) ? null : WeaponPlatformTicker.runtime(player);
     }

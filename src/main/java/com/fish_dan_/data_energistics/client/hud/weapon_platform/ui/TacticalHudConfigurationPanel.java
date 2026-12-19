@@ -4,7 +4,7 @@ import com.fish_dan_.data_energistics.client.hud.weapon_platform.TacticalHudInte
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.DisplaySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.PlatformOptionGroup;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformScrollView;
@@ -64,7 +64,7 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
 
     private WeaponPlatformToggleRow createHeading(HudModule module) {
         WeaponPlatformToggleRow heading = new WeaponPlatformToggleRow(Component.translatable(module.translationKey),
-                on -> RPCPacketDistributor.rpcToServer(PlatformRpc.HUD_SETTINGS, module.ordinal(), 0, on));
+                on -> RPCPacketDistributor.rpcToServer(DisplaySettingsRpc.MODULE, module, on));
         heading.addClass("platform-hud-module-heading");
         UIElement divider = new UIElement();
         divider.addClass("platform-hud-module-divider");
@@ -75,7 +75,7 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
 
     private WeaponPlatformToggleRow createRow(HudModule module, HudField field) {
         WeaponPlatformToggleRow row = new WeaponPlatformToggleRow(Component.translatable(field.translationKey),
-                on -> RPCPacketDistributor.rpcToServer(PlatformRpc.HUD_SETTINGS, module.ordinal(), field.flag, on));
+                on -> RPCPacketDistributor.rpcToServer(DisplaySettingsRpc.FIELD, module, field, on));
         row.addClass("platform-category-option");
         row.addClass("platform-hud-field");
         return row;

@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.flight;
 
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunFiringSolution;
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTarget;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
 
 import net.minecraft.world.entity.LivingEntity;
@@ -26,8 +27,10 @@ public final class GunFlightEngagement {
     }
 
     @Nullable
-    public Vec3 destination(FloatingGunFlight gun, LivingEntity target, GunForm requestedForm, int slot, long now) {
-        Vec3 center = gun.getBoundingBox().getCenter();
+    public Vec3 destination(FloatingGunFlight gun, GunTarget selected, int slot, long now) {
+        LivingEntity target = selected.entity();
+        GunForm requestedForm = selected.solution().form();
+        Vec3 center = selected.solution().origin();
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         Pursuit active = pursuit;
         if (active == null || !target.getUUID().equals(active.targetId) || requestedForm != active.form) {
@@ -38,9 +41,10 @@ public final class GunFlightEngagement {
             active.progressedAt = now;
         }
         double distance = idealDistance(requestedForm);
-        boolean firing = GunFiringSolution.aimed(requestedForm, center, target).clear(gun.level(), gun);
+        boolean firing = selected.clear();
         double separation = center.distanceToSqr(targetCenter);
         if (firing) {
+            deferredUntil.removeLong(active.targetId);
             active.startedAt = active.progressedAt = now;
             if (separation >= distance * distance * .3 && separation <= distance * distance * 2.25) {
                 active.position = center;
@@ -52,7 +56,7 @@ public final class GunFlightEngagement {
             defer(active.targetId, now);
             return null;
         }
-        if (active.position != null && targetCenter.distanceToSqr(active.targetPosition) < 4) {
+        if (active.position != null && (firing || center.distanceToSqr(active.position) > .25) && targetCenter.distanceToSqr(active.targetPosition) < 4) {
             if (now < active.refreshAt) return active.position;
             if (FlightClearance.canOccupy(gun, active.position) && GunFiringSolution.aimed(requestedForm, active.position, target).clear(gun.level(), gun)) {
                 active.refreshAt = now + 20;

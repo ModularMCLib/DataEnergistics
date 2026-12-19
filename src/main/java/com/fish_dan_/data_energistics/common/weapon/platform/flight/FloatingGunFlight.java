@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.flight;
 
 import com.fish_dan_.data_energistics.common.data.DEEntities;
-import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunFiringSolution;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunFormation;
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTarget;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
 
@@ -77,7 +77,8 @@ public final class FloatingGunFlight extends Entity {
         entityData.set(FORM, form.ordinal());
         destination = spacing.following(this, owner.position().add(GunFormation.offset(owner, slot)), owner.getEyePosition());
         setPos(destination.subtract(0, getBbHeight() / 2, 0));
-        command(form, null, null);
+        facing = destination.add(owner.getViewVector(1).scale(10));
+        commandedAt = level().getGameTime();
     }
 
     public GunForm form() {
@@ -121,6 +122,12 @@ public final class FloatingGunFlight extends Entity {
      * The rally command belongs to this gun; null cancels it independently of the other guns.
      */
     public void command(GunForm form, @Nullable LivingEntity target, @Nullable GunRallyPoint rally) {
+        GunTarget selected = target != null && canPursue(target) ? GunTarget.trace(this, getBoundingBox().getCenter(), form, target) : null;
+        direct(form, selected, rally);
+    }
+
+    /** Accepts a selection made at the current center. Relocation or failed pursuit invalidates it before payment. */
+    public @Nullable GunTarget direct(GunForm form, @Nullable GunTarget target, @Nullable GunRallyPoint rally) {
         ServerPlayer player = owner;
         if (player == null) throw new IllegalStateException("Only a server-owned floating gun can receive a flight command");
         entityData.set(FORM, form.ordinal());
@@ -133,39 +140,38 @@ public final class FloatingGunFlight extends Entity {
         }
         if (rally != null) {
             BlockPos anchor = BlockPos.containing(rally.position());
-            if (!rally.dimension().equals(level().dimension()) || player.position().distanceToSqr(rally.position()) > 320 * 320 || !level().getChunkSource().hasChunk(anchor.getX() >> 4, anchor.getZ() >> 4)) {
-                rallyComplete = true;
-                rally = null;
-            }
+            rallyComplete = rallyComplete || !rally.dimension().equals(level().dimension()) || player.position().distanceToSqr(rally.position()) > 320 * 320 ||
+                    !level().getChunkSource().hasChunk(anchor.getX() >> 4, anchor.getZ() >> 4);
         }
-        if (rally != null && getBoundingBox().getCenter().distanceToSqr(rally.formation(slot)) <= 1) rallyComplete = true;
-        Vec3 home = rally == null || rallyComplete || returning ? following : rally.formation(slot);
-        destination = home;
-        facing = home.add(player.getViewVector(1).scale(10));
         // Commands also run while the gun's old chunk is no longer ticking.
         if (distanceToSqr(player) > 320 * 320 || previousOwnerPosition.distanceToSqr(player.position()) > 96 * 96) {
             rallyComplete = true;
-            rally = null;
-            destination = home = following;
             returning = false;
             setPos(following.subtract(0, getBbHeight() / 2, 0));
             setDeltaMovement(Vec3.ZERO);
             route.cancel();
             target = null;
-            engagement.stop();
         }
         previousOwnerPosition = player.position();
-        if (returning && getBoundingBox().getCenter().distanceToSqr(following) < 4) returning = false;
-        if (target != null && !returning && canPursue(target)) {
-            facing = GunFiringSolution.aimed(form, getBoundingBox().getCenter(), target).impact();
-            if ((rally == null || rallyComplete) && target != player) {
-                Vec3 firingPosition = engagement.destination(this, target, form, slot, level().getGameTime());
-                if (firingPosition != null) destination = firingPosition;
-            } else engagement.stop();
-        } else engagement.stop();
-        BlockPos destinationBlock = BlockPos.containing(destination);
-        if (!level().getChunkSource().hasChunk(destinationBlock.getX() >> 4, destinationBlock.getZ() >> 4)) destination = home;
         commandedAt = level().getGameTime();
+        Vec3 center = getBoundingBox().getCenter();
+        if (returning && center.distanceToSqr(following) < 4) returning = false;
+        destination = following;
+        if (rally != null && !rallyComplete && !returning) {
+            Vec3 station = rally.formation(slot);
+            BlockPos block = BlockPos.containing(station);
+            if (center.distanceToSqr(station) <= 1 || !level().getChunkSource().hasChunk(block.getX() >> 4, block.getZ() >> 4)) rallyComplete = true;
+            else destination = station;
+        }
+        if (target == null || returning || rallying() || target.entity() == player) {
+            engagement.stop();
+        } else {
+            Vec3 firingPosition = engagement.destination(this, target, slot, commandedAt);
+            if (firingPosition == null) target = null;
+            else destination = firingPosition;
+        }
+        facing = target == null ? destination.add(player.getViewVector(1).scale(10)) : target.solution().impact();
+        return target;
     }
 
     @Override

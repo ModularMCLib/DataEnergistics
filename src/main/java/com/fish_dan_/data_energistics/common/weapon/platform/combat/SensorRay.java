@@ -10,6 +10,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
@@ -31,11 +32,12 @@ public final class SensorRay {
     private Vec3 destination = Vec3.ZERO;
     private Detection signal = Detection.NONE;
 
-    public boolean sees(Vec3 center, int radius) {
-        return !observer.isRemoved() && observer.distanceToSqr(center) <= radius * radius && sample(center) == Detection.VISUAL;
-    }
+    @Getter
+    private int visitedBlocks;
 
     public Detection sample(Vec3 center) {
+        visitedBlocks = 0;
+        if (!(observer instanceof Player) && (observer.isRemoved() || observer.distanceToSqr(center) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED)) return Detection.NONE;
         long now = observer.level().getGameTime();
         if (sampledAt != now) {
             sampledAt = now;
@@ -50,6 +52,7 @@ public final class SensorRay {
 
     /** A null result continues the ray. Foliage can yield a return without a positive identification. */
     private @Nullable Detection testBlock(BlockPos pos) {
+        visitedBlocks++;
         int x = pos.getX() >> 4, z = pos.getZ() >> 4;
         if (chunk == null || chunk.getPos().x != x || chunk.getPos().z != z) {
             chunk = observer.level().getChunkSource().getChunkNow(x, z);

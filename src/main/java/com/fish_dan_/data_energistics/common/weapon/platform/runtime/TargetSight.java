@@ -5,9 +5,12 @@ import com.fish_dan_.data_energistics.common.weapon.platform.combat.SensorRay.De
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import lombok.AccessLevel;
+import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.function.Function;
@@ -16,13 +19,14 @@ import java.util.function.Function;
 @NullMarked
 public final class TargetSight {
 
-    private static final int SCOUT_RANGE = 48;
     private final ServerPlayer player;
     private final SensorRay wearer;
     private final ObjectArrayList<SensorRay> scouts = new ObjectArrayList<>();
     private final Reference2ObjectOpenHashMap<LivingEntity, Detection> results = new Reference2ObjectOpenHashMap<>();
     private final Function<LivingEntity, Detection> trace = this::trace;
     private long sampledAt = Long.MIN_VALUE;
+    @Getter(AccessLevel.PACKAGE)
+    private int visitedBlocks;
 
     public TargetSight(ServerPlayer player) {
         this.player = player;
@@ -53,17 +57,24 @@ public final class TargetSight {
 
     void clear() {
         sampledAt = player.level().getGameTime();
+        visitedBlocks = 0;
         results.clear();
+    }
+
+    private Detection sample(SensorRay camera, Vec3 center) {
+        var detection = camera.sample(center);
+        visitedBlocks += camera.getVisitedBlocks();
+        return detection;
     }
 
     private Detection trace(LivingEntity entity) {
         if (!entity.isAlive() || entity.level() != player.level() || entity.isSpectator()) return Detection.NONE;
         var center = entity.getBoundingBox().getCenter();
-        Detection direct = wearer.sample(center);
+        Detection direct = sample(wearer, center);
         if (entity.isInvisibleTo(player)) return direct == Detection.NONE ? Detection.NONE : Detection.RADAR;
         if (direct == Detection.VISUAL) return direct;
         for (int i = 0; i < scouts.size(); i++) {
-            if (scouts.get(i).sees(center, SCOUT_RANGE)) return Detection.VISUAL;
+            if (sample(scouts.get(i), center) == Detection.VISUAL) return Detection.VISUAL;
         }
         return direct;
     }

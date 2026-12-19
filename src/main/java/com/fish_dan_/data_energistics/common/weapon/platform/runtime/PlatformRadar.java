@@ -30,8 +30,8 @@ final class PlatformRadar {
 
     private static final int RADIUS = 64 * 16;
     private static final int REPORTS_PER_TICK = 8;
-    private static final int RAYS_PER_TICK = 192;
-    private static final int RAY_DISTANCE_PER_TICK = 8 * RADIUS;
+    private static final int CONTACTS_PER_TICK = 192;
+    private static final int BLOCKS_PER_SWEEP = 8 * RADIUS;
     private final IntOpenHashSet present = new IntOpenHashSet();
     private final ObjectArrayList<LivingEntity> candidates = new ObjectArrayList<>();
     private final Reference2ObjectLinkedOpenHashMap<LivingEntity, TargetSnapshot> contacts = new Reference2ObjectLinkedOpenHashMap<>();
@@ -111,24 +111,23 @@ final class PlatformRadar {
         }
     }
 
-    /** Check manual locks first. The remaining work is bounded by both target count and ray length. */
+    /** Reserve the foreground checks, then share the remaining sweep budget across all cameras. */
     private void sweep(PlatformRuntime runtime, GunTargeting targeting) {
         int priority = REPORTS_PER_TICK;
         for (var id : runtime.locks) {
             if (runtime.level.getEntity(id) instanceof LivingEntity entity) observe(runtime, targeting, entity, false);
             if (--priority == 0) break;
         }
-        int travel = RAY_DISTANCE_PER_TICK;
-        for (int count = Math.min(RAYS_PER_TICK, candidates.size()); count > 0 && travel > 0; count--) {
+        int limit = runtime.sight.getVisitedBlocks() + BLOCKS_PER_SWEEP;
+        for (int count = Math.min(CONTACTS_PER_TICK, candidates.size()); count > 0 && runtime.sight.getVisitedBlocks() < limit; count--) {
             LivingEntity entity = candidates.get(cursor++);
             if (cursor == candidates.size()) cursor = 0;
-            travel -= observe(runtime, targeting, entity, false);
+            observe(runtime, targeting, entity, false);
         }
     }
 
-    private int observe(PlatformRuntime runtime, GunTargeting targeting, LivingEntity entity, boolean refresh) {
-        double distance = runtime.player.distanceToSqr(entity);
-        var detection = distance > RADIUS * RADIUS ? Detection.NONE : runtime.sight.detect(entity);
+    private void observe(PlatformRuntime runtime, GunTargeting targeting, LivingEntity entity, boolean refresh) {
+        var detection = runtime.player.distanceToSqr(entity) > RADIUS * RADIUS ? Detection.NONE : runtime.sight.detect(entity);
         if (detection == Detection.RADAR) echoes.add(entity);
         else if (!echoes.isEmpty()) echoes.remove(entity);
         if (detection != Detection.VISUAL) {
@@ -136,7 +135,6 @@ final class PlatformRadar {
         } else if (refresh || !contacts.containsKey(entity)) {
             report(runtime, targeting, entity);
         }
-        return (int) Math.sqrt(distance);
     }
 
     private void report(PlatformRuntime runtime, GunTargeting targeting, LivingEntity entity) {

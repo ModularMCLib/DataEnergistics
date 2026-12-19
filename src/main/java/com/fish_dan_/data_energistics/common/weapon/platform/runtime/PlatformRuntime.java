@@ -75,14 +75,6 @@ public final class PlatformRuntime {
         abilities.tick(this, connection);
         locks.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !scan.inRange(living) || !targeting.canAttack(living));
         long now = level.getGameTime();
-        if (player.containerMenu != player.inventoryMenu) sweep = GunLockAction.STOP;
-        if (sweep != GunLockAction.STOP) {
-            LivingEntity aimed = scan.aimed();
-            if (aimed != null) {
-                if (sweep == GunLockAction.REMOVE) locks.remove(aimed.getUUID());
-                else locks.add(aimed.getUUID());
-            }
-        }
         var tick = new GunSlot.Tick(scan, chip.capacity, attackEnabled, connection != null, chip.cooling, now);
         sight.begin();
         if (chip.unlocks.has(Feature.RADAR)) {
@@ -91,6 +83,8 @@ public final class PlatformRuntime {
                 for (var slot : slots) slot.relayTo(sight, tick);
             }
         }
+        if (player.containerMenu != player.inventoryMenu) sweep = GunLockAction.STOP;
+        if (sweep != GunLockAction.STOP) updateLock(scan, sweep);
         try {
             for (var slot : slots) {
                 var status = slot.tick(tick);
@@ -124,8 +118,20 @@ public final class PlatformRuntime {
             sweep = action;
             return;
         }
-        LivingEntity aimed = scan(targeting()).aimed();
-        if (aimed != null && !locks.remove(aimed.getUUID())) locks.add(aimed.getUUID());
+        updateLock(scan(targeting()), action);
+    }
+
+    /** A blind tap may release an existing order, but cannot identify a new target. */
+    private void updateLock(GunTargetScan scan, GunLockAction action) {
+        LivingEntity aimed = scan.aimed();
+        if (aimed == null) return;
+        var id = aimed.getUUID();
+        if (action == GunLockAction.REMOVE) {
+            locks.remove(id);
+            return;
+        }
+        if (action == GunLockAction.TOGGLE && locks.remove(id)) return;
+        if (sight.visible(aimed)) locks.add(id);
     }
 
     /** Resolves the pointed surface on the server; an unloaded chunk terminates the ray without loading it. */

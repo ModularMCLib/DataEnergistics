@@ -47,7 +47,7 @@ public final class TargetSight {
     }
 
     Detection detect(LivingEntity entity) {
-        if (sampledAt != player.level().getGameTime()) begin();
+        if (sampledAt != player.level().getGameTime()) clear();
         return results.computeIfAbsent(entity, trace);
     }
 

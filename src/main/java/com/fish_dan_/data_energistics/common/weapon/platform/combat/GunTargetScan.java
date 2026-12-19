@@ -32,9 +32,10 @@ public final class GunTargetScan {
         sharedSight = sight;
     }
 
-    /** Automatic fire needs positive identification. Explicit orders and immediate defense have their own rules. */
+    /** An unseen threat can interrupt patrol. Only a prior manual order can pursue without a current sighting. */
     boolean identified(SensorRay camera, LivingEntity entity, double priority, boolean medical) {
-        if (medical || priority != AttackPriority.AUTOMATIC.ordinal()) return true;
+        if (medical || priority == AttackPriority.LOCKED.ordinal()) return true;
+        if (priority == AttackPriority.THREAT.ordinal() && locks.contains(entity.getUUID())) return true;
         if (sharedSight != null) return sharedSight.test(entity);
         return !entity.isInvisibleTo(targeting.owner()) && camera.sample(entity.getBoundingBox().getCenter()) == SensorRay.Detection.VISUAL;
     }

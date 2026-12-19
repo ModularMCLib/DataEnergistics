@@ -35,7 +35,7 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
         pose.scale(scale, scale, 1);
         batch.fill(context, -2, -1, textWidth + 2, textHeight, background);
         boolean clipped = pixels > textWidth;
-        batch.annotate(pose.last().pose(), prepare(first, textWidth, clipped), second == null ? null : prepare(second, textWidth, clipped), textWidth, color);
+        batch.annotate(context, prepare(first, textWidth, clipped), second == null ? null : prepare(second, textWidth, clipped), color);
         pose.popPose();
     }
 

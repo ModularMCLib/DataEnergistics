@@ -49,8 +49,6 @@ public final class TacticalTargetFrames extends UIElement {
         var labels = new TacticalTargetLabels(context, batch, width, height, annotationScale, style.background());
         var eye = client.player.getEyePosition();
         if (showAssignments) markers.update(snapshot);
-        var graphics = context.graphics;
-        graphics.flush();
         for (var target : PlatformClientState.targets) {
             var entity = client.level.getEntity(target.entity());
             AABB body;
@@ -131,7 +129,6 @@ public final class TacticalTargetFrames extends UIElement {
             }
         }
         batch.draw(context);
-        graphics.flush();
     }
 
     private static Component speed(Vec3 velocity) {

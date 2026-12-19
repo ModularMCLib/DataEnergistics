@@ -37,7 +37,7 @@ public final class PlatformLowLightPanel extends UIElement {
         var row = new WeaponPlatformToggleRow(Component.translatable(field.label.toLanguageKey("gui")),
                 on -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.LOW_LIGHT_SWITCH, field, on));
         row.addClass("platform-category-option");
-        row.style(style -> style.tooltips(Component.translatable(field.label.toLanguageKey("gui", "description"))));
+        WeaponPlatformStyle.description(row, field.label.toLanguageKey("gui", "description"));
         return row;
     }
 

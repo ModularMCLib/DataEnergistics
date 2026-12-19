@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
+import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
+
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 
@@ -55,6 +57,12 @@ public final class WeaponPlatformStyle {
                 parent.addChild(edge);
             }
         }
+    }
+
+    /** LDLib expects individual tooltip lines. Measure the translated text once when creating the panel. */
+    static void description(UIElement element, String key) {
+        var lines = TerminalTooltipLines.wrap(260, Component.translatable(key));
+        element.style(style -> style.tooltips(lines));
     }
 
     static void label(UIElement parent, Label label, Component text, String name) {

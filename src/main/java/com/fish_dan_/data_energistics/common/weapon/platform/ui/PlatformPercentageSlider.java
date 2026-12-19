@@ -66,7 +66,7 @@ public final class PlatformPercentageSlider extends UIElement {
             updateLabel();
             changed.accept(value);
         });
-        style(style -> style.tooltips(Component.translatable(labelId.toLanguageKey("gui", "description"))));
+        WeaponPlatformStyle.description(this, labelId.toLanguageKey("gui", "description"));
         addChildren(label, slider);
     }
 

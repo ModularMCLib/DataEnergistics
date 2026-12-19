@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.storage.DisarmProte
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
+import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 
 /** Research-gated protection defaults to the platform; extra groups remain independent user choices. */
@@ -26,7 +27,8 @@ public final class PlatformEquipmentProtectionPanel extends UIElement {
         var options = new PlatformOptionGroup(rows[Group.ENABLED.ordinal()]);
         for (var group : Group.ALL) if (group != Group.ENABLED) options.addOptions(rows[group.ordinal()]);
         addChild(options);
-        style(style -> style.tooltips(Component.translatable("research.data_energistics.biochip.specialized.weapon_platform.disarm_protection.description")));
+        var description = Util.makeDescriptionId("research", Feature.DISARM_PROTECTION.research.withSuffix(".description"));
+        WeaponPlatformStyle.description(this, description);
     }
 
     public void bind(PlatformSnapshot snapshot) {

@@ -28,7 +28,7 @@ final class PlatformAbilitiesPanel extends UIElement {
         for (var ability : category.toggles) {
             var row = new WeaponPlatformToggleRow(Component.translatable(ability.translationKey), on -> AbilitySettingsRpc.request(ability));
             row.addClass("platform-category-option");
-            row.style(style -> style.tooltips(Component.translatable(ability.descriptionKey)));
+            WeaponPlatformStyle.description(row, ability.descriptionKey);
             var group = new PlatformOptionGroup(row);
             addChild(group);
             switch (ability) {

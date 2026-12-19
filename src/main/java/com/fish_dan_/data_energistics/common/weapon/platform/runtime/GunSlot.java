@@ -15,24 +15,24 @@ import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShot
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment.Result;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunThermalState;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /** Server-thread lifetime of one platform slot. Only the flight and retry deadline belong to the slot. */
 @NullMarked
-@RequiredArgsConstructor
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class GunSlot {
 
     private final int slot;
     private final ItemStack platform;
-    private final WeaponPlatformInventory inventory;
+    private final MountedGuns mounted;
     private @Nullable Deployment deployment;
     private long retryAt;
 
@@ -43,7 +43,7 @@ public final class GunSlot {
 
     /** An empty or newly locked slot releases its entity and contributes no telemetry. */
     public @Nullable Status tick(Tick tick) {
-        ItemStack gun = slot < tick.capacity ? inventory.getStackInSlot(slot) : ItemStack.EMPTY;
+        ItemStack gun = slot < tick.capacity ? mounted.get(slot) : ItemStack.EMPTY;
         if (gun.isEmpty()) {
             close();
             return null;
@@ -97,7 +97,7 @@ public final class GunSlot {
         if (completed) gun.remove(DEDataComponents.GUN_RALLY_POINT);
         boolean cooledOrFired = stored != thermal;
         if (cooledOrFired) gun.set(DEDataComponents.GUN_THERMAL, thermal);
-        if (completed || cooledOrFired) inventory.setStackInSlot(slot, gun);
+        if (completed || cooledOrFired) mounted.changed(slot);
         if (target == null) {
             Vec3 origin = flight.getBoundingBox().getCenter();
             return new Status(slot, thermal, actual, -1, state, flight.getId(), origin, origin);

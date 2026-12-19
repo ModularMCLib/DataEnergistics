@@ -45,6 +45,7 @@ public final class PlatformRuntime {
     private final PlatformRadar radar = new PlatformRadar();
     public final PlatformAbilityRuntime abilities = new PlatformAbilityRuntime();
     public final PlatformOreSurvey oreSurvey = new PlatformOreSurvey();
+    private final MountedGuns mounted;
     private final GunSlot[] slots = new GunSlot[WeaponPlatformInventory.CHIP_SLOT];
     public boolean failed;
     public boolean snapshotSyncFailed;
@@ -55,7 +56,8 @@ public final class PlatformRuntime {
         this.level = player.serverLevel();
         this.platform = platform;
         this.inventory = new WeaponPlatformInventory(platform);
-        for (int index = 0; index < slots.length; index++) slots[index] = new GunSlot(index, platform, inventory);
+        mounted = new MountedGuns(platform);
+        for (int index = 0; index < slots.length; index++) slots[index] = new GunSlot(index, platform, mounted);
     }
 
     public void tick() {
@@ -79,9 +81,13 @@ public final class PlatformRuntime {
             }
         }
         var tick = new GunSlot.Tick(scan, chip.capacity, attackEnabled, connection != null, chip.cooling, now);
-        for (var slot : slots) {
-            var status = slot.tick(tick);
-            if (status != null) guns.add(status);
+        try {
+            for (var slot : slots) {
+                var status = slot.tick(tick);
+                if (status != null) guns.add(status);
+            }
+        } finally {
+            mounted.flush();
         }
         radar.tick(this, targeting);
     }
@@ -136,10 +142,11 @@ public final class PlatformRuntime {
     private void rally(GunRallyPoint rally) {
         int capacity = inventory.upgrades().capacity;
         for (int slot = 0; slot < capacity; slot++) {
-            ItemStack gun = inventory.getStackInSlot(slot);
+            ItemStack gun = mounted.get(slot);
             if (gun.isEmpty()) continue;
             gun.set(DEDataComponents.GUN_RALLY_POINT, rally);
-            inventory.setStackInSlot(slot, gun);
+            mounted.changed(slot);
         }
+        mounted.flush();
     }
 }

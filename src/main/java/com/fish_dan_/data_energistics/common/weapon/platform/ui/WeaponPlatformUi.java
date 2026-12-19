@@ -4,7 +4,7 @@ import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.ui.TacticalHudConfigurationPanel;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.GunSettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.GunSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
@@ -24,7 +24,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.inventory.InventorySlots;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.math.Size;
-import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -161,9 +160,7 @@ public final class WeaponPlatformUi {
             label(summary, forms[slot] = new Label(), Component.empty(), "platform-summary-form");
             WeaponPlatformSwitch toggle = switches[slot] = new WeaponPlatformSwitch();
             toggle.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.enabled")));
-            toggle.setOnSwitchChanged(on -> {
-                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.ENABLED, index, 0);
-            });
+            toggle.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.ENABLED.send(player, index));
             toggle.addClass("platform-gun-toggle");
             summary.addChild(toggle);
             row.addChild(summary);
@@ -196,9 +193,7 @@ public final class WeaponPlatformUi {
             });
         }
         enabled.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.enabled")));
-        enabled.setOnSwitchChanged(on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.ENABLED, selected, 0);
-        });
+        enabled.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.ENABLED.send(player, selected));
         enabled.addClass("platform-gun-toggle");
         UIElement weaponConfiguration = new UIElement();
         weaponConfiguration.addClass("platform-weapon-details-content");
@@ -216,12 +211,8 @@ public final class WeaponPlatformUi {
         label(weaponConfiguration, supportTeamName, Component.translatable("gui.data_energistics.weapon_platform.support_team_short"), "platform-support-team-name");
         supportSelf.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.support_self")));
         supportTeam.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.support_team")));
-        supportSelf.setOnSwitchChanged(on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.SELF, selected, 0);
-        });
-        supportTeam.setOnSwitchChanged(on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.TEAM, selected, 0);
-        });
+        supportSelf.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.SUPPORT_SELF.send(player, selected));
+        supportTeam.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.SUPPORT_TEAM.send(player, selected));
         supportSelf.addClass("platform-support-self-toggle");
         supportTeam.addClass("platform-support-team-toggle");
         weaponConfiguration.addChildren(supportSelf, supportTeam);
@@ -355,9 +346,7 @@ public final class WeaponPlatformUi {
         if (configuredItem != item) {
             configuredItem = item;
             configurationHost.clearAllChildren();
-            configuration = WeaponConfigurationBindings.create(item, ammunition -> {
-                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.AMMUNITION, selected, ammunition);
-            });
+            configuration = WeaponConfigurationBindings.create(item, player, () -> selected);
             configurationHost.addChild(configuration);
         }
         configuration.bind(active);

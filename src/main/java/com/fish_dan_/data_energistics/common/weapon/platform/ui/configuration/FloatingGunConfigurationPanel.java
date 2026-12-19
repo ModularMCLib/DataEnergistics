@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui.configuration;
 
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.GunSettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.GunSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
@@ -9,12 +10,13 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /** Floating-gun-specific circuit layout. Other weapon bindings choose their own component and texture. */
 public final class FloatingGunConfigurationPanel extends WeaponConfigurationPanel {
@@ -22,7 +24,7 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
     private final ObjectList<Effect> effects = new ObjectArrayList<>(GunAmmunition.SPECIAL.size());
     private final UIElement medical = new UIElement();
 
-    public FloatingGunConfigurationPanel(IntConsumer select) {
+    public FloatingGunConfigurationPanel(Player player, IntSupplier slot) {
         addClass("platform-floating-gun-configuration");
         UIElement circuitLayer = new UIElement();
         circuitLayer.addClass("platform-gun-circuit-layer");
@@ -60,7 +62,7 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
             icon.style(style -> style.backgroundTexture(new ItemStackTexture(effect.key.wrapForDisplayOrFilter())));
             icon.addClass("platform-ammunition-icon");
             button.addChild(icon);
-            button.setOnClick(event -> select.accept(effect.ordinal()));
+            button.setOnClick(event -> GunSettingsRpc.selectAmmunition(player, slot.getAsInt(), effect));
             addChild(button);
         }
         medical.style(style -> style.backgroundTexture(new ItemStackTexture(GunAmmunition.BINARY.key.wrapForDisplayOrFilter()))

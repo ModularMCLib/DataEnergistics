@@ -8,8 +8,6 @@ import com.fish_dan_.data_energistics.common.effect.reboot.RadixReboot;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainStasis;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
@@ -50,6 +48,7 @@ import com.mojang.serialization.JavaOps;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
@@ -64,9 +63,8 @@ public final class PlatformRpc {
     public static final String SHIELD_APPEARANCE = "data_energistics:weapon_platform_shield_appearance";
     public static final String HUD_SETTINGS = "data_energistics:weapon_platform_hud_settings";
     public static final String SHIELD_VISUAL = "data_energistics:weapon_platform_shield_visual";
-    public static final int OPEN = 0, LOCK = 1, ENABLED = 2, AMMUNITION = 3, TARGETS = 4, SELF = 5, TEAM = 6, PROTECTION = 7, ATTACK = 8, HUD = 9;
+    public static final int OPEN = 0, LOCK = 1, TARGETS = 4, PROTECTION = 7, ATTACK = 8, HUD = 9;
     public static final int LOCK_TOGGLE = 0, LOCK_SWEEP_START = 1, LOCK_SWEEP_END = 2, LOCK_SWEEP_REMOVE = 3;
-    public static final int GUN_INHERIT_TARGETS = 10, GUN_TARGETS = 11;
     public static final int REBOOT = 12;
     public static final int ABILITY = 13, SCAN_RADIUS = 15;
     public static final int INPUT = 16;
@@ -325,6 +323,11 @@ public final class PlatformRpc {
         push(player, PlatformSnapshot.capture(runtime));
     }
 
+    static @Nullable PlatformRuntime menu(RPCSender sender) {
+        var player = sender.asPlayer();
+        return player != null && WeaponPlatformMenu.isOpen(player) && !DomainStasis.frozen(player) ? WeaponPlatformTicker.runtime(player) : null;
+    }
+
     @RPCPacket(REQUEST)
     public static void request(RPCSender sender, int operation, int slot, int argument) {
         ServerPlayer player = sender.asPlayer();
@@ -461,43 +464,7 @@ public final class PlatformRpc {
                 if (!GunTargetType.validToggle(argument)) return;
                 runtime.platform.set(DEDataComponents.PLATFORM_TARGETS, runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()) ^ argument);
             } else {
-                if (slot < 0 || slot >= runtime.inventory.capacity()) return;
-                var gun = runtime.inventory.getStackInSlot(slot);
-                if (gun.isEmpty()) return;
-                GunConfiguration settings = gun.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT);
-                GunForm form = GunForm.of(gun);
-                GunConfiguration updated;
-                switch (operation) {
-                    case ENABLED -> updated = settings.toBuilder().enabled(!settings.enabled()).build();
-                    case AMMUNITION -> {
-                        if (form == GunForm.MEDICAL || argument < 1 || argument >= GunAmmunition.ALL.size()) return;
-                        GunAmmunition ammunition = GunAmmunition.ALL.get(argument);
-                        updated = settings.toBuilder().ammunition(ammunition == settings.ammunition() ? GunAmmunition.AE : ammunition).build();
-                    }
-                    case SELF -> {
-                        if (form != GunForm.MEDICAL) return;
-                        updated = settings.toBuilder().supportSelf(!settings.supportSelf()).build();
-                    }
-                    case TEAM -> {
-                        if (form != GunForm.MEDICAL) return;
-                        updated = settings.toBuilder().supportTeam(!settings.supportTeam()).build();
-                    }
-                    case GUN_INHERIT_TARGETS -> {
-                        if (form == GunForm.MEDICAL) return;
-                        updated = settings.toBuilder().inheritTargets(!settings.inheritTargets())
-                                .targetMask(settings.targetsInitialized() ? settings.targetMask() : runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()))
-                                .targetsInitialized(true).build();
-                    }
-                    case GUN_TARGETS -> {
-                        if (form == GunForm.MEDICAL || settings.inheritTargets() || !GunTargetType.validToggle(argument)) return;
-                        updated = settings.toBuilder().targetMask(settings.targetMask() ^ argument).build();
-                    }
-                    default -> {
-                        return;
-                    }
-                }
-                gun.set(DEDataComponents.GUN_SETTINGS, updated);
-                runtime.inventory.setStackInSlot(slot, gun);
+                return;
             }
         }
         push(player, PlatformSnapshot.capture(runtime));

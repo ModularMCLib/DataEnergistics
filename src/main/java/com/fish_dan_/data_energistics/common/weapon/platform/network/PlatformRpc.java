@@ -9,10 +9,8 @@ import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainStasis
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.OreSurveyDelta;
-import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.ProspectingFilters;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisualSnapshot;
@@ -28,18 +26,11 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketHandler;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 import com.lowdragmc.lowdraglib2.utils.ByteBufUtil;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-
-import java.util.Optional;
 
 /** LDLib2 RPC boundary. Settings are accepted only for the equipped platform's complete menu. */
 public final class PlatformRpc {
@@ -48,7 +39,6 @@ public final class PlatformRpc {
     public static final String SNAPSHOT = "data_energistics:weapon_platform_snapshot";
     public static final String RADAR = "data_energistics:weapon_platform_radar";
     public static final String ORES = "data_energistics:weapon_platform_ores";
-    public static final String ORE_FILTER = "data_energistics:weapon_platform_ore_filter";
     public static final String SHIELD_VISUAL = "data_energistics:weapon_platform_shield_visual";
     public static final String LOCK = "data_energistics:weapon_platform_lock";
     public static final String INPUT = "data_energistics:weapon_platform_input";
@@ -173,33 +163,6 @@ public final class PlatformRpc {
 
     public static void ores(ServerPlayer player, OreSurveyDelta delta) {
         RPCPacketDistributor.rpcToPlayer(player, ORES, delta);
-    }
-
-    @RPCPacket(ORE_FILTER)
-    public static void oreFilter(RPCSender sender, int index, int operation, String value) {
-        ServerPlayer player = sender.asPlayer();
-        if (player == null || !WeaponPlatformMenu.isOpen(player) || DomainStasis.frozen(player)) return;
-        var runtime = WeaponPlatformTicker.runtime(player);
-        if (runtime == null || !runtime.inventory.upgrades().has(PlatformAbility.PROSPECTING)) return;
-        var entries = new ObjectArrayList<>(runtime.platform.getOrDefault(DEDataComponents.PLATFORM_PROSPECTING, ProspectingFilters.DEFAULT).entries());
-        if (operation == 0) {
-            if (entries.size() == 64) return;
-            entries.add(ProspectingFilters.EMPTY);
-        } else {
-            if (index < 0 || index >= entries.size()) return;
-            if (operation == 1) entries.remove(index);
-            else {
-                if (operation != 2 && operation != 3 || value.length() > 256) return;
-                ResourceLocation id = value.isEmpty() ? null : ResourceLocation.tryParse(value);
-                if (!value.isEmpty() && id == null) return;
-                if (id != null && (operation == 2 ? !BuiltInRegistries.BLOCK.containsKey(id) : BuiltInRegistries.BLOCK.getTag(TagKey.create(Registries.BLOCK, id)).isEmpty())) return;
-                var previous = entries.get(index);
-                if (operation == 2 && previous.tag().isPresent() || operation == 3 && previous.block().isPresent()) return;
-                entries.set(index, operation == 2 ? new ProspectingFilters.Entry(Optional.ofNullable(id), Optional.empty()) : new ProspectingFilters.Entry(Optional.empty(), Optional.ofNullable(id)));
-            }
-        }
-        runtime.platform.set(DEDataComponents.PLATFORM_PROSPECTING, new ProspectingFilters(entries));
-        push(player, PlatformSnapshot.capture(runtime));
     }
 
     static @Nullable PlatformRuntime active(@Nullable ServerPlayer player) {

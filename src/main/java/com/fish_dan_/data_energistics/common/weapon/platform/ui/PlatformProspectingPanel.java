@@ -3,7 +3,8 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.ProspectingSettingsRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.ProspectingSettingsRpc.Edit;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.ProspectingFilters;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
@@ -52,7 +53,7 @@ final class PlatformProspectingPanel extends UIElement {
         add.setText(Component.translatable("gui.data_energistics.weapon_platform.prospecting_add"));
         add.addClasses("platform-action", "platform-category-option");
         add.setOnClick(event -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.ORE_FILTER, 0, 0, "");
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(ProspectingSettingsRpc.FILTER, 0, Edit.ADD, "");
         });
         addChild(new PlatformOptionGroup(enabled).addOptions(name, radius));
         Label filterTitle = new Label();
@@ -74,6 +75,6 @@ final class PlatformProspectingPanel extends UIElement {
             for (int index = 0; index < selected.entries().size(); index++) filters.addChild(new ProspectingFilterRow(player, index, selected.entries().get(index)));
         }
         for (var row : filters.getChildren()) ((ProspectingFilterRow) row).available(researched);
-        add.setActive(researched && selected.entries().size() < 64);
+        add.setActive(researched && selected.entries().size() < ProspectingFilters.MAX_ROWS);
     }
 }

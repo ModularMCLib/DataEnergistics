@@ -26,10 +26,11 @@ public final class TacticalProjection {
     public static @Nullable Bounds project(AABB box, int width, int height) {
         float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
-        Vector4f center = new Vector4f((float) (box.getCenter().x - camera.x), (float) (box.getCenter().y - camera.y), (float) (box.getCenter().z - camera.z), 1).mul(PROJECTION);
-        if (center.w <= 0) return null;
+        Vec3 center = box.getCenter();
+        var point = new Vector4f((float) (center.x - camera.x), (float) (center.y - camera.y), (float) (center.z - camera.z), 1).mul(PROJECTION);
+        if (point.w <= 0) return null;
         for (int corner = 0; corner < 8; corner++) {
-            var point = new Vector4f((float) ((corner & 1) == 0 ? box.minX - camera.x : box.maxX - camera.x),
+            point.set((float) ((corner & 1) == 0 ? box.minX - camera.x : box.maxX - camera.x),
                     (float) ((corner & 2) == 0 ? box.minY - camera.y : box.maxY - camera.y),
                     (float) ((corner & 4) == 0 ? box.minZ - camera.z : box.maxZ - camera.z), 1).mul(PROJECTION);
             if (point.w <= 0) continue;
@@ -61,7 +62,7 @@ public final class TacticalProjection {
             }
         }
         if (start > end) return null;
-        Vector4f first = a.lerp(b, start, new Vector4f()), second = a.lerp(b, end, new Vector4f());
+        Vector4f first = a.lerp(b, start, new Vector4f()), second = a.lerp(b, end);
         if (first.w <= 0 || second.w <= 0) return null;
         return new Line(new Vector2f((first.x / first.w + 1) * width / 2, (1 - first.y / first.w) * height / 2),
                 new Vector2f((second.x / second.w + 1) * width / 2, (1 - second.y / second.w) * height / 2));

@@ -14,7 +14,6 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
@@ -49,10 +48,10 @@ final class TacticalTargetBatch implements MultiBufferSource, AutoCloseable {
         vertices.addVertex(pose, left, bottom, 0).setColor(color);
     }
 
-    void annotate(Matrix4f pose, ObjectList<FormattedCharSequence> lines, int width, int color) {
+    void annotate(Matrix4f pose, FormattedCharSequence first, @Nullable FormattedCharSequence second, int width, int color) {
         // Include glyph overhang and antialiasing when deciding which primitives may exchange paint order.
-        int index = overlaps.add(area(pose, -4, -2, width + 4, lines.size() * 10 + 2), true);
-        layer(index).annotations.add(new Annotation(new Matrix4f(pose), lines, color));
+        int index = overlaps.add(area(pose, -4, -2, width + 4, second == null ? 12 : 22), true);
+        layer(index).annotations.add(new Annotation(new Matrix4f(pose), first, second, color));
     }
 
     void draw(GUIContext context) {
@@ -66,10 +65,9 @@ final class TacticalTargetBatch implements MultiBufferSource, AutoCloseable {
                     if (mesh != null) RenderType.gui().draw(mesh);
                 }
                 for (var annotation : layer.annotations) {
-                    for (int line = 0; line < annotation.lines().size(); line++) {
-                        context.mc.font.drawInBatch(annotation.lines().get(line), 0, line * 10, annotation.color(), false,
-                                annotation.pose(), this, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
-                    }
+                    var font = context.mc.font;
+                    font.drawInBatch(annotation.first, 0, 0, annotation.color, false, annotation.pose, this, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                    if (annotation.second != null) font.drawInBatch(annotation.second, 0, 10, annotation.color, false, annotation.pose, this, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
                 }
                 int slot = 0;
                 for (var entry : textBuilders.object2ObjectEntrySet()) {
@@ -118,7 +116,7 @@ final class TacticalTargetBatch implements MultiBufferSource, AutoCloseable {
                 Math.max(leftY, rightY) + Math.max(topY, bottomY) + pose.m31() + 1);
     }
 
-    private record Annotation(Matrix4f pose, ObjectList<FormattedCharSequence> lines, int color) {}
+    private record Annotation(Matrix4f pose, FormattedCharSequence first, @Nullable FormattedCharSequence second, int color) {}
 
     private static final class Layer {
 

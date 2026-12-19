@@ -10,16 +10,14 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import com.mojang.math.Axis;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
+
+import static com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalTargetLabels.distance;
 
 /** Frames remain visible through walls, with an occluded shade of the same relation color. */
 public final class TacticalTargetFrames extends UIElement {
@@ -35,30 +33,40 @@ public final class TacticalTargetFrames extends UIElement {
     @Override
     public void drawBackgroundAdditional(GUIContext context) {
         var client = context.mc;
-        if (client.level == null || client.player == null) return;
+        if (client.level == null || client.player == null || PlatformClientState.targets.isEmpty()) return;
         HudModuleStyle style = TacticalHudPreferences.get(HudModule.TARGETS);
         int width = client.getWindow().getGuiScaledWidth(), height = client.getWindow().getGuiScaledHeight();
         float annotationScale = style.scale() * Math.min(width / 854f, height / 480f);
         var snapshot = PlatformClientState.snapshot;
-        boolean showAssignments = style.shows(HudField.TARGET);
+        boolean showName = style.shows(HudField.NAME), showBinary = style.shows(HudField.BINARY);
+        boolean showDistance = style.shows(HudField.DISTANCE), showSpeed = style.shows(HudField.SPEED);
+        boolean showAltitude = style.shows(HudField.ALTITUDE), showMotion = style.shows(HudField.MOTION);
+        boolean showHealth = style.shows(HudField.HEALTH), showAssignments = style.shows(HudField.TARGET);
+        int lowerLines = (showAltitude ? 1 : 0) + (showMotion ? 1 : 0) + (showAssignments ? 1 : 0);
+        int dx = Math.round(getPositionX()), dy = Math.round(getPositionY());
+        int minWidth = Math.max(2, Math.round(6 * annotationScale)), minHeight = Math.max(4, Math.round(10 * annotationScale));
+        int corner = Math.round(8 * annotationScale);
+        var labels = new TacticalTargetLabels(context, batch, width, height, annotationScale, style.background());
+        var eye = client.player.getEyePosition();
         if (showAssignments) markers.update(snapshot);
         var graphics = context.graphics;
         graphics.flush();
         for (int targetIndex = PlatformClientState.targets.size() - 1; targetIndex >= 0; targetIndex--) {
             var target = PlatformClientState.targets.get(targetIndex);
             var entity = client.level.getEntity(target.entity());
-            if (entity != null && !entity.isAlive()) continue;
-            AABB body = new AABB(target.minimum(), target.maximumPosition());
-            if (entity != null) {
+            AABB body;
+            if (entity == null) {
+                body = new AABB(target.minimum(), target.maximumPosition());
+            } else {
+                if (!entity.isAlive()) continue;
                 Vec3 delta = entity.getPosition(context.partialTick).subtract(entity.position());
                 body = entity.getBoundingBox().move(delta);
             }
             var bounds = TacticalProjection.project(body.inflate(0.04), width, height);
             if (bounds == null) continue;
-            int dx = Math.round(getPositionX()), dy = Math.round(getPositionY());
             int left = bounds.left() + dx, top = bounds.top() + dy, right = bounds.right() + dx, bottom = bounds.bottom() + dy;
-            int horizontalPadding = Math.max(0, (Math.max(2, Math.round(6 * annotationScale)) - (right - left) + 1) / 2);
-            int verticalPadding = Math.max(0, (Math.max(4, Math.round(10 * annotationScale)) - (bottom - top) + 1) / 2);
+            int horizontalPadding = Math.max(0, (minWidth - (right - left) + 1) / 2);
+            int verticalPadding = Math.max(0, (minHeight - (bottom - top) + 1) / 2);
             left = Math.max(0, left - horizontalPadding);
             right = Math.min(width - 1, right + horizontalPadding);
             top = Math.max(0, top - verticalPadding);
@@ -69,9 +77,10 @@ public final class TacticalTargetFrames extends UIElement {
             boolean locked = snapshot.locks().contains(target.entity());
             int line = Math.min(Math.round(style.borderWidth() * annotationScale), Math.min(right - left, bottom - top) / 2);
             if (style.borderWidth() > 0) line = Math.max(1, line);
-            int frameGap = locked && line > 0 ? Math.max(line + 1, Math.round((style.shows(HudField.HEALTH) ? 7 : 4) * annotationScale)) : 0;
-            int horizontal = Math.min(Math.max(line, Math.round(8 * annotationScale)), (right - left) / 2);
-            int vertical = Math.min(Math.max(line, Math.round(8 * annotationScale)), (bottom - top) / 2);
+            int frameGap = locked && line > 0 ? Math.max(line + 1, Math.round((showHealth ? 7 : 4) * annotationScale)) : 0;
+            int length = Math.max(line, corner);
+            int horizontal = Math.min(length, (right - left) / 2);
+            int vertical = Math.min(length, (bottom - top) / 2);
             if (line > 0) {
                 batch.fill(context, left, top, left + horizontal, top + line, color);
                 batch.fill(context, left, top, left + line, top + vertical, color);
@@ -91,82 +100,43 @@ public final class TacticalTargetFrames extends UIElement {
                     batch.fill(context, lockRight - line, lockTop + line, lockRight, lockBottom - line, lockColor);
                 }
             }
-            Component caption = style.shows(HudField.NAME) ? target.name() : Component.empty();
-            if (style.shows(HudField.BINARY) && target.binary() > 0) caption = caption.copy().append(" [" + target.binary() + "/32]");
-            if (!caption.getString().isEmpty()) drawAnnotation(context, ObjectList.of(caption),
-                    (left + right - client.font.width(caption) * annotationScale) / 2f,
-                    top - frameGap - 12 * annotationScale, annotationScale, style.background(), annotationColor);
-
-            var telemetry = new ObjectArrayList<Component>(2);
-            if (style.shows(HudField.DISTANCE)) telemetry.add(Component.literal(distance(client.player.getEyePosition().distanceTo(body.getCenter()), false)));
-            if (style.shows(HudField.SPEED)) telemetry.add(Component.literal(Math.round(target.velocity().length() * 200) / 10d + " m/s"));
-            if (!telemetry.isEmpty()) {
-                int telemetryWidth = 0;
-                for (Component value : telemetry) telemetryWidth = Math.max(telemetryWidth, client.font.width(value));
-                float telemetryX = right + frameGap + 4 * annotationScale;
-                if (telemetryX + (telemetryWidth + 2) * annotationScale > width) telemetryX = left - frameGap - (telemetryWidth + 4) * annotationScale;
-                drawAnnotation(context, telemetry, telemetryX, (top + bottom - telemetry.size() * 10 * annotationScale) / 2f,
-                        annotationScale, style.background(), annotationColor);
+            float centerX = (left + right) / 2f;
+            if (showBinary && target.binary() > 0) {
+                var caption = showName ? target.name().copy() : Component.empty();
+                caption.append(" [").append(Integer.toString(target.binary())).append("/32]");
+                labels.centered(caption, centerX, top - frameGap - 12 * annotationScale, annotationColor);
+            } else if (showName) labels.centered(target.name(), centerX, top - frameGap - 12 * annotationScale, annotationColor);
+            if (showDistance || showSpeed) {
+                Component first = showDistance ? distance(eye.distanceTo(body.getCenter()), false) : speed(target.velocity());
+                Component second = showDistance && showSpeed ? speed(target.velocity()) : null;
+                labels.telemetry(first, second, left - frameGap, right + frameGap, (top + bottom) / 2f, annotationColor);
             }
-
-            boolean showAltitude = style.shows(HudField.ALTITUDE), showMotion = style.shows(HudField.MOTION);
-            int lowerLines = (showAltitude ? 1 : 0) + (showMotion ? 1 : 0) + (showAssignments ? 1 : 0);
-            float lowerY = Math.min(bottom + frameGap + (style.shows(HudField.HEALTH) ? 8 : 3) * annotationScale,
-                    height - (lowerLines * 12 + 1) * annotationScale);
+            float lowerY = Math.min(bottom + frameGap + (showHealth ? 8 : 3) * annotationScale, height - (lowerLines * 12 + 1) * annotationScale);
             if (showAltitude) {
-                Component altitude = Component.literal(distance(body.minY - client.player.getY(), true));
-                drawAnnotation(context, ObjectList.of(altitude), (left + right - client.font.width(altitude) * annotationScale) / 2f,
-                        lowerY, annotationScale, style.background(), annotationColor);
+                labels.centered(distance(body.minY - client.player.getY(), true), centerX, lowerY, annotationColor);
                 lowerY += 12 * annotationScale;
             }
             if (showMotion) {
-                drawMotion(context, body.getCenter(), target.velocity(), (left + right) / 2f,
+                drawMotion(context, body.getCenter(), target.velocity(), centerX,
                         Mth.clamp(lowerY + 4 * annotationScale, 4 * annotationScale, height - 4 * annotationScale), annotationScale, annotationColor);
                 lowerY += 12 * annotationScale;
             }
             if (showAssignments) {
                 var assignment = markers.caption(target.entity());
-                if (assignment != null) drawAnnotation(context, ObjectList.of(assignment), (left + right - client.font.width(assignment) * annotationScale) / 2f,
-                        lowerY, annotationScale, style.background(), annotationColor);
+                if (assignment != null) labels.centered(assignment, centerX, lowerY, annotationColor);
             }
-            if (style.shows(HudField.HEALTH) && right > left) {
+            if (showHealth) {
                 batch.fill(context, left, bottom + 2, right, bottom + 5, style.background());
-                int length = Math.round((right - left) * Mth.clamp(target.health() / Math.max(1, target.maximum()), 0, 1));
-                batch.fill(context, left, bottom + 2, left + length, bottom + 4, color);
+                int health = Math.round((right - left) * Mth.clamp(target.health() / Math.max(1, target.maximum()), 0, 1));
+                batch.fill(context, left, bottom + 2, left + health, bottom + 4, color);
             }
         }
         batch.draw(context);
         graphics.flush();
     }
 
-    private void drawAnnotation(GUIContext context, ObjectList<Component> lines, float x, float y, float scale, int background, int color) {
-        int width = context.mc.getWindow().getGuiScaledWidth(), height = context.mc.getWindow().getGuiScaledHeight();
-        int textWidth = 0;
-        for (Component text : lines) textWidth = Math.max(textWidth, context.mc.font.width(text));
-        float availableWidth = width / scale - 4;
-        int maximumWidth = Math.max(1, (int) availableWidth);
-        boolean clipped = textWidth > maximumWidth;
-        textWidth = Math.min(textWidth, maximumWidth);
-        float left = Math.max(2 * scale, Math.min(x, width - (textWidth + 2) * scale));
-        float top = Math.max(scale, Math.min(y, height - (lines.size() * 10 + 1) * scale));
-        var graphics = context.graphics;
-        graphics.pose().pushPose();
-        graphics.pose().translate(left, top, 0);
-        graphics.pose().scale(scale, scale, 1);
-        batch.fill(context, -2, -1, textWidth + 2, lines.size() * 10, background);
-        var prepared = new ObjectArrayList<FormattedCharSequence>(lines.size());
-        for (Component line : lines) {
-            var text = clipped ? Language.getInstance().getVisualOrder(context.mc.font.substrByWidth(line, textWidth)) : line.getVisualOrderText();
-            prepared.add(text);
-        }
-        batch.annotate(graphics.pose().last().pose(), prepared, textWidth, color);
-        graphics.pose().popPose();
-    }
-
-    private static String distance(double meters, boolean signed) {
-        boolean kilometers = Math.abs(meters) >= 1000;
-        double value = Math.round((kilometers ? meters / 1000 : meters) * 10) / 10d;
-        return (signed && value >= 0 ? "+" : "") + value + (kilometers ? " km" : " m");
+    private static Component speed(Vec3 velocity) {
+        return Component.literal(Double.toString(Math.round(velocity.length() * 200) / 10d)).append(" m/s");
     }
 
     private void drawMotion(GUIContext context, Vec3 origin, Vec3 velocity, float x, float y, float scale, int color) {

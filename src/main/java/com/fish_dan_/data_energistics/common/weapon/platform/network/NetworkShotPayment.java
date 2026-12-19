@@ -21,6 +21,8 @@ import java.util.function.Predicate;
  */
 public final class NetworkShotPayment {
 
+    private static final double ENERGY_EPSILON = 1e-7;
+
     private NetworkShotPayment() {}
 
     public static @Nullable GunAmmunition pay(ItemStack platform, TerminalConnection connection, int energyCost,
@@ -45,32 +47,30 @@ public final class NetworkShotPayment {
                                           GunAmmunition selected, long resourceCost, boolean medical, Predicate<GunAmmunition> fire) {
         if (!refund(platform, connection)) return null;
         var energy = connection.grid().getEnergyService();
-        if (energy.extractAEPower(energyCost, Actionable.SIMULATE, PowerMultiplier.ONE) + 1e-7 < energyCost) return null;
+        if (energy.extractAEPower(energyCost, Actionable.SIMULATE, PowerMultiplier.ONE) + ENERGY_EPSILON < energyCost) return null;
         var storage = connection.storage();
         GunAmmunition actual = selected;
         if (selected.key != null && storage.extract(selected.key, resourceCost, Actionable.SIMULATE, connection.source()) != resourceCost) {
             if (medical) return null;
             actual = GunAmmunition.AE;
         }
+        double takenEnergy = energy.extractAEPower(energyCost, Actionable.MODULATE, PowerMultiplier.ONE);
+        long amount = 0;
         boolean committed = false;
         try {
-            double takenEnergy = energy.extractAEPower(energyCost, Actionable.MODULATE, PowerMultiplier.ONE);
-            if (!Double.isFinite(takenEnergy) || takenEnergy < 0 || takenEnergy > energyCost + 1e-7)
-                throw new IllegalStateException("Invalid platform energy extraction: " + takenEnergy);
-            platform.set(DEDataComponents.PLATFORM_REFUNDS, new ShotRefund(connection.frequency(), actual, takenEnergy, 0));
-            if (takenEnergy + 1e-7 < energyCost) return null;
+            if (takenEnergy + ENERGY_EPSILON < energyCost) return null;
             if (actual.key != null) {
-                long amount = storage.extract(actual.key, resourceCost, Actionable.MODULATE, connection.source());
-                if (amount < 0 || amount > resourceCost) throw new IllegalStateException("Invalid platform resource extraction: " + amount);
-                platform.set(DEDataComponents.PLATFORM_REFUNDS, new ShotRefund(connection.frequency(), actual, takenEnergy, amount));
+                amount = storage.extract(actual.key, resourceCost, Actionable.MODULATE, connection.source());
                 if (amount != resourceCost) return null;
             }
-            if (!fire.test(actual)) return new Result(actual, false);
-            platform.remove(DEDataComponents.PLATFORM_REFUNDS);
-            committed = true;
-            return new Result(actual, true);
+            committed = fire.test(actual);
+            return new Result(actual, committed);
         } finally {
-            if (!committed) refund(platform, connection);
+            // Successful shots never dirty the platform's components or expose a refund during impact callbacks.
+            if (!committed && (takenEnergy > 0 || amount > 0)) {
+                platform.set(DEDataComponents.PLATFORM_REFUNDS, new ShotRefund(connection.frequency(), actual, takenEnergy, amount));
+                refund(platform, connection);
+            }
         }
     }
 
@@ -83,19 +83,16 @@ public final class NetworkShotPayment {
         double energy = persisted.energy();
         long amount = persisted.amount();
         GunAmmunition ammo = persisted.ammunition();
-        if (amount > 0) {
-            long accepted = connection.storage().insert(ammo.key, amount, Actionable.MODULATE, connection.source());
-            if (accepted < 0 || accepted > amount) throw new IllegalStateException("Invalid platform resource refund");
-            amount -= accepted;
-            platform.set(DEDataComponents.PLATFORM_REFUNDS, new ShotRefund(persisted.frequency(), ammo, energy, amount));
+        try {
+            if (amount > 0) amount -= connection.storage().insert(ammo.key, amount, Actionable.MODULATE, connection.source());
+            if (energy > 0) energy = connection.grid().getEnergyService().injectPower(energy, Actionable.MODULATE);
+        } finally {
+            // A storage refund can succeed even when the following energy transfer fails.
+            if (amount == 0 && energy < ENERGY_EPSILON) platform.remove(DEDataComponents.PLATFORM_REFUNDS);
+            else if (amount != persisted.amount() || energy != persisted.energy()) {
+                platform.set(DEDataComponents.PLATFORM_REFUNDS, new ShotRefund(persisted.frequency(), ammo, energy, amount));
+            }
         }
-        if (energy > 0) {
-            energy = connection.grid().getEnergyService().injectPower(energy, Actionable.MODULATE);
-            if (!Double.isFinite(energy) || energy < 0 || energy > persisted.energy())
-                throw new IllegalStateException("Invalid platform energy refund");
-        }
-        if (amount == 0 && energy < 1e-7) platform.remove(DEDataComponents.PLATFORM_REFUNDS);
-        else platform.set(DEDataComponents.PLATFORM_REFUNDS, new ShotRefund(persisted.frequency(), ammo, energy, amount));
         return !platform.has(DEDataComponents.PLATFORM_REFUNDS);
     }
 }

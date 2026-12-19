@@ -60,7 +60,8 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
         title.addClass("platform-label");
         title.setValue(Component.translatable("gui.data_energistics.weapon_platform.section.targets"));
         var group = new PlatformOptionGroup(title);
-        var targets = new GunTargetOptions("platform-category-option", group::addOptions, type -> RPCPacketDistributor.rpcToServer(PlatformRpc.TARGETS, type));
+        var targets = new GunTargetOptions("platform-category-option", group::addOptions,
+                type -> RPCPacketDistributor.rpcToServer(PlatformRpc.TARGETS, type));
         var domain = new PlatformDomainPanel();
         content.addChildren(group, domain);
         updates.add(snapshot -> targets.bind(snapshot.targetMask(), true));
@@ -68,7 +69,8 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
     }
 
     private void defense(UIElement content) {
-        var protection = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.protection"), on -> Action.PROTECTION.send());
+        var protection = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.protection"),
+                on -> Action.PROTECTION.send());
         protection.addClass("platform-category-option");
         var shield = new PlatformShieldPanel();
         var equipment = new PlatformEquipmentProtectionPanel();

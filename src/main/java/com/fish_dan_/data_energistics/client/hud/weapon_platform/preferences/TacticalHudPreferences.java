@@ -31,7 +31,8 @@ public final class TacticalHudPreferences {
             displayed = settings;
             EFFECTIVE.clear();
         }
-        return EFFECTIVE.computeIfAbsent(module, (HudModule entry) -> appearance().styles().get(entry).toBuilder().visible(displayed.visible(entry)).fields(displayed.fields().getInt(entry.ordinal())).build());
+        return EFFECTIVE.computeIfAbsent(module, (HudModule entry) -> appearance().styles().get(entry).toBuilder()
+                .visible(displayed.visible(entry)).fields(displayed.fields().getInt(entry.ordinal())).build());
     }
 
     public static void set(HudModule module, HudModuleStyle style) {

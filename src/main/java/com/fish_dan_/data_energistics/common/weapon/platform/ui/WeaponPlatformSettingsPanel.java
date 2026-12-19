@@ -18,14 +18,17 @@ import java.util.function.Consumer;
 /** Platform-wide options form inset groups; the sheet owns their lines, spacing and control states. */
 final class WeaponPlatformSettingsPanel extends UIElement {
 
-    private final EnumMap<PlatformSettingCategory, WeaponPlatformSwitch> categories = new EnumMap<>(PlatformSettingCategory.class);
+    private final EnumMap<PlatformSettingCategory, WeaponPlatformSwitch> categories = new EnumMap<>(
+            PlatformSettingCategory.class);
     private final EnumMap<PlatformSettingCategory, Button> gears = new EnumMap<>(PlatformSettingCategory.class);
 
     WeaponPlatformSettingsPanel(ItemSlot chip, Consumer<PlatformSettingCategory> openCategory) {
         addClass("platform-settings");
         UIElement header = new UIElement();
         header.addClass("platform-settings-header");
-        header.addChild(label(new Label(), Component.translatable("gui.data_energistics.weapon_platform.platform_configuration"), "platform-settings-title"));
+        header.addChild(
+                label(new Label(), Component.translatable("gui.data_energistics.weapon_platform.platform_configuration"),
+                        "platform-settings-title"));
         SharedBackpackStyles.standalone(chip);
         chip.addClass("platform-chip");
         chip.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.chip")));

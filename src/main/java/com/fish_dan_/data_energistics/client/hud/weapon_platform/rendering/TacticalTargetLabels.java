@@ -22,7 +22,8 @@ import static com.fish_dan_.data_energistics.client.hud.weapon_platform.renderin
 import static com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalReadout.speed;
 
 /** Resolve label priority after every visible border and health bar has been emitted. */
-record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int width, int height, float scale, HudModuleStyle style, TacticalLabelSpace space) {
+record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int width, int height, float scale,
+                            HudModuleStyle style, TacticalLabelSpace space) {
 
     private static final @Nullable Component[] LAYERS = new @Nullable Component[33];
     private static final Comparator<Contact> PRIORITY = Comparator.comparing(Contact::priority)
@@ -73,11 +74,13 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
             int lines = lowerLines + (contact.assignment == null ? 0 : 1);
             float lowerY = Math.min(contact.bottom + gap, height - (lines * 12 + 1) * scale);
             if (showAltitude) {
-                if (space.available(centerX, lowerY + 4 * scale)) centered(distance(contact.bounds.baseY() - playerY, true), centerX, lowerY, contact.color);
+                if (space.available(centerX, lowerY + 4 * scale))
+                    centered(distance(contact.bounds.baseY() - playerY, true), centerX, lowerY, contact.color);
                 lowerY += 12 * scale;
             }
             if (showMotion) {
-                motion(contact.bounds.center(), target.velocity(), centerX, Mth.clamp(lowerY + 4 * scale, 4 * scale, height - 4 * scale), contact.color);
+                motion(contact.bounds.center(), target.velocity(), centerX,
+                        Mth.clamp(lowerY + 4 * scale, 4 * scale, height - 4 * scale), contact.color);
                 lowerY += 12 * scale;
             }
             if (contact.assignment != null) centered(contact.assignment, centerX, lowerY, contact.color);
@@ -114,17 +117,20 @@ record TacticalTargetLabels(GUIContext context, TacticalTargetBatch batch, int w
         pose.scale(scale, scale, 1);
         batch.fill(context, -2, -1, textWidth + 2, textHeight, style.background());
         boolean clipped = pixels > textWidth;
-        batch.annotate(context, prepare(first, textWidth, clipped), second == null ? null : prepare(second, textWidth, clipped), color);
+        batch.annotate(context, prepare(first, textWidth, clipped), second == null ? null : prepare(second, textWidth, clipped),
+                color);
         pose.popPose();
     }
 
     private FormattedCharSequence prepare(Component text, int pixels, boolean clipped) {
-        return clipped ? Language.getInstance().getVisualOrder(context.mc.font.substrByWidth(text, pixels)) : text.getVisualOrderText();
+        return clipped ? Language.getInstance().getVisualOrder(context.mc.font.substrByWidth(text, pixels)) :
+                text.getVisualOrderText();
     }
 
     private void motion(Vec3 origin, Vec3 velocity, float x, float y, int color) {
         if (!space.reserve(x - 8 * scale, y - 8 * scale, x + 8 * scale, y + 8 * scale)) return;
-        var projected = velocity.lengthSqr() == 0 ? null : TacticalProjection.project(origin, origin.add(velocity.scale(20)), width, height);
+        var projected = velocity.lengthSqr() == 0 ? null :
+                TacticalProjection.project(origin, origin.add(velocity.scale(20)), width, height);
         var graphics = context.graphics;
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);

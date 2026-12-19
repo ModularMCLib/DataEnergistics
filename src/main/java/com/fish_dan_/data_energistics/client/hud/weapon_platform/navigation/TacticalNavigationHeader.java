@@ -29,7 +29,8 @@ public final class TacticalNavigationHeader extends UIElement {
 
     private static final int INFORMATION_HEIGHT = 11;
     private static final int DECORATION_RISE = 18, DECORATION_BEND = 48, DECORATION_TAIL = 48, COMPASS_BASELINE = 10;
-    private static final TacticalHudWidget[] TIMES = { TacticalHudWidget.REAL_TIME, TacticalHudWidget.GAME_TIME, TacticalHudWidget.SESSION_TIME };
+    private static final TacticalHudWidget[] TIMES = { TacticalHudWidget.REAL_TIME, TacticalHudWidget.GAME_TIME,
+            TacticalHudWidget.SESSION_TIME };
     private final EnumMap<TacticalHudWidget, TacticalInformationWidget> information = new EnumMap<>(TacticalHudWidget.class);
     private final TacticalCompass compass = new TacticalCompass();
     private TacticalHudFrame frame = new TacticalHudFrame(420);
@@ -58,14 +59,17 @@ public final class TacticalNavigationHeader extends UIElement {
     public void refresh(PlatformSnapshot snapshot, LocalPlayer player, int width, int height) {
         long now = System.nanoTime() / 1_000_000_000L;
         var compassStyle = TacticalHudPreferences.get(HudModule.COMPASS);
-        boolean changed = revision != TacticalHudPreferences.getRevision() || width != viewportWidth || height != viewportHeight || now != second || !position.equals(player.blockPosition()) || showCompass != compassStyle.visible() || compassFields != compassStyle.fields();
+        boolean changed = revision != TacticalHudPreferences.getRevision() || width != viewportWidth ||
+                height != viewportHeight || now != second || !position.equals(player.blockPosition()) ||
+                showCompass != compassStyle.visible() || compassFields != compassStyle.fields();
         if (!changed) return;
         viewportWidth = width;
         viewportHeight = height;
         second = now;
         position = player.blockPosition();
         compassFields = compassStyle.fields();
-        for (TacticalInformationWidget element : information.values()) element.refresh(snapshot, player.position(), player.clientLevel.getDayTime(), false);
+        for (TacticalInformationWidget element : information.values())
+            element.refresh(snapshot, player.position(), player.clientLevel.getDayTime(), false);
         arrange(Minecraft.getInstance().font);
         revision = TacticalHudPreferences.getRevision();
     }
@@ -93,8 +97,9 @@ public final class TacticalNavigationHeader extends UIElement {
         if (showCompass) middleY = Math.max(middleY, DECORATION_RISE - COMPASS_BASELINE);
         float bottomY = middleY + (showCompass ? TacticalCompass.HEIGHT + 1 : 0);
         float viewportScale = Math.min(viewportWidth / 854f, viewportHeight / 480f);
-        scale = Math.min(style.scale() * viewportScale, Math.min(viewportWidth / (Math.max(360, Math.max(timeWidth, bottomWidth)) + 24),
-                viewportHeight / (bottomY + bottomHeight + 6)));
+        scale = Math.min(style.scale() * viewportScale,
+                Math.min(viewportWidth / (Math.max(360, Math.max(timeWidth, bottomWidth)) + 24),
+                        viewportHeight / (bottomY + bottomHeight + 6)));
         float top = 3 * viewportScale;
         WeaponPlatformStyle.place(this, 0, 0, viewportWidth, (int) Math.ceil(top + (bottomY + bottomHeight) * scale));
         float x = (viewportWidth - timeWidth * scale) / 2;
@@ -106,11 +111,13 @@ public final class TacticalNavigationHeader extends UIElement {
             float zoom = TacticalHudPreferences.get(widget).scale();
             int width = element.contentWidth(font);
             element.configure(width, INFORMATION_HEIGHT);
-            place(element, x, top + (timeHeight - INFORMATION_HEIGHT * zoom) * scale / 2, width, INFORMATION_HEIGHT, scale * zoom);
+            place(element, x, top + (timeHeight - INFORMATION_HEIGHT * zoom) * scale / 2, width, INFORMATION_HEIGHT,
+                    scale * zoom);
             x += (width * zoom + 6) * scale;
         }
         compass.setDisplay(showCompass);
-        place(compass, (viewportWidth - TacticalCompass.WIDTH * scale) / 2, top + middleY * scale, TacticalCompass.WIDTH, TacticalCompass.HEIGHT, scale);
+        place(compass, (viewportWidth - TacticalCompass.WIDTH * scale) / 2, top + middleY * scale, TacticalCompass.WIDTH,
+                TacticalCompass.HEIGHT, scale);
         bearingX = viewportWidth / 2f;
         bearingY = top + bottomY * scale;
         coordinates.setDisplay(showCoordinates);

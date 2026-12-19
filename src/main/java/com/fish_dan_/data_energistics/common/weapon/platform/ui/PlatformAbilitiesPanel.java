@@ -26,7 +26,8 @@ final class PlatformAbilitiesPanel extends UIElement {
         addClass("platform-shield-settings");
         updates = new ObjectArrayList<>(category.toggles.size());
         for (var ability : category.toggles) {
-            var row = new WeaponPlatformToggleRow(Component.translatable(ability.translationKey), on -> AbilitySettingsRpc.request(ability));
+            var row = new WeaponPlatformToggleRow(Component.translatable(ability.translationKey),
+                    on -> AbilitySettingsRpc.request(ability));
             row.addClass("platform-category-option");
             WeaponPlatformStyle.description(row, ability.descriptionKey);
             var group = new PlatformOptionGroup(row);

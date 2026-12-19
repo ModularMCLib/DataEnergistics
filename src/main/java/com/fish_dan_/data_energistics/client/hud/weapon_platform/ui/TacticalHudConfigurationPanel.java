@@ -93,7 +93,8 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
             group.heading.setActive(available);
             group.heading.toggle.setOn(available && displayed.visible(group.module), false);
             if (group.module == HudModule.TARGETS) {
-                group.heading.label.setValue(Component.translatable(available ? group.module.translationKey : "hud.data_energistics.weapon_platform.module.targets_locked"));
+                group.heading.label.setValue(Component.translatable(available ? group.module.translationKey :
+                        "hud.data_energistics.weapon_platform.module.targets_locked"));
             }
             int flags = displayed.fields().getInt(group.module.ordinal());
             for (var entry : group.fields) {

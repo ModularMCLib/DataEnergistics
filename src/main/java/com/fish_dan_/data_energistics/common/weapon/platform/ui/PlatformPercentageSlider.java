@@ -26,7 +26,8 @@ public final class PlatformPercentageSlider extends UIElement {
     private float selected;
     private float pending = -1;
 
-    public PlatformPercentageSlider(ResourceLocation labelId, float minimum, float maximum, float displayScale, FloatConsumer changed) {
+    public PlatformPercentageSlider(ResourceLocation labelId, float minimum, float maximum, float displayScale,
+                                    FloatConsumer changed) {
         this.translation = labelId.toLanguageKey("gui");
         this.displayScale = displayScale;
         addClass("platform-percentage-control");
@@ -41,18 +42,21 @@ public final class PlatformPercentageSlider extends UIElement {
         slider.scrollBar.getButtonStyle().setInline(PropertyRegistry.PRESSED_BACKGROUND, null);
         slider.setOverflowVisible(true);
         slider.scrollContainer.setOverflowVisible(true);
-        slider.scrollBar.layout(layout -> layout.top(0).minWidth(15).maxWidth(15).height(10).minHeight(10).maxHeight(10).paddingAll(0));
+        slider.scrollBar
+                .layout(layout -> layout.top(0).minWidth(15).maxWidth(15).height(10).minHeight(10).maxHeight(10).paddingAll(0));
         UIElement rail = new UIElement();
         rail.addClass("platform-percentage-rail");
         Frame.PERCENTAGE.addTo(rail);
         rail.setAllowHitTest(false);
         slider.scrollContainer.addChildAt(rail, 0);
-        slider.scrollBar.removeEventListener(UIEvents.MOUSE_DOWN, slider.scrollBar.getBubbleListeners(UIEvents.MOUSE_DOWN).getLast());
+        slider.scrollBar.removeEventListener(UIEvents.MOUSE_DOWN,
+                slider.scrollBar.getBubbleListeners(UIEvents.MOUSE_DOWN).getLast());
         slider.scrollContainer.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
             float width = slider.scrollContainer.getContentWidth();
             if (width > 0) Style.importantPipeline(slider.getScrollerStyle(), style -> style.scrollBarSize(1500f / width));
         });
-        slider.scrollContainer.removeEventListener(UIEvents.MOUSE_WHEEL, slider.scrollContainer.getBubbleListeners(UIEvents.MOUSE_WHEEL).getLast());
+        slider.scrollContainer.removeEventListener(UIEvents.MOUSE_WHEEL,
+                slider.scrollContainer.getBubbleListeners(UIEvents.MOUSE_WHEEL).getLast());
         slider.scrollContainer.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
             if (slider.isActiveInHierarchy()) slider.scrollByWheel(event.deltaX != 0 ? event.deltaX : event.deltaY);
             event.stopPropagation();

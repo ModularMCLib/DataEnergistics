@@ -25,7 +25,8 @@ public final class TacticalProjection {
     }
 
     /** Projects raw world bounds on the render thread. Only visible boxes need a center or a result. */
-    static @Nullable Bounds projectBox(double x0, double y0, double z0, double x1, double y1, double z1, double padding, int width, int height) {
+    static @Nullable Bounds projectBox(double x0, double y0, double z0, double x1, double y1, double z1, double padding,
+                                       int width, int height) {
         double cx = Mth.lerp(0.5, x0, x1), cy = Mth.lerp(0.5, y0, y1), cz = Mth.lerp(0.5, z0, z1);
         var point = CORNER.set((float) (cx - camera.x), (float) (cy - camera.y), (float) (cz - camera.z), 1).mul(PROJECTION);
         if (point.w <= 0) return null;
@@ -35,7 +36,8 @@ public final class TacticalProjection {
         float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
         for (int corner = 0; corner < 8; corner++) {
-            point.set((corner & 1) == 0 ? left : right, (corner & 2) == 0 ? bottom : top, (corner & 4) == 0 ? near : far, 1).mul(PROJECTION);
+            point.set((corner & 1) == 0 ? left : right, (corner & 2) == 0 ? bottom : top, (corner & 4) == 0 ? near : far, 1)
+                    .mul(PROJECTION);
             if (point.w <= 0) continue;
             float x = (point.x / point.w + 1) * width / 2;
             float y = (1 - point.y / point.w) * height / 2;
@@ -51,8 +53,10 @@ public final class TacticalProjection {
 
     /** Clips in homogeneous camera space so guides crossing the near plane never jump across the screen. */
     public static @Nullable Line project(Vec3 from, Vec3 to, int width, int height) {
-        Vector4f a = new Vector4f((float) (from.x - camera.x), (float) (from.y - camera.y), (float) (from.z - camera.z), 1).mul(PROJECTION);
-        Vector4f b = new Vector4f((float) (to.x - camera.x), (float) (to.y - camera.y), (float) (to.z - camera.z), 1).mul(PROJECTION);
+        Vector4f a = new Vector4f((float) (from.x - camera.x), (float) (from.y - camera.y), (float) (from.z - camera.z), 1)
+                .mul(PROJECTION);
+        Vector4f b = new Vector4f((float) (to.x - camera.x), (float) (to.y - camera.y), (float) (to.z - camera.z), 1)
+                .mul(PROJECTION);
         float start = 0, end = 1;
         for (int plane = 0; plane < 6; plane++) {
             int component = plane / 2;
@@ -73,8 +77,11 @@ public final class TacticalProjection {
     }
 
     public static @Nullable Vector2f project(Vec3 point, int width, int height) {
-        Vector4f projected = new Vector4f((float) (point.x - camera.x), (float) (point.y - camera.y), (float) (point.z - camera.z), 1).mul(PROJECTION);
-        if (projected.w <= 0 || Math.abs(projected.x) > projected.w || Math.abs(projected.y) > projected.w || Math.abs(projected.z) > projected.w) return null;
+        Vector4f projected = new Vector4f((float) (point.x - camera.x), (float) (point.y - camera.y),
+                (float) (point.z - camera.z), 1).mul(PROJECTION);
+        if (projected.w <= 0 || Math.abs(projected.x) > projected.w || Math.abs(projected.y) > projected.w ||
+                Math.abs(projected.z) > projected.w)
+            return null;
         return new Vector2f((projected.x / projected.w + 1) * width / 2, (1 - projected.y / projected.w) * height / 2);
     }
 

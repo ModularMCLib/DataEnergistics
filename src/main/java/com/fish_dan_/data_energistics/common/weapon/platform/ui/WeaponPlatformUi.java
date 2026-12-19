@@ -74,12 +74,15 @@ final class WeaponPlatformUi {
         surface.setAllowHitTest(false);
         canvas.addChild(surface);
         Frame.ASSEMBLY.addTo(canvas);
-        label(canvas, new Label(), Component.translatable("item.data_energistics.digital_weapon_platform"), "platform-window-title");
+        label(canvas, new Label(), Component.translatable("item.data_energistics.digital_weapon_platform"),
+                "platform-window-title");
         UIElement weaponFrame = createWeaponFrame();
         canvas.addChild(weaponFrame);
         UIElement configurationTab = new UIElement();
         configurationTab.addClass("platform-configuration-tab");
-        label(configurationTab, configurationTitle, Component.translatable("gui.data_energistics.weapon_platform.weapon_configuration"), "platform-configuration-title");
+        label(configurationTab, configurationTitle,
+                Component.translatable("gui.data_energistics.weapon_platform.weapon_configuration"),
+                "platform-configuration-title");
         configurationTitle.setAllowHitTest(true);
         canvas.addChild(configurationTab);
 
@@ -135,8 +138,12 @@ final class WeaponPlatformUi {
         weaponConfiguration.addChild(configurationHost);
         gunTargets = new GunTargetSettingsPanel(() -> selected);
         weaponConfiguration.addChild(gunTargets);
-        label(weaponConfiguration, supportSelfName, Component.translatable("gui.data_energistics.weapon_platform.support_self_short"), "platform-support-self-name");
-        label(weaponConfiguration, supportTeamName, Component.translatable("gui.data_energistics.weapon_platform.support_team_short"), "platform-support-team-name");
+        label(weaponConfiguration, supportSelfName,
+                Component.translatable("gui.data_energistics.weapon_platform.support_self_short"),
+                "platform-support-self-name");
+        label(weaponConfiguration, supportTeamName,
+                Component.translatable("gui.data_energistics.weapon_platform.support_team_short"),
+                "platform-support-team-name");
         supportSelf.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.support_self")));
         supportTeam.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.support_team")));
         supportSelf.setOnSwitchChanged(on -> GunSettingsRpc.Toggle.SUPPORT_SELF.send(selected));
@@ -167,7 +174,8 @@ final class WeaponPlatformUi {
             else {
                 category = selectedCategory;
                 if (categoryScroll != null) settingsDetails.removeChild(categoryScroll);
-                categoryScroll = category == PlatformSettingCategory.HUD ? new TacticalHudConfigurationPanel() : new PlatformCategorySettingsPanel(player, category);
+                categoryScroll = category == PlatformSettingCategory.HUD ? new TacticalHudConfigurationPanel() :
+                        new PlatformCategorySettingsPanel(player, category);
                 settingsDetails.addChild(categoryScroll);
             }
             refresh();
@@ -203,13 +211,15 @@ final class WeaponPlatformUi {
             var current = PlatformClientState.snapshot;
             if (view.snapshot != current) view.apply(current);
         });
-        var ui = UI.of(view.root, ObjectList.of(DEStylesheets.SHARED_BACKPACK.get(), DEStylesheets.WEAPON_PLATFORM.get()), view::resize);
+        var ui = UI.of(view.root, ObjectList.of(DEStylesheets.SHARED_BACKPACK.get(), DEStylesheets.WEAPON_PLATFORM.get()),
+                view::resize);
         view.apply(PlatformClientState.snapshot);
         return ModularUI.of(ui, player);
     }
 
     private Size resize(Size viewport) {
-        float scale = 0.70f * Math.clamp(Math.min((viewport.getWidth() - 16) / 256f, (viewport.getHeight() - 16) / 207f), 0.25f, 2);
+        float scale = 0.70f *
+                Math.clamp(Math.min((viewport.getWidth() - 16) / 256f, (viewport.getHeight() - 16) / 207f), 0.25f, 2);
         int width = Math.round(256 * scale), height = Math.round(207 * scale);
         root.layout(style -> style.width(width).height(height));
         canvas.style(style -> style.transform2D(Transform2D.identity().pivot(0, 0).scale(scale)));
@@ -248,7 +258,8 @@ final class WeaponPlatformUi {
         for (var row : rows) row.showSummary(!configuring);
 
         if (category == null && active != null) {
-            configurationTitle.style(style -> style.tooltips(active.item().getHoverName(), Component.translatable(active.form().translationKey)));
+            configurationTitle.style(style -> style.tooltips(active.item().getHoverName(),
+                    Component.translatable(active.form().translationKey)));
         } else configurationTitle.style(style -> style.tooltips(new Component[0]));
         settings.bind(snapshot, category);
         if (category != null) {
@@ -289,7 +300,8 @@ final class WeaponPlatformUi {
         float viewportTop = weapons.viewPort.getContentY() - canvas.getPositionY();
         float detailsTop = details.getPositionY() - canvas.getPositionY();
         float top = Math.max(viewportTop, rowTop);
-        float bottom = Math.min(Math.min(viewportTop + weapons.viewPort.getContentHeight(), detailsTop + details.getSizeHeight()),
+        float bottom = Math.min(
+                Math.min(viewportTop + weapons.viewPort.getContentHeight(), detailsTop + details.getSizeHeight()),
                 rowTop + rows[selected].getSizeHeight());
         boolean visible = bottom > top;
         connection.setDisplay(visible);

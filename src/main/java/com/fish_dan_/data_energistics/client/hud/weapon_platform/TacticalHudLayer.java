@@ -73,7 +73,9 @@ public final class TacticalHudLayer {
 
     private static @Nullable ModularUI visibleUi() {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.options.hideGui || client.screen != null || !PlatformClientState.snapshot.hud() || !PlatformClientState.snapshot.hudEnabled()) return null;
+        if (client.player == null || client.options.hideGui || client.screen != null || !PlatformClientState.snapshot.hud() ||
+                !PlatformClientState.snapshot.hudEnabled())
+            return null;
         return uiFor(client.player, false);
     }
 
@@ -116,7 +118,8 @@ public final class TacticalHudLayer {
     private void module(HudModule module, UIElement element) {
         boolean world = module != HudModule.ORES;
         element.style(style -> style.zIndex(world ? -10 : 1));
-        Label handle = label(element, Component.translatable(module.translationKey), module == HudModule.GUIDES ? 16 : 2, module == HudModule.TARGETS ? 120 : 140);
+        Label handle = label(element, Component.translatable(module.translationKey), module == HudModule.GUIDES ? 16 : 2,
+                module == HudModule.TARGETS ? 120 : 140);
         overlays.add(new Overlay(module, element, handle, world));
         WindowDragHelper.setDragMove(handle, element, event -> interactive, event -> {
             HudModuleStyle old = TacticalHudPreferences.get(module);
@@ -149,7 +152,8 @@ public final class TacticalHudLayer {
         navigation.refresh(snapshot, player, width, height);
         weapons.refresh(snapshot, player, interactive, width, height);
         ores.setVisible(interactive || !PlatformOreRenderer.label().getString().isEmpty());
-        if (preferencesRevision != TacticalHudPreferences.getRevision() || !displayed.systems().hud().equals(snapshot.systems().hud())) {
+        if (preferencesRevision != TacticalHudPreferences.getRevision() ||
+                !displayed.systems().hud().equals(snapshot.systems().hud())) {
             preferencesRevision = TacticalHudPreferences.getRevision();
             displayed = snapshot;
             for (var overlay : overlays) {
@@ -160,10 +164,13 @@ public final class TacticalHudLayer {
                 int w = world ? width : 200;
                 int h = world ? height : 18;
                 float scale = world ? 1 : viewportScale(w, h, style.scale());
-                at(element, (int) ((world ? width : width - w * scale) * style.x()), (int) ((world ? height : height - h * scale) * style.y()), w, h);
+                at(element, (int) ((world ? width : width - w * scale) * style.x()),
+                        (int) ((world ? height : height - h * scale) * style.y()), w, h);
                 element.style(value -> value.transform2D(Transform2D.identity().pivot(0, 0).scale(scale)));
-                if (!world) element.style(value -> value.backgroundTexture(GuiTextureGroup.of(new ColorRectTexture(style.background()),
-                        style.borderWidth() == 0 ? IGuiTexture.EMPTY : new ColorBorderTexture(-style.borderWidth(), style.borderColor()))));
+                if (!world)
+                    element.style(value -> value.backgroundTexture(GuiTextureGroup.of(new ColorRectTexture(style.background()),
+                            style.borderWidth() == 0 ? IGuiTexture.EMPTY :
+                                    new ColorBorderTexture(-style.borderWidth(), style.borderColor()))));
                 element.setDisplay(style.visible());
                 overlay.handle.setDisplay(interactive);
             }
@@ -174,7 +181,8 @@ public final class TacticalHudLayer {
             editor.setDisplay(interactive && showEditor);
             float editorScale = viewportScale(TacticalHudAppearancePanel.WIDTH, TacticalHudAppearancePanel.HEIGHT, 1);
             at(editor, Math.max(0, (int) ((width - TacticalHudAppearancePanel.WIDTH * editorScale) / 2)),
-                    (int) ((height - TacticalHudAppearancePanel.HEIGHT * editorScale) / 2), TacticalHudAppearancePanel.WIDTH, TacticalHudAppearancePanel.HEIGHT);
+                    (int) ((height - TacticalHudAppearancePanel.HEIGHT * editorScale) / 2), TacticalHudAppearancePanel.WIDTH,
+                    TacticalHudAppearancePanel.HEIGHT);
             editor.style(style -> style.transform2D(Transform2D.identity().pivot(0, 0).scale(editorScale)));
         }
     }

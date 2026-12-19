@@ -88,8 +88,10 @@ public final class TacticalTargetFrames extends UIElement {
             if (annotate) {
                 Component assignment = showAssignments ? markers.caption(target.entity()) : null;
                 boolean aimed = client.crosshairPickEntity != null && client.crosshairPickEntity.getId() == target.entity();
-                contacts.add(new TacticalTargetLabels.Contact(target, bounds, left - frameGap, top - frameGap, right + frameGap, bottom + frameGap,
-                        style.relationColors() ? color : style.textColor(), locked, aimed, assignment, eye.distanceToSqr(bounds.center())));
+                contacts.add(new TacticalTargetLabels.Contact(target, bounds, left - frameGap, top - frameGap, right + frameGap,
+                        bottom + frameGap,
+                        style.relationColors() ? color : style.textColor(), locked, aimed, assignment,
+                        eye.distanceToSqr(bounds.center())));
             }
             if (showHealth) {
                 batch.fill(context, left, bottom + 2, right, bottom + 5, style.background());
@@ -104,7 +106,8 @@ public final class TacticalTargetFrames extends UIElement {
         batch.draw(context);
     }
 
-    private static TacticalProjection.@Nullable Bounds project(TargetSnapshot target, @Nullable Entity entity, float partialTick, int width, int height) {
+    private static TacticalProjection.@Nullable Bounds project(TargetSnapshot target, @Nullable Entity entity,
+                                                               float partialTick, int width, int height) {
         if (entity == null) {
             var min = target.minimum();
             var max = target.maximumPosition();
@@ -115,6 +118,7 @@ public final class TacticalTargetFrames extends UIElement {
         double x = Mth.lerp(partialTick, entity.xo, entity.getX()) - entity.getX();
         double y = Mth.lerp(partialTick, entity.yo, entity.getY()) - entity.getY();
         double z = Mth.lerp(partialTick, entity.zo, entity.getZ()) - entity.getZ();
-        return TacticalProjection.projectBox(box.minX + x, box.minY + y, box.minZ + z, box.maxX + x, box.maxY + y, box.maxZ + z, PADDING, width, height);
+        return TacticalProjection.projectBox(box.minX + x, box.minY + y, box.minZ + z, box.maxX + x, box.maxY + y, box.maxZ + z,
+                PADDING, width, height);
     }
 }

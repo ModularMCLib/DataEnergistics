@@ -99,15 +99,18 @@ public final class TacticalHudAppearancePanel extends UIElement {
         moduleName.addClass("platform-editor-module-name");
         moduleName.setAllowHitTest(false);
         addChild(moduleName);
-        positionX = number("hud.data_energistics.weapon_platform.position_x", "platform-editor-position-x", new NumberConfigurator("", () -> selectedStyle().x() * 100,
-                value -> edit(style -> style.x(value.doubleValue() / 100)), 0d, true)
-                .setRange(0, 100).setWheel(0.5));
-        positionY = number("hud.data_energistics.weapon_platform.position_y", "platform-editor-position-y", new NumberConfigurator("", () -> selectedStyle().y() * 100,
-                value -> edit(style -> style.y(value.doubleValue() / 100)), 0d, true)
-                .setRange(0, 100).setWheel(0.5));
-        scale = number("hud.data_energistics.weapon_platform.scale", "platform-editor-scale", new NumberConfigurator("", () -> selectedStyle().scale() * 100,
-                value -> edit(style -> style.scale(value.floatValue() / 100)), 100f, true)
-                .setRange(50, 200).setWheel(1));
+        positionX = number("hud.data_energistics.weapon_platform.position_x", "platform-editor-position-x",
+                new NumberConfigurator("", () -> selectedStyle().x() * 100,
+                        value -> edit(style -> style.x(value.doubleValue() / 100)), 0d, true)
+                        .setRange(0, 100).setWheel(0.5));
+        positionY = number("hud.data_energistics.weapon_platform.position_y", "platform-editor-position-y",
+                new NumberConfigurator("", () -> selectedStyle().y() * 100,
+                        value -> edit(style -> style.y(value.doubleValue() / 100)), 0d, true)
+                        .setRange(0, 100).setWheel(0.5));
+        scale = number("hud.data_energistics.weapon_platform.scale", "platform-editor-scale",
+                new NumberConfigurator("", () -> selectedStyle().scale() * 100,
+                        value -> edit(style -> style.scale(value.floatValue() / 100)), 100f, true)
+                        .setRange(50, 200).setWheel(1));
 
         UIElement colorChannels = new UIElement();
         colorChannels.addClass("platform-editor-channels");
@@ -129,9 +132,11 @@ public final class TacticalHudAppearancePanel extends UIElement {
         color.colorPreview.addClass("platform-editor-preview");
         color.colorSlider.addClass("platform-editor-slider");
         color.alphaSlider.addClass("platform-editor-slider");
-        color.alphaSlider.style(style -> style.tooltips(Component.translatable("hud.data_energistics.weapon_platform.opacity")));
+        color.alphaSlider
+                .style(style -> style.tooltips(Component.translatable("hud.data_energistics.weapon_platform.opacity")));
         color.hsbButton.setDisplay(false);
-        for (int index = 1; index < color.textContainer.getChildren().size(); index++) color.textContainer.getChildren().get(index).setDisplay(false);
+        for (int index = 1; index < color.textContainer.getChildren().size(); index++)
+            color.textContainer.getChildren().get(index).setDisplay(false);
         color.setOnColorChangeListener(value -> {
             if (channel.shield()) {
                 (channel == ColorChannel.SHIELD_COLOR ? ShieldEdit.COLOR : ShieldEdit.BORDER_COLOR).send(value);
@@ -149,23 +154,29 @@ public final class TacticalHudAppearancePanel extends UIElement {
         addChild(color);
 
         label("hud.data_energistics.weapon_platform.outline", "platform-editor-outline-title");
-        number("hud.data_energistics.weapon_platform.border_width", "platform-editor-border-width", new NumberConfigurator("", () -> channel.shield() ? shieldAppearance.borderWidth() : selectedStyle().borderWidth(),
-                value -> {
-                    if (channel.shield()) ShieldEdit.WIDTH.send(value.intValue());
-                    else edit(style -> style.borderWidth(value.intValue()));
-                }, 0, true).setRange(0, 4).setWheel(1));
+        number("hud.data_energistics.weapon_platform.border_width", "platform-editor-border-width",
+                new NumberConfigurator("",
+                        () -> channel.shield() ? shieldAppearance.borderWidth() : selectedStyle().borderWidth(),
+                        value -> {
+                            if (channel.shield()) ShieldEdit.WIDTH.send(value.intValue());
+                            else edit(style -> style.borderWidth(value.intValue()));
+                        }, 0, true).setRange(0, 4).setWheel(1));
         relations = new WeaponPlatformToggleRow(Component.translatable("hud.data_energistics.weapon_platform.relation_colors"),
-                on -> TacticalHudPreferences.set(module, TacticalHudPreferences.get(module).toBuilder().relationColors(on).build()));
+                on -> TacticalHudPreferences.set(module,
+                        TacticalHudPreferences.get(module).toBuilder().relationColors(on).build()));
         relations.addClass("platform-editor-option");
         relations.addClass("platform-editor-relations");
         addChild(relations);
-        widgetVisibility = new WeaponPlatformToggleRow(Component.translatable("hud.data_energistics.weapon_platform.widget_visible"),
+        widgetVisibility = new WeaponPlatformToggleRow(
+                Component.translatable("hud.data_energistics.weapon_platform.widget_visible"),
                 on -> edit(style -> style.visible(on)));
         widgetVisibility.addClasses("platform-editor-option", "platform-editor-relations");
         addChild(widgetVisibility);
-        number("hud.data_energistics.weapon_platform.opacity", "platform-editor-opacity", new NumberConfigurator("", () -> (color.getColor() >>> 24) * 100f / 255,
-                value -> color.setColor(color.getColor() & 0xffffff | Math.round(value.floatValue() * 255 / 100) << 24), 100f, true)
-                .setRange(0, 100).setWheel(1));
+        number("hud.data_energistics.weapon_platform.opacity", "platform-editor-opacity",
+                new NumberConfigurator("", () -> (color.getColor() >>> 24) * 100f / 255,
+                        value -> color.setColor(color.getColor() & 0xffffff | Math.round(value.floatValue() * 255 / 100) << 24),
+                        100f, true)
+                        .setRange(0, 100).setWheel(1));
         shieldDisplay.addClasses("platform-action", "platform-editor-shield-display");
         shieldDisplay.setOnClick(event -> ShieldEdit.NEXT.send(0));
         shieldDisplay.addEventListener(UIEvents.MOUSE_DOWN, event -> {
@@ -182,7 +193,10 @@ public final class TacticalHudAppearancePanel extends UIElement {
         });
         button("gui.done", "platform-editor-done", close);
         addEventListener(UIEvents.TICK, event -> {
-            if (revision != TacticalHudPreferences.getRevision() || !shieldAppearance.equals(PlatformClientState.snapshot.systems().shieldAppearance()) || shieldUnlocked != PlatformClientState.snapshot.unlocks().has(PlatformAbility.SHIELD)) refresh();
+            if (revision != TacticalHudPreferences.getRevision() ||
+                    !shieldAppearance.equals(PlatformClientState.snapshot.systems().shieldAppearance()) ||
+                    shieldUnlocked != PlatformClientState.snapshot.unlocks().has(PlatformAbility.SHIELD))
+                refresh();
         });
         refresh();
     }
@@ -192,7 +206,8 @@ public final class TacticalHudAppearancePanel extends UIElement {
         shieldAppearance = PlatformClientState.snapshot.systems().shieldAppearance();
         shieldUnlocked = PlatformClientState.snapshot.unlocks().has(PlatformAbility.SHIELD);
         shield.setActive(shieldUnlocked);
-        if (!shieldUnlocked && channel.shield()) channel = widgetSelected || module == HudModule.COMPASS ? ColorChannel.TEXT_COLOR : ColorChannel.BACKGROUND;
+        if (!shieldUnlocked && channel.shield())
+            channel = widgetSelected || module == HudModule.COMPASS ? ColorChannel.TEXT_COLOR : ColorChannel.BACKGROUND;
         boolean shieldSelected = channel.shield();
         if (shieldSelected) {
             shield.addClass("selected");
@@ -206,7 +221,8 @@ public final class TacticalHudAppearancePanel extends UIElement {
         positionY.setDisplay(!shieldSelected && !automaticPosition);
         scale.setDisplay(!shieldSelected);
         HudModuleStyle style = selectedStyle();
-        moduleName.setValue(Component.translatable(shieldSelected ? "hud.data_energistics.weapon_platform.module.shield" : widgetSelected ? widget.translationKey() : module.translationKey));
+        moduleName.setValue(Component.translatable(shieldSelected ? "hud.data_energistics.weapon_platform.module.shield" :
+                widgetSelected ? widget.translationKey() : module.translationKey));
         for (var entry : modules.entrySet()) {
             if (!shieldSelected && !widgetSelected && entry.getKey() == module) entry.getValue().addClass("selected");
             else entry.getValue().removeClass("selected");
@@ -230,7 +246,8 @@ public final class TacticalHudAppearancePanel extends UIElement {
         }, false);
         for (var entry : channels.entrySet()) {
             boolean background = entry.getKey() == ColorChannel.BACKGROUND;
-            entry.getValue().setDisplay(shieldSelected == entry.getKey().shield() && (!background || !widgetSelected && module != HudModule.COMPASS));
+            entry.getValue().setDisplay(shieldSelected == entry.getKey().shield() &&
+                    (!background || !widgetSelected && module != HudModule.COMPASS));
             if (entry.getKey() == channel) entry.getValue().addClass("selected");
             else entry.getValue().removeClass("selected");
         }
@@ -248,8 +265,10 @@ public final class TacticalHudAppearancePanel extends UIElement {
         edit.accept(builder);
         HudModuleStyle style = builder.build();
         if (widgetSelected) {
-            TacticalHudPreferences.set(widget, TacticalHudPreferences.get(widget).toBuilder().x(style.x()).y(style.y()).scale(style.scale())
-                    .textColor(style.textColor()).lineColor(style.borderColor()).lineWidth(style.borderWidth()).visible(style.visible()).build());
+            TacticalHudPreferences.set(widget,
+                    TacticalHudPreferences.get(widget).toBuilder().x(style.x()).y(style.y()).scale(style.scale())
+                            .textColor(style.textColor()).lineColor(style.borderColor()).lineWidth(style.borderWidth())
+                            .visible(style.visible()).build());
         } else TacticalHudPreferences.set(module, style);
     }
 
@@ -303,7 +322,8 @@ public final class TacticalHudAppearancePanel extends UIElement {
         SHIELD_BORDER_COLOR;
 
         private static final ObjectList<ColorChannel> ALL = ObjectList.of(values());
-        private final String translationKey = Data_Energistics.id("weapon_platform").toLanguageKey("hud", name().toLowerCase(Locale.ROOT));
+        private final String translationKey = Data_Energistics.id("weapon_platform").toLanguageKey("hud",
+                name().toLowerCase(Locale.ROOT));
 
         private boolean shield() {
             return this == SHIELD_COLOR || this == SHIELD_BORDER_COLOR;

@@ -45,9 +45,11 @@ public final class WeaponPlatformMenu {
         @Override
         public ModularUI createUI(Player player) {
             boolean client = player.level().isClientSide;
-            IItemHandlerModifiable inventory = client ? new ItemStackHandler(WeaponPlatformInventory.CHIP_SLOT + 1) : new WeaponPlatformInventory(platform);
+            IItemHandlerModifiable inventory = client ? new ItemStackHandler(WeaponPlatformInventory.CHIP_SLOT + 1) :
+                    new WeaponPlatformInventory(platform);
             var slots = new ItemSlot[inventory.getSlots()];
-            for (int slot = 0; slot < slots.length; slot++) slots[slot] = new ItemSlot(new ItemHandlerCopySlot(inventory, slot, 0, 0));
+            for (int slot = 0; slot < slots.length; slot++)
+                slots[slot] = new ItemSlot(new ItemHandlerCopySlot(inventory, slot, 0, 0));
             if (client) return WeaponPlatformUi.create(player, slots);
 
             // LDLib adds slots in tree order. Keep the same mounts, chip and backpack without touching client fonts.
@@ -59,7 +61,8 @@ public final class WeaponPlatformMenu {
 
         @Override
         public boolean isStillValid(Player player) {
-            return player.isAlive() && !player.isSpectator() && (player.level().isClientSide ? !EquippedWeaponPlatform.find(player).isEmpty() : EquippedWeaponPlatform.find(player) == platform);
+            return player.isAlive() && !player.isSpectator() && (player.level().isClientSide ?
+                    !EquippedWeaponPlatform.find(player).isEmpty() : EquippedWeaponPlatform.find(player) == platform);
         }
     }
 }

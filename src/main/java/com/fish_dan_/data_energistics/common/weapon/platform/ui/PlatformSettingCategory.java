@@ -18,7 +18,8 @@ enum PlatformSettingCategory {
     ATTACK(Action.ATTACK),
     DEFENSE(Action.PROTECTION, PlatformAbility.ARMOR, PlatformAbility.SUFFOCATION_PROTECTION, PlatformAbility.KEEP_INVENTORY),
     MOBILITY(null, PlatformAbility.MOVEMENT_PROTECTION, PlatformAbility.NOCLIP),
-    SUPPORT(null, PlatformAbility.LOW_LIGHT_VISION, PlatformAbility.THERMAL_IMAGING, PlatformAbility.SONAR, PlatformAbility.NIGHT_VISION, PlatformAbility.SATIETY),
+    SUPPORT(null, PlatformAbility.LOW_LIGHT_VISION, PlatformAbility.THERMAL_IMAGING, PlatformAbility.SONAR,
+            PlatformAbility.NIGHT_VISION, PlatformAbility.SATIETY),
     PROSPECTING(null),
     EFFECTS(null);
 
@@ -26,7 +27,8 @@ enum PlatformSettingCategory {
     final @Nullable Action action;
     final ObjectList<PlatformAbility> toggles;
     private final int toggleMask;
-    final String translationKey = Data_Energistics.id("weapon_platform.category").toLanguageKey("gui", name().toLowerCase(Locale.ROOT));
+    final String translationKey = Data_Energistics.id("weapon_platform.category").toLanguageKey("gui",
+            name().toLowerCase(Locale.ROOT));
 
     PlatformSettingCategory(@Nullable Action action, PlatformAbility... toggles) {
         this.action = action;

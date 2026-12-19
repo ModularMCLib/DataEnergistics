@@ -59,12 +59,14 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
             group.rows.add(new EffectEntry(id, row));
         }
         for (var group : groups.values()) {
-            group.rows.sort((first, second) -> first.row().label.getValue().getString().compareToIgnoreCase(second.row().label.getValue().getString()));
+            group.rows.sort((first, second) -> first.row().label.getValue().getString()
+                    .compareToIgnoreCase(second.row().label.getValue().getString()));
             for (EffectEntry entry : group.rows) group.effects.addChild(entry.row());
         }
 
         groups.get(MobEffectCategory.BENEFICIAL).setExpanded(true);
-        for (var entry : groups.entrySet()) if (entry.getKey() != MobEffectCategory.BENEFICIAL) entry.getValue().setExpanded(false);
+        for (var entry : groups.entrySet())
+            if (entry.getKey() != MobEffectCategory.BENEFICIAL) entry.getValue().setExpanded(false);
         addScrollViewChild(content);
         addEventListener(UIEvents.TICK, event -> updatePinnedHeading());
         updatePinnedHeading();
@@ -126,7 +128,8 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
     }
 
     private static WeaponPlatformToggleRow createEffectRow(ResourceLocation id, MobEffect effect) {
-        var row = new WeaponPlatformToggleRow(effect.getDisplayName(), on -> RPCPacketDistributor.rpcToServer(EffectSettingsRpc.TOGGLE, id));
+        var row = new WeaponPlatformToggleRow(effect.getDisplayName(),
+                on -> RPCPacketDistributor.rpcToServer(EffectSettingsRpc.TOGGLE, id));
         row.toggle.setOnSwitchChanged(on -> setEffectTooltip(row, on));
         row.addClass("platform-effect-row");
         setEffectTooltip(row, false);
@@ -135,11 +138,18 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
 
     private static void setCategoryTooltip(WeaponPlatformToggleRow master, boolean suppressed) {
         Component name = master.label.getValue();
-        master.style(style -> style.tooltips(Component.translatable(suppressed ? "gui.data_energistics.weapon_platform.effect_category.suppressed_tooltip" : "gui.data_energistics.weapon_platform.effect_category.not_all_suppressed_tooltip", name)));
+        master.style(
+                style -> style
+                        .tooltips(Component.translatable(
+                                suppressed ? "gui.data_energistics.weapon_platform.effect_category.suppressed_tooltip" :
+                                        "gui.data_energistics.weapon_platform.effect_category.not_all_suppressed_tooltip",
+                                name)));
     }
 
     private static void setEffectTooltip(WeaponPlatformToggleRow row, boolean suppressed) {
-        row.style(style -> style.tooltips(Component.translatable(suppressed ? "gui.data_energistics.weapon_platform.effect.suppressed_tooltip" : "gui.data_energistics.weapon_platform.effect.allowed_tooltip")));
+        row.style(style -> style
+                .tooltips(Component.translatable(suppressed ? "gui.data_energistics.weapon_platform.effect.suppressed_tooltip" :
+                        "gui.data_energistics.weapon_platform.effect.allowed_tooltip")));
     }
 
     private static void setCategorySuppressed(MobEffectCategory category, boolean suppressed) {
@@ -167,7 +177,8 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
             updatePinnedFold();
         }
         CategoryGroup group = groups.get(pinnedCategory);
-        boolean pinMaster = group.expanded && group.heading.getPositionY() + group.heading.getSizeHeight() <= viewPort.getPositionY();
+        boolean pinMaster = group.expanded &&
+                group.heading.getPositionY() + group.heading.getSizeHeight() <= viewPort.getPositionY();
         if (pinnedHeading.isDisplayed() != pinMaster) {
             setPinned(pinMaster);
         }
@@ -187,7 +198,9 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
     private void updatePinnedFold() {
         boolean expanded = groups.get(pinnedCategory).expanded;
         pinnedFold.setText(Component.literal(expanded ? "-" : "+"));
-        pinnedFold.style(style -> style.tooltips(Component.translatable(expanded ? "gui.data_energistics.weapon_platform.effect_category.collapse" : "gui.data_energistics.weapon_platform.effect_category.expand")));
+        pinnedFold.style(style -> style
+                .tooltips(Component.translatable(expanded ? "gui.data_energistics.weapon_platform.effect_category.collapse" :
+                        "gui.data_energistics.weapon_platform.effect_category.expand")));
     }
 
     private static Component categoryName(MobEffectCategory category) {
@@ -211,7 +224,8 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         private final ObjectList<EffectEntry> rows = new ObjectArrayList<>();
         private boolean expanded;
 
-        private CategoryGroup(MobEffectCategory category, UIElement element, UIElement heading, WeaponPlatformToggleRow master, Button fold, UIElement effects) {
+        private CategoryGroup(MobEffectCategory category, UIElement element, UIElement heading, WeaponPlatformToggleRow master,
+                              Button fold, UIElement effects) {
             this.category = category;
             this.element = element;
             this.heading = heading;
@@ -230,7 +244,9 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
             this.expanded = expanded;
             effects.setDisplay(expanded);
             fold.setText(Component.literal(expanded ? "-" : "+"));
-            fold.style(style -> style.tooltips(Component.translatable(expanded ? "gui.data_energistics.weapon_platform.effect_category.collapse" : "gui.data_energistics.weapon_platform.effect_category.expand")));
+            fold.style(style -> style.tooltips(
+                    Component.translatable(expanded ? "gui.data_energistics.weapon_platform.effect_category.collapse" :
+                            "gui.data_energistics.weapon_platform.effect_category.expand")));
         }
     }
 }

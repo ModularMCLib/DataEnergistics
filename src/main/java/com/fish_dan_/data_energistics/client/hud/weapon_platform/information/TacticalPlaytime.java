@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
 public final class TacticalPlaytime {
 
     private static final long CHECKPOINT_NANOS = 60_000_000_000L;
-    private static final Object2LongMap<String> ELAPSED_MILLIS = new Object2LongOpenHashMap<>(ClientConfigurations.TACTICAL_HUD.get().playtime().elapsedMillis());
+    private static final Object2LongMap<String> ELAPSED_MILLIS = new Object2LongOpenHashMap<>(
+            ClientConfigurations.TACTICAL_HUD.get().playtime().elapsedMillis());
     private static @Nullable Session session;
     private static long checkpointAt;
 

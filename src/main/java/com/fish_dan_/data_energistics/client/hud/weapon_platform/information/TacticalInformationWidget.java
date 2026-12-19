@@ -82,14 +82,21 @@ public final class TacticalInformationWidget extends UIElement {
                     .append(docked ? "\nY " : "  Y ").append(Integer.toString((int) Math.floor(position.y)))
                     .append("  Z ").append(Integer.toString((int) Math.floor(position.z)));
             case CONNECTION -> {
-                var connection = Component.translatable(snapshot.failed() ? "gui.data_energistics.weapon_platform.network_short.error" :
-                        snapshot.connected() ? "gui.data_energistics.weapon_platform.network_short.connected" : "gui.data_energistics.weapon_platform.network_short.disconnected");
-                if (snapshot.connected()) connection.append(docked ? "\n" : " · ").append(Component.translatable("hud.data_energistics.weapon_platform.quantum_link", snapshot.network().frequency()));
+                var connection = Component
+                        .translatable(snapshot.failed() ? "gui.data_energistics.weapon_platform.network_short.error" :
+                                snapshot.connected() ? "gui.data_energistics.weapon_platform.network_short.connected" :
+                                        "gui.data_energistics.weapon_platform.network_short.disconnected");
+                if (snapshot.connected()) connection.append(docked ? "\n" : " · ").append(Component
+                        .translatable("hud.data_energistics.weapon_platform.quantum_link", snapshot.network().frequency()));
                 yield connection;
             }
-            case ENERGY -> snapshot.connected() ? Component.translatable(docked ? "hud.data_energistics.weapon_platform.energy_compact" : "hud.data_energistics.weapon_platform.energy",
+            case ENERGY -> snapshot.connected() ? Component.translatable(
+                    docked ? "hud.data_energistics.weapon_platform.energy_compact" :
+                            "hud.data_energistics.weapon_platform.energy",
                     amount(snapshot.network().stored()), amount(snapshot.network().capacity())) : unavailable();
-            case FLOW -> snapshot.connected() ? Component.translatable(docked ? "hud.data_energistics.weapon_platform.energy_flow_stacked" : "hud.data_energistics.weapon_platform.energy_flow",
+            case FLOW -> snapshot.connected() ? Component.translatable(
+                    docked ? "hud.data_energistics.weapon_platform.energy_flow_stacked" :
+                            "hud.data_energistics.weapon_platform.energy_flow",
                     amount(snapshot.network().input()), amount(snapshot.network().usage())) : unavailable();
         };
         if (!value.equals(label.getValue())) label.setValue(value);
@@ -138,8 +145,9 @@ public final class TacticalInformationWidget extends UIElement {
             }
         }
         graphics.pose().popPose();
-        if (!compact && style.lineWidth() > 0) graphics.fill(Math.round(getPositionX()), Math.round(getPositionY() + getSizeHeight() - style.lineWidth()),
-                Math.round(getPositionX() + getSizeWidth()), Math.round(getPositionY() + getSizeHeight()), line);
+        if (!compact && style.lineWidth() > 0)
+            graphics.fill(Math.round(getPositionX()), Math.round(getPositionY() + getSizeHeight() - style.lineWidth()),
+                    Math.round(getPositionX() + getSizeWidth()), Math.round(getPositionY() + getSizeHeight()), line);
     }
 
     private static String amount(double value) {

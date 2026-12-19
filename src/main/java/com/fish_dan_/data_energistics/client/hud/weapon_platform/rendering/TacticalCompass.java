@@ -46,8 +46,10 @@ public final class TacticalCompass extends UIElement {
                     graphics.fill(left - 1, y + 10, left + 1, y + 13, 0xffffb547);
                 }
             }
-            if (directions && bearing % 90 == 0) graphics.drawCenteredString(context.mc.font, DIRECTIONS[bearing / 90], tickX, y, style.textColor());
-            else if (bearings && bearing % 30 == 0) graphics.drawCenteredString(context.mc.font, BEARINGS[bearing / 30], tickX, y, style.textColor());
+            if (directions && bearing % 90 == 0)
+                graphics.drawCenteredString(context.mc.font, DIRECTIONS[bearing / 90], tickX, y, style.textColor());
+            else if (bearings && bearing % 30 == 0)
+                graphics.drawCenteredString(context.mc.font, BEARINGS[bearing / 30], tickX, y, style.textColor());
         }
         graphics.fill(center - 1, y + 13, center + 2, y + 17, style.textColor());
     }

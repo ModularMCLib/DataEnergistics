@@ -14,7 +14,8 @@ public record RadarSweep(long sectors) {
 
     public static final int DEGREES = 15;
     public static final RadarSweep EMPTY = new RadarSweep(0);
-    public static final StreamCodec<RegistryFriendlyByteBuf, RadarSweep> STREAM_CODEC = ByteBufCodecs.VAR_LONG.map(RadarSweep::new, RadarSweep::sectors).cast();
+    public static final StreamCodec<RegistryFriendlyByteBuf, RadarSweep> STREAM_CODEC = ByteBufCodecs.VAR_LONG
+            .map(RadarSweep::new, RadarSweep::sectors).cast();
 
     public enum Range {
 

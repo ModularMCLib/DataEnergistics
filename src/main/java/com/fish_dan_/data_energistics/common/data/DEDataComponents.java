@@ -13,6 +13,7 @@ import com.fish_dan_.data_energistics.common.plane.configuration.PlaneConfigurat
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchExclusions;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunRallyPoint;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.ProspectingFilters;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldAppearance;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldState;
@@ -71,8 +72,8 @@ public final class DEDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> PLATFORM_HUD_ENABLED = DATA_COMPONENT_TYPES.register(
             "platform_hud_enabled", () -> DataComponentType.<Boolean>builder().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> PLATFORM_TARGETS = DATA_COMPONENT_TYPES.register(
-            "platform_targets", () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(0, 31))
-                    .networkSynchronized(ByteBufCodecs.fromCodec(Codec.intRange(0, 31))).build());
+            "platform_targets", () -> DataComponentType.<Integer>builder().persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.fromCodec(Codec.intRange(0, GunTargetType.ALL_MASK))).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShotRefund>> PLATFORM_REFUNDS = DATA_COMPONENT_TYPES.register(
             "platform_refunds", () -> DataComponentType.<ShotRefund>builder().persistent(ShotRefund.CODEC).networkSynchronized(ShotRefund.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShieldAppearance>> PLATFORM_SHIELD_APPEARANCE = DATA_COMPONENT_TYPES.register(

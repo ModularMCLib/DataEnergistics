@@ -19,12 +19,9 @@ import com.fish_dan_.data_energistics.common.weapon.platform.runtime.WeaponPlatf
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformMenu;
 
-import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacket;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
-import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketHandler;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
-import com.lowdragmc.lowdraglib2.utils.ByteBufUtil;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -35,11 +32,16 @@ import org.jspecify.annotations.Nullable;
 /** LDLib2 RPC boundary. Settings are accepted only for the equipped platform's complete menu. */
 public final class PlatformRpc {
 
-    public static final String REQUEST = "data_energistics:weapon_platform_request";
-    public static final String SNAPSHOT = "data_energistics:weapon_platform_snapshot";
-    public static final String RADAR = "data_energistics:weapon_platform_radar";
-    public static final String ORES = "data_energistics:weapon_platform_ores";
-    public static final String SHIELD_VISUAL = "data_energistics:weapon_platform_shield_visual";
+    private static final PlatformUpdate<PlatformSnapshot> SNAPSHOT = new PlatformUpdate<>("data_energistics:weapon_platform_snapshot",
+            PlatformSnapshot.STREAM_CODEC, snapshot -> PlatformClientState.accept(snapshot));
+    private static final PlatformUpdate<RadarDelta> RADAR = new PlatformUpdate<>("data_energistics:weapon_platform_radar",
+            RadarDelta.STREAM_CODEC, delta -> PlatformClientState.radar(delta));
+    private static final PlatformUpdate<OreSurveyDelta> ORES = new PlatformUpdate<>("data_energistics:weapon_platform_ores",
+            OreSurveyDelta.STREAM_CODEC, delta -> PlatformOreRenderer.accept(delta));
+    private static final PlatformUpdate<ShieldVisualSnapshot> SHIELD_VISUAL = new PlatformUpdate<>("data_energistics:weapon_platform_shield_visual",
+            ShieldVisualSnapshot.STREAM_CODEC, snapshot -> PlatformClientState.shields.put(snapshot.entity(), snapshot));
+
+    private static final String REQUEST = "data_energistics:weapon_platform_request";
     public static final String LOCK = "data_energistics:weapon_platform_lock";
     public static final String INPUT = "data_energistics:weapon_platform_input";
     public static final String TARGETS = "data_energistics:weapon_platform_targets";
@@ -66,103 +68,32 @@ public final class PlatformRpc {
 
     public static void register() {
         DomainRpc.register();
-        RPCPacketDistributor.registerPacket(SHIELD_VISUAL, new RPCPacketHandler() {
-
-            @Override
-            public byte[] args2Bytes(Object... args) {
-                return ByteBufUtil.writeCustomData(buffer -> ShieldVisualSnapshot.STREAM_CODEC.encode(buffer, (ShieldVisualSnapshot) args[0]), Platform.getFrozenRegistry());
-            }
-
-            @Override
-            public Object[] bytes2Args(byte[] bytes) {
-                Object[] args = new Object[1];
-                ByteBufUtil.readCustomData(bytes, buffer -> args[0] = ShieldVisualSnapshot.STREAM_CODEC.decode(buffer), Platform.getFrozenRegistry());
-                return args;
-            }
-
-            @Override
-            public void handler(RPCSender sender, Object... args) {
-                if (sender.isServer()) {
-                    var snapshot = (ShieldVisualSnapshot) args[0];
-                    PlatformClientState.shields.put(snapshot.entity(), snapshot);
-                }
-            }
-        });
-        RPCPacketDistributor.registerPacket(ORES, new RPCPacketHandler() {
-
-            @Override
-            public byte[] args2Bytes(Object... args) {
-                return ByteBufUtil.writeCustomData(buffer -> OreSurveyDelta.STREAM_CODEC.encode(buffer, (OreSurveyDelta) args[0]), Platform.getFrozenRegistry());
-            }
-
-            @Override
-            public Object[] bytes2Args(byte[] data) {
-                Object[] args = new Object[1];
-                ByteBufUtil.readCustomData(data, buffer -> args[0] = OreSurveyDelta.STREAM_CODEC.decode(buffer), Platform.getFrozenRegistry());
-                return args;
-            }
-
-            @Override
-            public void handler(RPCSender sender, Object... args) {
-                if (sender.isServer()) PlatformOreRenderer.accept((OreSurveyDelta) args[0]);
-            }
-        });
-        RPCPacketDistributor.registerPacket(RADAR, new RPCPacketHandler() {
-
-            @Override
-            public byte[] args2Bytes(Object... args) {
-                return ByteBufUtil.writeCustomData(buffer -> RadarDelta.STREAM_CODEC.encode(buffer, (RadarDelta) args[0]), Platform.getFrozenRegistry());
-            }
-
-            @Override
-            public Object[] bytes2Args(byte[] data) {
-                Object[] args = new Object[1];
-                ByteBufUtil.readCustomData(data, buffer -> args[0] = RadarDelta.STREAM_CODEC.decode(buffer), Platform.getFrozenRegistry());
-                return args;
-            }
-
-            @Override
-            public void handler(RPCSender sender, Object... args) {
-                if (sender.isServer()) PlatformClientState.radar((RadarDelta) args[0]);
-            }
-        });
-        RPCPacketDistributor.registerPacket(SNAPSHOT, new RPCPacketHandler() {
-
-            @Override
-            public byte[] args2Bytes(Object... args) {
-                return ByteBufUtil.writeCustomData(buffer -> PlatformSnapshot.STREAM_CODEC.encode(buffer, (PlatformSnapshot) args[0]), Platform.getFrozenRegistry());
-            }
-
-            @Override
-            public Object[] bytes2Args(byte[] data) {
-                Object[] args = new Object[1];
-                ByteBufUtil.readCustomData(data, buffer -> args[0] = PlatformSnapshot.STREAM_CODEC.decode(buffer), Platform.getFrozenRegistry());
-                return args;
-            }
-
-            @Override
-            public void handler(RPCSender sender, Object... args) {
-                if (sender.isServer()) PlatformClientState.accept((PlatformSnapshot) args[0]);
-            }
-        });
+        SHIELD_VISUAL.register();
+        ORES.register();
+        RADAR.register();
+        SNAPSHOT.register();
     }
 
     public static void push(ServerPlayer player, PlatformSnapshot snapshot) {
-        RPCPacketDistributor.rpcToPlayer(player, SNAPSHOT, snapshot);
+        SNAPSHOT.send(player, snapshot);
     }
 
     public static void shield(ServerPlayer player) {
         var snapshot = ShieldVisualSnapshot.capture(player);
-        RPCPacketDistributor.rpcToTracking(player.serverLevel(), player.chunkPosition(), SHIELD_VISUAL, snapshot);
-        RPCPacketDistributor.rpcToPlayer(player, SHIELD_VISUAL, snapshot);
+        SHIELD_VISUAL.track(player, snapshot);
+        SHIELD_VISUAL.send(player, snapshot);
+    }
+
+    public static void shield(ServerPlayer observer, ServerPlayer owner) {
+        SHIELD_VISUAL.send(observer, ShieldVisualSnapshot.capture(owner));
     }
 
     public static void radar(ServerPlayer player, RadarDelta delta) {
-        RPCPacketDistributor.rpcToPlayer(player, RADAR, delta);
+        RADAR.send(player, delta);
     }
 
     public static void ores(ServerPlayer player, OreSurveyDelta delta) {
-        RPCPacketDistributor.rpcToPlayer(player, ORES, delta);
+        ORES.send(player, delta);
     }
 
     static @Nullable PlatformRuntime active(@Nullable ServerPlayer player) {

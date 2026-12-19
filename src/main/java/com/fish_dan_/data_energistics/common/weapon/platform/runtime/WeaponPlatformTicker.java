@@ -5,9 +5,6 @@ import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
-import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisualSnapshot;
-
-import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -90,7 +87,7 @@ public final class WeaponPlatformTicker {
     @SubscribeEvent
     public static void tracking(PlayerEvent.StartTracking event) {
         if (event.getEntity() instanceof ServerPlayer observer && event.getTarget() instanceof ServerPlayer target)
-            RPCPacketDistributor.rpcToPlayer(observer, PlatformRpc.SHIELD_VISUAL, ShieldVisualSnapshot.capture(target));
+            PlatformRpc.shield(observer, target);
     }
 
     @SubscribeEvent

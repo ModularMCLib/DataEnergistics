@@ -2,48 +2,29 @@ package com.fish_dan_.data_energistics.client.weapon.platform;
 
 import com.fish_dan_.data_energistics.client.weapon.platform.animation.DronePose;
 import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneAssembly;
-import com.fish_dan_.data_energistics.client.weapon.platform.model.DronePartQuads;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.FloatingGunFlight;
 
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.model.IModelBuilder;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import org.jspecify.annotations.NullMarked;
 
-/** Renderers are rebuilt with the atlas. Keep the static OBJ faces for exactly that lifetime. */
+/** Place the articulated drone in entity space and draw the posed parts. */
 @NullMarked
 public final class FloatingGunRenderer extends EntityRenderer<FloatingGunFlight> {
 
     private static final RenderType RENDER_TYPE = RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS);
-    private final ItemRenderer itemRenderer;
-    private final Reference2ObjectOpenHashMap<ModelResourceLocation, ObjectList<BakedQuad>> parts = new Reference2ObjectOpenHashMap<>(DroneAssembly.PARTS.size());
+    private final DronePartRenderer parts;
 
     public FloatingGunRenderer(EntityRendererProvider.Context context) {
         super(context);
-        itemRenderer = context.getItemRenderer();
-        var models = context.getModelManager();
-        var faces = new DronePartQuads();
-        for (var id : DroneAssembly.PARTS) {
-            var quads = new ObjectArrayList<BakedQuad>();
-            faces.append(models.getModel(id), IModelBuilder.collecting(quads));
-            parts.put(id, quads);
-        }
+        parts = new DronePartRenderer(context, DroneAssembly.PARTS);
     }
 
     @Override
@@ -59,8 +40,7 @@ public final class FloatingGunRenderer extends EntityRenderer<FloatingGunFlight>
         poses.mulPose(Axis.XP.rotationDegrees(pose.flight().bodyPitch()));
         poses.mulPose(Axis.ZP.rotationDegrees(pose.flight().bodyRoll()));
         poses.translate(-.5, -.5, -.5);
-        assembly.pose(poses, pose, part -> itemRenderer.renderQuadList(poses, consumer, parts.get(part),
-                ItemStack.EMPTY, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY));
+        assembly.pose(poses, pose, part -> parts.render(part, poses, consumer));
         poses.popPose();
         super.render(entity, yaw, partialTick, poses, buffers, light);
     }

@@ -80,7 +80,8 @@ public final class GunTargetSelector {
         return selected;
     }
 
-    private @Nullable GunTarget firstReachable(GunTargetScan scan, IntList selected, GunForm form, Vec3 origin, @Nullable GunTarget blocked) {
+    private @Nullable GunTarget firstReachable(GunTargetScan scan, IntList selected, GunForm form, Vec3 origin,
+                                               @Nullable GunTarget blocked) {
         var candidates = scan.candidates();
         boolean medical = form == GunForm.MEDICAL;
         GunTarget pursuit = null;

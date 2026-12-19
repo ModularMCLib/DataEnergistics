@@ -43,8 +43,11 @@ public record GunTargeting(ServerPlayer owner, boolean protectFriendlies, Object
 
     public boolean canAttack(LivingEntity target) {
         if (!target.isAlive() || target == owner || target.level() != owner.level()) return false;
-        if (target instanceof ServerPlayer player && (player.isCreative() || player.isSpectator() || player.hasPermissions(2) || !owner.server.isPvpAllowed() || !owner.canHarmPlayer(player))) return false;
-        return !protectFriendlies || !(target instanceof Player player && allied(player)) && !(target instanceof TamableAnimal animal && owner.getUUID().equals(animal.getOwnerUUID()));
+        if (target instanceof ServerPlayer player && (player.isCreative() || player.isSpectator() || player.hasPermissions(2) ||
+                !owner.server.isPvpAllowed() || !owner.canHarmPlayer(player)))
+            return false;
+        return !protectFriendlies || !(target instanceof Player player && allied(player)) &&
+                !(target instanceof TamableAnimal animal && owner.getUUID().equals(animal.getOwnerUUID()));
     }
 
     /** Resolves the nearest legal crosshair hit among candidates already inside the fire-control radius. */

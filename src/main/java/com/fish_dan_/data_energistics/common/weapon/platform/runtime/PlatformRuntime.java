@@ -76,7 +76,8 @@ public final class PlatformRuntime {
         if (connection != null) NetworkShotPayment.refund(platform, connection);
         PlatformShield.tick(this, connection);
         abilities.tick(this, connection);
-        locks.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !scan.inRange(living) || !targeting.canAttack(living));
+        locks.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !scan.inRange(living) ||
+                !targeting.canAttack(living));
         long now = level.getGameTime();
         var tick = new GunSlot.Tick(scan, chip.capacity, attackEnabled, connection != null, chip.cooling, now);
         boolean thermal = (abilities.active & PlatformAbility.THERMAL_IMAGING.flag) != 0;
@@ -106,7 +107,8 @@ public final class PlatformRuntime {
     public void close() {
         abilities.close(player);
         var shield = platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD, ShieldState.EMPTY);
-        if (shield.active()) platform.set(DEDataComponents.PLATFORM_SHIELD, new ShieldState(shield.charge(), shield.overloadedUntil(), false));
+        if (shield.active())
+            platform.set(DEDataComponents.PLATFORM_SHIELD, new ShieldState(shield.charge(), shield.overloadedUntil(), false));
         sweep = GunLockAction.STOP;
         for (var slot : slots) slot.close();
     }
@@ -116,7 +118,8 @@ public final class PlatformRuntime {
     }
 
     private GunTargetScan scan(GunTargeting targeting) {
-        return new GunTargetScan(targeting, locks, platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()));
+        return new GunTargetScan(targeting, locks,
+                platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()));
     }
 
     public void lock(GunLockAction action) {
@@ -142,23 +145,29 @@ public final class PlatformRuntime {
 
     /** Resolves the pointed surface on the server; an unloaded chunk terminates the ray without loading it. */
     public void rally() {
-        Vec3 start = player.getEyePosition(), look = player.getViewVector(1), end = start.add(look.scale(GunTargeting.FIRE_CONTROL_RADIUS));
+        Vec3 start = player.getEyePosition(), look = player.getViewVector(1),
+                end = start.add(look.scale(GunTargeting.FIRE_CONTROL_RADIUS));
         var ray = new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player);
         var miss = BlockHitResult.miss(end, Direction.getNearest(-look.x, -look.y, -look.z), BlockPos.containing(end));
         BlockHitResult hit = BlockGetter.traverseBlocks(start, end, ray, (context, position) -> {
             if (!level.getChunkSource().hasChunk(position.getX() >> 4, position.getZ() >> 4)) return miss;
             var state = level.getBlockState(position);
-            return level.clipWithInteractionOverride(start, end, position, context.getBlockShape(state, level, position), state);
+            return level.clipWithInteractionOverride(start, end, position, context.getBlockShape(state, level, position),
+                    state);
         }, context -> miss);
         if (hit.getType() != HitResult.Type.BLOCK) {
-            player.displayClientMessage(Component.translatable("gui.data_energistics.weapon_platform.rally_no_surface", GunTargeting.FIRE_CONTROL_RADIUS), true);
+            player.displayClientMessage(Component.translatable("gui.data_energistics.weapon_platform.rally_no_surface",
+                    GunTargeting.FIRE_CONTROL_RADIUS), true);
             return;
         }
         Vec3 anchor = hit.getLocation().add(Vec3.atLowerCornerOf(hit.getDirection().getNormal()).scale(1.5));
         BlockPos anchorBlock = BlockPos.containing(anchor);
-        if (!level.getWorldBorder().isWithinBounds(anchorBlock) || level.isOutsideBuildHeight(anchorBlock) || !level.getChunkSource().hasChunk(anchorBlock.getX() >> 4, anchorBlock.getZ() >> 4)) return;
+        if (!level.getWorldBorder().isWithinBounds(anchorBlock) || level.isOutsideBuildHeight(anchorBlock) ||
+                !level.getChunkSource().hasChunk(anchorBlock.getX() >> 4, anchorBlock.getZ() >> 4))
+            return;
         rally(new GunRallyPoint(level.dimension(), anchor));
-        player.displayClientMessage(Component.translatable("gui.data_energistics.weapon_platform.rally_set", hit.getBlockPos().getX(), hit.getBlockPos().getY(), hit.getBlockPos().getZ()), true);
+        player.displayClientMessage(Component.translatable("gui.data_energistics.weapon_platform.rally_set",
+                hit.getBlockPos().getX(), hit.getBlockPos().getY(), hit.getBlockPos().getZ()), true);
     }
 
     private void rally(GunRallyPoint rally) {

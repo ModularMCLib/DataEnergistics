@@ -51,7 +51,9 @@ public final class SensorRay {
 
     public Detection sample(Vec3 center, Detection channel) {
         visitedBlocks = 0;
-        if (!(observer instanceof Player) && (observer.isRemoved() || observer.distanceToSqr(center) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED)) return Detection.NONE;
+        if (!(observer instanceof Player) &&
+                (observer.isRemoved() || observer.distanceToSqr(center) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED))
+            return Detection.NONE;
         long now = observer.level().getGameTime();
         if (sampledAt != now) {
             sampledAt = now;
@@ -74,7 +76,8 @@ public final class SensorRay {
         }
         var state = chunk.getBlockState(pos);
         if (state.isAir()) return null;
-        if (state.is(BlockTags.LEAVES) || signal == Detection.THERMAL && (state.is(Tags.Blocks.GLASS_BLOCKS) || state.is(Tags.Blocks.GLASS_PANES))) {
+        if (state.is(BlockTags.LEAVES) ||
+                signal == Detection.THERMAL && (state.is(Tags.Blocks.GLASS_BLOCKS) || state.is(Tags.Blocks.GLASS_PANES))) {
             signal = Detection.RADAR;
             return null;
         }

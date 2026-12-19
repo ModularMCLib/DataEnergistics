@@ -37,7 +37,9 @@ public final class FlightClearance {
     }
 
     private static boolean loaded(Level level, AABB box) {
-        if (box.minY < level.getMinBuildHeight() || box.maxY > level.getMaxBuildHeight() || !level.getWorldBorder().isWithinBounds(box)) return false;
+        if (box.minY < level.getMinBuildHeight() || box.maxY > level.getMaxBuildHeight() ||
+                !level.getWorldBorder().isWithinBounds(box))
+            return false;
         int maxX = SectionPos.blockToSectionCoord(box.maxX), maxZ = SectionPos.blockToSectionCoord(box.maxZ);
         for (int x = SectionPos.blockToSectionCoord(box.minX); x <= maxX; x++)
             for (int z = SectionPos.blockToSectionCoord(box.minZ); z <= maxZ; z++)

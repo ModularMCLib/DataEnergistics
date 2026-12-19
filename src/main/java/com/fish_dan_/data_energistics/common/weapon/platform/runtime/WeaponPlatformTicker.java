@@ -34,7 +34,8 @@ public final class WeaponPlatformTicker {
             return null;
         }
         PlatformRuntime current = PLAYERS.get(player.getUUID());
-        if (current == null || current.player != player || current.platform != platform || current.level != player.serverLevel()) {
+        if (current == null || current.player != player || current.platform != platform ||
+                current.level != player.serverLevel()) {
             if (current != null) current.close();
             current = new PlatformRuntime(player, platform);
             PLAYERS.put(player.getUUID(), current);
@@ -50,7 +51,8 @@ public final class WeaponPlatformTicker {
         if (runtime == null) {
             if (player.hasData(DEAttachments.PLATFORM_MOTION)) {
                 var motion = player.getData(DEAttachments.PLATFORM_MOTION);
-                if (motion.detached && motion.noclip && player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) {
+                if (motion.detached && motion.noclip &&
+                        player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) {
                     motion.noclip = false;
                     motion.detached = false;
                     player.noPhysics = player.isSpectator();
@@ -70,7 +72,8 @@ public final class WeaponPlatformTicker {
         } catch (RuntimeException failure) {
             runtime.failed = true;
             runtime.close();
-            Data_Energistics.LOGGER.error("Weapon platform paused for player {} in {}", player.getUUID(), player.level().dimension().location(), failure);
+            Data_Energistics.LOGGER.error("Weapon platform paused for player {} in {}", player.getUUID(),
+                    player.level().dimension().location(), failure);
         }
         if (player.tickCount % 5 == 0) {
             try {
@@ -78,7 +81,9 @@ public final class WeaponPlatformTicker {
                 PlatformRpc.shield(player);
                 runtime.snapshotSyncFailed = false;
             } catch (RuntimeException failure) {
-                if (!runtime.snapshotSyncFailed) Data_Energistics.LOGGER.error("Weapon platform snapshot synchronization failed for player {} in {}", player.getUUID(), player.level().dimension().location(), failure);
+                if (!runtime.snapshotSyncFailed)
+                    Data_Energistics.LOGGER.error("Weapon platform snapshot synchronization failed for player {} in {}",
+                            player.getUUID(), player.level().dimension().location(), failure);
                 runtime.snapshotSyncFailed = true;
             }
         }

@@ -45,7 +45,8 @@ final class PlatformRadar {
     void tick(PlatformRuntime runtime, GunTargeting targeting) {
         var player = runtime.player;
         if (!runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true) ||
-                !runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT).tracksTargets(runtime.inventory.upgrades().unlocks)) {
+                !runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT)
+                        .tracksTargets(runtime.inventory.upgrades().unlocks)) {
             if (state != State.DISABLED) {
                 PlatformRpc.radar(player, RadarDelta.CLEAR);
                 contacts.clear();
@@ -78,7 +79,8 @@ final class PlatformRadar {
     }
 
     private void send(ServerPlayer player) {
-        PlatformRpc.radar(player, new RadarDelta(state == State.RESET, new ObjectArrayList<>(changed.values()), new IntArrayList(removed)));
+        PlatformRpc.radar(player,
+                new RadarDelta(state == State.RESET, new ObjectArrayList<>(changed.values()), new IntArrayList(removed)));
         state = State.TRACKING;
         changed.clear();
         removed.clear();
@@ -87,8 +89,10 @@ final class PlatformRadar {
     private void refresh(PlatformRuntime runtime, GunTargeting targeting) {
         var player = runtime.player;
         candidates.clear();
-        targeting.collect(RADIUS, candidates, entity -> entity != player && entity.isAlive() && !entity.isSpectator() && player.distanceToSqr(entity) <= RADIUS * RADIUS);
-        candidates.sort(Comparator.<LivingEntity>comparingInt(entity -> runtime.locks.contains(entity.getUUID()) ? 0 : 1).thenComparingDouble(player::distanceToSqr));
+        targeting.collect(RADIUS, candidates, entity -> entity != player && entity.isAlive() && !entity.isSpectator() &&
+                player.distanceToSqr(entity) <= RADIUS * RADIUS);
+        candidates.sort(Comparator.<LivingEntity>comparingInt(entity -> runtime.locks.contains(entity.getUUID()) ? 0 : 1)
+                .thenComparingDouble(player::distanceToSqr));
         present.clear();
         for (LivingEntity entity : candidates) present.add(entity.getId());
         echoes.removeIf(entity -> !present.contains(entity.getId()));
@@ -118,7 +122,8 @@ final class PlatformRadar {
             if (--priority == 0) break;
         }
         int limit = runtime.sight.getVisitedBlocks() + BLOCKS_PER_SWEEP;
-        for (int count = Math.min(CONTACTS_PER_TICK, candidates.size()); count > 0 && runtime.sight.getVisitedBlocks() < limit; count--) {
+        for (int count = Math.min(CONTACTS_PER_TICK, candidates.size()); count > 0 &&
+                runtime.sight.getVisitedBlocks() < limit; count--) {
             LivingEntity entity = candidates.get(cursor++);
             if (cursor == candidates.size()) cursor = 0;
             observe(runtime, targeting, entity, false);
@@ -141,9 +146,12 @@ final class PlatformRadar {
         int id = entity.getId();
         var bounds = entity.getBoundingBox();
         boolean friendly = entity instanceof Player ally ? targeting.allied(ally) : player.isAlliedTo(entity);
-        int color = friendly ? 0x75e8a6 : entity instanceof Enemy || runtime.locks.contains(entity.getUUID()) ? 0xff626f : 0xffd367;
-        var snapshot = new TargetSnapshot(id, entity.getHealth(), entity.getMaxHealth(), RadixRedundancyEffectLogic.layers(entity), color, entity.getDisplayName(),
-                new Vec3(bounds.minX, bounds.minY, bounds.minZ), new Vec3(bounds.maxX, bounds.maxY, bounds.maxZ), entity.position().subtract(entity.xo, entity.yo, entity.zo));
+        int color = friendly ? 0x75e8a6 :
+                entity instanceof Enemy || runtime.locks.contains(entity.getUUID()) ? 0xff626f : 0xffd367;
+        var snapshot = new TargetSnapshot(id, entity.getHealth(), entity.getMaxHealth(),
+                RadixRedundancyEffectLogic.layers(entity), color, entity.getDisplayName(),
+                new Vec3(bounds.minX, bounds.minY, bounds.minZ), new Vec3(bounds.maxX, bounds.maxY, bounds.maxZ),
+                entity.position().subtract(entity.xo, entity.yo, entity.zo));
         if (!snapshot.equals(contacts.putAndMoveToLast(entity, snapshot))) {
             changed.put(id, snapshot);
             if (changed.size() == RadarDelta.MAX_CHANGES) send(player);

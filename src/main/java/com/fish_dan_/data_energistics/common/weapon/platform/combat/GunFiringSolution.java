@@ -20,7 +20,8 @@ public record GunFiringSolution(GunForm form, Vec3 origin, Vec3 impact, Vec3 vel
         Vec3 center = target.getBoundingBox().getCenter();
         Vec3 delta = center.subtract(origin);
         if (form == GunForm.SNIPER) return new GunFiringSolution(form, origin, center, delta.normalize(), 0);
-        if (form == GunForm.MEDICAL) return new GunFiringSolution(form, origin, center, delta.normalize().scale(MEDICAL_SPEED), delta.length() / MEDICAL_SPEED);
+        if (form == GunForm.MEDICAL) return new GunFiringSolution(form, origin, center, delta.normalize().scale(MEDICAL_SPEED),
+                delta.length() / MEDICAL_SPEED);
         Vec3 motion = target.getKnownMovement();
         if (target.onGround()) motion = motion.multiply(1, 0, 1);
         if (form == GunForm.GRENADE) return grenade(origin, center, motion);

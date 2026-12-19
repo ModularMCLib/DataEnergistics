@@ -25,9 +25,12 @@ import java.util.UUID;
  */
 public final class FloatingGunFlight extends Entity {
 
-    private static final EntityDataAccessor<Integer> FORM = SynchedEntityData.defineId(FloatingGunFlight.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(FloatingGunFlight.class, EntityDataSerializers.OPTIONAL_UUID);
-    private static final EntityDataAccessor<Float> AIM_YAW = SynchedEntityData.defineId(FloatingGunFlight.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> FORM = SynchedEntityData.defineId(FloatingGunFlight.class,
+            EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(FloatingGunFlight.class,
+            EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Float> AIM_YAW = SynchedEntityData.defineId(FloatingGunFlight.class,
+            EntityDataSerializers.FLOAT);
     private @Nullable GunNavigation navigation;
     private int interpolationTicks;
     private Vec3 interpolationTarget = Vec3.ZERO;

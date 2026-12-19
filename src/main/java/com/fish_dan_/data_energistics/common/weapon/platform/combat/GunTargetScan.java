@@ -76,7 +76,8 @@ public final class GunTargetScan {
         var owner = targeting.owner();
         if (owner.distanceToSqr(entity) < 32 * 32) {
             if (entity instanceof Mob mob && mob.getTarget() == owner) return AttackPriority.THREAT.ordinal();
-            if (owner.getLastHurtByMob() == entity && owner.tickCount - owner.getLastHurtByMobTimestamp() <= 100) return AttackPriority.THREAT.ordinal();
+            if (owner.getLastHurtByMob() == entity && owner.tickCount - owner.getLastHurtByMobTimestamp() <= 100)
+                return AttackPriority.THREAT.ordinal();
         }
         return (locked ? AttackPriority.LOCKED : AttackPriority.AUTOMATIC).ordinal();
     }
@@ -88,7 +89,9 @@ public final class GunTargetScan {
     }
 
     private double supportPriority(LivingEntity entity, GunConfiguration settings) {
-        if (!(entity instanceof Player ally) || !ally.isAlive() || ally.level() != targeting.owner().level() || ally.isSpectator()) return -1;
+        if (!(entity instanceof Player ally) || !ally.isAlive() || ally.level() != targeting.owner().level() ||
+                ally.isSpectator())
+            return -1;
         boolean enabled = ally == targeting.owner() ? settings.supportSelf() : settings.supportTeam();
         if (!enabled || !targeting.allied(ally)) return -1;
         if (ally.getHealth() < ally.getMaxHealth()) return ally.getHealth() / ally.getMaxHealth();

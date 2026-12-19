@@ -46,10 +46,13 @@ public final class GunSlot {
     void relayTo(TargetSight sight, Tick tick) {
         if (deployment == null || slot >= tick.capacity) return;
         var flight = deployment.navigation.flight;
-        if (flight.isRemoved() || flight.distanceToSqr(tick.scan.getTargeting().owner()) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED) return;
+        if (flight.isRemoved() ||
+                flight.distanceToSqr(tick.scan.getTargeting().owner()) > GunTargeting.FIRE_CONTROL_RADIUS_SQUARED)
+            return;
         var gun = mounted.get(slot);
         if (gun.isEmpty() || GunForm.of(gun) == GunForm.MEDICAL) return;
-        if (gun.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT).enabled()) sight.relay(deployment.selector.camera);
+        if (gun.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT).enabled())
+            sight.relay(deployment.selector.camera);
     }
 
     /** An empty or newly locked slot releases its entity and contributes no telemetry. */

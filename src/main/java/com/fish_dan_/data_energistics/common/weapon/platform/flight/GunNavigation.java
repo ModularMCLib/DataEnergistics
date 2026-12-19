@@ -96,7 +96,8 @@ public final class GunNavigation {
             route.cancel();
         }
         // Owners can teleport while the old chunk is no longer ticking the flight.
-        boolean relocated = flight.distanceToSqr(player) > 320 * 320 || previousOwnerPosition.distanceToSqr(player.position()) > 96 * 96;
+        boolean relocated = flight.distanceToSqr(player) > 320 * 320 ||
+                previousOwnerPosition.distanceToSqr(player.position()) > 96 * 96;
         previousOwnerPosition = player.position();
         if (relocated) {
             rallyComplete = true;
@@ -119,7 +120,8 @@ public final class GunNavigation {
                     route.cancel();
                 }
             }
-            if (patrolEnabled && station == null && rally == null && center.distanceToSqr(player.position()) > 32 * 32) returning = true;
+            if (patrolEnabled && station == null && rally == null && center.distanceToSqr(player.position()) > 32 * 32)
+                returning = true;
             if (returning) {
                 station = following();
                 if (center.distanceToSqr(station) < 4) returning = false;
@@ -147,7 +149,8 @@ public final class GunNavigation {
 
     private @Nullable Vec3 rallyStation(GunRallyPoint rally, Vec3 center) {
         Vec3 anchor = rally.position();
-        if (rally.dimension().equals(flight.level().dimension()) && player.position().distanceToSqr(anchor) <= 320 * 320 && loaded(anchor)) {
+        if (rally.dimension().equals(flight.level().dimension()) && player.position().distanceToSqr(anchor) <= 320 * 320 &&
+                loaded(anchor)) {
             Vec3 station = rally.formation(slot);
             if (center.distanceToSqr(station) > 1 && loaded(station)) return station;
         }
@@ -156,11 +159,13 @@ public final class GunNavigation {
     }
 
     private boolean loaded(Vec3 point) {
-        return flight.level().getChunkSource().hasChunk(SectionPos.blockToSectionCoord(point.x), SectionPos.blockToSectionCoord(point.z));
+        return flight.level().getChunkSource().hasChunk(SectionPos.blockToSectionCoord(point.x),
+                SectionPos.blockToSectionCoord(point.z));
     }
 
     void tick() {
-        if (!player.isAlive() || player.isSpectator() || player.level() != flight.level() || EquippedWeaponPlatform.find(player) != platform) {
+        if (!player.isAlive() || player.isSpectator() || player.level() != flight.level() ||
+                EquippedWeaponPlatform.find(player) != platform) {
             flight.discard();
             return;
         }

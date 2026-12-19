@@ -70,7 +70,8 @@ public final class GunFlightEngagement {
             var neighbors = GunFlightSpacing.stations(gun, target.getBoundingBox().inflate(distance + 4, 10, distance + 4));
             active.search = new GunFiringPositions(center, targetCenter, distance, slot, active.rejected, neighbors);
         }
-        Vec3 station = active.search.advance(point -> canFire(gun, selected, point), point -> FlightClearance.clear(gun, center, point));
+        Vec3 station = active.search.advance(point -> canFire(gun, selected, point),
+                point -> FlightClearance.clear(gun, center, point));
         if (station == null && !active.search.exhausted()) return center;
         active.search = null;
         active.refreshAt = now + 20;
@@ -81,7 +82,8 @@ public final class GunFlightEngagement {
 
     private static boolean canFire(FloatingGunFlight gun, GunTarget selected, Vec3 point) {
         if (point.distanceToSqr(selected.solution().origin()) < 1.0e-8) return selected.clear();
-        return FlightClearance.canOccupy(gun, point) && GunFiringSolution.aimed(selected.solution().form(), point, selected.entity()).clear(gun.level(), gun);
+        return FlightClearance.canOccupy(gun, point) &&
+                GunFiringSolution.aimed(selected.solution().form(), point, selected.entity()).clear(gun.level(), gun);
     }
 
     public boolean pathFailed(long now) {

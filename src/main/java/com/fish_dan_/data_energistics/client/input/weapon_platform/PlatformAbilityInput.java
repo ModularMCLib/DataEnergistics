@@ -46,6 +46,6 @@ public final class PlatformAbilityInput {
         var keys = event.getInput();
         int input = client.screen == null ? (keys.up ? 1 : 0) | (keys.down ? 2 : 0) | (keys.left ? 4 : 0) | (keys.right ? 8 : 0) | (keys.jumping ? 16 : 0) | (keys.shiftKeyDown ? 32 : 0) | (client.options.keySprint.isDown() ? 64 : 0) : 0;
         motion.input = input;
-        RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.INPUT, 0, input);
+        RPCPacketDistributor.rpcToServer(PlatformRpc.INPUT, input);
     }
 }

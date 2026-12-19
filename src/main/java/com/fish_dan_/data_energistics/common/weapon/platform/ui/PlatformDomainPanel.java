@@ -4,7 +4,7 @@ import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc.Action;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -25,7 +25,7 @@ final class PlatformDomainPanel extends UIElement {
         addClass("platform-shield-settings");
         activate.addClasses("platform-action", "platform-category-option");
         activate.setText(Component.translatable("gui.data_energistics.weapon_platform.domain_toggle"));
-        activate.setOnClick(event -> { if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.DOMAIN, 0, 0); });
+        activate.setOnClick(event -> Action.DOMAIN.send(player));
         size = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.domain_expanded"), on -> { if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.DOMAIN_SIZE, on); });
         size.addClass("platform-category-option");
         status.addClasses("platform-label", "platform-shield-status");

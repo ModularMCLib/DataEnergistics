@@ -44,7 +44,7 @@ public final class DisplaySettingsRpc {
 
     @RPCPacket(SHIELD)
     public static void shieldAppearance(RPCSender sender, ShieldEdit edit, int value) {
-        var runtime = PlatformRpc.active(sender);
+        var runtime = PlatformRpc.active(sender.asPlayer());
         if (runtime == null || !PlatformAbility.SHIELD.available(ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids())) return;
         if (edit == ShieldEdit.WIDTH && (value < 0 || value > 4)) return;
         var appearance = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, ShieldAppearance.DEFAULT);
@@ -82,7 +82,7 @@ public final class DisplaySettingsRpc {
     }
 
     private static @Nullable PlatformRuntime hud(RPCSender sender) {
-        var runtime = PlatformRpc.menu(sender);
+        var runtime = PlatformRpc.menu(sender.asPlayer());
         return runtime != null && ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD) ? runtime : null;
     }
 

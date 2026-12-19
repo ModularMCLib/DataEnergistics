@@ -37,9 +37,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.player.Player;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -54,15 +56,30 @@ public final class PlatformRpc {
     public static final String ORE_FILTER = "data_energistics:weapon_platform_ore_filter";
     public static final String SHIELD_VISUAL = "data_energistics:weapon_platform_shield_visual";
     public static final String LOCK = "data_energistics:weapon_platform_lock";
-    public static final int OPEN = 0, TARGETS = 4, PROTECTION = 7, ATTACK = 8, HUD = 9;
-    public static final int REBOOT = 12;
-    public static final int INPUT = 16;
-    public static final int DOMAIN = 17;
-    public static final int RALLY = 23;
+    public static final String INPUT = "data_energistics:weapon_platform_input";
+    public static final String TARGETS = "data_energistics:weapon_platform_targets";
     public static final String EFFECT_SUPPRESSION = "data_energistics:weapon_platform_effect_suppression";
     public static final String EFFECT_CATEGORY = "data_energistics:weapon_platform_effect_category";
 
     private PlatformRpc() {}
+
+    @RequiredArgsConstructor
+    public enum Action {
+
+        OPEN(false),
+        RALLY(false),
+        DOMAIN(false),
+        REBOOT(true),
+        PROTECTION(true),
+        ATTACK(true),
+        HUD(true);
+
+        private final boolean menuRequired;
+
+        public void send(Player player) {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(REQUEST, this);
+        }
+    }
 
     public static void register() {
         DomainRpc.register();
@@ -259,62 +276,67 @@ public final class PlatformRpc {
         push(player, PlatformSnapshot.capture(runtime));
     }
 
-    static @Nullable PlatformRuntime active(RPCSender sender) {
-        var player = sender.asPlayer();
+    static @Nullable PlatformRuntime active(@Nullable ServerPlayer player) {
         return player == null || DomainStasis.frozen(player) ? null : WeaponPlatformTicker.runtime(player);
     }
 
-    static @Nullable PlatformRuntime menu(RPCSender sender) {
-        var runtime = active(sender);
+    static @Nullable PlatformRuntime menu(@Nullable ServerPlayer player) {
+        var runtime = active(player);
         return runtime != null && WeaponPlatformMenu.isOpen(runtime.player) ? runtime : null;
     }
 
     @RPCPacket(LOCK)
     public static void lock(RPCSender sender, GunLockAction action) {
-        var runtime = active(sender);
+        var runtime = active(sender.asPlayer());
         if (runtime == null) return;
         runtime.lock(action);
         push(runtime.player, PlatformSnapshot.capture(runtime));
     }
 
+    @RPCPacket(INPUT)
+    public static void input(RPCSender sender, int keys) {
+        var runtime = active(sender.asPlayer());
+        if (runtime == null || keys < 0 || keys > 127) return;
+        var motion = runtime.player.getData(DEAttachments.PLATFORM_MOTION);
+        motion.input = keys;
+        motion.inputAt = runtime.player.tickCount;
+    }
+
+    @RPCPacket(TARGETS)
+    public static void targets(RPCSender sender, GunTargetType type) {
+        var runtime = menu(sender.asPlayer());
+        if (runtime == null) return;
+        var platform = runtime.platform;
+        platform.set(DEDataComponents.PLATFORM_TARGETS, platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()) ^ type.mask);
+        push(runtime.player, PlatformSnapshot.capture(runtime));
+    }
+
     @RPCPacket(REQUEST)
-    public static void request(RPCSender sender, int operation, int slot, int argument) {
-        var runtime = active(sender);
+    public static void request(RPCSender sender, Action action) {
+        perform(sender.asPlayer(), action);
+    }
+
+    public static void perform(@Nullable ServerPlayer source, Action action) {
+        var runtime = action.menuRequired ? menu(source) : active(source);
         if (runtime == null) return;
         var player = runtime.player;
-        if (operation == INPUT) {
-            if (argument < 0 || argument > 127) return;
-            var motion = player.getData(DEAttachments.PLATFORM_MOTION);
-            motion.input = argument;
-            motion.inputAt = player.tickCount;
-            return;
-        }
-        if (operation == OPEN) {
-            WeaponPlatformMenu.open(player);
-            return;
-        }
-        if (operation == RALLY) {
-            if (player.containerMenu != player.inventoryMenu) return;
-            runtime.rally();
-        } else if (operation == DOMAIN) {
-            StasisDomainSavedData.get(runtime.level.getServer()).toggle(player);
-        } else {
-            if (!WeaponPlatformMenu.isOpen(player)) return;
-            if (operation == REBOOT) {
-                RadixReboot.activate(player);
-                push(player, PlatformSnapshot.capture(runtime));
+        var platform = runtime.platform;
+        switch (action) {
+            case OPEN -> {
+                WeaponPlatformMenu.open(runtime);
                 return;
             }
-            if (operation == PROTECTION) runtime.platform.set(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, !runtime.platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true));
-            else if (operation == ATTACK) runtime.platform.set(DEDataComponents.PLATFORM_ATTACK_ENABLED, !runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true));
-            else if (operation == HUD) {
+            case RALLY -> {
+                if (player.containerMenu != player.inventoryMenu) return;
+                runtime.rally();
+            }
+            case DOMAIN -> StasisDomainSavedData.get(runtime.level.getServer()).toggle(player);
+            case REBOOT -> RadixReboot.activate(player);
+            case PROTECTION -> platform.set(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, !platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true));
+            case ATTACK -> platform.set(DEDataComponents.PLATFORM_ATTACK_ENABLED, !platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true));
+            case HUD -> {
                 if (!ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD)) return;
-                runtime.platform.set(DEDataComponents.PLATFORM_HUD_ENABLED, !runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true));
-            } else if (operation == TARGETS) {
-                if (!GunTargetType.validToggle(argument)) return;
-                runtime.platform.set(DEDataComponents.PLATFORM_TARGETS, runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()) ^ argument);
-            } else {
-                return;
+                platform.set(DEDataComponents.PLATFORM_HUD_ENABLED, !platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true));
             }
         }
         push(player, PlatformSnapshot.capture(runtime));

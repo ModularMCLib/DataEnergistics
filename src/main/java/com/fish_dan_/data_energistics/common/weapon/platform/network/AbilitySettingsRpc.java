@@ -18,7 +18,10 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.UnaryOperator;
 
@@ -53,8 +56,12 @@ public final class AbilitySettingsRpc {
     }
 
     @RPCPacket(ABILITY)
-    public static void toggle(RPCSender sender, PlatformAbility ability) {
-        var runtime = ability == PlatformAbility.PROSPECTING ? PlatformRpc.active(sender) : PlatformRpc.menu(sender);
+    public static void receive(RPCSender sender, PlatformAbility ability) {
+        toggle(sender.asPlayer(), ability);
+    }
+
+    public static void toggle(@Nullable ServerPlayer source, PlatformAbility ability) {
+        var runtime = ability == PlatformAbility.PROSPECTING ? PlatformRpc.active(source) : PlatformRpc.menu(source);
         if (runtime == null || !ability.available(ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids())) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         var player = runtime.player;
@@ -92,7 +99,7 @@ public final class AbilitySettingsRpc {
 
     @RPCPacket(DOMAIN_SIZE)
     public static void expansion(RPCSender sender, boolean expanded) {
-        var runtime = PlatformRpc.menu(sender);
+        var runtime = PlatformRpc.menu(sender.asPlayer());
         if (runtime == null) return;
         var research = ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids();
         if (!PlatformAbility.DOMAIN.available(research) || expanded && !research.contains(StasisDomainSavedData.EXPANSION)) return;
@@ -120,7 +127,7 @@ public final class AbilitySettingsRpc {
     }
 
     private static void edit(RPCSender sender, ResourceLocation research, UnaryOperator<PlatformAbilities> update) {
-        var runtime = PlatformRpc.menu(sender);
+        var runtime = PlatformRpc.menu(sender.asPlayer());
         if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(research)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         save(runtime, update.apply(current));

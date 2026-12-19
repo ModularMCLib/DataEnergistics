@@ -36,11 +36,6 @@ public enum GunTargetType {
         return category == MobCategory.CREATURE || category == MobCategory.WATER_CREATURE ? FRIENDLY : OTHER;
     }
 
-    /** The player may toggle a single known bit per request. */
-    public static boolean validToggle(int bits) {
-        return (bits & ALL_MASK) == bits && Integer.bitCount(bits) == 1;
-    }
-
     public boolean selected(int bits) {
         return (bits & mask) != 0;
     }

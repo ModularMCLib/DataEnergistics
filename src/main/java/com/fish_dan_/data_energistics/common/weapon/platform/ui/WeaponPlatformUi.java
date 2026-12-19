@@ -37,7 +37,6 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.function.Supplier;
 
 /** The reference layout is constructed from LDLib2 styles and scaled with all its native slots as one tree. */
@@ -357,7 +356,7 @@ public final class WeaponPlatformUi {
         Component[] titleTooltips = active == null ? new Component[0] : new Component[] { active.item().getHoverName(),
                 Component.translatable(active.form().translationKey) };
         configurationTitle.style(style -> style.tooltips(category == null ? titleTooltips : new Component[0]));
-        categoryTitle.setValue(category == null ? Component.empty() : Component.translatable("gui.data_energistics.weapon_platform.category." + category.name().toLowerCase(Locale.ROOT)));
+        categoryTitle.setValue(category == null ? Component.empty() : Component.translatable(category.translationKey));
         supportSelfName.setDisplay(medical);
         supportTeamName.setDisplay(medical);
         supportSelf.setDisplay(medical);

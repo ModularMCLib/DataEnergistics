@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
+import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.WeaponPlatformTicker;
 
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
@@ -30,8 +31,8 @@ public final class WeaponPlatformMenu {
         PlayerUIMenuType.register(ID, Holder::new);
     }
 
-    public static void open(ServerPlayer player) {
-        if (!EquippedWeaponPlatform.find(player).isEmpty() && player.isAlive() && !player.isSpectator()) PlayerUIMenuType.openUI(player, ID);
+    public static void open(PlatformRuntime runtime) {
+        PlayerUIMenuType.openUI(runtime.player, ID);
     }
 
     public static boolean isOpen(ServerPlayer player) {

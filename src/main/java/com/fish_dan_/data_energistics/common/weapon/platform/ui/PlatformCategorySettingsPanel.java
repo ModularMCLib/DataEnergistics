@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc.Action;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -61,7 +62,7 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
         title.setValue(Component.translatable("gui.data_energistics.weapon_platform.section.targets"));
         var group = new PlatformOptionGroup(title);
         var targets = new GunTargetOptions("platform-category-option", group::addOptions, type -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.TARGETS, 0, type.mask);
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.TARGETS, type);
         });
         var domain = new PlatformDomainPanel(player);
         content.addChildren(group, domain);
@@ -70,9 +71,7 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
     }
 
     private void defense(Player player, UIElement content) {
-        var protection = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.protection"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.PROTECTION, 0, 0);
-        });
+        var protection = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.protection"), on -> Action.PROTECTION.send(player));
         protection.addClass("platform-category-option");
         var shield = new PlatformShieldPanel(player);
         var equipment = new PlatformEquipmentProtectionPanel(player);
@@ -85,9 +84,7 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
         var reboot = new Button();
         reboot.setText(Component.translatable("effect.data_energistics.radix_reboot"));
         reboot.addClasses("platform-action", "platform-category-option");
-        reboot.setOnClick(event -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.REBOOT, 0, 0);
-        });
+        reboot.setOnClick(event -> Action.REBOOT.send(player));
         content.addChild(new PlatformOptionGroup(reboot));
         updates.add(snapshot -> reboot.setActive(ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformChipUpgrades.REBOOT) &&
                 snapshot.systems().rebootCooldown() == 0));

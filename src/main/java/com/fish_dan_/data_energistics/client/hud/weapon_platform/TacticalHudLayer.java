@@ -12,7 +12,7 @@ import com.fish_dan_.data_energistics.client.hud.weapon_platform.ui.TacticalHudA
 import com.fish_dan_.data_energistics.client.render.overlay.PlatformOreRenderer;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc.Action;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 
@@ -30,7 +30,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper;
 import com.lowdragmc.lowdraglib2.math.Size;
-import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -103,7 +102,7 @@ public final class TacticalHudLayer {
             preferencesRevision = -1;
         });
         button(toolbar, "gui.data_energistics.weapon_platform.open", "platform-hud-open-platform",
-                () -> RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.OPEN, 0, 0));
+                () -> Action.OPEN.send(player));
         root.addChild(toolbar);
         editor = new TacticalHudAppearancePanel(() -> {
             showEditor = false;

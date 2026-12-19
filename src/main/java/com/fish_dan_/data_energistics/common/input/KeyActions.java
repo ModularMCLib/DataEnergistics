@@ -14,8 +14,6 @@ import com.fish_dan_.data_energistics.utils.input.SyncedKeyMapping;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappingEvent;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
 
-import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
-
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -27,10 +25,10 @@ public final class KeyActions {
     private KeyActions() {}
 
     public static void register(SyncedKeyMappingEvent event) {
-        SyncedKeyMappings.PLATFORM.registerGlobalListener(pressed((player, key, down) -> platform(player, PlatformRpc.OPEN, 0)));
-        SyncedKeyMappings.RALLY.registerGlobalListener(pressed((player, key, down) -> platform(player, PlatformRpc.RALLY, 0)));
-        SyncedKeyMappings.PROSPECTING.registerGlobalListener(pressed((player, key, down) -> AbilitySettingsRpc.toggle(RPCSender.ofClient(player), PlatformAbility.PROSPECTING)));
-        SyncedKeyMappings.DOMAIN.registerGlobalListener(pressed((player, key, down) -> platform(player, PlatformRpc.DOMAIN, 0)));
+        SyncedKeyMappings.PLATFORM.registerGlobalListener(pressed((player, key, down) -> PlatformRpc.perform(player, PlatformRpc.Action.OPEN)));
+        SyncedKeyMappings.RALLY.registerGlobalListener(pressed((player, key, down) -> PlatformRpc.perform(player, PlatformRpc.Action.RALLY)));
+        SyncedKeyMappings.PROSPECTING.registerGlobalListener(pressed((player, key, down) -> AbilitySettingsRpc.toggle(player, PlatformAbility.PROSPECTING)));
+        SyncedKeyMappings.DOMAIN.registerGlobalListener(pressed((player, key, down) -> PlatformRpc.perform(player, PlatformRpc.Action.DOMAIN)));
         SyncedKeyMappings.ORBITAL.registerGlobalListener(pressed((player, key, down) -> OrbitalControlPlayerMenu.open(player)));
         SyncedKeyMappings.DEPOT_BUCKET.registerGlobalListener(pressed(KeyActions::bucket));
         SyncedKeyMappings.CROSSBOW_RAIL.registerGlobalListener(pressed((player, key, down) -> crossbow(player, MatterConvergingCrossbowMode.RAIL)));
@@ -41,10 +39,6 @@ public final class KeyActions {
         return (player, key, down) -> {
             if (down && player.isAlive() && !player.isSpectator() && player.containerMenu == player.inventoryMenu) action.onKeyPressed(player, key, true);
         };
-    }
-
-    private static void platform(ServerPlayer player, int operation, int argument) {
-        PlatformRpc.request(RPCSender.ofClient(player), operation, 0, argument);
     }
 
     private static void bucket(ServerPlayer player, SyncedKeyMapping key, boolean down) {

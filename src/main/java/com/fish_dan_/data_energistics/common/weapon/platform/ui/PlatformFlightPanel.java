@@ -3,7 +3,9 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc.FlightToggle;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc.Speed;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -29,25 +31,23 @@ public final class PlatformFlightPanel extends UIElement {
 
     public PlatformFlightPanel(Player player) {
         addClass("platform-shield-settings");
-        enabled = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.ability.flight"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.ABILITY, 0, PlatformAbility.FLIGHT.ordinal());
-        });
+        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.FLIGHT.translationKey), on -> AbilitySettingsRpc.request(player, PlatformAbility.FLIGHT));
         enabled.addClass("platform-category-option");
         permanent = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.permanent_flight"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.PERMANENT_FLIGHT, 0, on ? 1 : 0);
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_TOGGLE, FlightToggle.PERMANENT, on);
         });
         permanent.addClass("platform-category-option");
         inertia = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.inertia_cancellation"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.INERTIA_CANCELLATION, 0, on ? 1 : 0);
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_TOGGLE, FlightToggle.INERTIA_CANCELLATION, on);
         });
         inertia.addClass("platform-category-option");
         PlatformOptionGroup group = new PlatformOptionGroup(enabled).addOptions(permanent, inertia);
-        addSpeed(group, player, normal, "gui.data_energistics.weapon_platform.normal_flight_speed", 1);
-        addSpeed(group, player, maximum, "gui.data_energistics.weapon_platform.maximum_flight_speed", 0);
+        addSpeed(group, player, normal, "gui.data_energistics.weapon_platform.normal_flight_speed", Speed.NORMAL);
+        addSpeed(group, player, maximum, "gui.data_energistics.weapon_platform.maximum_flight_speed", Speed.MAXIMUM);
         addChild(group);
     }
 
-    private void addSpeed(PlatformOptionGroup group, Player player, TextField field, String label, int slot) {
+    private void addSpeed(PlatformOptionGroup group, Player player, TextField field, String label, Speed setting) {
         Label name = new Label();
         name.setValue(Component.translatable(label));
         name.addClasses("platform-label", "platform-shield-status");
@@ -57,7 +57,7 @@ public final class PlatformFlightPanel extends UIElement {
             String value = field.getValue();
             if (value.matches("[0-9]{1,3}(\\.[0-9]{1,2})?")) {
                 double speed = Double.parseDouble(value);
-                if (speed >= 5.6 && speed <= 100 && player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.FLIGHT_SPEED, slot, (int) Math.round(speed * 100));
+                if (speed >= 5.6 && speed <= 100 && player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.FLIGHT_SPEED, setting, (float) (speed / 20));
             }
             event.stopPropagation();
         });

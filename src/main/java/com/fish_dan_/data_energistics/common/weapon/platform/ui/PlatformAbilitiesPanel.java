@@ -3,7 +3,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.ThermalPalette;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -38,9 +38,7 @@ final class PlatformAbilitiesPanel extends UIElement {
             default -> new PlatformAbility[0];
         };
         for (PlatformAbility ability : abilities) {
-            var row = new WeaponPlatformToggleRow(Component.translatable(ability.translationKey), on -> {
-                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.ABILITY, 0, ability.ordinal());
-            });
+            var row = new WeaponPlatformToggleRow(Component.translatable(ability.translationKey), on -> AbilitySettingsRpc.request(player, ability));
             row.addClass("platform-category-option");
             row.style(style -> style.tooltips(Component.translatable(ability.descriptionKey)));
             rows.put(ability, row);
@@ -56,8 +54,8 @@ final class PlatformAbilitiesPanel extends UIElement {
         if (vision) {
             palette.addClasses("platform-action", "platform-category-option");
             palette.setOnClick(event -> {
-                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.THERMAL_PALETTE, 0,
-                        (selectedPalette.ordinal() + 1) % ThermalPalette.ALL.size());
+                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.PALETTE,
+                        ThermalPalette.ALL.get((selectedPalette.ordinal() + 1) % ThermalPalette.ALL.size()));
             });
         }
     }

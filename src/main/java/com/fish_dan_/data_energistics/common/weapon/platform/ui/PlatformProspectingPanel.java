@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.ProspectingFilters;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
@@ -32,9 +33,7 @@ final class PlatformProspectingPanel extends UIElement {
     PlatformProspectingPanel(Player player) {
         this.player = player;
         addClass("platform-shield-settings");
-        enabled = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.ability.prospecting"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.ABILITY, 0, PlatformAbility.PROSPECTING.ordinal());
-        });
+        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.PROSPECTING.translationKey), on -> AbilitySettingsRpc.request(player, PlatformAbility.PROSPECTING));
         enabled.addClass("platform-category-option");
         Label name = new Label();
         name.setValue(Component.translatable("gui.data_energistics.weapon_platform.scan_radius"));
@@ -45,7 +44,7 @@ final class PlatformProspectingPanel extends UIElement {
             String value = radius.getValue();
             if (value.matches("[0-9]{1,3}")) {
                 int amount = Integer.parseInt(value);
-                if (amount >= 16 && amount <= 384 && player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.SCAN_RADIUS, 0, amount);
+                if (amount >= 16 && amount <= 384 && player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.SCAN_RADIUS, amount);
             }
             event.stopPropagation();
         });

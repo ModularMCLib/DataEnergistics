@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
@@ -25,7 +26,7 @@ final class PlatformDomainPanel extends UIElement {
         activate.addClasses("platform-action", "platform-category-option");
         activate.setText(Component.translatable("gui.data_energistics.weapon_platform.domain_toggle"));
         activate.setOnClick(event -> { if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.DOMAIN, 0, 0); });
-        size = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.domain_expanded"), on -> { if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.DOMAIN_SIZE, 0, on ? 5 : 3); });
+        size = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.domain_expanded"), on -> { if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.DOMAIN_SIZE, on); });
         size.addClass("platform-category-option");
         status.addClasses("platform-label", "platform-shield-status");
         addChild(new PlatformOptionGroup(activate).addOptions(size, status));

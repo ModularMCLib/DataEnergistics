@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.common.item.powered.MatterConvergingCrossb
 import com.fish_dan_.data_energistics.common.item.powered.cannon.rail.RailLauncher;
 import com.fish_dan_.data_energistics.common.orbital.control.ui.OrbitalControlPlayerMenu;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.utils.input.KeyPressedListener;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMapping;
@@ -28,7 +29,7 @@ public final class KeyActions {
     public static void register(SyncedKeyMappingEvent event) {
         SyncedKeyMappings.PLATFORM.registerGlobalListener(pressed((player, key, down) -> platform(player, PlatformRpc.OPEN, 0)));
         SyncedKeyMappings.RALLY.registerGlobalListener(pressed((player, key, down) -> platform(player, PlatformRpc.RALLY, 0)));
-        SyncedKeyMappings.PROSPECTING.registerGlobalListener(pressed((player, key, down) -> platform(player, PlatformRpc.ABILITY, PlatformAbility.PROSPECTING.ordinal())));
+        SyncedKeyMappings.PROSPECTING.registerGlobalListener(pressed((player, key, down) -> AbilitySettingsRpc.toggle(RPCSender.ofClient(player), PlatformAbility.PROSPECTING)));
         SyncedKeyMappings.DOMAIN.registerGlobalListener(pressed((player, key, down) -> platform(player, PlatformRpc.DOMAIN, 0)));
         SyncedKeyMappings.ORBITAL.registerGlobalListener(pressed((player, key, down) -> OrbitalControlPlayerMenu.open(player)));
         SyncedKeyMappings.DEPOT_BUCKET.registerGlobalListener(pressed(KeyActions::bucket));

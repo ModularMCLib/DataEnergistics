@@ -2,12 +2,11 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -20,9 +19,7 @@ final class PlatformShieldPanel extends UIElement {
 
     PlatformShieldPanel(Player player) {
         addClass("platform-shield-settings");
-        enabled = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.ability.shield"), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.ABILITY, 0, PlatformAbility.SHIELD.ordinal());
-        });
+        enabled = new WeaponPlatformToggleRow(Component.translatable(PlatformAbility.SHIELD.translationKey), on -> AbilitySettingsRpc.request(player, PlatformAbility.SHIELD));
         enabled.addClass("platform-category-option");
         status.addClass("platform-label");
         status.addClass("platform-shield-status");

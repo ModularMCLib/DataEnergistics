@@ -12,7 +12,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.ThermalPalette;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.OreSurveyDelta;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.ProspectingFilters;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
@@ -21,7 +20,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisu
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.WeaponPlatformTicker;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.SuppressedEffects;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformMenu;
@@ -40,8 +38,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectCategory;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.JavaOps;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
@@ -60,16 +56,9 @@ public final class PlatformRpc {
     public static final String LOCK = "data_energistics:weapon_platform_lock";
     public static final int OPEN = 0, TARGETS = 4, PROTECTION = 7, ATTACK = 8, HUD = 9;
     public static final int REBOOT = 12;
-    public static final int ABILITY = 13, SCAN_RADIUS = 15;
     public static final int INPUT = 16;
-    public static final int DOMAIN = 17, DOMAIN_SIZE = 18;
-    public static final int FLIGHT_SPEED = 19;
-    public static final int PERMANENT_FLIGHT = 20;
+    public static final int DOMAIN = 17;
     public static final int RALLY = 23;
-    public static final int THERMAL_PALETTE = 24;
-    public static final int INERTIA_CANCELLATION = 26;
-    private static final Codec<Boolean> TOGGLE_VALUE = Codec.intRange(0, 1).xmap(value -> value == 1, value -> value ? 1 : 0);
-    private static final Codec<Float> FLIGHT_SPEED_VALUE = Codec.intRange(560, 10000).xmap(value -> value / 2000f, value -> Math.round(value * 2000));
     public static final String EFFECT_SUPPRESSION = "data_energistics:weapon_platform_effect_suppression";
     public static final String EFFECT_CATEGORY = "data_energistics:weapon_platform_effect_category";
 
@@ -310,42 +299,7 @@ public final class PlatformRpc {
         } else if (operation == DOMAIN) {
             StasisDomainSavedData.get(runtime.level.getServer()).toggle(player);
         } else {
-            if (!WeaponPlatformMenu.isOpen(player) && !(operation == ABILITY && argument == PlatformAbility.PROSPECTING.ordinal())) return;
-            if (operation == ABILITY || operation == SCAN_RADIUS || operation == DOMAIN_SIZE || operation == FLIGHT_SPEED || operation == PERMANENT_FLIGHT || operation == THERMAL_PALETTE || operation == INERTIA_CANCELLATION) {
-                var settings = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
-                var research = ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids();
-                if (operation == ABILITY) {
-                    if (argument < 0 || argument >= PlatformAbility.ALL.size()) return;
-                    PlatformAbility ability = PlatformAbility.ALL.get(argument);
-                    if (ability == PlatformAbility.NOCLIP && settings.enabled(ability) && !player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) return;
-                    if (!ability.available(research)) return;
-                    settings = settings.toBuilder().enabled(settings.enabled() ^ ability.flag).build();
-                } else if (operation == THERMAL_PALETTE) {
-                    if (argument < 0 || argument >= ThermalPalette.ALL.size() || !PlatformAbility.THERMAL_IMAGING.available(research)) return;
-                    settings = settings.toBuilder().thermalPalette(ThermalPalette.ALL.get(argument)).build();
-                } else if (operation == FLIGHT_SPEED) {
-                    Float speed = FLIGHT_SPEED_VALUE.parse(JavaOps.INSTANCE, argument).result().orElse(null);
-                    if (slot < 0 || slot > 1 || speed == null || !research.contains(PlatformAbility.FLIGHT.research)) return;
-                    settings = slot == 0 ? settings.toBuilder().maximumFlightSpeed(speed).build() : settings.toBuilder().normalFlightSpeed(speed).build();
-                } else if (operation == INERTIA_CANCELLATION) {
-                    Boolean enabled = TOGGLE_VALUE.parse(JavaOps.INSTANCE, argument).result().orElse(null);
-                    if (enabled == null || !research.contains(PlatformChipUpgrades.INERTIA_CANCELLATION)) return;
-                    settings = settings.toBuilder().inertiaCancellation(enabled).build();
-                } else if (operation == PERMANENT_FLIGHT) {
-                    if (argument < 0 || argument > 1 || !research.contains(PlatformAbility.FLIGHT.research)) return;
-                    settings = settings.toBuilder().permanentFlight(argument == 1).build();
-                } else if (operation == DOMAIN_SIZE) {
-                    if (argument != 3 && argument != 5) return;
-                    if (!research.contains(PlatformAbility.DOMAIN.research) || argument == 5 && !research.contains(StasisDomainSavedData.EXPANSION)) return;
-                    settings = settings.toBuilder().domainChunks(argument).build();
-                } else {
-                    if (argument < 16 || argument > 384 || !research.contains(PlatformAbility.PROSPECTING.research)) return;
-                    settings = settings.toBuilder().scanRadius(argument).build();
-                }
-                runtime.platform.set(DEDataComponents.PLATFORM_ABILITIES, settings);
-                push(player, PlatformSnapshot.capture(runtime));
-                return;
-            }
+            if (!WeaponPlatformMenu.isOpen(player)) return;
             if (operation == REBOOT) {
                 RadixReboot.activate(player);
                 push(player, PlatformSnapshot.capture(runtime));

@@ -7,6 +7,8 @@ public final class GunHeatBar extends UIElement {
 
     private final UIElement reveal = new UIElement();
     private final UIElement fill = new UIElement();
+    private int hidden = -1;
+    private boolean overheated;
 
     public GunHeatBar() {
         setAllowHitTest(false);
@@ -21,10 +23,16 @@ public final class GunHeatBar extends UIElement {
     }
 
     public void setHeat(double heat, boolean overheated) {
-        int hidden = 18 - (int) Math.round(heat * 18 / 100);
-        WeaponPlatformStyle.place(reveal, 0, hidden, 6, 18 - hidden);
-        WeaponPlatformStyle.place(fill, 0, -hidden, 6, 18);
-        if (overheated) addClass("overheated");
-        else removeClass("overheated");
+        int next = 18 - (int) Math.round(heat * 18 / 100);
+        if (hidden != next) {
+            hidden = next;
+            WeaponPlatformStyle.place(reveal, 0, hidden, 6, 18 - hidden);
+            WeaponPlatformStyle.place(fill, 0, -hidden, 6, 18);
+        }
+        if (this.overheated != overheated) {
+            this.overheated = overheated;
+            if (overheated) addClass("overheated");
+            else removeClass("overheated");
+        }
     }
 }

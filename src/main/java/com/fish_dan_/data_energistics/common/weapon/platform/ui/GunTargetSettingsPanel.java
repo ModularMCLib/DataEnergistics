@@ -9,8 +9,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
-import org.jspecify.annotations.Nullable;
-
 import java.util.function.IntSupplier;
 
 /** Item-owned automatic targeting settings in the unused left side of an attack gun's details. */
@@ -28,8 +26,8 @@ final class GunTargetSettingsPanel extends UIElement {
         targets = new GunTargetOptions("platform-gun-target-option", this::addChild, type -> GunSettingsRpc.toggleTarget(player, selected.getAsInt(), type));
     }
 
-    void bind(@Nullable GunSnapshot gun, int inheritedMask) {
-        if (gun == null || gun.form() == GunForm.MEDICAL) {
+    void bind(GunSnapshot gun, int inheritedMask) {
+        if (gun.form() == GunForm.MEDICAL) {
             setDisplay(false);
             return;
         }

@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import org.jspecify.annotations.Nullable;
 
 import java.util.function.IntSupplier;
 
@@ -79,14 +78,13 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
     }
 
     @Override
-    public void bind(@Nullable GunSnapshot gun) {
+    public void bind(GunSnapshot gun) {
         super.bind(gun);
-        boolean healing = gun != null && gun.form() == GunForm.MEDICAL;
-        boolean available = gun != null && !healing;
-        var selected = gun == null ? null : gun.settings().ammunition();
+        boolean healing = gun.form() == GunForm.MEDICAL;
+        var selected = gun.settings().ammunition();
         for (var effect : effects) {
-            effect.button.setDisplay(available);
-            effect.frame.setDisplay(available || healing && effect.ammunition == GunAmmunition.BINARY);
+            effect.button.setDisplay(!healing);
+            effect.frame.setDisplay(!healing || effect.ammunition == GunAmmunition.BINARY);
             if (selected == effect.ammunition) effect.button.addClass("selected");
             else effect.button.removeClass("selected");
         }

@@ -1,6 +1,9 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+
+import net.minecraft.network.chat.Component;
 
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import org.jspecify.annotations.Nullable;
@@ -52,6 +55,14 @@ public final class WeaponPlatformStyle {
                 parent.addChild(edge);
             }
         }
+    }
+
+    static void label(UIElement parent, Label label, Component text, String name) {
+        label.setValue(text);
+        label.setAllowHitTest(false);
+        label.addClass("platform-label");
+        label.addClass(name);
+        parent.addChild(label);
     }
 
     public static void place(UIElement element, int x, int y, int width, int height) {

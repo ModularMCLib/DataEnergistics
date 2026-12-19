@@ -57,7 +57,7 @@ public final class TargetSight {
         return BlockGetter.traverseBlocks(eye, center, center, test, end -> true);
     }
 
-    /** A null result continues the ray. Only a chunk transition needs a lookup, and missing chunks block sight. */
+    /** A null result continues the ray. Use the visual shape here; physical obstructions belong to the shot. */
     private @Nullable Boolean testBlock(Vec3 end, BlockPos pos) {
         int x = pos.getX() >> 4, z = pos.getZ() >> 4;
         if (chunk == null || chunk.getPos().x != x || chunk.getPos().z != z) {
@@ -66,7 +66,7 @@ public final class TargetSight {
         }
         var state = chunk.getBlockState(pos);
         if (state.isAir()) return null;
-        var shape = ClipContext.Block.COLLIDER.get(state, player.level(), pos, collision);
+        var shape = ClipContext.Block.VISUAL.get(state, player.level(), pos, collision);
         return shape.clip(eye, end, pos) == null ? null : Boolean.FALSE;
     }
 }

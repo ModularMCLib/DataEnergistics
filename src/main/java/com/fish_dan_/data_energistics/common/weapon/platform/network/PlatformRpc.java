@@ -469,8 +469,8 @@ public final class PlatformRpc {
                 switch (operation) {
                     case ENABLED -> updated = settings.toBuilder().enabled(!settings.enabled()).build();
                     case AMMUNITION -> {
-                        if (form == GunForm.MEDICAL || argument < 1 || argument > 4) return;
-                        GunAmmunition ammunition = GunAmmunition.values()[argument];
+                        if (form == GunForm.MEDICAL || argument < 1 || argument >= GunAmmunition.ALL.size()) return;
+                        GunAmmunition ammunition = GunAmmunition.ALL.get(argument);
                         updated = settings.toBuilder().ammunition(ammunition == settings.ammunition() ? GunAmmunition.AE : ammunition).build();
                     }
                     case SELF -> {

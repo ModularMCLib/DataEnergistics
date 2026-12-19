@@ -17,8 +17,6 @@ import net.minecraft.network.chat.Component;
 
 import lombok.Getter;
 
-import java.util.Locale;
-
 /** One occupied platform slot; drag ownership and ordering belong to the surrounding columns. */
 public final class TacticalWeaponRow extends UIElement {
 
@@ -51,7 +49,7 @@ public final class TacticalWeaponRow extends UIElement {
         model.setItems(gun.item());
         heat.setDisplay(fields.shows(HudModuleStyle.HEAT));
         heat.setHeat(gun.heat(), gun.overheated());
-        var title = Component.literal((gun.slot() + 1) + " ");
+        var title = Component.literal(Integer.toString(gun.slot() + 1)).append(" ");
         if (fields.shows(HudModuleStyle.NAME)) title.append(gun.item().getHoverName());
         name.setValue(title);
         name.textStyle(style -> style.textColor(textColor).textShadow(true));
@@ -63,11 +61,11 @@ public final class TacticalWeaponRow extends UIElement {
             GunAmmunition ammo = gun.actualAmmunition();
             long shots = (long) (network.stored() / form.energy);
             if (ammo.key != null) {
-                long special = network.ammunition().getLong(ammo.ordinal() - 1) / ammo.amount;
+                long special = network.specialShots(ammo);
                 if (special == 0 && form != GunForm.MEDICAL) ammo = GunAmmunition.AE;
                 else shots = Math.min(shots, special);
             }
-            ammunition.setValue(Component.translatable("hud.data_energistics.weapon_platform.ammunition." + ammo.name().toLowerCase(Locale.ROOT))
+            ammunition.setValue(Component.translatable(ammo.hudKey)
                     .append(" ").append(GenericStackDisplayHelper.formatCompactAmount(shots)));
         }
     }

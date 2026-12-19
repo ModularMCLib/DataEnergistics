@@ -10,16 +10,16 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 
 import net.minecraft.network.chat.Component;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.function.IntConsumer;
 
 /** Floating-gun-specific circuit layout. Other weapon bindings choose their own component and texture. */
 public final class FloatingGunConfigurationPanel extends WeaponConfigurationPanel {
 
-    private final Button[] effects = new Button[4];
-    private final UIElement[] effectFrames = new UIElement[4];
+    private final ObjectList<Effect> effects = new ObjectArrayList<>(GunAmmunition.SPECIAL.size());
     private final UIElement medical = new UIElement();
 
     public FloatingGunConfigurationPanel(IntConsumer select) {
@@ -27,13 +27,8 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
         UIElement circuitLayer = new UIElement();
         circuitLayer.addClass("platform-gun-circuit-layer");
         circuitLayer.setAllowHitTest(false);
-        for (String part : new String[] { "outer", "inner" }) {
-            UIElement frame = new UIElement();
-            frame.addClass("platform-gun-frame");
-            frame.addClass("platform-gun-frame-" + part);
-            frame.setAllowHitTest(false);
-            circuitLayer.addChild(frame);
-        }
+        decoration(circuitLayer, "platform-gun-frame", "platform-gun-frame-outer");
+        decoration(circuitLayer, "platform-gun-frame", "platform-gun-frame-inner");
         UIElement circuit = new UIElement();
         circuit.addClass("platform-gun-circuit");
         circuit.setAllowHitTest(false);
@@ -43,25 +38,20 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
         previewFrame.setAllowHitTest(false);
         circuitLayer.addChild(previewFrame);
         addChildAt(circuitLayer, 0);
-        for (int index = 0; index < effects.length; index++) {
-            int id = index + 1;
-            GunAmmunition effect = GunAmmunition.values()[id];
-            UIElement frame = effectFrames[index] = new UIElement();
+        for (var effect : GunAmmunition.SPECIAL) {
+            int index = effects.size();
+            UIElement frame = new UIElement();
             frame.addClass("platform-ammunition-frame");
             frame.addClass(index % 2 == 0 ? "platform-ammunition-frame-left" : "platform-ammunition-frame-right");
             frame.addClass(index < 2 ? "platform-ammunition-frame-top" : "platform-ammunition-frame-bottom");
             frame.setAllowHitTest(false);
-            for (String axis : new String[] { "horizontal", "vertical" }) {
-                UIElement joint = new UIElement();
-                joint.addClass("platform-ammunition-joint");
-                joint.addClass("platform-ammunition-joint-" + axis);
-                joint.setAllowHitTest(false);
-                frame.addChild(joint);
-            }
+            decoration(frame, "platform-ammunition-joint", "platform-ammunition-joint-horizontal");
+            decoration(frame, "platform-ammunition-joint", "platform-ammunition-joint-vertical");
             circuitLayer.addChild(frame);
-            Button button = effects[index] = new Button();
+            Button button = new Button();
+            effects.add(new Effect(effect, button, frame));
             button.noText();
-            button.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.ammunition." + effect.name().toLowerCase(Locale.ROOT))));
+            button.style(style -> style.tooltips(Component.translatable(effect.tooltipKey)));
             button.addClass("platform-ammunition");
             button.addClass(index % 2 == 0 ? "platform-ammunition-left" : "platform-ammunition-right");
             button.addClass(index < 2 ? "platform-ammunition-top" : "platform-ammunition-bottom");
@@ -70,7 +60,7 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
             icon.style(style -> style.backgroundTexture(new ItemStackTexture(effect.key.wrapForDisplayOrFilter())));
             icon.addClass("platform-ammunition-icon");
             button.addChild(icon);
-            button.setOnClick(event -> select.accept(id));
+            button.setOnClick(event -> select.accept(effect.ordinal()));
             addChild(button);
         }
         medical.style(style -> style.backgroundTexture(new ItemStackTexture(GunAmmunition.BINARY.key.wrapForDisplayOrFilter()))
@@ -79,17 +69,27 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
         addChild(medical);
     }
 
+    private static void decoration(UIElement parent, String group, String style) {
+        var element = new UIElement();
+        element.addClasses(group, style);
+        element.setAllowHitTest(false);
+        parent.addChild(element);
+    }
+
     @Override
     public void bind(@Nullable GunSnapshot gun) {
         super.bind(gun);
         boolean healing = gun != null && gun.form() == GunForm.MEDICAL;
-        for (int index = 0; index < effects.length; index++) {
-            boolean available = gun != null && !healing;
-            effects[index].setDisplay(available);
-            effectFrames[index].setDisplay(available || healing && index == 0);
-            if (gun != null && gun.settings().ammunition().ordinal() == index + 1) effects[index].addClass("selected");
-            else effects[index].removeClass("selected");
+        boolean available = gun != null && !healing;
+        var selected = gun == null ? null : gun.settings().ammunition();
+        for (var effect : effects) {
+            effect.button.setDisplay(available);
+            effect.frame.setDisplay(available || healing && effect.ammunition == GunAmmunition.BINARY);
+            if (selected == effect.ammunition) effect.button.addClass("selected");
+            else effect.button.removeClass("selected");
         }
         medical.setDisplay(healing);
     }
+
+    private record Effect(GunAmmunition ammunition, Button button, UIElement frame) {}
 }

@@ -50,7 +50,7 @@ public final class TacticalWeaponGuides extends UIElement {
                 Vec3 laserEnd = laser.getType() == HitResult.Type.MISS ? destination : laser.getLocation();
                 var points = new ObjectArrayList<Vec3>();
                 Vec3 impact = null;
-                if (GunForm.of(gun.item()) == GunForm.GRENADE) {
+                if (gun.form() == GunForm.GRENADE) {
                     GrenadeTrajectory trajectory = GrenadeTrajectory.aimed(origin, destination);
                     int samples = Math.clamp((int) Math.ceil(trajectory.targetTick() + 20), 8, 128);
                     points.add(origin);

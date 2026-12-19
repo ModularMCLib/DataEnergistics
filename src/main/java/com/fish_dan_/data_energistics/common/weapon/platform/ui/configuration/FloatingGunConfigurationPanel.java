@@ -82,7 +82,7 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
     @Override
     public void bind(@Nullable GunSnapshot gun) {
         super.bind(gun);
-        boolean healing = gun != null && GunForm.of(gun.item()) == GunForm.MEDICAL;
+        boolean healing = gun != null && gun.form() == GunForm.MEDICAL;
         for (int index = 0; index < effects.length; index++) {
             boolean available = gun != null && !healing;
             effects[index].setDisplay(available);

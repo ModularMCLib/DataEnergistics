@@ -4,13 +4,15 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
 
 import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import lombok.Getter;
 
-public enum GunForm {
+public enum GunForm implements StringRepresentable {
 
     NORMAL("normal", 10, 240, 10),
     SNIPER("sniper", 40, 1600, 30),
@@ -28,18 +30,22 @@ public enum GunForm {
         for (GunForm form : ALL) BY_RESEARCH.put(form.researchId, form);
     }
 
-    public final String id;
+    @Getter
+    private final String serializedName;
+    public final String translationKey;
     public final int interval;
     public final int energy;
     public final int heat;
     public final ResourceLocation researchId;
 
     GunForm(String id, int interval, int energy, int heat) {
-        this.id = id;
+        serializedName = id;
+        ResourceLocation key = Data_Energistics.id(id);
+        translationKey = key.toLanguageKey("gun_form");
         this.interval = interval;
         this.energy = energy;
         this.heat = heat;
-        this.researchId = Data_Energistics.id("floating_gun/form/" + id);
+        researchId = key.withPrefix("floating_gun/form/");
     }
 
     public static GunForm of(ItemStack stack) {

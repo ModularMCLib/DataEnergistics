@@ -59,7 +59,7 @@ public final class TacticalWeaponRow extends UIElement {
         boolean showAmmunition = fields.shows(HudModuleStyle.AMMUNITION);
         ammunition.setDisplay(showAmmunition);
         if (showAmmunition) {
-            GunForm form = GunForm.of(gun.item());
+            GunForm form = gun.form();
             GunAmmunition ammo = gun.actualAmmunition();
             long shots = (long) (network.stored() / form.energy);
             if (ammo.key != null) {

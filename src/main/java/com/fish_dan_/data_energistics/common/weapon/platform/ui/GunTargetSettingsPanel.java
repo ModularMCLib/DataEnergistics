@@ -34,7 +34,7 @@ final class GunTargetSettingsPanel extends UIElement {
     }
 
     void bind(@Nullable GunSnapshot gun, int inheritedMask) {
-        setDisplay(gun != null && GunForm.of(gun.item()) != GunForm.MEDICAL);
+        setDisplay(gun != null && gun.form() != GunForm.MEDICAL);
         if (gun == null) return;
         var settings = gun.settings();
         rows[0].toggle.setOn(settings.inheritTargets(), false);

@@ -337,7 +337,7 @@ public final class WeaponPlatformUi {
             summaries[gun.slot()].setActive(true);
             names[gun.slot()].setValue(gun.item().getHoverName());
             summaries[gun.slot()].addClass("platform-occupied");
-            forms[gun.slot()].setValue(Component.translatable("gun_form.data_energistics." + GunForm.of(gun.item()).id));
+            forms[gun.slot()].setValue(Component.translatable(gun.form().translationKey));
             switches[gun.slot()].setActive(true);
             switches[gun.slot()].setDisplay(true);
             switches[gun.slot()].setOn(gun.settings().enabled(), false);
@@ -362,11 +362,11 @@ public final class WeaponPlatformUi {
         }
         configuration.bind(active);
         gunTargets.bind(active, value.targetMask());
-        boolean medical = active != null && GunForm.of(active.item()) == GunForm.MEDICAL;
+        boolean medical = active != null && active.form() == GunForm.MEDICAL;
         enabled.setActive(active != null);
         enabled.setOn(active != null && active.settings().enabled(), false);
         Component[] titleTooltips = active == null ? new Component[0] : new Component[] { active.item().getHoverName(),
-                Component.translatable("gun_form.data_energistics." + GunForm.of(active.item()).id) };
+                Component.translatable(active.form().translationKey) };
         configurationTitle.style(style -> style.tooltips(category == null ? titleTooltips : new Component[0]));
         categoryTitle.setValue(category == null ? Component.empty() : Component.translatable("gui.data_energistics.weapon_platform.category." + category.name().toLowerCase(Locale.ROOT)));
         supportSelfName.setDisplay(medical);

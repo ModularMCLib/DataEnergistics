@@ -115,7 +115,7 @@ public final class PlatformRuntime {
                 deployments[slot] = deployment;
                 if (deployment == null) {
                     Vec3 origin = player.getEyePosition();
-                    guns.add(new GunStatus(slot, form, heat, overheated, selected, selected, -1, GunState.ERROR, -1, origin, origin));
+                    guns.add(new GunStatus(slot, heat, overheated, selected, -1, GunState.ERROR, -1, origin, origin));
                     continue;
                 }
             }
@@ -168,7 +168,7 @@ public final class PlatformRuntime {
                 origin = target.solution().origin();
                 destination = target.solution().impact();
             }
-            guns.add(new GunStatus(slot, form, heat, overheated, selected, actual, targetId, state, flight.getId(), origin, destination));
+            guns.add(new GunStatus(slot, heat, overheated, actual, targetId, state, flight.getId(), origin, destination));
         }
     }
 
@@ -251,6 +251,6 @@ public final class PlatformRuntime {
         }
     }
 
-    public record GunStatus(int slot, GunForm form, double heat, boolean overheated, GunAmmunition selected, GunAmmunition actual, int target, GunState state,
+    public record GunStatus(int slot, double heat, boolean overheated, GunAmmunition actual, int target, GunState state,
                             int flight, Vec3 origin, Vec3 destination) {}
 }

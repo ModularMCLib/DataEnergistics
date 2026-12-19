@@ -53,10 +53,11 @@ public record PlatformSnapshot(boolean present, boolean connected, boolean hud, 
         ItemStack chip = runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT);
         boolean hud = ItemResearchUpgrades.of(chip).ids().contains(PlatformChipUpgrades.HUD);
         boolean protection = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true);
-        var guns = new ObjectArrayList<GunSnapshot>();
+        var guns = new ObjectArrayList<GunSnapshot>(runtime.guns.size());
         for (var gun : runtime.guns) {
             ItemStack item = runtime.inventory.getStackInSlot(gun.slot());
-            if (!item.isEmpty()) guns.add(new GunSnapshot(gun.slot(), item, item.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT), gun.heat(), gun.overheated(), gun.actual(), gun.target(), gun.state(), gun.flight(), gun.origin(), gun.destination()));
+            if (!item.isEmpty()) guns.add(GunSnapshot.capture(gun.slot(), item, gun.heat(), gun.overheated(), gun.actual(),
+                    gun.target(), gun.state(), gun.flight(), gun.origin(), gun.destination()));
         }
         var locks = new IntOpenHashSet();
         for (var id : runtime.locks) {

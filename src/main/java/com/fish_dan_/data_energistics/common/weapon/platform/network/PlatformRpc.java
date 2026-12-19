@@ -142,10 +142,7 @@ public final class PlatformRpc {
         var player = runtime.player;
         var platform = runtime.platform;
         switch (action) {
-            case OPEN -> {
-                WeaponPlatformMenu.open(runtime);
-                return;
-            }
+            case OPEN -> WeaponPlatformMenu.open(player);
             case RALLY -> {
                 if (player.containerMenu != player.inventoryMenu) return;
                 runtime.rally();

@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -14,8 +13,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemHandlerCopySlot;
 
 import org.jspecify.annotations.Nullable;
 
@@ -28,13 +25,11 @@ final class WeaponPlatformSettingsPanel extends UIElement {
     private final EnumMap<PlatformSettingCategory, WeaponPlatformSwitch> categories = new EnumMap<>(PlatformSettingCategory.class);
     private final EnumMap<PlatformSettingCategory, Button> gears = new EnumMap<>(PlatformSettingCategory.class);
 
-    WeaponPlatformSettingsPanel(Player player, IItemHandlerModifiable inventory, Consumer<PlatformSettingCategory> openCategory) {
-        boolean client = player.level().isClientSide;
+    WeaponPlatformSettingsPanel(Player player, ItemSlot chip, Consumer<PlatformSettingCategory> openCategory) {
         addClass("platform-settings");
         UIElement header = new UIElement();
         header.addClass("platform-settings-header");
         header.addChild(label(new Label(), Component.translatable("gui.data_energistics.weapon_platform.platform_configuration"), "platform-settings-title"));
-        ItemSlot chip = new ItemSlot(new ItemHandlerCopySlot(inventory, WeaponPlatformInventory.CHIP_SLOT, 0, 0));
         SharedBackpackStyles.standalone(chip);
         chip.addClass("platform-chip");
         chip.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.chip")));
@@ -69,7 +64,7 @@ final class WeaponPlatformSettingsPanel extends UIElement {
             gear.addClass("platform-action");
             gear.addClass("platform-category-entry-gear");
             gear.style(style -> style.tooltips(name));
-            gear.setOnClick(event -> { if (client) openCategory.accept(category); });
+            gear.setOnClick(event -> openCategory.accept(category));
             UIElement icon = new UIElement();
             icon.addClass("platform-category-entry-gear-icon");
             icon.setAllowHitTest(false);

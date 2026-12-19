@@ -22,7 +22,7 @@ public final class WeaponConfigurationBindings {
 
     private WeaponConfigurationBindings() {}
 
-    /** Bind a factory during setup. Each menu side builds its own component tree. */
+    /** Bind a factory during setup. Only the client instantiates the configuration controls. */
     public static void register(Item item, BiFunction<Player, IntSupplier, WeaponConfigurationPanel> factory) {
         BINDINGS.put(item, factory);
     }

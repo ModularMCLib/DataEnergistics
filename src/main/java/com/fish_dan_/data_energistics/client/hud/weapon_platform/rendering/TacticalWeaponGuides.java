@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.Tac
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GrenadeTrajectory;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
@@ -87,15 +88,15 @@ public final class TacticalWeaponGuides extends UIElement {
         context.graphics.pose().pushPose();
         context.graphics.pose().translate(getPositionX(), getPositionY(), 0);
         for (Guide guide : guides) {
-            if (thickness > 0 && style.shows(HudModuleStyle.LASER)) drawSegment(context, guide.origin, guide.laserEnd, width, height, thickness, style.borderColor());
-            if (thickness > 0 && style.shows(HudModuleStyle.TRAJECTORY)) {
+            if (thickness > 0 && style.shows(HudField.LASER)) drawSegment(context, guide.origin, guide.laserEnd, width, height, thickness, style.borderColor());
+            if (thickness > 0 && style.shows(HudField.TRAJECTORY)) {
                 for (int index = 1; index < guide.trajectory.size(); index++) {
                     // Dashes keep several overlapping arcs readable without filling the view with solid bands.
                     if ((index & 1) == 0) continue;
                     drawSegment(context, guide.trajectory.get(index - 1), guide.trajectory.get(index), width, height, thickness, style.borderColor());
                 }
             }
-            if (style.shows(HudModuleStyle.IMPACT) && guide.impact != null) {
+            if (style.shows(HudField.IMPACT) && guide.impact != null) {
                 var point = TacticalProjection.project(guide.impact, width, height);
                 if (point == null) continue;
                 int x = Math.round(point.x), y = Math.round(point.y), radius = Math.max(2, Math.round(4 * scale));

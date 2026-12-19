@@ -3,28 +3,29 @@ package com.fish_dan_.data_energistics.common.weapon.platform.storage;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import it.unimi.dsi.fastutil.ints.IntLists;
 
 /** Equipped-platform display switches and fields; visual placement and colors remain client preferences. */
 public record PlatformHudDisplay(int visible, IntList fields) {
 
-    public static final PlatformHudDisplay DEFAULT = new PlatformHudDisplay(63, IntList.of(7, 49, 7, 975, 7, 3));
-    public static final Codec<PlatformHudDisplay> CODEC = RecordCodecBuilder.<PlatformHudDisplay>create(instance -> instance.group(
-            Codec.intRange(0, 63).fieldOf("visible").forGetter(PlatformHudDisplay::visible),
-            Codec.intRange(0, 1023).listOf(6, 6).<IntList>xmap(IntArrayList::new, values -> values).fieldOf("fields").forGetter(PlatformHudDisplay::fields))
-            .apply(instance, PlatformHudDisplay::new)).validate(settings -> {
-                for (HudModule module : HudModule.values()) {
-                    if ((settings.fields().getInt(module.ordinal()) & ~module.fields) != 0) return DataResult.error(() -> "Invalid HUD fields for " + module);
-                }
-                return DataResult.success(settings);
-            });
+    private static final int MODULES = HudModule.ALL.size();
+    public static final PlatformHudDisplay DEFAULT;
+    public static final Codec<PlatformHudDisplay> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("visible").forGetter(PlatformHudDisplay::visible),
+            Codec.INT.listOf(MODULES, MODULES).<IntList>xmap(IntArrayList::new, values -> values).fieldOf("fields").forGetter(PlatformHudDisplay::fields))
+            .apply(instance, PlatformHudDisplay::new));
+
+    static {
+        var options = new IntArrayList(MODULES);
+        for (var module : HudModule.ALL) options.add(module.fields);
+        DEFAULT = new PlatformHudDisplay((1 << MODULES) - 1, options);
+    }
 
     public PlatformHudDisplay {
-        fields = IntLists.unmodifiable(new IntArrayList(fields));
+        fields = new IntImmutableList(fields);
     }
 
     public boolean visible(HudModule module) {

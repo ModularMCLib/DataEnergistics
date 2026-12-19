@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering;
 
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 
@@ -25,8 +26,8 @@ public final class TacticalCompass extends UIElement {
         for (int delta = -60; delta <= 60; delta++) {
             int bearing = Mth.positiveModulo(Math.round(yaw) + delta, 360);
             int tickX = center + delta * 2;
-            if (style.shows(HudModuleStyle.TICKS) && bearing % 5 == 0) graphics.fill(tickX, y + 10, tickX + 1, y + (bearing % 15 == 0 ? 15 : 12), style.textColor());
-            if (bearing % 90 == 0 && style.shows(HudModuleStyle.DIRECTIONS)) {
+            if (style.shows(HudField.TICKS) && bearing % 5 == 0) graphics.fill(tickX, y + 10, tickX + 1, y + (bearing % 15 == 0 ? 15 : 12), style.textColor());
+            if (bearing % 90 == 0 && style.shows(HudField.DIRECTIONS)) {
                 String direction = switch (bearing) {
                     case 0 -> "north";
                     case 90 -> "east";
@@ -34,7 +35,7 @@ public final class TacticalCompass extends UIElement {
                     default -> "west";
                 };
                 graphics.drawCenteredString(context.mc.font, Component.translatable("hud.data_energistics.weapon_platform." + direction), tickX, y, style.textColor());
-            } else if (bearing % 30 == 0 && style.shows(HudModuleStyle.BEARING)) graphics.drawCenteredString(context.mc.font, Integer.toString(bearing), tickX, y, style.textColor());
+            } else if (bearing % 30 == 0 && style.shows(HudField.BEARING)) graphics.drawCenteredString(context.mc.font, Integer.toString(bearing), tickX, y, style.textColor());
         }
         graphics.fill(center - 1, y + 13, center + 2, y + 17, style.textColor());
     }

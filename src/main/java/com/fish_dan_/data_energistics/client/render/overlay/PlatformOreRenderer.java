@@ -4,11 +4,11 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
 import com.fish_dan_.data_energistics.client.registry.DEShaders;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.OreSection;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.OreSurveyDelta;
-import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderStateShard;
@@ -174,9 +174,10 @@ public final class PlatformOreRenderer {
         if (aimed == null || client.player == null) return Component.empty();
         var settings = TacticalHudPreferences.get(HudModule.ORES);
         var text = Component.empty();
-        if (settings.shows(HudModuleStyle.NAME)) text.append(Block.stateById(ORES.get(aimed.asLong())).getBlock().getName());
-        if (settings.shows(HudModuleStyle.DISTANCE)) {
-            if (settings.shows(HudModuleStyle.NAME)) text.append(" · ");
+        boolean showName = settings.shows(HudField.NAME);
+        if (showName) text.append(Block.stateById(ORES.get(aimed.asLong())).getBlock().getName());
+        if (settings.shows(HudField.DISTANCE)) {
+            if (showName) text.append(" · ");
             text.append(String.format(Locale.ROOT, "%.1f m", client.player.getEyePosition().distanceTo(Vec3.atCenterOf(aimed))));
         }
         return text;

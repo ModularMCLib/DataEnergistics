@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering;
 
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 
@@ -65,7 +66,7 @@ public final class TacticalTargetFrames extends UIElement {
             boolean locked = snapshot.locks().contains(target.entity());
             int line = Math.min(Math.round(style.borderWidth() * annotationScale), Math.min(right - left, bottom - top) / 2);
             if (style.borderWidth() > 0) line = Math.max(1, line);
-            int frameGap = locked && line > 0 ? Math.max(line + 1, Math.round((style.shows(HudModuleStyle.HEALTH) ? 7 : 4) * annotationScale)) : 0;
+            int frameGap = locked && line > 0 ? Math.max(line + 1, Math.round((style.shows(HudField.HEALTH) ? 7 : 4) * annotationScale)) : 0;
             int horizontal = Math.min(Math.max(line, Math.round(8 * annotationScale)), (right - left) / 2);
             int vertical = Math.min(Math.max(line, Math.round(8 * annotationScale)), (bottom - top) / 2);
             if (line > 0) {
@@ -87,15 +88,15 @@ public final class TacticalTargetFrames extends UIElement {
                     batch.fill(context, lockRight - line, lockTop + line, lockRight, lockBottom - line, lockColor);
                 }
             }
-            Component caption = style.shows(HudModuleStyle.NAME) ? target.name() : Component.empty();
-            if (style.shows(HudModuleStyle.BINARY) && target.binary() > 0) caption = caption.copy().append(" [" + target.binary() + "/32]");
+            Component caption = style.shows(HudField.NAME) ? target.name() : Component.empty();
+            if (style.shows(HudField.BINARY) && target.binary() > 0) caption = caption.copy().append(" [" + target.binary() + "/32]");
             if (!caption.getString().isEmpty()) drawAnnotation(context, ObjectList.of(caption),
                     (left + right - client.font.width(caption) * annotationScale) / 2f,
                     top - frameGap - 12 * annotationScale, annotationScale, style.background(), annotationColor);
 
             var telemetry = new ObjectArrayList<Component>(2);
-            if (style.shows(HudModuleStyle.DISTANCE)) telemetry.add(Component.literal(distance(client.player.getEyePosition().distanceTo(body.getCenter()), false)));
-            if (style.shows(HudModuleStyle.SPEED)) telemetry.add(Component.literal(Math.round(target.velocity().length() * 200) / 10d + " m/s"));
+            if (style.shows(HudField.DISTANCE)) telemetry.add(Component.literal(distance(client.player.getEyePosition().distanceTo(body.getCenter()), false)));
+            if (style.shows(HudField.SPEED)) telemetry.add(Component.literal(Math.round(target.velocity().length() * 200) / 10d + " m/s"));
             if (!telemetry.isEmpty()) {
                 int telemetryWidth = 0;
                 for (Component value : telemetry) telemetryWidth = Math.max(telemetryWidth, client.font.width(value));
@@ -105,9 +106,9 @@ public final class TacticalTargetFrames extends UIElement {
                         annotationScale, style.background(), annotationColor);
             }
 
-            boolean showAltitude = style.shows(HudModuleStyle.ALTITUDE), showMotion = style.shows(HudModuleStyle.MOTION), showAssignments = style.shows(HudModuleStyle.TARGET);
+            boolean showAltitude = style.shows(HudField.ALTITUDE), showMotion = style.shows(HudField.MOTION), showAssignments = style.shows(HudField.TARGET);
             int lowerLines = (showAltitude ? 1 : 0) + (showMotion ? 1 : 0) + (showAssignments ? 1 : 0);
-            float lowerY = Math.min(bottom + frameGap + (style.shows(HudModuleStyle.HEALTH) ? 8 : 3) * annotationScale,
+            float lowerY = Math.min(bottom + frameGap + (style.shows(HudField.HEALTH) ? 8 : 3) * annotationScale,
                     height - (lowerLines * 12 + 1) * annotationScale);
             if (showAltitude) {
                 Component altitude = Component.literal(distance(body.minY - client.player.getY(), true));
@@ -133,7 +134,7 @@ public final class TacticalTargetFrames extends UIElement {
                             lowerY, annotationScale, style.background(), annotationColor);
                 }
             }
-            if (style.shows(HudModuleStyle.HEALTH) && right > left) {
+            if (style.shows(HudField.HEALTH) && right > left) {
                 batch.fill(context, left, bottom + 2, right, bottom + 5, style.background());
                 int length = Math.round((right - left) * Mth.clamp(target.health() / Math.max(1, target.maximum()), 0, 1));
                 batch.fill(context, left, bottom + 2, left + length, bottom + 4, color);

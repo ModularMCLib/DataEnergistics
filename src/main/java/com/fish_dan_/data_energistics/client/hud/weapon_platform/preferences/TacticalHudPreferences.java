@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences;
 
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
 import com.fish_dan_.data_energistics.config.client.ClientConfigurations;
@@ -55,11 +56,16 @@ public final class TacticalHudPreferences {
         if (!get(widget).visible()) return false;
         return switch (widget) {
             case LEFT_WEAPONS, RIGHT_WEAPONS -> get(HudModule.WEAPONS).visible();
-            case CONNECTION -> get(HudModule.NETWORK).visible() && get(HudModule.NETWORK).shows(HudModuleStyle.CONNECTION);
-            case ENERGY -> get(HudModule.NETWORK).visible() && get(HudModule.NETWORK).shows(HudModuleStyle.ENERGY);
-            case FLOW -> get(HudModule.NETWORK).visible() && get(HudModule.NETWORK).shows(HudModuleStyle.FLOW);
+            case CONNECTION -> networkVisible(HudField.CONNECTION);
+            case ENERGY -> networkVisible(HudField.ENERGY);
+            case FLOW -> networkVisible(HudField.FLOW);
             default -> true;
         };
+    }
+
+    private static boolean networkVisible(HudField field) {
+        var network = get(HudModule.NETWORK);
+        return network.visible() && network.shows(field);
     }
 
     public static void set(TacticalHudWidget widget, HudWidgetStyle style) {

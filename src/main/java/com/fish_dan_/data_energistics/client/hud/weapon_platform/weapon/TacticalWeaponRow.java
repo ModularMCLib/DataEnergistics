@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.client.hud.weapon_platform.weapon;
 import com.fish_dan_.data_energistics.client.gui.GenericStackDisplayHelper;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.GunSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformNetworkSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.GunHeatBar;
@@ -47,14 +48,14 @@ public final class TacticalWeaponRow extends UIElement {
 
     public void refresh(GunSnapshot gun, PlatformNetworkSnapshot network, HudModuleStyle fields, int textColor) {
         model.setItems(gun.item());
-        heat.setDisplay(fields.shows(HudModuleStyle.HEAT));
+        heat.setDisplay(fields.shows(HudField.HEAT));
         heat.setHeat(gun.heat(), gun.overheated());
         var title = Component.literal(Integer.toString(gun.slot() + 1)).append(" ");
-        if (fields.shows(HudModuleStyle.NAME)) title.append(gun.item().getHoverName());
+        if (fields.shows(HudField.NAME)) title.append(gun.item().getHoverName());
         name.setValue(title);
         name.textStyle(style -> style.textColor(textColor).textShadow(true));
         ammunition.textStyle(style -> style.textColor(textColor).textShadow(true));
-        boolean showAmmunition = fields.shows(HudModuleStyle.AMMUNITION);
+        boolean showAmmunition = fields.shows(HudField.AMMUNITION);
         ammunition.setDisplay(showAmmunition);
         if (showAmmunition) {
             GunForm form = gun.form();

@@ -1,12 +1,13 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform.ui;
 
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
+import com.fish_dan_.data_energistics.common.weapon.platform.ui.PlatformOptionGroup;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformScrollView;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformToggleRow;
-import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -18,14 +19,10 @@ import net.minecraft.network.chat.Component;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
-import java.util.EnumMap;
-import java.util.Locale;
-
 /** HUD module visibility and contents within the full platform menu's HUD category. */
 public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollView {
 
-    private final EnumMap<HudModule, WeaponPlatformToggleRow> modules = new EnumMap<>(HudModule.class);
-    private final EnumMap<HudModule, ObjectList<FieldToggle>> fields = new EnumMap<>(HudModule.class);
+    private final ObjectList<ModuleToggle> modules = new ObjectArrayList<>(HudModule.ALL.size());
     private PlatformHudDisplay displayed = PlatformHudDisplay.DEFAULT;
 
     public TacticalHudConfigurationPanel() {
@@ -38,36 +35,21 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
         appearance.addClass("platform-hud-appearance-entry");
         appearance.setOnClick(event -> PlatformClientState.openAppearance());
         content.addChild(appearance);
-        for (HudModule module : HudModule.values()) {
+        for (HudModule module : HudModule.ALL) {
             UIElement group = new UIElement();
             group.addClass("platform-hud-module-group");
             WeaponPlatformToggleRow heading = createHeading(module);
-            modules.put(module, heading);
             group.addChild(heading);
             UIElement options = new UIElement();
             options.addClass("platform-hud-module-options");
-            for (String side : new String[] { "vertical", "top", "bottom" }) {
-                UIElement edge = new UIElement();
-                edge.addClass("platform-group-" + side);
-                edge.setAllowHitTest(false);
-                options.addChild(edge);
-            }
-            ObjectList<DisplayField> moduleFields = switch (module) {
-                case COMPASS -> ObjectList.of(DisplayField.DIRECTIONS, DisplayField.BEARING, DisplayField.TICKS);
-                case WEAPONS -> ObjectList.of(DisplayField.NAME, DisplayField.HEAT, DisplayField.AMMUNITION);
-                case NETWORK -> ObjectList.of(DisplayField.CONNECTION, DisplayField.ENERGY, DisplayField.FLOW);
-                case TARGETS -> ObjectList.of(DisplayField.NAME, DisplayField.DISTANCE, DisplayField.SPEED, DisplayField.ALTITUDE, DisplayField.MOTION,
-                        DisplayField.HEALTH, DisplayField.BINARY, DisplayField.TARGET);
-                case GUIDES -> ObjectList.of(DisplayField.LASER, DisplayField.TRAJECTORY, DisplayField.IMPACT);
-                case ORES -> ObjectList.of(DisplayField.NAME, DisplayField.DISTANCE);
-            };
-            ObjectList<FieldToggle> fieldRows = new ObjectArrayList<>();
-            for (DisplayField field : moduleFields) {
+            PlatformOptionGroup.frame(options);
+            var fieldRows = new ObjectArrayList<FieldToggle>(module.options.size());
+            for (var field : module.options) {
                 WeaponPlatformToggleRow row = createRow(module, field);
                 fieldRows.add(new FieldToggle(field, row));
                 options.addChild(row);
             }
-            fields.put(module, fieldRows);
+            modules.add(new ModuleToggle(module, heading, fieldRows));
             group.addChild(options);
             content.addChild(group);
         }
@@ -79,8 +61,8 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
     }
 
     private WeaponPlatformToggleRow createHeading(HudModule module) {
-        WeaponPlatformToggleRow heading = new WeaponPlatformToggleRow(Component.translatable(
-                "hud.data_energistics.weapon_platform.module." + module.name().toLowerCase(Locale.ROOT)), on -> RPCPacketDistributor.rpcToServer(PlatformRpc.HUD_SETTINGS, module.ordinal(), 0, on));
+        WeaponPlatformToggleRow heading = new WeaponPlatformToggleRow(Component.translatable(module.translationKey),
+                on -> RPCPacketDistributor.rpcToServer(PlatformRpc.HUD_SETTINGS, module.ordinal(), 0, on));
         heading.addClass("platform-hud-module-heading");
         UIElement divider = new UIElement();
         divider.addClass("platform-hud-module-divider");
@@ -89,9 +71,8 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
         return heading;
     }
 
-    private WeaponPlatformToggleRow createRow(HudModule module, DisplayField field) {
-        WeaponPlatformToggleRow row = new WeaponPlatformToggleRow(Component.translatable(
-                "hud.data_energistics.weapon_platform.field." + field.name().toLowerCase(Locale.ROOT)),
+    private WeaponPlatformToggleRow createRow(HudModule module, HudField field) {
+        WeaponPlatformToggleRow row = new WeaponPlatformToggleRow(Component.translatable(field.translationKey),
                 on -> RPCPacketDistributor.rpcToServer(PlatformRpc.HUD_SETTINGS, module.ordinal(), field.flag, on));
         row.addClass("platform-category-option");
         row.addClass("platform-hud-field");
@@ -100,40 +81,14 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
 
     private void refresh() {
         displayed = PlatformClientState.snapshot.systems().hud();
-        for (HudModule module : HudModule.values()) {
-            modules.get(module).toggle.setOn(displayed.visible(module), false);
-            for (FieldToggle field : fields.get(module)) field.row.toggle.setOn((displayed.fields().getInt(module.ordinal()) & field.field.flag) != 0, false);
+        for (var group : modules) {
+            group.heading.toggle.setOn(displayed.visible(group.module), false);
+            int flags = displayed.fields().getInt(group.module.ordinal());
+            for (var entry : group.fields) entry.row.toggle.setOn((flags & entry.field.flag) != 0, false);
         }
     }
 
-    private record FieldToggle(DisplayField field, WeaponPlatformToggleRow row) {}
+    private record ModuleToggle(HudModule module, WeaponPlatformToggleRow heading, ObjectList<FieldToggle> fields) {}
 
-    private enum DisplayField {
-
-        NAME(HudModuleStyle.NAME),
-        DISTANCE(HudModuleStyle.DISTANCE),
-        SPEED(HudModuleStyle.SPEED),
-        ALTITUDE(HudModuleStyle.ALTITUDE),
-        MOTION(HudModuleStyle.MOTION),
-        HEALTH(HudModuleStyle.HEALTH),
-        BINARY(HudModuleStyle.BINARY),
-        HEAT(HudModuleStyle.HEAT),
-        AMMUNITION(HudModuleStyle.AMMUNITION),
-        TARGET(HudModuleStyle.TARGET),
-        LASER(HudModuleStyle.LASER),
-        TRAJECTORY(HudModuleStyle.TRAJECTORY),
-        IMPACT(HudModuleStyle.IMPACT),
-        DIRECTIONS(HudModuleStyle.DIRECTIONS),
-        BEARING(HudModuleStyle.BEARING),
-        TICKS(HudModuleStyle.TICKS),
-        CONNECTION(HudModuleStyle.CONNECTION),
-        ENERGY(HudModuleStyle.ENERGY),
-        FLOW(HudModuleStyle.FLOW);
-
-        private final int flag;
-
-        DisplayField(int flag) {
-            this.flag = flag;
-        }
-    }
+    private record FieldToggle(HudField field, WeaponPlatformToggleRow row) {}
 }

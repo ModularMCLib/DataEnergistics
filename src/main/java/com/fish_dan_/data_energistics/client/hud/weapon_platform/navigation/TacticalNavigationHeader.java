@@ -4,10 +4,10 @@ import com.fish_dan_.data_energistics.client.hud.weapon_platform.information.Tac
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalCompass;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalHudFrame;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformStyle;
-import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 import com.fish_dan_.data_energistics.config.client.hud.tactical.TacticalHudWidget;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -70,7 +70,7 @@ public final class TacticalNavigationHeader extends UIElement {
     private void arrange(Font font) {
         var style = TacticalHudPreferences.get(HudModule.COMPASS);
         showCompass = style.visible();
-        showBearing = showCompass && style.shows(HudModuleStyle.BEARING);
+        showBearing = showCompass && style.shows(HudField.BEARING);
         float timeWidth = 0, timeHeight = 0;
         for (TacticalHudWidget widget : TIMES) {
             if (!TacticalHudPreferences.enabled(widget)) continue;

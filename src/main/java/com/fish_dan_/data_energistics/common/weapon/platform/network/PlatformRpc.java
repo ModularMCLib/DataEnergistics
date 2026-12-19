@@ -311,10 +311,10 @@ public final class PlatformRpc {
     @RPCPacket(HUD_SETTINGS)
     public static void hudSettings(RPCSender sender, int index, int field, boolean enabled) {
         ServerPlayer player = sender.asPlayer();
-        if (player == null || !WeaponPlatformMenu.isOpen(player) || DomainStasis.frozen(player) || index < 0 || index >= HudModule.values().length) return;
+        if (player == null || !WeaponPlatformMenu.isOpen(player) || DomainStasis.frozen(player) || index < 0 || index >= HudModule.ALL.size()) return;
         var runtime = WeaponPlatformTicker.runtime(player);
         if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD)) return;
-        HudModule module = HudModule.values()[index];
+        HudModule module = HudModule.ALL.get(index);
         if (field != 0 && (Integer.bitCount(field) != 1 || (field & module.fields) == 0)) return;
         var previous = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT);
         int visible = previous.visible();

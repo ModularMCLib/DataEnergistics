@@ -42,7 +42,7 @@ public final class PlatformRuntime {
     public final WeaponPlatformInventory inventory;
     public final ObjectList<GunSlot.Status> guns = new ObjectArrayList<>(WeaponPlatformInventory.CHIP_SLOT);
     public final ObjectLinkedOpenHashSet<UUID> locks = new ObjectLinkedOpenHashSet<>();
-    public final PlatformRadar radar = new PlatformRadar();
+    private final PlatformRadar radar = new PlatformRadar();
     public final PlatformAbilityRuntime abilities = new PlatformAbilityRuntime();
     public final PlatformOreSurvey oreSurvey = new PlatformOreSurvey();
     private final GunSlot[] slots = new GunSlot[WeaponPlatformInventory.CHIP_SLOT];
@@ -83,6 +83,7 @@ public final class PlatformRuntime {
             var status = slot.tick(tick);
             if (status != null) guns.add(status);
         }
+        radar.tick(this, targeting);
     }
 
     /** Releases only derived flight entities; the equipped item remains the source of assembly and heat. */

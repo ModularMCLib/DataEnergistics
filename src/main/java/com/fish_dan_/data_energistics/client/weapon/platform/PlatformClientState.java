@@ -9,15 +9,15 @@ import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisu
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectCollection;
+import it.unimi.dsi.fastutil.objects.ObjectCollections;
 
 /** Client-thread snapshot shared by menu-independent HUD controls. Cleared on disconnect and equipment loss. */
 public final class PlatformClientState {
 
     public static PlatformSnapshot snapshot = PlatformSnapshot.EMPTY;
     private static final Int2ObjectLinkedOpenHashMap<TargetSnapshot> RADAR = new Int2ObjectLinkedOpenHashMap<>();
-    public static ObjectList<TargetSnapshot> targets = ObjectList.of();
+    public static final ObjectCollection<TargetSnapshot> targets = ObjectCollections.unmodifiable(RADAR.values());
     public static final Int2ObjectLinkedOpenHashMap<ShieldVisualSnapshot> shields = new Int2ObjectLinkedOpenHashMap<>();
 
     private PlatformClientState() {}
@@ -26,7 +26,6 @@ public final class PlatformClientState {
         snapshot = value;
         if (!value.present()) {
             RADAR.clear();
-            targets = ObjectList.of();
             PlatformVisionRenderer.clear();
             VisionSectionCache.clear();
         }
@@ -40,8 +39,10 @@ public final class PlatformClientState {
 
     public static void radar(RadarDelta delta) {
         if (delta.reset()) RADAR.clear();
-        for (int id : delta.removed()) RADAR.remove(id);
-        for (TargetSnapshot target : delta.changed()) RADAR.put(target.entity(), target);
-        targets = new ObjectArrayList<>(RADAR.values());
+        for (var it = delta.removed().iterator(); it.hasNext();) RADAR.remove(it.nextInt());
+        // Frames draw newest contacts first. Refreshes retain the original insertion order.
+        for (var target : delta.changed()) {
+            if (RADAR.replace(target.entity(), target) == null) RADAR.putAndMoveToFirst(target.entity(), target);
+        }
     }
 }

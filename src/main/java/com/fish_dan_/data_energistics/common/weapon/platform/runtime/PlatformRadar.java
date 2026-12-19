@@ -21,7 +21,10 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Comparator;
 
 /** Loaded-entity enumeration is periodic; visibility work and delta transport have independent per-tick budgets. */
-public final class PlatformRadar {
+final class PlatformRadar {
+
+    private static final int RADIUS = 64 * 16;
+    private final IntOpenHashSet present = new IntOpenHashSet();
 
     private final ObjectArrayList<LivingEntity> candidates = new ObjectArrayList<>();
     private final Int2ObjectOpenHashMap<TargetSnapshot> cache = new Int2ObjectOpenHashMap<>();
@@ -30,53 +33,69 @@ public final class PlatformRadar {
     private final IntArrayList removed = new IntArrayList();
     private int cursor;
     private int rayCursor;
-    private boolean reset = true;
-    private boolean running;
+    private State state = State.DISABLED;
 
-    public void tick(PlatformRuntime runtime) {
+    void tick(PlatformRuntime runtime, GunTargeting targeting) {
         var player = runtime.player;
-        boolean enabled = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true) && runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD);
-        if (!enabled) {
-            if (running) {
-                PlatformRpc.radar(player, new RadarDelta(true, new ObjectArrayList<>(), new IntArrayList()));
+        if (!runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true) || !runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD)) {
+            if (state != State.DISABLED) {
+                PlatformRpc.radar(player, RadarDelta.CLEAR);
                 cache.clear();
                 visibility.clear();
                 candidates.clear();
                 changed.clear();
                 removed.clear();
-                running = false;
-                reset = true;
+                state = State.DISABLED;
             }
             return;
         }
-        boolean refresh = !running || player.tickCount % 20 == 0;
-        running = true;
-        boolean protect = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true);
-        GunTargeting targeting = new GunTargeting(player, protect);
-        if (refresh) {
-            candidates.clear();
-            candidates.addAll(player.serverLevel().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(GunTargeting.RADAR_RADIUS),
-                    entity -> entity != player && entity.isAlive() && !entity.isSpectator() && player.distanceToSqr(entity) <= GunTargeting.RADAR_RADIUS_SQUARED));
-            candidates.sort(Comparator.<LivingEntity>comparingInt(entity -> runtime.locks.contains(entity.getUUID()) ? 0 : 1).thenComparingDouble(player::distanceToSqr));
-            var present = new IntOpenHashSet();
-            for (LivingEntity entity : candidates) present.add(entity.getId());
-            var iterator = cache.keySet().iterator();
-            while (iterator.hasNext()) {
-                int id = iterator.nextInt();
-                if (!present.contains(id)) {
-                    iterator.remove();
-                    changed.remove(id);
-                    removed.add(id);
-                }
-            }
-            visibility.keySet().removeIf(id -> !present.contains(id));
-            cursor = candidates.isEmpty() ? 0 : cursor % candidates.size();
-            rayCursor = candidates.isEmpty() ? 0 : rayCursor % candidates.size();
+        if (state == State.DISABLED) {
+            state = State.RESET;
+            refresh(runtime, targeting);
+        } else if (player.tickCount % 20 == 0) refresh(runtime, targeting);
+
+        if (!candidates.isEmpty()) {
+            updateVisibility(targeting, runtime.level.getGameTime());
+            updateTargets(runtime, targeting);
         }
+        if (player.tickCount % 5 != 0 || state == State.TRACKING && changed.isEmpty() && removed.isEmpty()) return;
+        // At most eight updates per tick over five ticks fit in a single delta.
+        PlatformRpc.radar(player, new RadarDelta(state == State.RESET, new ObjectArrayList<>(changed.values()), new IntArrayList(removed)));
+        state = State.TRACKING;
+        changed.clear();
+        removed.clear();
+    }
+
+    private void refresh(PlatformRuntime runtime, GunTargeting targeting) {
+        var player = runtime.player;
+        candidates.clear();
+        targeting.collect(RADIUS, candidates, entity -> entity != player && entity.isAlive() && !entity.isSpectator() && player.distanceToSqr(entity) <= RADIUS * RADIUS);
+        candidates.sort(Comparator.<LivingEntity>comparingInt(entity -> runtime.locks.contains(entity.getUUID()) ? 0 : 1).thenComparingDouble(player::distanceToSqr));
+        present.clear();
+        for (LivingEntity entity : candidates) present.add(entity.getId());
+        var iterator = cache.keySet().iterator();
+        while (iterator.hasNext()) {
+            int id = iterator.nextInt();
+            if (!present.contains(id)) {
+                iterator.remove();
+                changed.remove(id);
+                removed.add(id);
+            }
+        }
+        visibility.keySet().removeIf(id -> !present.contains(id));
+        if (candidates.isEmpty()) {
+            cursor = rayCursor = 0;
+        } else {
+            cursor %= candidates.size();
+            rayCursor %= candidates.size();
+        }
+    }
+
+    private void updateVisibility(GunTargeting targeting, long now) {
+        var player = targeting.owner();
         int rayBudget = 4;
-        long now = player.serverLevel().getGameTime();
         Vec3 eye = player.getEyePosition();
-        for (int count = 0; count < Math.min(16, candidates.size()) && rayBudget > 0; count++) {
+        for (int count = Math.min(16, candidates.size()); count > 0 && rayBudget > 0; count--) {
             LivingEntity entity = candidates.get(rayCursor++);
             if (rayCursor == candidates.size()) rayCursor = 0;
             if (!entity.isAlive() || entity.level() != player.level()) continue;
@@ -87,28 +106,28 @@ public final class PlatformRadar {
                 rayBudget--;
             }
         }
-        for (int count = 0; count < Math.min(8, candidates.size()); count++) {
+    }
+
+    private void updateTargets(PlatformRuntime runtime, GunTargeting targeting) {
+        var player = runtime.player;
+        for (int count = Math.min(8, candidates.size()); count > 0; count--) {
             LivingEntity entity = candidates.get(cursor++);
             if (cursor == candidates.size()) cursor = 0;
-            if (!entity.isAlive() || entity.level() != player.level()) continue;
+            if (!entity.isAlive() || entity.level() != runtime.level) continue;
             var bounds = entity.getBoundingBox();
-            int color = entity instanceof Player ally && targeting.allied(ally) || player.isAlliedTo(entity) ? 0x75e8a6 : entity instanceof Enemy || runtime.locks.contains(entity.getUUID()) ? 0xff626f : 0xffd367;
+            boolean friendly = entity instanceof Player ally ? targeting.allied(ally) : player.isAlliedTo(entity);
+            int color = friendly ? 0x75e8a6 : entity instanceof Enemy || runtime.locks.contains(entity.getUUID()) ? 0xff626f : 0xffd367;
             var sight = visibility.get(entity.getId());
-            boolean visible = sight != null && sight.visible;
             var snapshot = new TargetSnapshot(entity.getId(), entity.getHealth(), entity.getMaxHealth(), RadixRedundancyEffectLogic.layers(entity), color, entity.getDisplayName(),
-                    new Vec3(bounds.minX, bounds.minY, bounds.minZ), new Vec3(bounds.maxX, bounds.maxY, bounds.maxZ), entity.position().subtract(entity.xo, entity.yo, entity.zo), visible);
+                    new Vec3(bounds.minX, bounds.minY, bounds.minZ), new Vec3(bounds.maxX, bounds.maxY, bounds.maxZ), entity.position().subtract(entity.xo, entity.yo, entity.zo), sight != null && sight.visible);
             if (!snapshot.equals(cache.put(entity.getId(), snapshot))) changed.put(entity.getId(), snapshot);
         }
-        if (player.tickCount % 5 != 0) return;
-        var batch = new ObjectArrayList<TargetSnapshot>();
-        var iterator = changed.values().iterator();
-        while (iterator.hasNext() && batch.size() < 128) {
-            batch.add(iterator.next());
-            iterator.remove();
-        }
-        if (reset || !batch.isEmpty() || !removed.isEmpty()) PlatformRpc.radar(player, new RadarDelta(reset, batch, new IntArrayList(removed)));
-        reset = false;
-        removed.clear();
+    }
+
+    private enum State {
+        DISABLED,
+        RESET,
+        TRACKING
     }
 
     private record Visibility(Vec3 eye, Vec3 center, long expires, boolean visible) {}

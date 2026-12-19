@@ -3,11 +3,9 @@ package com.fish_dan_.data_energistics.common.weapon.platform.combat;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.entity.EntityTypeTest;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -22,8 +20,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public final class GunTargetScan {
 
-    private static final EntityTypeTest<Entity, LivingEntity> LIVING = EntityTypeTest.forClass(LivingEntity.class);
-
     @Getter
     private final GunTargeting targeting;
     private final ObjectSet<UUID> locks;
@@ -32,9 +28,8 @@ public final class GunTargetScan {
 
     public ObjectList<LivingEntity> candidates() {
         if (candidates == null) {
-            var owner = targeting.owner();
             candidates = new ObjectArrayList<>();
-            owner.serverLevel().getEntities(LIVING, owner.getBoundingBox().inflate(GunTargeting.FIRE_CONTROL_RADIUS), this::inRange, candidates);
+            targeting.collect(GunTargeting.FIRE_CONTROL_RADIUS, candidates, this::inRange);
         }
         return candidates;
     }

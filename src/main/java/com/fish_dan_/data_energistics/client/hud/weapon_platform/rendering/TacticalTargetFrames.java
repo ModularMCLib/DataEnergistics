@@ -51,8 +51,7 @@ public final class TacticalTargetFrames extends UIElement {
         if (showAssignments) markers.update(snapshot);
         var graphics = context.graphics;
         graphics.flush();
-        for (int targetIndex = PlatformClientState.targets.size() - 1; targetIndex >= 0; targetIndex--) {
-            var target = PlatformClientState.targets.get(targetIndex);
+        for (var target : PlatformClientState.targets) {
             var entity = client.level.getEntity(target.entity());
             AABB body;
             if (entity == null) {

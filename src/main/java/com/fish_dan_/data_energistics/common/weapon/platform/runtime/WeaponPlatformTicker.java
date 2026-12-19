@@ -68,7 +68,6 @@ public final class WeaponPlatformTicker {
         try {
             if (!runtime.failed) {
                 runtime.tick();
-                runtime.radar.tick(runtime);
                 runtime.oreSurvey.tick(runtime);
             }
         } catch (RuntimeException failure) {

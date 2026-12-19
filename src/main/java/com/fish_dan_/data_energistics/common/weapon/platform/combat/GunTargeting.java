@@ -3,27 +3,35 @@ package com.fish_dan_.data_energistics.common.weapon.platform.combat;
 import com.fish_dan_.data_energistics.common.research.team.ResearchTeams;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** Server-thread targeting policy captured once for a selection or projectile impact. */
 public record GunTargeting(ServerPlayer owner, boolean protectFriendlies, ObjectSet<UUID> teams) {
 
     public static final int FIRE_CONTROL_RADIUS = 10 * 16;
     public static final int FIRE_CONTROL_RADIUS_SQUARED = FIRE_CONTROL_RADIUS * FIRE_CONTROL_RADIUS;
-    public static final int RADAR_RADIUS = 64 * 16;
-    public static final int RADAR_RADIUS_SQUARED = RADAR_RADIUS * RADAR_RADIUS;
+    private static final EntityTypeTest<Entity, LivingEntity> LIVING = EntityTypeTest.forClass(LivingEntity.class);
 
     public GunTargeting(ServerPlayer owner, boolean protectFriendlies) {
         this(owner, protectFriendlies, ResearchTeams.subjectIds(owner));
+    }
+
+    /** Appends to the caller's scan buffer without allocating an intermediate entity list. */
+    public void collect(int radius, ObjectList<LivingEntity> result, Predicate<LivingEntity> filter) {
+        owner.serverLevel().getEntities(LIVING, owner.getBoundingBox().inflate(radius), filter, result);
     }
 
     public boolean allied(Player target) {

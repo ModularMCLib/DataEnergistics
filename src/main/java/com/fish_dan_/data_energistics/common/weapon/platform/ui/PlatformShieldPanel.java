@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
@@ -26,7 +25,7 @@ final class PlatformShieldPanel extends UIElement {
     }
 
     void bind(PlatformSnapshot snapshot) {
-        boolean researched = ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformAbility.SHIELD.research);
+        boolean researched = snapshot.unlocks().has(PlatformAbility.SHIELD);
         enabled.setActive(researched);
         enabled.toggle.setOn(snapshot.systems().settings().enabled(PlatformAbility.SHIELD), false);
         var shield = snapshot.systems().shield();

@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc.Action;
@@ -84,7 +83,7 @@ final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
         reboot.addClasses("platform-action", "platform-category-option");
         reboot.setOnClick(event -> Action.REBOOT.send());
         content.addChild(new PlatformOptionGroup(reboot));
-        updates.add(snapshot -> reboot.setActive(ItemResearchUpgrades.of(snapshot.chip()).ids().contains(Feature.RADIX_REBOOT.research) &&
+        updates.add(snapshot -> reboot.setActive(snapshot.unlocks().has(Feature.RADIX_REBOOT) &&
                 snapshot.systems().rebootCooldown() == 0));
     }
 

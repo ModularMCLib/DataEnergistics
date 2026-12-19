@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
@@ -62,13 +61,13 @@ public final class PlatformFlightPanel extends UIElement {
     }
 
     public void bind(PlatformSnapshot snapshot) {
-        var research = ItemResearchUpgrades.of(snapshot.chip()).ids();
-        boolean researched = research.contains(PlatformAbility.FLIGHT.research);
+        var unlocks = snapshot.unlocks();
+        boolean researched = unlocks.has(PlatformAbility.FLIGHT);
         enabled.setActive(researched);
         enabled.toggle.setOn(snapshot.systems().settings().enabled(PlatformAbility.FLIGHT), false);
         permanent.setActive(researched);
         permanent.toggle.setOn(snapshot.systems().settings().permanentFlight(), false);
-        inertia.setActive(researched && research.contains(Feature.INERTIA_CANCELLATION.research));
+        inertia.setActive(researched && unlocks.has(Feature.INERTIA_CANCELLATION));
         inertia.toggle.setOn(snapshot.systems().settings().inertiaCancellation(), false);
         normal.setActive(researched);
         maximum.setActive(researched);

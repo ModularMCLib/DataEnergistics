@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.ThermalPalette;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
@@ -58,16 +57,16 @@ final class PlatformAbilitiesPanel extends UIElement {
     }
 
     void bind(PlatformSnapshot snapshot) {
-        var research = ItemResearchUpgrades.of(snapshot.chip()).ids();
+        var unlocks = snapshot.unlocks();
         for (var entry : rows.entrySet()) {
-            entry.getValue().setActive(entry.getKey().available(research));
+            entry.getValue().setActive(unlocks.has(entry.getKey()));
             entry.getValue().toggle.setOn(snapshot.systems().settings().enabled(entry.getKey()), false);
         }
         if (!vision) return;
         if (lowLight != null) groups.get(PlatformAbility.LOW_LIGHT_VISION).setOptionsVisible(
-                lowLight.bind(snapshot.systems().settings(), PlatformAbility.LOW_LIGHT_VISION.available(research)));
+                lowLight.bind(snapshot.systems().settings(), unlocks.has(PlatformAbility.LOW_LIGHT_VISION)));
         selectedPalette = snapshot.systems().settings().thermalPalette();
-        palette.setActive(PlatformAbility.THERMAL_IMAGING.available(research));
+        palette.setActive(unlocks.has(PlatformAbility.THERMAL_IMAGING));
         palette.setText(Component.translatable("gui.data_energistics.weapon_platform.thermal_palette",
                 Component.translatable(selectedPalette.translationKey)));
     }

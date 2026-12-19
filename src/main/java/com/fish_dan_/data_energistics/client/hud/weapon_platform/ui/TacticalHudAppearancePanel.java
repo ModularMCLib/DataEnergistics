@@ -3,7 +3,6 @@ package com.fish_dan_.data_energistics.client.hud.weapon_platform.ui;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.DisplaySettingsRpc.ShieldEdit;
@@ -183,7 +182,7 @@ public final class TacticalHudAppearancePanel extends UIElement {
         });
         button("gui.done", "platform-editor-done", close);
         addEventListener(UIEvents.TICK, event -> {
-            if (revision != TacticalHudPreferences.getRevision() || !shieldAppearance.equals(PlatformClientState.snapshot.systems().shieldAppearance()) || shieldUnlocked != ItemResearchUpgrades.of(PlatformClientState.snapshot.chip()).ids().contains(PlatformAbility.SHIELD.research)) refresh();
+            if (revision != TacticalHudPreferences.getRevision() || !shieldAppearance.equals(PlatformClientState.snapshot.systems().shieldAppearance()) || shieldUnlocked != PlatformClientState.snapshot.unlocks().has(PlatformAbility.SHIELD)) refresh();
         });
         refresh();
     }
@@ -191,7 +190,7 @@ public final class TacticalHudAppearancePanel extends UIElement {
     private void refresh() {
         revision = TacticalHudPreferences.getRevision();
         shieldAppearance = PlatformClientState.snapshot.systems().shieldAppearance();
-        shieldUnlocked = ItemResearchUpgrades.of(PlatformClientState.snapshot.chip()).ids().contains(PlatformAbility.SHIELD.research);
+        shieldUnlocked = PlatformClientState.snapshot.unlocks().has(PlatformAbility.SHIELD);
         shield.setActive(shieldUnlocked);
         if (!shieldUnlocked && channel.shield()) channel = widgetSelected || module == HudModule.COMPASS ? ColorChannel.TEXT_COLOR : ColorChannel.BACKGROUND;
         boolean shieldSelected = channel.shield();

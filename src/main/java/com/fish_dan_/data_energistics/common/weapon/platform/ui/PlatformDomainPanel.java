@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
@@ -33,10 +32,10 @@ final class PlatformDomainPanel extends UIElement {
     }
 
     void bind(PlatformSnapshot snapshot) {
-        var research = ItemResearchUpgrades.of(snapshot.chip()).ids();
+        var unlocks = snapshot.unlocks();
         var systems = snapshot.systems();
-        activate.setActive(research.contains(PlatformAbility.DOMAIN.research) && (systems.domainRemaining() > 0 || systems.domainCooldown() == 0));
-        size.setActive(research.contains(Feature.DOMAIN_EXPANSION.research));
+        activate.setActive(unlocks.has(PlatformAbility.DOMAIN) && (systems.domainRemaining() > 0 || systems.domainCooldown() == 0));
+        size.setActive(unlocks.has(Feature.DOMAIN_EXPANSION));
         size.toggle.setOn(systems.settings().domainChunks() == 5, false);
         status.setValue(Component.translatable("gui.data_energistics.weapon_platform.domain_status", systems.domainRemaining() / 20, systems.domainCooldown() / 20));
     }

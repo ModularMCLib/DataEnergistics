@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 
 import net.minecraft.resources.ResourceLocation;
 
+import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.NullMarked;
 
@@ -14,6 +15,8 @@ import java.util.Locale;
 public record PlatformUnlocks(int flags) {
 
     public static final PlatformUnlocks NONE = new PlatformUnlocks(0);
+    public static final Codec<PlatformUnlocks> CODEC = Codec.intRange(0, (1 << (PlatformAbility.ALL.size() + Feature.ALL.size())) - 1)
+            .xmap(PlatformUnlocks::new, PlatformUnlocks::flags);
 
     /** Non-ability options follow the ability bits. This combined mask is never persisted. */
     public enum Feature {

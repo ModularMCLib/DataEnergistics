@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.EffectSettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
@@ -72,7 +71,7 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
     }
 
     void bind(PlatformSnapshot snapshot) {
-        boolean researched = ItemResearchUpgrades.of(snapshot.chip()).ids().contains(Feature.EFFECT_SUPPRESSION.research);
+        boolean researched = snapshot.unlocks().has(Feature.EFFECT_SUPPRESSION);
         for (var group : groups.values()) {
             group.master.setActive(researched);
             boolean allSuppressed = !group.rows.isEmpty();

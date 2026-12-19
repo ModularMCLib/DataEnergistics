@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.ProspectingSettingsRpc;
@@ -61,7 +60,7 @@ final class PlatformProspectingPanel extends UIElement {
     }
 
     void bind(PlatformSnapshot snapshot) {
-        boolean researched = ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformAbility.PROSPECTING.research);
+        boolean researched = snapshot.unlocks().has(PlatformAbility.PROSPECTING);
         enabled.setActive(researched);
         enabled.toggle.setOn(snapshot.systems().settings().enabled(PlatformAbility.PROSPECTING), false);
         radius.setActive(researched);

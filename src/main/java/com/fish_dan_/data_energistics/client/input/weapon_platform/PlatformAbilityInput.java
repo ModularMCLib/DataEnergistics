@@ -3,7 +3,6 @@ package com.fish_dan_.data_energistics.client.input.weapon_platform;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
@@ -25,15 +24,17 @@ public final class PlatformAbilityInput {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         var motion = client.player.getData(DEAttachments.PLATFORM_MOTION);
-        int active = PlatformClientState.snapshot.systems().active();
+        var snapshot = PlatformClientState.snapshot;
+        var settings = snapshot.systems().settings();
+        int active = snapshot.systems().active();
         motion.locked = (active & PlatformAbility.MOVEMENT_PROTECTION.flag) != 0;
-        motion.normalFlightSpeed = PlatformClientState.snapshot.systems().settings().normalFlightSpeed();
-        motion.maximumFlightSpeed = PlatformClientState.snapshot.systems().settings().maximumFlightSpeed();
+        motion.normalFlightSpeed = settings.normalFlightSpeed();
+        motion.maximumFlightSpeed = settings.maximumFlightSpeed();
         motion.flying = (active & PlatformAbility.FLIGHT.flag) != 0;
-        motion.inertiaCancellation = motion.flying && PlatformClientState.snapshot.systems().settings().inertiaCancellation() && ItemResearchUpgrades.of(PlatformClientState.snapshot.chip()).ids().contains(Feature.INERTIA_CANCELLATION.research);
-        motion.permanentFlight = motion.flying && PlatformClientState.snapshot.systems().settings().permanentFlight();
+        motion.inertiaCancellation = motion.flying && settings.inertiaCancellation() && snapshot.unlocks().has(Feature.INERTIA_CANCELLATION);
+        motion.permanentFlight = motion.flying && settings.permanentFlight();
         boolean noclip = (active & PlatformAbility.NOCLIP.flag) != 0;
-        motion.noclip = noclip || motion.noclip && !PlatformClientState.snapshot.present() && !client.player.level().noCollision(client.player, client.player.getBoundingBox().deflate(0.01));
+        motion.noclip = noclip || motion.noclip && !snapshot.present() && !client.player.level().noCollision(client.player, client.player.getBoundingBox().deflate(0.01));
     }
 
     @SubscribeEvent

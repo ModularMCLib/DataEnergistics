@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
@@ -79,17 +78,17 @@ final class WeaponPlatformSettingsPanel extends UIElement {
     }
 
     void bind(PlatformSnapshot value, @Nullable PlatformSettingCategory selected) {
-        var research = ItemResearchUpgrades.of(value.chip()).ids();
+        var unlocks = value.unlocks();
         categories.get(PlatformSettingCategory.HUD).setOn(value.hudEnabled(), false);
         categories.get(PlatformSettingCategory.ATTACK).setOn(value.attackEnabled(), false);
         categories.get(PlatformSettingCategory.DEFENSE).setOn(value.friendlyProtection(), false);
         for (var category : PlatformSettingCategory.ALL) {
             boolean available = switch (category) {
                 case HUD -> value.hud();
-                case MOBILITY -> research.contains(PlatformAbility.FLIGHT.research) || research.contains(PlatformAbility.MOVEMENT_PROTECTION.research) || research.contains(PlatformAbility.NOCLIP.research);
-                case SUPPORT -> PlatformAbility.NIGHT_VISION.available(research) || research.contains(PlatformAbility.SATIETY.research) || research.contains(PlatformAbility.THERMAL_IMAGING.research) || research.contains(PlatformAbility.SONAR.research) || research.contains(PlatformAbility.LOW_LIGHT_VISION.research);
-                case PROSPECTING -> research.contains(PlatformAbility.PROSPECTING.research);
-                case EFFECTS -> research.contains(Feature.EFFECT_SUPPRESSION.research);
+                case MOBILITY -> unlocks.has(PlatformAbility.FLIGHT) || unlocks.has(PlatformAbility.MOVEMENT_PROTECTION) || unlocks.has(PlatformAbility.NOCLIP);
+                case SUPPORT -> unlocks.has(PlatformAbility.NIGHT_VISION) || unlocks.has(PlatformAbility.SATIETY) || unlocks.has(PlatformAbility.THERMAL_IMAGING) || unlocks.has(PlatformAbility.SONAR) || unlocks.has(PlatformAbility.LOW_LIGHT_VISION);
+                case PROSPECTING -> unlocks.has(PlatformAbility.PROSPECTING);
+                case EFFECTS -> unlocks.has(Feature.EFFECT_SUPPRESSION);
                 case ATTACK, DEFENSE -> true;
             };
             if (category.action != null) categories.get(category).setActive(available);

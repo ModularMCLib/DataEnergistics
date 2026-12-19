@@ -55,18 +55,22 @@ public record PlatformSnapshot(boolean present, boolean connected, PlatformUnloc
     public static PlatformSnapshot capture(PlatformRuntime runtime) {
         var upgrades = runtime.inventory.upgrades();
         boolean protection = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true);
+        boolean hudEnabled = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true);
+        boolean showGuidance = hudEnabled && upgrades.unlocks.has(Feature.TACTICAL_HUD);
         var guns = new ObjectArrayList<GunSnapshot>(runtime.guns.size());
         for (var gun : runtime.guns) {
             ItemStack item = runtime.inventory.getStackInSlot(gun.slot());
-            if (!item.isEmpty()) guns.add(GunSnapshot.capture(gun.slot(), item, gun.thermal().heat(), gun.thermal().overheated(), gun.actual(),
-                    gun.target(), gun.state(), gun.flight(), gun.origin(), gun.destination()));
+            if (item.isEmpty()) continue;
+            boolean visible = showGuidance && gun.target() >= 0 && runtime.sight.visible(gun.target());
+            guns.add(GunSnapshot.capture(gun.slot(), item, gun.thermal().heat(), gun.thermal().overheated(), gun.actual(),
+                    visible ? gun.target() : -1, gun.state(), gun.flight(), gun.origin(), visible ? gun.destination() : gun.origin()));
         }
         var locks = new IntOpenHashSet(runtime.locks.size());
         for (var id : runtime.locks) {
             if (runtime.level.getEntity(id) instanceof LivingEntity living) locks.add(living.getId());
         }
         var connection = TerminalQuantumAccess.resolve(runtime.player);
-        return new PlatformSnapshot(true, connection != null, upgrades.unlocks, runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true), protection,
+        return new PlatformSnapshot(true, connection != null, upgrades.unlocks, hudEnabled, protection,
                 runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true), runtime.failed, upgrades.capacity, IntSets.unmodifiable(locks),
                 runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()),
                 ObjectLists.unmodifiable(guns), connection == null ? PlatformNetworkSnapshot.EMPTY : PlatformNetworkSnapshot.capture(connection), PlatformSystemsSnapshot.capture(runtime),

@@ -40,6 +40,7 @@ public final class PlatformRuntime {
     public final ServerLevel level;
     public final ItemStack platform;
     public final WeaponPlatformInventory inventory;
+    public final TargetSight sight;
     public final ObjectList<GunSlot.Status> guns = new ObjectArrayList<>(WeaponPlatformInventory.CHIP_SLOT);
     public final ObjectLinkedOpenHashSet<UUID> locks = new ObjectLinkedOpenHashSet<>();
     private final PlatformRadar radar = new PlatformRadar();
@@ -56,6 +57,7 @@ public final class PlatformRuntime {
         this.level = player.serverLevel();
         this.platform = platform;
         this.inventory = new WeaponPlatformInventory(platform);
+        sight = new TargetSight(player);
         mounted = new MountedGuns(platform);
         for (int index = 0; index < slots.length; index++) slots[index] = new GunSlot(index, platform, mounted);
     }

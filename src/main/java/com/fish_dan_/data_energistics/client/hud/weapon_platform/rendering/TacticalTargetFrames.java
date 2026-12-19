@@ -19,7 +19,7 @@ import com.mojang.math.Axis;
 
 import static com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalTargetLabels.distance;
 
-/** Frames remain visible through walls, with an occluded shade of the same relation color. */
+/** Radar frames use confirmed contacts only. Echo silhouettes are drawn by the world sonar pass. */
 public final class TacticalTargetFrames extends UIElement {
 
     private final TacticalTargetBatch batch = new TacticalTargetBatch();
@@ -69,8 +69,8 @@ public final class TacticalTargetFrames extends UIElement {
             top = Math.max(0, top - verticalPadding);
             bottom = Math.min(height - 1, bottom + verticalPadding);
             if (right <= left || bottom <= top) continue;
-            int color = shaded(style.relationColors() ? 0xff000000 | target.color() : style.borderColor(), target.visible());
-            int annotationColor = style.relationColors() ? color : shaded(style.textColor(), target.visible());
+            int color = style.relationColors() ? 0xff000000 | target.color() : style.borderColor();
+            int annotationColor = style.relationColors() ? color : style.textColor();
             boolean locked = snapshot.locks().contains(target.entity());
             int line = Math.min(Math.round(style.borderWidth() * annotationScale), Math.min(right - left, bottom - top) / 2);
             if (style.borderWidth() > 0) line = Math.max(1, line);
@@ -90,7 +90,7 @@ public final class TacticalTargetFrames extends UIElement {
                 if (locked) {
                     int lockLeft = Math.max(0, left - frameGap), lockTop = Math.max(0, top - frameGap);
                     int lockRight = Math.min(width, right + frameGap), lockBottom = Math.min(height, bottom + frameGap);
-                    int lockColor = shaded(style.borderColor(), target.visible());
+                    int lockColor = style.borderColor();
                     batch.fill(context, lockLeft, lockTop, lockRight, lockTop + line, lockColor);
                     batch.fill(context, lockLeft, lockBottom - line, lockRight, lockBottom, lockColor);
                     batch.fill(context, lockLeft, lockTop + line, lockLeft + line, lockBottom - line, lockColor);
@@ -152,10 +152,5 @@ public final class TacticalTargetFrames extends UIElement {
         batch.fill(context, -3, -1, -2, 1, color);
         batch.fill(context, 2, -1, 3, 1, color);
         graphics.pose().popPose();
-    }
-
-    private static int shaded(int color, boolean visible) {
-        if (visible) return color;
-        return color & 0xff000000 | ((color >> 16 & 255) * 3 / 5 << 16) | ((color >> 8 & 255) * 3 / 5 << 8) | (color & 255) * 3 / 5;
     }
 }

@@ -12,6 +12,7 @@ import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 
 import com.mojang.serialization.Codec;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -27,8 +28,19 @@ public enum GunAmmunition {
     ECHO(EchoKey.of(), 5, 0xBA83FA);
 
     public static final ObjectList<GunAmmunition> ALL = ObjectList.of(values());
-    public static final ObjectList<GunAmmunition> SPECIAL = new ObjectImmutableList<>(values(), 1, ALL.size() - 1);
+    public static final ObjectList<Supply> SPECIAL;
     public static final Codec<GunAmmunition> CODEC = Codec.INT.xmap(ALL::get, GunAmmunition::ordinal);
+
+    static {
+        var supplies = new ObjectArrayList<Supply>();
+        for (var ammo : ALL) {
+            if (ammo.key != null) supplies.add(new Supply(ammo, ammo.key));
+        }
+        SPECIAL = new ObjectImmutableList<>(supplies);
+    }
+
+    /** Only rounds backed by an AE key have an inventory count and a selectable icon. */
+    public record Supply(GunAmmunition ammunition, AEKey key) {}
 
     public final ResourceLocation id;
     public final String tooltipKey;

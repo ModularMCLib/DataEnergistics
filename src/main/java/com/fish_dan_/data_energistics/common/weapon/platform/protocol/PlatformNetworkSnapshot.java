@@ -29,7 +29,7 @@ public record PlatformNetworkSnapshot(long frequency, double stored, double capa
         var energy = connection.grid().getEnergyService();
         var contents = connection.grid().getStorageService().getCachedInventory();
         var amounts = new LongArrayList(SPECIAL_COUNT);
-        for (var effect : GunAmmunition.SPECIAL) amounts.add(contents.get(effect.key));
+        for (var supply : GunAmmunition.SPECIAL) amounts.add(contents.get(supply.key()));
         return new PlatformNetworkSnapshot(connection.frequency(), energy.getStoredPower(), energy.getMaxStoredPower(),
                 energy.getAvgPowerInjection(), energy.getAvgPowerUsage(), LongLists.unmodifiable(amounts));
     }

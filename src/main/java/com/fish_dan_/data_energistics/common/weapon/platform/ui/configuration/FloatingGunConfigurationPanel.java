@@ -39,7 +39,8 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
         previewFrame.setAllowHitTest(false);
         circuitLayer.addChild(previewFrame);
         addChildAt(circuitLayer, 0);
-        for (var effect : GunAmmunition.SPECIAL) {
+        for (var supply : GunAmmunition.SPECIAL) {
+            var effect = supply.ammunition();
             int index = effects.size();
             UIElement frame = new UIElement();
             frame.addClass("platform-ammunition-frame");
@@ -58,14 +59,15 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
             button.addClass(index < 2 ? "platform-ammunition-top" : "platform-ammunition-bottom");
             UIElement icon = new UIElement();
             icon.setAllowHitTest(false);
-            icon.style(style -> style.backgroundTexture(new ItemStackTexture(effect.key.wrapForDisplayOrFilter())));
+            var texture = new ItemStackTexture(supply.key().wrapForDisplayOrFilter());
+            icon.style(style -> style.backgroundTexture(texture));
+            if (effect == GunAmmunition.BINARY) medical.style(style -> style.backgroundTexture(texture));
             icon.addClass("platform-ammunition-icon");
             button.addChild(icon);
             button.setOnClick(event -> GunSettingsRpc.selectAmmunition(player, slot.getAsInt(), effect));
             addChild(button);
         }
-        medical.style(style -> style.backgroundTexture(new ItemStackTexture(GunAmmunition.BINARY.key.wrapForDisplayOrFilter()))
-                .tooltips(Component.translatable("gui.data_energistics.weapon_platform.medical_ammunition")));
+        medical.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.medical_ammunition")));
         medical.addClass("platform-medical-ammunition");
         addChild(medical);
     }

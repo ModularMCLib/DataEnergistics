@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.Tac
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
+import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
 import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -12,16 +13,18 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import com.mojang.math.Axis;
+import org.jspecify.annotations.Nullable;
 
 import static com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalTargetLabels.distance;
 
 /** Radar frames use confirmed contacts only. Echo silhouettes are drawn by the world sonar pass. */
 public final class TacticalTargetFrames extends UIElement {
 
+    private static final double PADDING = 0.04;
     private final TacticalTargetBatch batch = new TacticalTargetBatch();
     private final TacticalGunMarkers markers = new TacticalGunMarkers();
 
@@ -50,16 +53,7 @@ public final class TacticalTargetFrames extends UIElement {
         var eye = client.player.getEyePosition();
         if (showAssignments) markers.update(snapshot);
         for (var target : PlatformClientState.targets) {
-            var entity = client.level.getEntity(target.entity());
-            AABB body;
-            if (entity == null) {
-                body = new AABB(target.minimum(), target.maximumPosition());
-            } else {
-                if (!entity.isAlive()) continue;
-                Vec3 delta = entity.getPosition(context.partialTick).subtract(entity.position());
-                body = entity.getBoundingBox().move(delta);
-            }
-            var bounds = TacticalProjection.project(body.inflate(0.04), width, height);
+            var bounds = project(target, client.level.getEntity(target.entity()), context.partialTick, width, height);
             if (bounds == null) continue;
             int left = bounds.left() + dx, top = bounds.top() + dy, right = bounds.right() + dx, bottom = bounds.bottom() + dy;
             int horizontalPadding = Math.max(0, (minWidth - (right - left) + 1) / 2);
@@ -104,17 +98,17 @@ public final class TacticalTargetFrames extends UIElement {
                 labels.centered(caption, centerX, top - frameGap - 12 * annotationScale, annotationColor);
             } else if (showName) labels.centered(target.name(), centerX, top - frameGap - 12 * annotationScale, annotationColor);
             if (showDistance || showSpeed) {
-                Component first = showDistance ? distance(eye.distanceTo(body.getCenter()), false) : speed(target.velocity());
+                Component first = showDistance ? distance(eye.distanceTo(bounds.center()), false) : speed(target.velocity());
                 Component second = showDistance && showSpeed ? speed(target.velocity()) : null;
                 labels.telemetry(first, second, left - frameGap, right + frameGap, (top + bottom) / 2f, annotationColor);
             }
             float lowerY = Math.min(bottom + frameGap + (showHealth ? 8 : 3) * annotationScale, height - (lowerLines * 12 + 1) * annotationScale);
             if (showAltitude) {
-                labels.centered(distance(body.minY - client.player.getY(), true), centerX, lowerY, annotationColor);
+                labels.centered(distance(bounds.baseY() - client.player.getY(), true), centerX, lowerY, annotationColor);
                 lowerY += 12 * annotationScale;
             }
             if (showMotion) {
-                drawMotion(context, body.getCenter(), target.velocity(), centerX,
+                drawMotion(context, bounds.center(), target.velocity(), centerX,
                         Mth.clamp(lowerY + 4 * annotationScale, 4 * annotationScale, height - 4 * annotationScale), annotationScale, annotationColor);
                 lowerY += 12 * annotationScale;
             }
@@ -129,6 +123,20 @@ public final class TacticalTargetFrames extends UIElement {
             }
         }
         batch.draw(context);
+    }
+
+    private static TacticalProjection.@Nullable Bounds project(TargetSnapshot target, @Nullable Entity entity, float partialTick, int width, int height) {
+        if (entity == null) {
+            var min = target.minimum();
+            var max = target.maximumPosition();
+            return TacticalProjection.projectBox(min.x, min.y, min.z, max.x, max.y, max.z, PADDING, width, height);
+        }
+        if (!entity.isAlive()) return null;
+        var box = entity.getBoundingBox();
+        double x = Mth.lerp(partialTick, entity.xo, entity.getX()) - entity.getX();
+        double y = Mth.lerp(partialTick, entity.yo, entity.getY()) - entity.getY();
+        double z = Mth.lerp(partialTick, entity.zo, entity.getZ()) - entity.getZ();
+        return TacticalProjection.projectBox(box.minX + x, box.minY + y, box.minZ + z, box.maxX + x, box.maxY + y, box.maxZ + z, PADDING, width, height);
     }
 
     private static Component speed(Vec3 velocity) {

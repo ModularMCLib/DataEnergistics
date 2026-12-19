@@ -8,6 +8,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.PropertyRegistry;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 import it.unimi.dsi.fastutil.floats.FloatConsumer;
 
@@ -16,6 +17,7 @@ import java.util.Locale;
 /** A server-backed percentage control keeps an in-progress edit until its matching snapshot arrives. */
 public final class PlatformPercentageSlider extends UIElement {
 
+    private static final String[] RAIL = { "platform-percentage-rail-rim", "platform-percentage-rail-center", "platform-percentage-rail-shadow" };
     private final Label label = new Label();
     private final Scroller.Horizontal slider = new Scroller.Horizontal();
     private final String translation;
@@ -23,8 +25,8 @@ public final class PlatformPercentageSlider extends UIElement {
     private float selected;
     private float pending = -1;
 
-    public PlatformPercentageSlider(String translation, float minimum, float maximum, float displayScale, FloatConsumer changed) {
-        this.translation = translation;
+    public PlatformPercentageSlider(ResourceLocation labelId, float minimum, float maximum, float displayScale, FloatConsumer changed) {
+        this.translation = labelId.toLanguageKey("gui");
         this.displayScale = displayScale;
         addClass("platform-percentage-control");
         label.addClasses("platform-label", "platform-percentage-label");
@@ -41,9 +43,9 @@ public final class PlatformPercentageSlider extends UIElement {
         slider.scrollBar.layout(layout -> layout.top(0).minWidth(15).maxWidth(15).height(10).minHeight(10).maxHeight(10).paddingAll(0));
         UIElement rail = new UIElement();
         rail.addClass("platform-percentage-rail");
-        for (String layer : new String[] { "rim", "center", "shadow" }) {
+        for (String layer : RAIL) {
             UIElement part = new UIElement();
-            part.addClass("platform-percentage-rail-" + layer);
+            part.addClass(layer);
             part.setAllowHitTest(false);
             rail.addChild(part);
         }
@@ -68,7 +70,7 @@ public final class PlatformPercentageSlider extends UIElement {
             updateLabel();
             changed.accept(value);
         });
-        style(style -> style.tooltips(Component.translatable(translation + ".description")));
+        style(style -> style.tooltips(Component.translatable(labelId.toLanguageKey("gui", "description"))));
         addChildren(label, slider);
     }
 

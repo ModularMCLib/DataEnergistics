@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.LowLightVision;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
 
@@ -22,26 +22,26 @@ public final class PlatformLowLightPanel extends UIElement {
     public PlatformLowLightPanel(Player player) {
         addClass("platform-shield-settings");
         setDisplay(false);
-        gain = new PlatformPercentageSlider("gui.data_energistics.weapon_platform.low_light.gain", LowLightVision.MIN_GAIN, LowLightVision.MAX_GAIN, 100,
-                value -> requestValue(player, 0, value));
-        automatic = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.low_light.automatic_brightness"), on -> request(player, 1, on ? 1 : 0));
-        automatic.addClass("platform-category-option");
-        automatic.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.low_light.automatic_brightness.description")));
-        noise = new PlatformPercentageSlider("gui.data_energistics.weapon_platform.low_light.noise", LowLightVision.MIN_NOISE, LowLightVision.MAX_NOISE, 1,
-                value -> requestValue(player, 2, value));
-        infrared = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.low_light.infrared_illuminator"), on -> request(player, 3, on ? 1 : 0));
-        infrared.addClass("platform-category-option");
-        infrared.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.low_light.infrared_illuminator.description")));
+        gain = slider(player, LowLightVision.Level.GAIN);
+        automatic = toggle(player, LowLightVision.Toggle.AUTOMATIC_BRIGHTNESS);
+        noise = slider(player, LowLightVision.Level.NOISE);
+        infrared = toggle(player, LowLightVision.Toggle.INFRARED_ILLUMINATOR);
         addChildren(gain, automatic, noise, infrared);
     }
 
-    private static void request(Player player, int field, int value) {
-        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.LOW_LIGHT, field, value);
+    private static PlatformPercentageSlider slider(Player player, LowLightVision.Level field) {
+        return new PlatformPercentageSlider(field.label, field.minimum, field.maximum, field.displayScale, value -> {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.LOW_LIGHT_LEVEL, field, value);
+        });
     }
 
-    private static void requestValue(Player player, int field, float value) {
-        // Preserve the continuous value within the existing integer-argument request format.
-        request(player, field, Float.floatToIntBits(value));
+    private static WeaponPlatformToggleRow toggle(Player player, LowLightVision.Toggle field) {
+        var row = new WeaponPlatformToggleRow(Component.translatable(field.label.toLanguageKey("gui")), on -> {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.LOW_LIGHT_SWITCH, field, on);
+        });
+        row.addClass("platform-category-option");
+        row.style(style -> style.tooltips(Component.translatable(field.label.toLanguageKey("gui", "description"))));
+        return row;
     }
 
     public boolean bind(PlatformAbilities settings, boolean researched) {

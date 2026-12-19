@@ -13,6 +13,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnloc
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.OreSurveyDelta;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
+import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarSweep;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisualSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.WeaponPlatformTicker;
@@ -35,6 +36,8 @@ public final class PlatformRpc {
             PlatformSnapshot.STREAM_CODEC, snapshot -> PlatformClientState.accept(snapshot));
     private static final PlatformUpdate<RadarDelta> RADAR = new PlatformUpdate<>("data_energistics:weapon_platform_radar",
             RadarDelta.STREAM_CODEC, delta -> PlatformClientState.radar(delta));
+    private static final PlatformUpdate<RadarSweep> ECHOES = new PlatformUpdate<>("data_energistics:weapon_platform_echoes",
+            RadarSweep.STREAM_CODEC, returns -> PlatformClientState.echoes = returns);
     private static final PlatformUpdate<OreSurveyDelta> ORES = new PlatformUpdate<>("data_energistics:weapon_platform_ores",
             OreSurveyDelta.STREAM_CODEC, delta -> PlatformOreRenderer.accept(delta));
     private static final PlatformUpdate<ShieldVisualSnapshot> SHIELD_VISUAL = new PlatformUpdate<>("data_energistics:weapon_platform_shield_visual",
@@ -70,6 +73,7 @@ public final class PlatformRpc {
         SHIELD_VISUAL.register();
         ORES.register();
         RADAR.register();
+        ECHOES.register();
         SNAPSHOT.register();
     }
 
@@ -89,6 +93,10 @@ public final class PlatformRpc {
 
     public static void radar(ServerPlayer player, RadarDelta delta) {
         RADAR.send(player, delta);
+    }
+
+    public static void echoes(ServerPlayer player, RadarSweep returns) {
+        ECHOES.send(player, returns);
     }
 
     public static void ores(ServerPlayer player, OreSurveyDelta delta) {

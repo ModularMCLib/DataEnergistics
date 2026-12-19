@@ -1,8 +1,10 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering;
 
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
+import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
+import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarSweep;
 import com.fish_dan_.data_energistics.config.client.hud.HudModuleStyle;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -37,6 +39,13 @@ public final class TacticalCompass extends UIElement {
             int bearing = Mth.positiveModulo(yaw + delta, 360);
             int tickX = center + delta * 2;
             if (ticks) graphics.fill(tickX, y + 10, tickX + 1, y + (bearing % 15 == 0 ? 15 : 12), style.textColor());
+            if (bearing % RadarSweep.DEGREES == 0) {
+                int bars = PlatformClientState.echoes.at(bearing).ordinal();
+                for (int i = 0; i < bars; i++) {
+                    int left = tickX + 3 * i - (bars - 1) * 3 / 2;
+                    graphics.fill(left - 1, y + 10, left + 1, y + 13, 0xffffb547);
+                }
+            }
             if (directions && bearing % 90 == 0) graphics.drawCenteredString(context.mc.font, DIRECTIONS[bearing / 90], tickX, y, style.textColor());
             else if (bearings && bearing % 30 == 0) graphics.drawCenteredString(context.mc.font, BEARINGS[bearing / 30], tickX, y, style.textColor());
         }

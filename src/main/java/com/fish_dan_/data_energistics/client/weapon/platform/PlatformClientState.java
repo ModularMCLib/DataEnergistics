@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.client.weapon.platform.vision.PlatformVisi
 import com.fish_dan_.data_energistics.client.weapon.platform.vision.VisionSectionCache;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
+import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarSweep;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisualSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
 
@@ -16,6 +17,7 @@ import it.unimi.dsi.fastutil.objects.ObjectCollections;
 public final class PlatformClientState {
 
     public static PlatformSnapshot snapshot = PlatformSnapshot.EMPTY;
+    public static RadarSweep echoes = RadarSweep.EMPTY;
     private static final Int2ObjectLinkedOpenHashMap<TargetSnapshot> RADAR = new Int2ObjectLinkedOpenHashMap<>();
     public static final ObjectCollection<TargetSnapshot> targets = ObjectCollections.unmodifiable(RADAR.values());
     public static final Int2ObjectLinkedOpenHashMap<ShieldVisualSnapshot> shields = new Int2ObjectLinkedOpenHashMap<>();
@@ -24,7 +26,7 @@ public final class PlatformClientState {
 
     public static void accept(PlatformSnapshot value) {
         snapshot = value;
-        if (!value.hudEnabled() || value.failed() || !value.systems().hud().tracksTargets(value.unlocks())) RADAR.clear();
+        if (!value.hudEnabled() || value.failed() || !value.systems().hud().tracksTargets(value.unlocks())) clearRadar();
         if (!value.present()) {
             PlatformVisionRenderer.clear();
             VisionSectionCache.clear();
@@ -37,8 +39,13 @@ public final class PlatformClientState {
         TacticalHudLayer.clear();
     }
 
+    private static void clearRadar() {
+        RADAR.clear();
+        echoes = RadarSweep.EMPTY;
+    }
+
     public static void radar(RadarDelta delta) {
-        if (delta.reset()) RADAR.clear();
+        if (delta.reset()) clearRadar();
         for (var it = delta.removed().iterator(); it.hasNext();) RADAR.remove(it.nextInt());
         // Frames draw newest contacts first. Refreshes retain the original insertion order.
         for (var target : delta.changed()) {

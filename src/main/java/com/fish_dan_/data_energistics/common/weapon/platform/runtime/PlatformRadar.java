@@ -3,8 +3,10 @@ package com.fish_dan_.data_energistics.common.weapon.platform.runtime;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.effect.RadixRedundancyEffectLogic;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.SensorRay.Detection;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
+import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarSweep;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
 
@@ -19,6 +21,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 import java.util.Comparator;
 
@@ -34,6 +37,8 @@ final class PlatformRadar {
     private final Reference2ObjectLinkedOpenHashMap<LivingEntity, TargetSnapshot> contacts = new Reference2ObjectLinkedOpenHashMap<>();
     private final Int2ObjectOpenHashMap<TargetSnapshot> changed = new Int2ObjectOpenHashMap<>();
     private final IntArrayList removed = new IntArrayList();
+    private final ReferenceOpenHashSet<LivingEntity> echoes = new ReferenceOpenHashSet<>();
+    private RadarSweep previous = RadarSweep.EMPTY;
     private int cursor;
     private State state = State.DISABLED;
 
@@ -44,6 +49,8 @@ final class PlatformRadar {
             if (state != State.DISABLED) {
                 PlatformRpc.radar(player, RadarDelta.CLEAR);
                 contacts.clear();
+                echoes.clear();
+                previous = RadarSweep.EMPTY;
                 runtime.sight.clear();
                 present.clear();
                 cursor = 0;
@@ -62,6 +69,13 @@ final class PlatformRadar {
         updateReports(runtime, targeting);
         sweep(runtime, targeting);
         if (!removed.isEmpty() || state == State.RESET || player.tickCount % 5 == 0 && !changed.isEmpty()) send(player);
+        if (player.tickCount % 10 == 0 || echoes.isEmpty() && previous.sectors() != 0) {
+            var returns = RadarSweep.capture(player, echoes);
+            if (!returns.equals(previous)) {
+                PlatformRpc.echoes(player, returns);
+                previous = returns;
+            }
+        }
     }
 
     private void send(ServerPlayer player) {
@@ -78,6 +92,7 @@ final class PlatformRadar {
         candidates.sort(Comparator.<LivingEntity>comparingInt(entity -> runtime.locks.contains(entity.getUUID()) ? 0 : 1).thenComparingDouble(player::distanceToSqr));
         present.clear();
         for (LivingEntity entity : candidates) present.add(entity.getId());
+        echoes.removeIf(entity -> !present.contains(entity.getId()));
         var iterator = contacts.keySet().iterator();
         while (iterator.hasNext()) {
             int id = iterator.next().getId();
@@ -113,7 +128,10 @@ final class PlatformRadar {
 
     private int observe(PlatformRuntime runtime, GunTargeting targeting, LivingEntity entity, boolean refresh) {
         double distance = runtime.player.distanceToSqr(entity);
-        if (distance > RADIUS * RADIUS || !runtime.sight.visible(entity)) {
+        var detection = distance > RADIUS * RADIUS ? Detection.NONE : runtime.sight.detect(entity);
+        if (detection == Detection.RADAR) echoes.add(entity);
+        else if (!echoes.isEmpty()) echoes.remove(entity);
+        if (detection != Detection.VISUAL) {
             if (contacts.remove(entity) != null) retract(entity.getId());
         } else if (refresh || !contacts.containsKey(entity)) {
             report(runtime, targeting, entity);

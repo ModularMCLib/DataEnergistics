@@ -14,12 +14,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
-import com.mojang.math.Axis;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jspecify.annotations.Nullable;
-
-import static com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalTargetLabels.distance;
 
 /** Radar frames use confirmed contacts only. Echo silhouettes are drawn by the world sonar pass. */
 public final class TacticalTargetFrames extends UIElement {
@@ -27,6 +24,8 @@ public final class TacticalTargetFrames extends UIElement {
     private static final double PADDING = 0.04;
     private final TacticalTargetBatch batch = new TacticalTargetBatch();
     private final TacticalGunMarkers markers = new TacticalGunMarkers();
+    private final TacticalLabelSpace space = new TacticalLabelSpace();
+    private final ObjectArrayList<TacticalTargetLabels.Contact> contacts = new ObjectArrayList<>();
 
     public TacticalTargetFrames() {
         style(value -> value.overflowVisible(true));
@@ -41,15 +40,11 @@ public final class TacticalTargetFrames extends UIElement {
         int width = client.getWindow().getGuiScaledWidth(), height = client.getWindow().getGuiScaledHeight();
         float annotationScale = style.scale() * Math.min(width / 854f, height / 480f);
         var snapshot = PlatformClientState.snapshot;
-        boolean showName = style.shows(HudField.NAME), showBinary = style.shows(HudField.BINARY);
-        boolean showDistance = style.shows(HudField.DISTANCE), showSpeed = style.shows(HudField.SPEED);
-        boolean showAltitude = style.shows(HudField.ALTITUDE), showMotion = style.shows(HudField.MOTION);
         boolean showHealth = style.shows(HudField.HEALTH), showAssignments = style.shows(HudField.TARGET);
-        int lowerLines = (showAltitude ? 1 : 0) + (showMotion ? 1 : 0) + (showAssignments ? 1 : 0);
+        boolean annotate = (style.fields() & ~HudField.HEALTH.flag) != 0;
         int dx = Math.round(getPositionX()), dy = Math.round(getPositionY());
         int minWidth = Math.max(2, Math.round(6 * annotationScale)), minHeight = Math.max(4, Math.round(10 * annotationScale));
         int corner = Math.round(8 * annotationScale);
-        var labels = new TacticalTargetLabels(context, batch, width, height, annotationScale, style.background());
         var eye = client.player.getEyePosition();
         if (showAssignments) markers.update(snapshot);
         for (var target : PlatformClientState.targets) {
@@ -64,7 +59,6 @@ public final class TacticalTargetFrames extends UIElement {
             bottom = Math.min(height - 1, bottom + verticalPadding);
             if (right <= left || bottom <= top) continue;
             int color = style.relationColors() ? 0xff000000 | target.color() : style.borderColor();
-            int annotationColor = style.relationColors() ? color : style.textColor();
             boolean locked = snapshot.locks().contains(target.entity());
             int line = Math.min(Math.round(style.borderWidth() * annotationScale), Math.min(right - left, bottom - top) / 2);
             if (style.borderWidth() > 0) line = Math.max(1, line);
@@ -91,36 +85,21 @@ public final class TacticalTargetFrames extends UIElement {
                     batch.fill(context, lockRight - line, lockTop + line, lockRight, lockBottom - line, lockColor);
                 }
             }
-            float centerX = (left + right) / 2f;
-            if (showBinary && target.binary() > 0) {
-                var caption = showName ? target.name().copy() : Component.empty();
-                caption.append(" [").append(Integer.toString(target.binary())).append("/32]");
-                labels.centered(caption, centerX, top - frameGap - 12 * annotationScale, annotationColor);
-            } else if (showName) labels.centered(target.name(), centerX, top - frameGap - 12 * annotationScale, annotationColor);
-            if (showDistance || showSpeed) {
-                Component first = showDistance ? distance(eye.distanceTo(bounds.center()), false) : speed(target.velocity());
-                Component second = showDistance && showSpeed ? speed(target.velocity()) : null;
-                labels.telemetry(first, second, left - frameGap, right + frameGap, (top + bottom) / 2f, annotationColor);
-            }
-            float lowerY = Math.min(bottom + frameGap + (showHealth ? 8 : 3) * annotationScale, height - (lowerLines * 12 + 1) * annotationScale);
-            if (showAltitude) {
-                labels.centered(distance(bounds.baseY() - client.player.getY(), true), centerX, lowerY, annotationColor);
-                lowerY += 12 * annotationScale;
-            }
-            if (showMotion) {
-                drawMotion(context, bounds.center(), target.velocity(), centerX,
-                        Mth.clamp(lowerY + 4 * annotationScale, 4 * annotationScale, height - 4 * annotationScale), annotationScale, annotationColor);
-                lowerY += 12 * annotationScale;
-            }
-            if (showAssignments) {
-                var assignment = markers.caption(target.entity());
-                if (assignment != null) labels.centered(assignment, centerX, lowerY, annotationColor);
+            if (annotate) {
+                Component assignment = showAssignments ? markers.caption(target.entity()) : null;
+                boolean aimed = client.crosshairPickEntity != null && client.crosshairPickEntity.getId() == target.entity();
+                contacts.add(new TacticalTargetLabels.Contact(target, bounds, left - frameGap, top - frameGap, right + frameGap, bottom + frameGap,
+                        style.relationColors() ? color : style.textColor(), locked, aimed, assignment, eye.distanceToSqr(bounds.center())));
             }
             if (showHealth) {
                 batch.fill(context, left, bottom + 2, right, bottom + 5, style.background());
                 int health = Math.round((right - left) * Mth.clamp(target.health() / Math.max(1, target.maximum()), 0, 1));
                 batch.fill(context, left, bottom + 2, left + health, bottom + 4, color);
             }
+        }
+        if (!contacts.isEmpty()) {
+            new TacticalTargetLabels(context, batch, width, height, annotationScale, style, space).draw(contacts);
+            contacts.clear();
         }
         batch.draw(context);
     }
@@ -137,28 +116,5 @@ public final class TacticalTargetFrames extends UIElement {
         double y = Mth.lerp(partialTick, entity.yo, entity.getY()) - entity.getY();
         double z = Mth.lerp(partialTick, entity.zo, entity.getZ()) - entity.getZ();
         return TacticalProjection.projectBox(box.minX + x, box.minY + y, box.minZ + z, box.maxX + x, box.maxY + y, box.maxZ + z, PADDING, width, height);
-    }
-
-    private static Component speed(Vec3 velocity) {
-        return Component.literal(Double.toString(Math.round(velocity.length() * 200) / 10d)).append(" m/s");
-    }
-
-    private void drawMotion(GUIContext context, Vec3 origin, Vec3 velocity, float x, float y, float scale, int color) {
-        var projected = TacticalProjection.project(origin, origin.add(velocity.scale(20)),
-                context.mc.getWindow().getGuiScaledWidth(), context.mc.getWindow().getGuiScaledHeight());
-        var graphics = context.graphics;
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        graphics.pose().scale(scale, scale, 1);
-        if (projected != null && projected.to().distanceSquared(projected.from()) > 0.01f) {
-            float angle = (float) Math.atan2(projected.to().y - projected.from().y, projected.to().x - projected.from().x);
-            graphics.pose().mulPose(Axis.ZP.rotation(angle));
-            batch.fill(context, -8, -1, -2, 0, color);
-        }
-        batch.fill(context, -2, -2, 2, -1, color);
-        batch.fill(context, -2, 1, 2, 2, color);
-        batch.fill(context, -3, -1, -2, 1, color);
-        batch.fill(context, 2, -1, 3, 1, color);
-        graphics.pose().popPose();
     }
 }

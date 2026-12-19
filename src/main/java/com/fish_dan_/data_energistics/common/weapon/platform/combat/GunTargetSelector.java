@@ -7,12 +7,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
 import java.util.function.Predicate;
 
 /** Per-gun server-thread selection: usable shots precede pursuit, with a short stable selection interval. */
@@ -20,25 +20,23 @@ import java.util.function.Predicate;
 @RequiredArgsConstructor
 public final class GunTargetSelector {
 
-    private static final Comparator<Candidate> ORDER = Comparator.comparingDouble(Candidate::priority).thenComparingDouble(Candidate::distance);
     private final Entity source;
     private final Predicate<LivingEntity> canPursue;
-    private final ObjectArrayList<Candidate> ranked = new ObjectArrayList<>();
-    private final int[] groupSizes = new int[3];
-    private final int[] scanOffsets = new int[groupSizes.length];
+    private final GunTargetOrder order = new GunTargetOrder();
     private @Nullable LivingEntity current;
     private boolean hadShot;
     private long selectAt;
 
     public @Nullable GunTarget select(GunTargetScan scan, GunForm form, GunConfiguration settings, long now) {
+        boolean tracking = now < selectAt;
+        if (tracking && current == null) return null;
         boolean medical = form == GunForm.MEDICAL;
         Vec3 origin = source.getBoundingBox().getCenter();
         GunTarget blocked = null;
         LivingEntity held = null;
         double heldPriority = -1;
-        if (now < selectAt) {
+        if (tracking) {
             held = current;
-            if (held == null) return null;
             if (scan.inRange(held)) heldPriority = scan.priority(held, settings, medical);
             if (heldPriority >= 0) {
                 var tracked = GunTarget.trace(source, origin, form, held);
@@ -50,46 +48,35 @@ public final class GunTargetSelector {
                 blocked = tracked;
             }
         }
-        for (LivingEntity candidate : scan.candidates()) {
+        var candidates = scan.candidates();
+        order.begin(candidates.size());
+        for (int index = 0; index < candidates.size(); index++) {
+            var candidate = candidates.get(index);
             double priority = candidate == held ? heldPriority : scan.priority(candidate, settings, medical);
             if (priority < 0) continue;
             double distance = origin.distanceToSqr(candidate.getBoundingBox().getCenter());
-            ranked.add(new Candidate(candidate, priority, distance * (candidate == current ? .8 : 1)));
-            groupSizes[medical ? 0 : (int) priority]++;
+            order.add(index, priority, distance * (candidate == current ? .8 : 1));
         }
-        ranked.sort(ORDER);
-        GunTarget selected = firstReachable(form, origin, medical ? 12 : 4, blocked);
-        ranked.clear();
-        for (int group = 0; group < groupSizes.length; group++) groupSizes[group] = 0;
+        GunTarget selected = firstReachable(candidates, order.rank(medical), form, origin, blocked);
         current = selected == null ? null : selected.entity();
         hadShot = selected != null && selected.clear();
         selectAt = now + 4 + (source.getId() & 1);
         return selected;
     }
 
-    /** At most 24 traces. Always try the nearest half and rotate the other half within each priority group. */
-    private @Nullable GunTarget firstReachable(GunForm form, Vec3 origin, int head, @Nullable GunTarget blocked) {
+    private @Nullable GunTarget firstReachable(ObjectList<LivingEntity> candidates, IntList selected, GunForm form, Vec3 origin, @Nullable GunTarget blocked) {
         GunTarget pursuit = null;
-        int budget = blocked == null ? 24 : 23;
-        int start = 0;
-        for (int group = 0; group < groupSizes.length; group++) {
-            int size = groupSizes[group];
-            int tail = size - head;
-            int offset = scanOffsets[group];
-            scanOffsets[group] = tail > head ? (offset + head) % tail : 0;
-            for (int index = 0; index < Math.min(size, head * 2); index++) {
-                int ordinal = index < head || tail <= head ? index : head + (offset + index - head) % tail;
-                LivingEntity candidate = ranked.get(start + ordinal).entity();
-                GunTarget target;
-                if (blocked != null && candidate == blocked.entity()) target = blocked;
-                else {
-                    if (budget-- == 0) return pursuit;
-                    target = GunTarget.trace(source, origin, form, candidate);
-                }
-                if (target.clear()) return target;
-                if (pursuit == null && canPursue.test(candidate)) pursuit = target;
+        int budget = GunTargetOrder.TRACE_BUDGET - (blocked == null ? 0 : 1);
+        for (int index = 0; index < selected.size(); index++) {
+            var candidate = candidates.get(selected.getInt(index));
+            GunTarget target;
+            if (blocked != null && candidate == blocked.entity()) target = blocked;
+            else {
+                if (budget-- == 0) break;
+                target = GunTarget.trace(source, origin, form, candidate);
             }
-            start += size;
+            if (target.clear()) return target;
+            if (pursuit == null && canPursue.test(candidate)) pursuit = target;
         }
         return pursuit;
     }
@@ -97,8 +84,6 @@ public final class GunTargetSelector {
     public void clear() {
         current = null;
         selectAt = 0;
-        for (int group = 0; group < scanOffsets.length; group++) scanOffsets[group] = 0;
+        order.resetRotation();
     }
-
-    private record Candidate(LivingEntity entity, double priority, double distance) {}
 }

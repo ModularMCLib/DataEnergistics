@@ -53,10 +53,16 @@ public final class GunTargetScan {
         if (!locked && !GunTargetType.of(entity).selected(settings.inheritTargets() ? inheritedMask : settings.targetMask())) return -1;
         var owner = targeting.owner();
         if (owner.distanceToSqr(entity) < 32 * 32) {
-            if (entity instanceof Mob mob && mob.getTarget() == owner) return 0;
-            if (owner.getLastHurtByMob() == entity && owner.tickCount - owner.getLastHurtByMobTimestamp() <= 100) return 0;
+            if (entity instanceof Mob mob && mob.getTarget() == owner) return AttackPriority.THREAT.ordinal();
+            if (owner.getLastHurtByMob() == entity && owner.tickCount - owner.getLastHurtByMobTimestamp() <= 100) return AttackPriority.THREAT.ordinal();
         }
-        return locked ? 1 : 2;
+        return (locked ? AttackPriority.LOCKED : AttackPriority.AUTOMATIC).ordinal();
+    }
+
+    public enum AttackPriority {
+        THREAT,
+        LOCKED,
+        AUTOMATIC
     }
 
     private double supportPriority(LivingEntity entity, GunConfiguration settings) {

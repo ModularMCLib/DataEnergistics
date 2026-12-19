@@ -207,6 +207,7 @@ public final class StasisDomainSavedData extends SavedData {
     }
 
     private void replay(MinecraftServer server) {
+        if (impacts.isEmpty()) return;
         ObjectList<DeferredImpact> pending = replaySnapshot;
         if (pending == null) replaySnapshot = pending = new ObjectArrayList<>(impacts);
         var waiting = new ObjectOpenHashSet<UUID>();
@@ -221,7 +222,9 @@ public final class StasisDomainSavedData extends SavedData {
                 setDirty();
                 continue;
             }
-            if (target == null || DomainStasis.frozen(target) || waiting.contains(impact.subject()) || !impact.payload().ready(level)) {
+            if (waiting.contains(impact.subject())) continue;
+            var action = target == null || DomainStasis.frozen(target) ? null : impact.payload().bind(level);
+            if (action == null) {
                 waiting.add(impact.subject());
                 continue;
             }
@@ -229,7 +232,7 @@ public final class StasisDomainSavedData extends SavedData {
             replaySnapshot = null;
             setDirty();
             try {
-                impact.payload().apply(target, level);
+                action.accept(target);
             } catch (RuntimeException failure) {
                 Data_Energistics.LOGGER.error("Deferred domain impact failed for {} in {}", impact.subject(), impact.dimension().location(), failure);
             }

@@ -57,7 +57,7 @@ public final class GunImpactEffects {
 
     public static void hit(GunTargeting targeting, LivingEntity target, GunForm form, GunAmmunition ammunition, float damage) {
         if (!targeting.canAttack(target)) return;
-        if (DomainStasis.defer(target, new DeferredImpact.Weapon(targeting.owner().getUUID(), targeting.protectFriendlies(), form.ordinal(), ammunition.ordinal(), damage))) return;
+        if (DomainStasis.defer(target, new DeferredImpact.Weapon(targeting.owner().getUUID(), targeting.protectFriendlies(), form, ammunition, damage))) return;
         float amount = ammunition == GunAmmunition.BINARY ? 1 : damage;
         if (!WeaponDamage.hurt(target, WeaponDamage.source(target, targeting.owner()), amount) || !target.isAlive()) return;
         switch (ammunition) {

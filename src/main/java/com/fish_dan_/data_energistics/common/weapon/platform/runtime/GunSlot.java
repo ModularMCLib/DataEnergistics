@@ -7,7 +7,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTarget;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetScan;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetSelector;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
-import com.fish_dan_.data_energistics.common.weapon.platform.flight.FloatingGunFlight;
+import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunNavigation;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunState;
@@ -63,7 +63,8 @@ public final class GunSlot {
             return new Status(slot, thermal, actual, -1, GunState.ERROR, -1, origin, origin);
         }
 
-        var flight = active.flight;
+        var navigation = active.navigation;
+        var flight = navigation.flight;
         var rally = gun.get(DEDataComponents.GUN_RALLY_POINT);
         var target = active.select(tick, form, settings, enabled);
         GunState state = null;
@@ -72,9 +73,9 @@ public final class GunSlot {
         else if (!tick.connected) state = GunState.NETWORK;
         if (state != null) {
             // The HUD can keep tracking a target while the drone follows its owner or rally point.
-            flight.command(player, form, null, rally);
+            navigation.command(form, null, rally);
         } else {
-            target = flight.command(player, form, target, rally);
+            target = navigation.command(form, target, rally);
             if (tick.now < retryAt) state = GunState.ERROR;
             else if (target == null) state = GunState.SEARCHING;
             else if (!target.clear()) state = GunState.APPROACHING;
@@ -93,7 +94,7 @@ public final class GunSlot {
             }
         }
 
-        boolean completed = rally != null && !flight.rallying();
+        boolean completed = rally != null && !navigation.rallying();
         if (completed) gun.remove(DEDataComponents.GUN_RALLY_POINT);
         boolean cooledOrFired = stored != thermal;
         if (cooledOrFired) gun.set(DEDataComponents.GUN_THERMAL, thermal);
@@ -107,14 +108,14 @@ public final class GunSlot {
     }
 
     private @Nullable Deployment deploy(ServerPlayer player, GunForm form, long now) {
-        if (deployment != null && !deployment.flight.isRemoved()) return deployment;
+        if (deployment != null && !deployment.navigation.flight.isRemoved()) return deployment;
         if (now < retryAt) return null;
-        var flight = new FloatingGunFlight(player, platform, slot, form);
-        if (!player.serverLevel().addFreshEntity(flight)) {
+        var navigation = new GunNavigation(player, platform, slot, form);
+        if (!player.serverLevel().addFreshEntity(navigation.flight)) {
             retryAt = now + 20;
             return null;
         }
-        deployment = new Deployment(flight, new GunTargetSelector(flight, flight::canPursue));
+        deployment = new Deployment(navigation, new GunTargetSelector(navigation.flight, navigation::canPursue));
         return deployment;
     }
 
@@ -130,19 +131,19 @@ public final class GunSlot {
     public void close() {
         retryAt = 0;
         if (deployment == null) return;
-        deployment.flight.discard();
+        deployment.navigation.flight.discard();
         deployment = null;
     }
 
     /** Only the player's manual locks outlive the deployed entity. */
-    private record Deployment(FloatingGunFlight flight, GunTargetSelector selector) {
+    private record Deployment(GunNavigation navigation, GunTargetSelector selector) {
 
         private @Nullable GunTarget select(Tick tick, GunForm form, GunConfiguration settings, boolean enabled) {
             if (!enabled) {
                 selector.clear();
                 return null;
             }
-            if (flight.form() != form) selector.clear();
+            if (navigation.flight.form() != form) selector.clear();
             return selector.select(tick.scan, form, settings, tick.now);
         }
     }

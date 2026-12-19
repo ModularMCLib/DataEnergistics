@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.network;
 
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
@@ -10,7 +9,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSn
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldAppearance;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacket;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
@@ -45,7 +43,7 @@ public final class DisplaySettingsRpc {
     @RPCPacket(SHIELD)
     public static void shieldAppearance(RPCSender sender, ShieldEdit edit, int value) {
         var runtime = PlatformRpc.active(sender.asPlayer());
-        if (runtime == null || !PlatformAbility.SHIELD.available(ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids())) return;
+        if (runtime == null || !runtime.inventory.upgrades().has(PlatformAbility.SHIELD)) return;
         if (edit == ShieldEdit.WIDTH && (value < 0 || value > 4)) return;
         var appearance = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, ShieldAppearance.DEFAULT);
         runtime.platform.set(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, switch (edit) {
@@ -83,7 +81,7 @@ public final class DisplaySettingsRpc {
 
     private static @Nullable PlatformRuntime hud(RPCSender sender) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        return runtime != null && ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD) ? runtime : null;
+        return runtime != null && runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD) ? runtime : null;
     }
 
     private static void apply(PlatformRuntime runtime, PlatformHudDisplay display) {

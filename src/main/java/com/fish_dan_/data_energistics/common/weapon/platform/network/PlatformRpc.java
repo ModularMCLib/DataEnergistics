@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.effect.reboot.RadixReboot;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainStasis;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
@@ -21,7 +20,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRun
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.WeaponPlatformTicker;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.SuppressedEffects;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformMenu;
 
 import com.lowdragmc.lowdraglib2.Platform;
@@ -181,7 +179,7 @@ public final class PlatformRpc {
                 ServerPlayer player = sender.asPlayer();
                 if (player == null || !WeaponPlatformMenu.isOpen(player) || DomainStasis.frozen(player)) return;
                 PlatformRuntime runtime = WeaponPlatformTicker.runtime(player);
-                if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) return;
+                if (runtime == null || !runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) return;
                 ResourceLocation id = (ResourceLocation) args[0];
                 if (!BuiltInRegistries.MOB_EFFECT.containsKey(id)) return;
                 var settings = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_EFFECT_SUPPRESSION, SuppressedEffects.DEFAULT).toggle(id);
@@ -215,7 +213,7 @@ public final class PlatformRpc {
                 int categoryIndex = (int) args[0];
                 if (player == null || !WeaponPlatformMenu.isOpen(player) || DomainStasis.frozen(player) || categoryIndex < 0 || categoryIndex >= MobEffectCategory.values().length) return;
                 PlatformRuntime runtime = WeaponPlatformTicker.runtime(player);
-                if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) return;
+                if (runtime == null || !runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) return;
                 MobEffectCategory category = MobEffectCategory.values()[categoryIndex];
                 boolean suppressed = (boolean) args[1];
                 var effects = new ObjectOpenHashSet<>(runtime.platform.getOrDefault(DEDataComponents.PLATFORM_EFFECT_SUPPRESSION, SuppressedEffects.DEFAULT).suppressed());
@@ -254,7 +252,7 @@ public final class PlatformRpc {
         ServerPlayer player = sender.asPlayer();
         if (player == null || !WeaponPlatformMenu.isOpen(player) || DomainStasis.frozen(player)) return;
         var runtime = WeaponPlatformTicker.runtime(player);
-        if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformAbility.PROSPECTING.research)) return;
+        if (runtime == null || !runtime.inventory.upgrades().has(PlatformAbility.PROSPECTING)) return;
         var entries = new ObjectArrayList<>(runtime.platform.getOrDefault(DEDataComponents.PLATFORM_PROSPECTING, ProspectingFilters.DEFAULT).entries());
         if (operation == 0) {
             if (entries.size() == 64) return;
@@ -335,7 +333,7 @@ public final class PlatformRpc {
             case PROTECTION -> platform.set(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, !platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true));
             case ATTACK -> platform.set(DEDataComponents.PLATFORM_ATTACK_ENABLED, !platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true));
             case HUD -> {
-                if (!ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD)) return;
+                if (!runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD)) return;
                 platform.set(DEDataComponents.PLATFORM_HUD_ENABLED, !platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true));
             }
         }

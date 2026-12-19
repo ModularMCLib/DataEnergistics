@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.common.combat.survival.PlayerProtection;
 import com.fish_dan_.data_energistics.common.combat.survival.PlayerSurvival;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
@@ -13,7 +12,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShot
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -37,14 +35,14 @@ public final class PlatformShield {
     private PlatformShield() {}
 
     public static void tick(PlatformRuntime runtime, @Nullable TerminalConnection connection) {
-        ItemStack chip = runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT);
-        boolean researched = ItemResearchUpgrades.of(chip).ids().contains(PlatformAbility.SHIELD.research);
+        var chip = runtime.inventory.upgrades();
+        boolean researched = chip.has(PlatformAbility.SHIELD);
         ShieldState previous = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD, ShieldState.EMPTY);
-        ShieldUpgrades upgrades = ShieldUpgrades.of(chip);
+        ShieldUpgrades upgrades = chip.shield;
         int charge = Math.min(previous.charge(), upgrades.capacity());
         long overloadedUntil = upgrades.overloadTicks() == 0 ? 0 : previous.overloadedUntil();
         boolean enabled = researched && runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT).enabled(PlatformAbility.SHIELD);
-        if (researched && connection != null && runtime.player.tickCount % 20 == 0) {
+        if (researched && charge < upgrades.capacity() && connection != null && runtime.player.tickCount % 20 == 0) {
             double available = connection.grid().getEnergyService().extractAEPower((double) upgrades.recovery() * upgrades.energyPerPoint(), Actionable.SIMULATE, PowerMultiplier.ONE);
             int points = Math.min(Math.min(upgrades.recovery(), upgrades.capacity() - charge), (int) (available / upgrades.energyPerPoint()));
             int replenished = charge + points;
@@ -52,8 +50,8 @@ public final class PlatformShield {
                     ammo -> runtime.platform.set(DEDataComponents.PLATFORM_SHIELD, new ShieldState(replenished, overloadedUntil, enabled))) != null)
                 return;
         }
-        ShieldState updated = new ShieldState(charge, overloadedUntil, enabled);
-        if (!previous.equals(updated)) runtime.platform.set(DEDataComponents.PLATFORM_SHIELD, updated);
+        if (charge != previous.charge() || overloadedUntil != previous.overloadedUntil() || enabled != previous.active())
+            runtime.platform.set(DEDataComponents.PLATFORM_SHIELD, new ShieldState(charge, overloadedUntil, enabled));
     }
 
     public static double absorb(LivingEntity entity, double damage, @Nullable DamageSource source) {

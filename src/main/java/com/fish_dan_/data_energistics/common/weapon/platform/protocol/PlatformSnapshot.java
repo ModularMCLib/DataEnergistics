@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.protocol;
 
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalQuantumAccess;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
@@ -51,7 +50,8 @@ public record PlatformSnapshot(boolean present, boolean connected, boolean hud, 
 
     public static PlatformSnapshot capture(PlatformRuntime runtime) {
         ItemStack chip = runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT);
-        boolean hud = ItemResearchUpgrades.of(chip).ids().contains(PlatformChipUpgrades.HUD);
+        var upgrades = runtime.inventory.upgrades();
+        boolean hud = upgrades.research.contains(PlatformChipUpgrades.HUD);
         boolean protection = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_FRIENDLY_PROTECTION, true);
         var guns = new ObjectArrayList<GunSnapshot>(runtime.guns.size());
         for (var gun : runtime.guns) {
@@ -59,13 +59,13 @@ public record PlatformSnapshot(boolean present, boolean connected, boolean hud, 
             if (!item.isEmpty()) guns.add(GunSnapshot.capture(gun.slot(), item, gun.thermal().heat(), gun.thermal().overheated(), gun.actual(),
                     gun.target(), gun.state(), gun.flight(), gun.origin(), gun.destination()));
         }
-        var locks = new IntOpenHashSet();
+        var locks = new IntOpenHashSet(runtime.locks.size());
         for (var id : runtime.locks) {
-            if (runtime.player.serverLevel().getEntity(id) instanceof LivingEntity living) locks.add(living.getId());
+            if (runtime.level.getEntity(id) instanceof LivingEntity living) locks.add(living.getId());
         }
         var connection = TerminalQuantumAccess.resolve(runtime.player);
         return new PlatformSnapshot(true, connection != null, hud, runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true), protection,
-                runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true), runtime.failed, PlatformChipUpgrades.capacity(chip), IntSets.unmodifiable(locks),
+                runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true), runtime.failed, upgrades.capacity, IntSets.unmodifiable(locks),
                 runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()), chip,
                 ObjectLists.unmodifiable(guns), connection == null ? PlatformNetworkSnapshot.EMPTY : PlatformNetworkSnapshot.capture(connection), PlatformSystemsSnapshot.capture(runtime),
                 runtime.platform.getOrDefault(DEDataComponents.PLATFORM_EFFECT_SUPPRESSION, SuppressedEffects.DEFAULT));

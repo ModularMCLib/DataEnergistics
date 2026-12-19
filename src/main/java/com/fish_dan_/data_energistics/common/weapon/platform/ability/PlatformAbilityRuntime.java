@@ -3,7 +3,6 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ability;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.terminal.player.connection.TerminalConnection;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
@@ -12,7 +11,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShot
 import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRuntime;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.SuppressedEffects;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -40,13 +38,16 @@ public final class PlatformAbilityRuntime {
     public void tick(PlatformRuntime runtime, @Nullable TerminalConnection connection) {
         var player = runtime.player;
         var settings = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
-        var research = ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids();
-        active = 0;
-        for (PlatformAbility ability : PlatformAbility.ALL) {
-            if (ability == PlatformAbility.SHIELD || ability == PlatformAbility.DOMAIN || !settings.enabled(ability) || !ability.available(research)) continue;
-            if (ability == PlatformAbility.LOW_LIGHT_VISION && (active & PlatformAbility.NIGHT_VISION.flag) != 0) continue;
-            if (ability == PlatformAbility.KEEP_INVENTORY) active |= ability.flag;
-            else if (connection != null) NetworkShotPayment.pay(runtime.platform, connection, ability.energy, GunAmmunition.AE, false, ammo -> active |= ability.flag);
+        var chip = runtime.inventory.upgrades();
+        int enabled = settings.enabled() & chip.abilities;
+        active = enabled & PlatformAbility.KEEP_INVENTORY.flag;
+        if (connection != null) {
+            int paid = enabled & ~(PlatformAbility.SHIELD.flag | PlatformAbility.DOMAIN.flag | PlatformAbility.KEEP_INVENTORY.flag);
+            for (; paid != 0; paid &= paid - 1) {
+                var ability = PlatformAbility.ALL.get(Integer.numberOfTrailingZeros(paid));
+                if (ability == PlatformAbility.LOW_LIGHT_VISION && (active & PlatformAbility.NIGHT_VISION.flag) != 0) continue;
+                NetworkShotPayment.pay(runtime.platform, connection, ability.energy, GunAmmunition.AE, false, ammo -> active |= ability.flag);
+            }
         }
         if ((active & PlatformAbility.SATIETY.flag) != 0) player.getFoodData().setFoodLevel(20);
         var armor = player.getAttribute(Attributes.ARMOR);
@@ -59,9 +60,9 @@ public final class PlatformAbilityRuntime {
         motion.normalFlightSpeed = settings.normalFlightSpeed();
         motion.maximumFlightSpeed = settings.maximumFlightSpeed();
         motion.flying = (active & PlatformAbility.FLIGHT.flag) != 0;
-        motion.inertiaCancellation = motion.flying && settings.inertiaCancellation() && research.contains(PlatformChipUpgrades.INERTIA_CANCELLATION);
+        motion.inertiaCancellation = motion.flying && settings.inertiaCancellation() && chip.research.contains(PlatformChipUpgrades.INERTIA_CANCELLATION);
         motion.permanentFlight = motion.flying && settings.permanentFlight();
-        suppressEffects(runtime, research);
+        if (chip.research.contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) suppressEffects(runtime);
         boolean noclip = (active & PlatformAbility.NOCLIP.flag) != 0;
         if (!noclip && motion.noclip && !player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) {
             noclip = true;
@@ -84,9 +85,7 @@ public final class PlatformAbilityRuntime {
         } else releaseFlight(player);
     }
 
-    private void suppressEffects(PlatformRuntime runtime, ObjectList<ResourceLocation> research) {
-        effectsToRemove.clear();
-        if (!research.contains(PlatformChipUpgrades.EFFECT_SUPPRESSION)) return;
+    private void suppressEffects(PlatformRuntime runtime) {
         SuppressedEffects effects = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_EFFECT_SUPPRESSION, SuppressedEffects.DEFAULT);
         if (effects.suppressed().isEmpty()) return;
         for (var effect : runtime.player.getActiveEffects()) {

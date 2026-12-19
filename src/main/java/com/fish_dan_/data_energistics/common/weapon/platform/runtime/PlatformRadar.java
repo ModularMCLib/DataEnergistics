@@ -2,13 +2,11 @@ package com.fish_dan_.data_energistics.common.weapon.platform.runtime;
 
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.effect.RadixRedundancyEffectLogic;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -37,7 +35,7 @@ public final class PlatformRadar {
 
     public void tick(PlatformRuntime runtime) {
         var player = runtime.player;
-        boolean enabled = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true) && ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD);
+        boolean enabled = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true) && runtime.inventory.upgrades().research.contains(PlatformChipUpgrades.HUD);
         if (!enabled) {
             if (running) {
                 PlatformRpc.radar(player, new RadarDelta(true, new ObjectArrayList<>(), new IntArrayList()));

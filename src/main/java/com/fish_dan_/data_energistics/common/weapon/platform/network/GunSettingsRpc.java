@@ -78,7 +78,7 @@ public final class GunSettingsRpc {
 
     private static @Nullable Selection selected(RPCSender sender, int slot) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        if (runtime == null || slot < 0 || slot >= runtime.inventory.capacity()) return null;
+        if (runtime == null || slot < 0 || slot >= runtime.inventory.upgrades().capacity) return null;
         var gun = runtime.inventory.getStackInSlot(slot);
         return gun.isEmpty() ? null : new Selection(runtime, slot, gun, gun.getOrDefault(DEDataComponents.GUN_SETTINGS, GunConfiguration.DEFAULT));
     }

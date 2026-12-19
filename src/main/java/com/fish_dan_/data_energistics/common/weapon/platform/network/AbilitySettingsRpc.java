@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.network;
 
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
@@ -11,7 +10,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.runtime.PlatformRun
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.DisarmProtection;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.LowLightVision;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacket;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
@@ -62,7 +60,7 @@ public final class AbilitySettingsRpc {
 
     public static void toggle(@Nullable ServerPlayer source, PlatformAbility ability) {
         var runtime = ability == PlatformAbility.PROSPECTING ? PlatformRpc.active(source) : PlatformRpc.menu(source);
-        if (runtime == null || !ability.available(ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids())) return;
+        if (runtime == null || !runtime.inventory.upgrades().has(ability)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         var player = runtime.player;
         if (ability == PlatformAbility.NOCLIP && current.enabled(ability) && !runtime.level.noCollision(player, player.getBoundingBox().deflate(0.01))) return;
@@ -101,7 +99,7 @@ public final class AbilitySettingsRpc {
     public static void expansion(RPCSender sender, boolean expanded) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
         if (runtime == null) return;
-        var research = ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids();
+        var research = runtime.inventory.upgrades().research;
         if (!PlatformAbility.DOMAIN.available(research) || expanded && !research.contains(StasisDomainSavedData.EXPANSION)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         save(runtime, current.toBuilder().domainChunks(expanded ? 5 : 3).build());
@@ -128,7 +126,7 @@ public final class AbilitySettingsRpc {
 
     private static void edit(RPCSender sender, ResourceLocation research, UnaryOperator<PlatformAbilities> update) {
         var runtime = PlatformRpc.menu(sender.asPlayer());
-        if (runtime == null || !ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(research)) return;
+        if (runtime == null || !runtime.inventory.upgrades().research.contains(research)) return;
         var current = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
         save(runtime, update.apply(current));
     }

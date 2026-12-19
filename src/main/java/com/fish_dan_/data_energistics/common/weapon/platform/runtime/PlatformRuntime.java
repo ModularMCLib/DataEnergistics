@@ -7,7 +7,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargetSca
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.GunRallyPoint;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.PlatformOreSurvey;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.PlatformShield;
@@ -61,9 +60,7 @@ public final class PlatformRuntime {
 
     public void tick() {
         guns.clear();
-        ItemStack chip = inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT);
-        int capacity = PlatformChipUpgrades.capacity(chip);
-        double cooling = PlatformChipUpgrades.cooling(chip);
+        var chip = inventory.upgrades();
         GunTargeting targeting = targeting();
         GunTargetScan scan = scan(targeting);
         boolean attackEnabled = platform.getOrDefault(DEDataComponents.PLATFORM_ATTACK_ENABLED, true);
@@ -81,7 +78,7 @@ public final class PlatformRuntime {
                 else locks.add(aimed.getUUID());
             }
         }
-        var tick = new GunSlot.Tick(scan, capacity, attackEnabled, connection != null, cooling, now);
+        var tick = new GunSlot.Tick(scan, chip.capacity, attackEnabled, connection != null, chip.cooling, now);
         for (var slot : slots) {
             var status = slot.tick(tick);
             if (status != null) guns.add(status);
@@ -136,7 +133,7 @@ public final class PlatformRuntime {
     }
 
     private void rally(GunRallyPoint rally) {
-        int capacity = inventory.capacity();
+        int capacity = inventory.upgrades().capacity;
         for (int slot = 0; slot < capacity; slot++) {
             ItemStack gun = inventory.getStackInSlot(slot);
             if (gun.isEmpty()) continue;

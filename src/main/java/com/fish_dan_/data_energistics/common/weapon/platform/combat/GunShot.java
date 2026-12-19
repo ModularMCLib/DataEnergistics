@@ -13,10 +13,6 @@ public final class GunShot {
 
     private GunShot() {}
 
-    public static void fire(GunTargeting targeting, Vec3 origin, LivingEntity target, GunForm form, GunAmmunition ammunition) {
-        fire(targeting, target, GunFiringSolution.aimed(form, origin, target), ammunition);
-    }
-
     /** Launch with the same origin and lead used for this tick's trajectory check. */
     public static void fire(GunTargeting targeting, LivingEntity target, GunFiringSolution solution, GunAmmunition ammunition) {
         ServerLevel level = targeting.owner().serverLevel();

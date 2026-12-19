@@ -210,7 +210,8 @@ public final class GunImpactEffects {
             Vec3 center = target.getBoundingBox().getCenter();
             Vec3 direction = owner.position().subtract(center).multiply(1, 0, 1).normalize().scale(4);
             if (direction.lengthSqr() < 1) direction = new Vec3(4, 0, 0);
-            GunShot.fire(targeting, center.add(direction).add(0, 4, 0), target, shot.form(), GunAmmunition.AE);
+            var solution = GunFiringSolution.aimed(shot.form(), center.add(direction).add(0, 4, 0), target);
+            GunShot.fire(targeting, target, solution, GunAmmunition.AE);
             if (!target.hasData(DEAttachments.GUN_EFFECTS) || target.getData(DEAttachments.GUN_EFFECTS) != updated) return;
         }
         if (stellar.isPresent()) {

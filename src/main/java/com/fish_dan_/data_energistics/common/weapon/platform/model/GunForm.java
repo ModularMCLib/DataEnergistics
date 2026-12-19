@@ -42,7 +42,6 @@ public enum GunForm {
 
     public static GunForm of(ItemStack stack) {
         var ids = ItemResearchUpgrades.of(stack).ids();
-        // Research enforces mutual exclusion. For old stacks the first recorded specialization wins.
         for (int i = 0; i < ids.size(); i++) {
             GunForm form = BY_RESEARCH.get(ids.get(i));
             if (form != NORMAL) return form;

@@ -58,10 +58,6 @@ public final class FloatingGunProjectile extends Projectile {
         setNoGravity(true);
     }
 
-    public FloatingGunProjectile(ServerLevel level, GunTargeting targeting, Vec3 origin, LivingEntity target, GunForm form, GunAmmunition ammunition) {
-        this(level, targeting, target, GunFiringSolution.aimed(form, origin, target), ammunition);
-    }
-
     public FloatingGunProjectile(ServerLevel level, GunTargeting targeting, LivingEntity target, GunFiringSolution solution, GunAmmunition ammunition) {
         this(DEEntities.FLOATING_GUN_PROJECTILE.get(), level);
         setOwner(targeting.owner());

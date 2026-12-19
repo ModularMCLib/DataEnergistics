@@ -114,7 +114,10 @@ public final class PlatformRuntime {
             boolean overheated = thermal.overheated() && heat > 0;
             GunAmmunition selected = medical ? GunAmmunition.BINARY : settings.ammunition();
             GunRallyPoint rally = gun.get(DEDataComponents.GUN_RALLY_POINT);
-            GunTarget target = deployment.track(scan, form, settings, rally, enabled, connected && !overheated, now);
+            GunTarget selectedTarget = deployment.select(scan, form, settings, enabled, now);
+            boolean active = connected && !overheated;
+            GunTarget accepted = flight.command(player, form, active ? selectedTarget : null, rally);
+            GunTarget target = active ? accepted : selectedTarget;
             boolean changed = rally != null && !flight.rallying();
             if (changed) gun.remove(DEDataComponents.GUN_RALLY_POINT);
             GunAmmunition actual = selected;
@@ -219,16 +222,13 @@ public final class PlatformRuntime {
             this(flight, new GunTargetSelector(flight, flight::canPursue));
         }
 
-        private @Nullable GunTarget track(GunTargetScan scan, GunForm form, GunConfiguration settings, @Nullable GunRallyPoint rally,
-                                          boolean enabled, boolean active, long now) {
+        private @Nullable GunTarget select(GunTargetScan scan, GunForm form, GunConfiguration settings, boolean enabled, long now) {
             if (!enabled) {
                 selector.clear();
-                return flight.direct(form, null, rally);
+                return null;
             }
             if (flight.form() != form) selector.clear();
-            GunTarget selected = selector.select(scan, form, settings, now);
-            GunTarget accepted = flight.direct(form, active ? selected : null, rally);
-            return active ? accepted : selected;
+            return selector.select(scan, form, settings, now);
         }
     }
 

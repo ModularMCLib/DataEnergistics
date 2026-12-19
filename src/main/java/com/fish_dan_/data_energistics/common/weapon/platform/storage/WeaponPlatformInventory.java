@@ -21,8 +21,7 @@ public final class WeaponPlatformInventory extends ComponentItemHandler {
     public static final TagKey<Item> AERIAL_HEALING = TagKey.create(Registries.ITEM, Data_Energistics.id("platform/aerial_healing"));
 
     public WeaponPlatformInventory(ItemStack platform) {
-        super(platform, DEDataComponents.PLATFORM_CONTENTS.get(), 9);
-        if (getContents().getSlots() > 9) throw new IllegalArgumentException("Invalid weapon platform inventory size");
+        super(platform, DEDataComponents.PLATFORM_CONTENTS.get(), CHIP_SLOT + 1);
     }
 
     public int capacity() {

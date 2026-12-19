@@ -118,18 +118,10 @@ public final class FloatingGunFlight extends Entity {
     }
 
     /**
-     * Called once per platform tick, after target selection and before firing from this entity's current center.
-     * The rally command belongs to this gun; null cancels it independently of the other guns.
+     * The deploying player issues one command before payment. Relocation or failed pursuit invalidates
+     * the selected shot. A null rally cancels this drone's command independently of the other slots.
      */
-    public void command(GunForm form, @Nullable LivingEntity target, @Nullable GunRallyPoint rally) {
-        GunTarget selected = target != null && canPursue(target) ? GunTarget.trace(this, getBoundingBox().getCenter(), form, target) : null;
-        direct(form, selected, rally);
-    }
-
-    /** Accepts a selection made at the current center. Relocation or failed pursuit invalidates it before payment. */
-    public @Nullable GunTarget direct(GunForm form, @Nullable GunTarget target, @Nullable GunRallyPoint rally) {
-        ServerPlayer player = owner;
-        if (player == null) throw new IllegalStateException("Only a server-owned floating gun can receive a flight command");
+    public @Nullable GunTarget command(ServerPlayer player, GunForm form, @Nullable GunTarget target, @Nullable GunRallyPoint rally) {
         entityData.set(FORM, form.ordinal());
         Vec3 following = spacing.following(this, player.position().add(GunFormation.offset(player, slot)), player.getEyePosition());
         if (rallyCommand != rally) {
@@ -210,7 +202,7 @@ public final class FloatingGunFlight extends Entity {
             discard();
             return;
         }
-        if (level().getGameTime() - commandedAt > 10) command(form(), null, rallyCommand);
+        if (level().getGameTime() - commandedAt > 10) command(player, form(), null, rallyCommand);
         Vec3 center = getBoundingBox().getCenter();
         long now = level().getGameTime();
         Vec3 next = route.next(center, destination, now);

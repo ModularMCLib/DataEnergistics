@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
+import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformStyle.Frame;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -116,12 +117,7 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
 
         UIElement effects = new UIElement();
         effects.addClass("platform-effect-category-effects");
-        for (String side : new String[] { "vertical", "top", "bottom" }) {
-            UIElement edge = new UIElement();
-            edge.addClass("platform-effect-group-" + side);
-            edge.setAllowHitTest(false);
-            effects.addChild(edge);
-        }
+        Frame.EFFECT.addTo(effects);
         group.addChildren(heading, effects);
         return new CategoryGroup(category, group, heading, master, fold, effects);
     }

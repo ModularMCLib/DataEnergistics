@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
+import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformStyle.Frame;
+
 import com.lowdragmc.lowdraglib2.gui.ui.Style;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -17,7 +19,6 @@ import java.util.Locale;
 /** A server-backed percentage control keeps an in-progress edit until its matching snapshot arrives. */
 public final class PlatformPercentageSlider extends UIElement {
 
-    private static final String[] RAIL = { "platform-percentage-rail-rim", "platform-percentage-rail-center", "platform-percentage-rail-shadow" };
     private final Label label = new Label();
     private final Scroller.Horizontal slider = new Scroller.Horizontal();
     private final String translation;
@@ -43,12 +44,7 @@ public final class PlatformPercentageSlider extends UIElement {
         slider.scrollBar.layout(layout -> layout.top(0).minWidth(15).maxWidth(15).height(10).minHeight(10).maxHeight(10).paddingAll(0));
         UIElement rail = new UIElement();
         rail.addClass("platform-percentage-rail");
-        for (String layer : RAIL) {
-            UIElement part = new UIElement();
-            part.addClass(layer);
-            part.setAllowHitTest(false);
-            rail.addChild(part);
-        }
+        Frame.PERCENTAGE.addTo(rail);
         rail.setAllowHitTest(false);
         slider.scrollContainer.addChildAt(rail, 0);
         slider.scrollBar.removeEventListener(UIEvents.MOUSE_DOWN, slider.scrollBar.getBubbleListeners(UIEvents.MOUSE_DOWN).getLast());

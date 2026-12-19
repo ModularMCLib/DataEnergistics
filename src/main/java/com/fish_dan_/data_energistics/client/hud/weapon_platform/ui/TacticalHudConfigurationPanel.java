@@ -6,8 +6,8 @@ import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.DisplaySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
-import com.fish_dan_.data_energistics.common.weapon.platform.ui.PlatformOptionGroup;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformScrollView;
+import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformStyle.Frame;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformToggleRow;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -44,7 +44,7 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
             group.addChild(heading);
             UIElement options = new UIElement();
             options.addClass("platform-hud-module-options");
-            PlatformOptionGroup.frame(options);
+            Frame.OPTION.addTo(options);
             var fieldRows = new ObjectArrayList<FieldToggle>(module.options.size());
             for (var field : module.options) {
                 WeaponPlatformToggleRow row = createRow(module, field);

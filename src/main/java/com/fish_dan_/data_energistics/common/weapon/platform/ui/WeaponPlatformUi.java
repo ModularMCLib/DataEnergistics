@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.network.GunSettings
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.GunSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
+import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformStyle.Frame;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.configuration.WeaponConfigurationBindings;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.configuration.WeaponConfigurationPanel;
 
@@ -84,13 +85,7 @@ public final class WeaponPlatformUi {
         surface.addClass("platform-window-surface");
         surface.setAllowHitTest(false);
         canvas.addChild(surface);
-        for (String side : new String[] { "top", "step", "raised", "right", "bottom", "left" }) {
-            UIElement outline = new UIElement();
-            outline.addClass("platform-assembly-edge");
-            outline.addClass("platform-assembly-" + side);
-            outline.setAllowHitTest(false);
-            canvas.addChild(outline);
-        }
+        Frame.ASSEMBLY.addTo(canvas);
         label(canvas, new Label(), Component.translatable("item.data_energistics.digital_weapon_platform"), "platform-window-title");
         UIElement weaponFrame = createWeaponFrame();
         canvas.addChild(weaponFrame);
@@ -142,13 +137,7 @@ public final class WeaponPlatformUi {
             Button summary = summaries[slot] = new Button();
             summary.noText();
             summary.addClass("platform-summary");
-            for (String side : new String[] { "top", "right", "bottom" }) {
-                UIElement edge = new UIElement();
-                edge.addClass("platform-summary-edge");
-                edge.addClass("platform-summary-" + side);
-                edge.setAllowHitTest(false);
-                summary.addChild(edge);
-            }
+            Frame.SUMMARY.addTo(summary);
             summary.setOnClick(event -> {
                 selected = index;
                 category = null;
@@ -173,12 +162,7 @@ public final class WeaponPlatformUi {
             UIElement topConnection = new UIElement();
             topConnection.addClass("platform-configuration-top-connection");
             topConnection.setAllowHitTest(false);
-            for (String side : new String[] { "left", "top", "right" }) {
-                UIElement edge = new UIElement();
-                edge.addClass("platform-connection-" + side);
-                edge.setAllowHitTest(false);
-                topConnection.addChild(edge);
-            }
+            Frame.CONFIGURATION.addTo(topConnection);
             panel.addChild(topConnection);
             panel.addEventListener(UIEvents.MOUSE_DOWN, event -> {
                 if (event.button != 1) return;
@@ -219,12 +203,7 @@ public final class WeaponPlatformUi {
 
         connection.addClass("platform-configuration-connection");
         connection.setAllowHitTest(false);
-        for (String side : new String[] { "top", "bottom" }) {
-            UIElement edge = new UIElement();
-            edge.addClass("platform-connection-" + side);
-            edge.setAllowHitTest(false);
-            connection.addChild(edge);
-        }
+        Frame.CONNECTION.addTo(connection);
         canvas.addChild(connection);
         label(settingsDetails, categoryTitle, Component.empty(), "platform-category-title");
         back.setText(Component.translatable("gui.back"));
@@ -259,13 +238,7 @@ public final class WeaponPlatformUi {
         UIElement weaponFrame = new UIElement();
         weaponFrame.addClass("platform-weapon-frame");
         weaponFrame.setAllowHitTest(false);
-        for (String part : new String[] { "upper-surface", "lower-surface", "top", "right", "bottom", "left", "upper-shadow" }) {
-            UIElement edge = new UIElement();
-            edge.addClass("platform-weapon-frame-part");
-            edge.addClass("platform-weapon-frame-" + part);
-            edge.setAllowHitTest(false);
-            weaponFrame.addChild(edge);
-        }
+        Frame.WEAPON.addTo(weaponFrame);
         return weaponFrame;
     }
 
@@ -274,13 +247,7 @@ public final class WeaponPlatformUi {
         weaponFrameCover.addClass("platform-weapon-frame");
         weaponFrameCover.addClass("platform-weapon-frame-cover");
         weaponFrameCover.setAllowHitTest(false);
-        for (String part : new String[] { "cover-surface", "step", "lowered", "lower-shadow" }) {
-            UIElement edge = new UIElement();
-            edge.addClass("platform-weapon-frame-part");
-            edge.addClass("platform-weapon-frame-" + part);
-            edge.setAllowHitTest(false);
-            weaponFrameCover.addChild(edge);
-        }
+        Frame.COVER.addTo(weaponFrameCover);
         return weaponFrameCover;
     }
 

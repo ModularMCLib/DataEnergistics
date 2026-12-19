@@ -20,7 +20,7 @@ public enum GunAmmunition {
     ECHO(EchoKey.of(), 5, 0xBA83FA);
 
     public static final ObjectList<GunAmmunition> ALL = ObjectList.of(values());
-    public static final Codec<GunAmmunition> CODEC = Codec.intRange(0, ALL.size() - 1).xmap(ALL::get, GunAmmunition::ordinal);
+    public static final Codec<GunAmmunition> CODEC = Codec.INT.xmap(ALL::get, GunAmmunition::ordinal);
 
     public final @Nullable AEKey key;
     public final long amount;

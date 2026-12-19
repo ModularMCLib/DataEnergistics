@@ -24,7 +24,7 @@ public record GunProjectileState(GunForm form, GunAmmunition ammunition, boolean
             GunAmmunition.CODEC.fieldOf("ammunition").forGetter(GunProjectileState::ammunition),
             Codec.BOOL.fieldOf("protect").forGetter(GunProjectileState::protect),
             Codec.BOOL.fieldOf("anchored").forGetter(GunProjectileState::anchored),
-            Codec.intRange(0, 200).fieldOf("remaining").forGetter(GunProjectileState::remaining),
+            Codec.INT.fieldOf("remaining").forGetter(GunProjectileState::remaining),
             UUIDUtil.CODEC.optionalFieldOf("target").forGetter(GunProjectileState::target),
             UUIDUtil.CODEC.listOf().<ObjectSet<UUID>>xmap(ObjectOpenHashSet::new, ObjectArrayList::new).fieldOf("pierced").forGetter(GunProjectileState::pierced),
             Vec3.CODEC.fieldOf("beam").forGetter(GunProjectileState::beam)).apply(instance, GunProjectileState::new));

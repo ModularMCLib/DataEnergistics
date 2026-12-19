@@ -20,7 +20,7 @@ public enum GunForm {
 
     /** Immutable declaration order shared by synced entity data and the client model table. */
     public static final ObjectList<GunForm> ALL = ObjectList.of(values());
-    public static final Codec<GunForm> CODEC = Codec.intRange(0, ALL.size() - 1).xmap(ALL::get, GunForm::ordinal);
+    public static final Codec<GunForm> CODEC = Codec.INT.xmap(ALL::get, GunForm::ordinal);
     private static final Object2ObjectOpenHashMap<ResourceLocation, GunForm> BY_RESEARCH = new Object2ObjectOpenHashMap<>(ALL.size());
 
     static {

@@ -12,7 +12,7 @@ public record GunThermalState(double heat, long updatedAt, long readyAt, boolean
 
     public static final GunThermalState COLD = new GunThermalState(0, 0, 0, false);
     public static final Codec<GunThermalState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.doubleRange(0, 100).fieldOf("heat").forGetter(GunThermalState::heat),
+            Codec.DOUBLE.fieldOf("heat").forGetter(GunThermalState::heat),
             Codec.LONG.fieldOf("updated_at").forGetter(GunThermalState::updatedAt),
             Codec.LONG.fieldOf("ready_at").forGetter(GunThermalState::readyAt),
             Codec.BOOL.fieldOf("overheated").forGetter(GunThermalState::overheated)).apply(instance, GunThermalState::new));

@@ -26,7 +26,7 @@ public record GunConfiguration(boolean enabled, GunAmmunition ammunition, boolea
             Codec.BOOL.fieldOf("support_self").forGetter(GunConfiguration::supportSelf),
             Codec.BOOL.fieldOf("support_team").forGetter(GunConfiguration::supportTeam),
             Codec.BOOL.fieldOf("inherit_targets").forGetter(GunConfiguration::inheritTargets),
-            Codec.intRange(0, 31).fieldOf("target_mask").forGetter(GunConfiguration::targetMask),
+            Codec.INT.fieldOf("target_mask").forGetter(GunConfiguration::targetMask),
             Codec.BOOL.fieldOf("targets_initialized").forGetter(GunConfiguration::targetsInitialized)).apply(instance, GunConfiguration::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, GunConfiguration> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
 }

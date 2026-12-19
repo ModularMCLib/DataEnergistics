@@ -5,7 +5,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 /** A world-fixed rally command owned by each gun item, independent of transient flight entities. */
@@ -13,8 +12,7 @@ public record GunRallyPoint(ResourceKey<Level> dimension, Vec3 position) {
 
     public static final Codec<GunRallyPoint> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Level.RESOURCE_KEY_CODEC.fieldOf("dimension").forGetter(GunRallyPoint::dimension),
-            Vec3.CODEC.validate(position -> Double.isFinite(position.x) && Double.isFinite(position.y) && Double.isFinite(position.z) ? DataResult.success(position) : DataResult.error(() -> "Rally position must be finite"))
-                    .fieldOf("position").forGetter(GunRallyPoint::position))
+            Vec3.CODEC.fieldOf("position").forGetter(GunRallyPoint::position))
             .apply(instance, GunRallyPoint::new));
 
     public Vec3 formation(int slot) {

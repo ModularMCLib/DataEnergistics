@@ -82,7 +82,7 @@ public final class FloatingGunFlight extends Entity {
     }
 
     public GunForm form() {
-        return GunForm.values()[entityData.get(FORM)];
+        return GunForm.ALL.get(entityData.get(FORM));
     }
 
     public @Nullable UUID ownerId() {

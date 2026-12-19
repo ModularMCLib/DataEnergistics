@@ -7,6 +7,7 @@ import com.fish_dan_.data_energistics.integration.ae.ae2.key.StellarFluxKey;
 
 import appeng.api.stacks.AEKey;
 
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 public enum GunAmmunition {
@@ -16,6 +17,8 @@ public enum GunAmmunition {
     DATA_FLOW(DataFlowKey.of(), 100, 0x45DFF8),
     STELLAR(StellarFluxKey.of(), 100, 0xFFC44F),
     ECHO(EchoKey.of(), 5, 0xBA83FA);
+
+    public static final ObjectList<GunAmmunition> ALL = ObjectList.of(values());
 
     public final @Nullable AEKey key;
     public final long amount;

@@ -75,11 +75,11 @@ public final class FloatingGunProjectile extends Projectile {
     }
 
     public GunForm form() {
-        return GunForm.values()[entityData.get(FORM)];
+        return GunForm.ALL.get(entityData.get(FORM));
     }
 
     public GunAmmunition ammunition() {
-        return GunAmmunition.values()[entityData.get(AMMUNITION)];
+        return GunAmmunition.ALL.get(entityData.get(AMMUNITION));
     }
 
     public Vec3 beam() {
@@ -121,7 +121,8 @@ public final class FloatingGunProjectile extends Projectile {
     @Override
     public void tick() {
         super.tick();
-        if (form() == GunForm.SNIPER) {
+        GunForm form = form();
+        if (form == GunForm.SNIPER) {
             if (!level().isClientSide && --remaining <= 0) discard();
             return;
         }
@@ -134,9 +135,8 @@ public final class FloatingGunProjectile extends Projectile {
             discard();
             return;
         }
-        GunForm form = form();
-        GunTargeting targeting = new GunTargeting(owner, protectFriendlies);
         if (anchored) return;
+        GunTargeting targeting = new GunTargeting(owner, protectFriendlies);
         Vec3 from = position();
         Player support = null;
         if (form == GunForm.MEDICAL) {
@@ -159,6 +159,7 @@ public final class FloatingGunProjectile extends Projectile {
                 return;
             }
         } else {
+            GunAmmunition ammunition = ammunition();
             for (GunRayTrace.Hit hit : GunRayTrace.collect(level, this, from, to, 0.15,
                     target -> !pierced.contains(target.getUUID()) && targeting.canAttack(target))) {
                 setPos(hit.position());
@@ -167,8 +168,8 @@ public final class FloatingGunProjectile extends Projectile {
                     return;
                 }
                 pierced.add(hit.target().getUUID());
-                GunImpactEffects.hit(targeting, hit.target(), form, ammunition(), form == GunForm.PLASMA ? 50 : form.energy);
-                if (ammunition() != GunAmmunition.BINARY) {
+                GunImpactEffects.hit(targeting, hit.target(), form, ammunition, form == GunForm.PLASMA ? 50 : form.energy);
+                if (ammunition != GunAmmunition.BINARY) {
                     if (form == GunForm.PLASMA) {
                         anchored = true;
                         setDeltaMovement(Vec3.ZERO);

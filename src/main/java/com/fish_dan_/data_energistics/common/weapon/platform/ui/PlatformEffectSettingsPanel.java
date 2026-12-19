@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.EffectSettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.WeaponPlatformStyle.Frame;
 
@@ -23,7 +23,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.EnumMap;
-import java.util.Locale;
 
 /** Registry-backed effect controls grouped into independently enabled and collapsible categories. */
 final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
@@ -42,7 +41,6 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         addClass("platform-effect-settings");
         pinnedHeading.addClass("platform-effect-sticky-heading");
         pinnedMaster = createMaster(categoryName(pinnedCategory), on -> setCategorySuppressed(pinnedCategory, on));
-        pinnedMaster.toggle.setOnSwitchChanged(on -> setCategoryTooltip(pinnedMaster, categoryName(pinnedCategory), on));
         pinnedMaster.addClass("platform-effect-category-master");
         pinnedFold.addClass("platform-action");
         pinnedFold.addClass("platform-effect-category-fold");
@@ -83,18 +81,20 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
             boolean allSuppressed = !group.rows.isEmpty();
             for (EffectEntry entry : group.rows) {
                 boolean suppressed = snapshot.effects().suppresses(entry.id());
-                entry.row().toggle.setOn(suppressed, false);
+                if (entry.row().toggle.isOn() != suppressed) {
+                    entry.row().toggle.setOn(suppressed, false);
+                    setEffectTooltip(entry.row(), suppressed);
+                }
                 entry.row().setActive(researched);
                 allSuppressed &= suppressed;
             }
             group.master.toggle.setOn(allSuppressed, false);
-            setCategoryTooltip(group.master, categoryName(group.category), allSuppressed);
-            for (EffectEntry entry : group.rows) setEffectTooltip(entry.row(), snapshot.effects().suppresses(entry.id()));
+            setCategoryTooltip(group.master, allSuppressed);
         }
         CategoryGroup pinned = groups.get(pinnedCategory);
         pinnedMaster.setActive(researched);
         pinnedMaster.toggle.setOn(pinned.master.toggle.isOn(), false);
-        setCategoryTooltip(pinnedMaster, categoryName(pinnedCategory), pinned.master.toggle.isOn());
+        setCategoryTooltip(pinnedMaster, pinned.master.toggle.isOn());
         updatePinnedFold();
     }
 
@@ -124,14 +124,14 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
 
     private WeaponPlatformToggleRow createMaster(Component name, BooleanConsumer onChanged) {
         var master = new WeaponPlatformToggleRow(name, onChanged);
-        master.toggle.setOnSwitchChanged(on -> setCategoryTooltip(master, name, on));
-        setCategoryTooltip(master, name, false);
+        master.toggle.setOnSwitchChanged(on -> setCategoryTooltip(master, on));
+        setCategoryTooltip(master, false);
         return master;
     }
 
     private WeaponPlatformToggleRow createEffectRow(ResourceLocation id, MobEffect effect) {
         var row = new WeaponPlatformToggleRow(effect.getDisplayName(), on -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.EFFECT_SUPPRESSION, id);
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(EffectSettingsRpc.TOGGLE, id);
         });
         row.toggle.setOnSwitchChanged(on -> setEffectTooltip(row, on));
         row.addClass("platform-effect-row");
@@ -139,7 +139,8 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         return row;
     }
 
-    private static void setCategoryTooltip(WeaponPlatformToggleRow master, Component name, boolean suppressed) {
+    private static void setCategoryTooltip(WeaponPlatformToggleRow master, boolean suppressed) {
+        Component name = master.label.getValue();
         master.style(style -> style.tooltips(Component.translatable(suppressed ? "gui.data_energistics.weapon_platform.effect_category.suppressed_tooltip" : "gui.data_energistics.weapon_platform.effect_category.not_all_suppressed_tooltip", name)));
     }
 
@@ -148,7 +149,7 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
     }
 
     private void setCategorySuppressed(MobEffectCategory category, boolean suppressed) {
-        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.EFFECT_CATEGORY, category.ordinal(), suppressed);
+        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(EffectSettingsRpc.CATEGORY, category, suppressed);
     }
 
     private void updatePinnedHeading() {
@@ -160,15 +161,15 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         if (viewPort.getSizeHeight() <= 0) return;
         float visibleTop = viewPort.getPositionY();
         MobEffectCategory visibleCategory = pinnedCategory;
-        for (MobEffectCategory category : MobEffectCategory.values()) {
-            CategoryGroup group = groups.get(category);
-            if (group.heading.getPositionY() <= visibleTop) visibleCategory = category;
+        for (var group : groups.values()) {
+            if (group.heading.getPositionY() <= visibleTop) visibleCategory = group.category;
         }
         if (visibleCategory != pinnedCategory) {
             pinnedCategory = visibleCategory;
-            pinnedMaster.label.setValue(categoryName(pinnedCategory));
-            pinnedMaster.setActive(groups.get(pinnedCategory).master.isActive());
-            setCategoryTooltip(pinnedMaster, categoryName(pinnedCategory), groups.get(pinnedCategory).master.toggle.isOn());
+            var master = groups.get(pinnedCategory).master;
+            pinnedMaster.label.setValue(master.label.getValue());
+            pinnedMaster.setActive(master.isActive());
+            setCategoryTooltip(pinnedMaster, master.toggle.isOn());
             updatePinnedFold();
         }
         CategoryGroup group = groups.get(pinnedCategory);
@@ -196,7 +197,11 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
     }
 
     private static Component categoryName(MobEffectCategory category) {
-        return Component.translatable("gui.data_energistics.weapon_platform.effect_category." + category.name().toLowerCase(Locale.ROOT));
+        return Component.translatable(switch (category) {
+            case BENEFICIAL -> "gui.data_energistics.weapon_platform.effect_category.beneficial";
+            case HARMFUL -> "gui.data_energistics.weapon_platform.effect_category.harmful";
+            case NEUTRAL -> "gui.data_energistics.weapon_platform.effect_category.neutral";
+        });
     }
 
     private record EffectEntry(ResourceLocation id, WeaponPlatformToggleRow row) {}

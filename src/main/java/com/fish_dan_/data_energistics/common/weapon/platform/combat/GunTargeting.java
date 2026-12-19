@@ -1,14 +1,10 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.combat;
 
 import com.fish_dan_.data_energistics.common.research.team.ResearchTeams;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -41,11 +37,6 @@ public record GunTargeting(ServerPlayer owner, boolean protectFriendlies, Object
         if (!target.isAlive() || target == owner || target.level() != owner.level()) return false;
         if (target instanceof ServerPlayer player && (player.isCreative() || player.isSpectator() || player.hasPermissions(2) || !owner.server.isPvpAllowed() || !owner.canHarmPlayer(player))) return false;
         return !protectFriendlies || !(target instanceof Player player && allied(player)) && !(target instanceof TamableAnimal animal && owner.getUUID().equals(animal.getOwnerUUID()));
-    }
-
-    public boolean matches(LivingEntity target, int mask) {
-        int category = target instanceof Player ? GunConfiguration.PLAYERS : target instanceof NeutralMob ? GunConfiguration.NEUTRAL : target instanceof Enemy ? GunConfiguration.HOSTILE : target.getType().getCategory() == MobCategory.CREATURE || target.getType().getCategory() == MobCategory.WATER_CREATURE ? GunConfiguration.FRIENDLY : GunConfiguration.OTHER;
-        return (mask & category) != 0;
     }
 
     /** Resolves the nearest legal crosshair hit among candidates already inside the fire-control radius. */

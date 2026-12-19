@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.combat;
 
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.GunConfiguration;
 
 import net.minecraft.world.entity.Entity;
@@ -49,7 +50,7 @@ public final class GunTargetScan {
         if (medical) return supportPriority(entity, settings);
         if (!targeting.canAttack(entity)) return -1;
         boolean locked = locks.contains(entity.getUUID());
-        if (!locked && !targeting.matches(entity, settings.inheritTargets() ? inheritedMask : settings.targetMask())) return -1;
+        if (!locked && !GunTargetType.of(entity).selected(settings.inheritTargets() ? inheritedMask : settings.targetMask())) return -1;
         var owner = targeting.owner();
         if (owner.distanceToSqr(entity) < 32 * 32) {
             if (entity instanceof Mob mob && mob.getTarget() == owner) return 0;

@@ -13,94 +13,93 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
-import org.jspecify.annotations.Nullable;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.NullMarked;
 
-/** Server-backed settings grouped by combat, mobility, support and prospecting responsibilities. */
+import java.util.function.Consumer;
+
+/** Only the controls on the selected page subscribe to platform snapshots. */
+@NullMarked
 final class PlatformCategorySettingsPanel extends WeaponPlatformScrollView {
 
-    private final PlatformSettingCategory category;
-    private final WeaponPlatformToggleRow[] rows;
-    private final @Nullable PlatformShieldPanel shield;
-    private final @Nullable PlatformAbilitiesPanel abilities;
-    private final @Nullable PlatformProspectingPanel prospecting;
-    private final @Nullable PlatformDomainPanel domain;
-    private final @Nullable PlatformFlightPanel flight;
-    private final @Nullable PlatformEquipmentProtectionPanel equipment;
-    private final @Nullable PlatformEffectSettingsPanel effects;
-    private final Button reboot = new Button();
+    private final ObjectList<Consumer<PlatformSnapshot>> updates = new ObjectArrayList<>();
 
     PlatformCategorySettingsPanel(Player player, PlatformSettingCategory category) {
-        this.category = category;
         addClass("platform-category-scroll");
-        UIElement content = new UIElement();
-        content.addClass("platform-category-content");
-        String[] keys = switch (category) {
-            case ATTACK -> new String[] { "targets.players", "targets.hostile", "targets.friendly", "targets.neutral", "targets.other" };
-            case DEFENSE -> new String[] { "protection" };
-            case MOBILITY, SUPPORT, PROSPECTING, EFFECTS -> new String[0];
-            case HUD -> throw new IllegalArgumentException("HUD settings do not belong to a combat page");
-        };
-        rows = new WeaponPlatformToggleRow[keys.length];
-        PlatformOptionGroup targets = null;
-        if (category == PlatformSettingCategory.ATTACK) {
-            Label title = new Label();
-            title.addClass("platform-label");
-            title.setValue(Component.translatable("gui.data_energistics.weapon_platform.section.targets"));
-            targets = new PlatformOptionGroup(title);
-            content.addChild(targets);
-        }
-        for (int index = 0; index < keys.length; index++) {
-            int argument = 1 << index;
-            WeaponPlatformToggleRow row = rows[index] = new WeaponPlatformToggleRow(Component.translatable(
-                    "gui.data_energistics.weapon_platform." + keys[index]),
-                    on -> {
-                        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST,
-                                category == PlatformSettingCategory.ATTACK ? PlatformRpc.TARGETS : PlatformRpc.PROTECTION, 0, argument);
-                    });
-            row.addClass("platform-category-option");
-            if (targets != null) targets.addOptions(row);
-            else content.addChild(new PlatformOptionGroup(row));
-        }
         if (category == PlatformSettingCategory.EFFECTS) {
             verticalContainer.setDisplay(false);
-        } else {
-            addScrollViewChild(content);
+            var effects = new PlatformEffectSettingsPanel(player);
+            addChild(effects);
+            updates.add(effects::bind);
+            return;
         }
-        shield = category == PlatformSettingCategory.DEFENSE ? new PlatformShieldPanel(player) : null;
-        if (shield != null) content.addChild(shield);
-        equipment = category == PlatformSettingCategory.DEFENSE ? new PlatformEquipmentProtectionPanel(player) : null;
-        if (equipment != null) content.addChild(equipment);
-        flight = category == PlatformSettingCategory.MOBILITY ? new PlatformFlightPanel(player) : null;
-        if (flight != null) content.addChild(flight);
-        abilities = category == PlatformSettingCategory.DEFENSE || category == PlatformSettingCategory.MOBILITY || category == PlatformSettingCategory.SUPPORT ? new PlatformAbilitiesPanel(player, category) : null;
-        if (abilities != null) content.addChild(abilities);
-        prospecting = category == PlatformSettingCategory.PROSPECTING ? new PlatformProspectingPanel(player) : null;
-        if (prospecting != null) content.addChild(prospecting);
-        effects = category == PlatformSettingCategory.EFFECTS ? new PlatformEffectSettingsPanel(player) : null;
-        if (effects != null) addChild(effects);
-        domain = category == PlatformSettingCategory.ATTACK ? new PlatformDomainPanel(player) : null;
-        if (domain != null) content.addChild(domain);
-        if (category == PlatformSettingCategory.DEFENSE) {
-            reboot.setText(Component.translatable("effect.data_energistics.radix_reboot"));
-            reboot.addClass("platform-action");
-            reboot.addClass("platform-category-option");
-            reboot.setOnClick(event -> {
-                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.REBOOT, 0, 0);
-            });
-            content.addChild(new PlatformOptionGroup(reboot));
+        UIElement content = new UIElement();
+        content.addClass("platform-category-content");
+        addScrollViewChild(content);
+        switch (category) {
+            case ATTACK -> attack(player, content);
+            case DEFENSE -> defense(player, content);
+            case MOBILITY -> {
+                var flight = new PlatformFlightPanel(player);
+                content.addChild(flight);
+                updates.add(flight::bind);
+                abilities(player, category, content);
+            }
+            case SUPPORT -> abilities(player, category, content);
+            case PROSPECTING -> {
+                var prospecting = new PlatformProspectingPanel(player);
+                content.addChild(prospecting);
+                updates.add(prospecting::bind);
+            }
         }
     }
 
+    private void attack(Player player, UIElement content) {
+        var title = new Label();
+        title.addClass("platform-label");
+        title.setValue(Component.translatable("gui.data_energistics.weapon_platform.section.targets"));
+        var group = new PlatformOptionGroup(title);
+        var targets = new GunTargetOptions("platform-category-option", group::addOptions, type -> {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.TARGETS, 0, type.mask);
+        });
+        var domain = new PlatformDomainPanel(player);
+        content.addChildren(group, domain);
+        updates.add(snapshot -> targets.bind(snapshot.targetMask(), true));
+        updates.add(domain::bind);
+    }
+
+    private void defense(Player player, UIElement content) {
+        var protection = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.protection"), on -> {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.PROTECTION, 0, 0);
+        });
+        protection.addClass("platform-category-option");
+        var shield = new PlatformShieldPanel(player);
+        var equipment = new PlatformEquipmentProtectionPanel(player);
+        content.addChildren(new PlatformOptionGroup(protection), shield, equipment);
+        updates.add(snapshot -> protection.toggle.setOn(snapshot.friendlyProtection(), false));
+        updates.add(shield::bind);
+        updates.add(equipment::bind);
+        abilities(player, PlatformSettingCategory.DEFENSE, content);
+
+        var reboot = new Button();
+        reboot.setText(Component.translatable("effect.data_energistics.radix_reboot"));
+        reboot.addClasses("platform-action", "platform-category-option");
+        reboot.setOnClick(event -> {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.REBOOT, 0, 0);
+        });
+        content.addChild(new PlatformOptionGroup(reboot));
+        updates.add(snapshot -> reboot.setActive(ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformChipUpgrades.REBOOT) &&
+                snapshot.systems().rebootCooldown() == 0));
+    }
+
+    private void abilities(Player player, PlatformSettingCategory category, UIElement content) {
+        var abilities = new PlatformAbilitiesPanel(player, category);
+        content.addChild(abilities);
+        updates.add(abilities::bind);
+    }
+
     void bind(PlatformSnapshot snapshot) {
-        if (shield != null) shield.bind(snapshot);
-        if (equipment != null) equipment.bind(snapshot);
-        if (abilities != null) abilities.bind(snapshot);
-        if (prospecting != null) prospecting.bind(snapshot);
-        if (effects != null) effects.bind(snapshot);
-        if (domain != null) domain.bind(snapshot);
-        if (flight != null) flight.bind(snapshot);
-        reboot.setActive(ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformChipUpgrades.REBOOT) && snapshot.systems().rebootCooldown() == 0);
-        for (int index = 0; index < rows.length; index++) rows[index].toggle.setOn(
-                category == PlatformSettingCategory.ATTACK ? (snapshot.targetMask() & 1 << index) != 0 : snapshot.friendlyProtection(), false);
+        for (var update : updates) update.accept(snapshot);
     }
 }

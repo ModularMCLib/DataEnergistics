@@ -17,31 +17,29 @@ import java.util.function.IntSupplier;
 /** Item-owned automatic targeting settings in the unused left side of an attack gun's details. */
 final class GunTargetSettingsPanel extends UIElement {
 
-    private final WeaponPlatformToggleRow[] rows = new WeaponPlatformToggleRow[6];
+    private final WeaponPlatformToggleRow inherit;
+    private final GunTargetOptions targets;
 
     GunTargetSettingsPanel(Player player, IntSupplier selected) {
         addClass("platform-gun-target-settings");
-        String[] keys = { "inherit_targets", "targets.players", "targets.hostile", "targets.friendly", "targets.neutral", "targets.other" };
-        for (int index = 0; index < rows.length; index++) {
-            int operation = index == 0 ? PlatformRpc.GUN_INHERIT_TARGETS : PlatformRpc.GUN_TARGETS;
-            int argument = index == 0 ? 0 : 1 << (index - 1);
-            var row = rows[index] = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform." + keys[index]), on -> {
-                if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, operation, selected.getAsInt(), argument);
-            });
-            row.addClass("platform-gun-target-option");
-            addChild(row);
-        }
+        inherit = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.inherit_targets"), on -> {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.GUN_INHERIT_TARGETS, selected.getAsInt(), 0);
+        });
+        inherit.addClass("platform-gun-target-option");
+        addChild(inherit);
+        targets = new GunTargetOptions("platform-gun-target-option", this::addChild, type -> {
+            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.GUN_TARGETS, selected.getAsInt(), type.mask);
+        });
     }
 
     void bind(@Nullable GunSnapshot gun, int inheritedMask) {
-        setDisplay(gun != null && gun.form() != GunForm.MEDICAL);
-        if (gun == null) return;
-        var settings = gun.settings();
-        rows[0].toggle.setOn(settings.inheritTargets(), false);
-        int mask = settings.inheritTargets() ? inheritedMask : settings.targetMask();
-        for (int index = 1; index < rows.length; index++) {
-            rows[index].setActive(!settings.inheritTargets());
-            rows[index].toggle.setOn((mask & 1 << (index - 1)) != 0, false);
+        if (gun == null || gun.form() == GunForm.MEDICAL) {
+            setDisplay(false);
+            return;
         }
+        setDisplay(true);
+        var settings = gun.settings();
+        inherit.toggle.setOn(settings.inheritTargets(), false);
+        targets.bind(settings.inheritTargets() ? inheritedMask : settings.targetMask(), !settings.inheritTargets());
     }
 }

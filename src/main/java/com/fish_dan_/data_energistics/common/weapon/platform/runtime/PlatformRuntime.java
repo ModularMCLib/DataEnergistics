@@ -195,7 +195,7 @@ public final class PlatformRuntime {
     }
 
     private GunTargetScan scan(GunTargeting targeting) {
-        return new GunTargetScan(targeting, locks, platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.HOSTILE));
+        return new GunTargetScan(targeting, locks, platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()));
     }
 
     public void toggleLock() {

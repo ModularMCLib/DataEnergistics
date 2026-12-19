@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.storage;
 
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -14,12 +15,7 @@ import lombok.Builder;
 public record GunConfiguration(boolean enabled, GunAmmunition ammunition, boolean supportSelf, boolean supportTeam,
                                boolean inheritTargets, int targetMask, boolean targetsInitialized) {
 
-    public static final int PLAYERS = 1;
-    public static final int HOSTILE = 2;
-    public static final int FRIENDLY = 4;
-    public static final int NEUTRAL = 8;
-    public static final int OTHER = 16;
-    public static final GunConfiguration DEFAULT = new GunConfiguration(true, GunAmmunition.AE, true, true, true, HOSTILE, false);
+    public static final GunConfiguration DEFAULT = new GunConfiguration(true, GunAmmunition.AE, true, true, true, GunTargetType.HOSTILE.mask, false);
     public static final Codec<GunConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.fieldOf("enabled").forGetter(GunConfiguration::enabled),
             GunAmmunition.CODEC.fieldOf("ammunition").forGetter(GunConfiguration::ammunition),

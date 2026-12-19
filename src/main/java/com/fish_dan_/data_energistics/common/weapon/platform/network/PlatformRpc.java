@@ -10,6 +10,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.domain.DomainStasis
 import com.fish_dan_.data_energistics.common.weapon.platform.domain.StasisDomainSavedData;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunTargetType;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
@@ -457,8 +458,8 @@ public final class PlatformRpc {
                 if (!ItemResearchUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.HUD)) return;
                 runtime.platform.set(DEDataComponents.PLATFORM_HUD_ENABLED, !runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_ENABLED, true));
             } else if (operation == TARGETS) {
-                if (argument < 1 || argument > 16 || Integer.bitCount(argument) != 1) return;
-                runtime.platform.set(DEDataComponents.PLATFORM_TARGETS, runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.HOSTILE) ^ argument);
+                if (!GunTargetType.validToggle(argument)) return;
+                runtime.platform.set(DEDataComponents.PLATFORM_TARGETS, runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()) ^ argument);
             } else {
                 if (slot < 0 || slot >= runtime.inventory.capacity()) return;
                 var gun = runtime.inventory.getStackInSlot(slot);
@@ -484,11 +485,11 @@ public final class PlatformRpc {
                     case GUN_INHERIT_TARGETS -> {
                         if (form == GunForm.MEDICAL) return;
                         updated = settings.toBuilder().inheritTargets(!settings.inheritTargets())
-                                .targetMask(!settings.targetsInitialized() ? runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.HOSTILE) : settings.targetMask())
+                                .targetMask(settings.targetsInitialized() ? settings.targetMask() : runtime.platform.getOrDefault(DEDataComponents.PLATFORM_TARGETS, GunConfiguration.DEFAULT.targetMask()))
                                 .targetsInitialized(true).build();
                     }
                     case GUN_TARGETS -> {
-                        if (form == GunForm.MEDICAL || settings.inheritTargets() || argument < 1 || argument > 16 || Integer.bitCount(argument) != 1) return;
+                        if (form == GunForm.MEDICAL || settings.inheritTargets() || !GunTargetType.validToggle(argument)) return;
                         updated = settings.toBuilder().targetMask(settings.targetMask() ^ argument).build();
                     }
                     default -> {

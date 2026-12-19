@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
@@ -17,6 +18,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
 
 import java.util.Comparator;
 
@@ -24,10 +26,12 @@ import java.util.Comparator;
 final class PlatformRadar {
 
     private static final int RADIUS = 64 * 16;
+    private static final int REPORTS_PER_TICK = 8;
+    private static final int RAYS_PER_TICK = 192;
+    private static final int RAY_DISTANCE_PER_TICK = 8 * RADIUS;
     private final IntOpenHashSet present = new IntOpenHashSet();
-
     private final ObjectArrayList<LivingEntity> candidates = new ObjectArrayList<>();
-    private final Int2ObjectOpenHashMap<TargetSnapshot> cache = new Int2ObjectOpenHashMap<>();
+    private final Reference2ObjectLinkedOpenHashMap<LivingEntity, TargetSnapshot> contacts = new Reference2ObjectLinkedOpenHashMap<>();
     private final Int2ObjectOpenHashMap<TargetSnapshot> changed = new Int2ObjectOpenHashMap<>();
     private final IntArrayList removed = new IntArrayList();
     private int cursor;
@@ -39,7 +43,8 @@ final class PlatformRadar {
                 !runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT).tracksTargets(runtime.inventory.upgrades().unlocks)) {
             if (state != State.DISABLED) {
                 PlatformRpc.radar(player, RadarDelta.CLEAR);
-                cache.clear();
+                contacts.clear();
+                runtime.sight.clear();
                 present.clear();
                 cursor = 0;
                 candidates.clear();
@@ -54,9 +59,12 @@ final class PlatformRadar {
             refresh(runtime, targeting);
         } else if (player.tickCount % 20 == 0) refresh(runtime, targeting);
 
-        updateTargets(runtime, targeting);
-        if (removed.isEmpty() && (player.tickCount % 5 != 0 || state == State.TRACKING && changed.isEmpty())) return;
-        // At most eight updates per tick over five ticks fit in a single delta.
+        updateReports(runtime, targeting);
+        sweep(runtime, targeting);
+        if (!removed.isEmpty() || state == State.RESET || player.tickCount % 5 == 0 && !changed.isEmpty()) send(player);
+    }
+
+    private void send(ServerPlayer player) {
         PlatformRpc.radar(player, new RadarDelta(state == State.RESET, new ObjectArrayList<>(changed.values()), new IntArrayList(removed)));
         state = State.TRACKING;
         changed.clear();
@@ -70,9 +78,9 @@ final class PlatformRadar {
         candidates.sort(Comparator.<LivingEntity>comparingInt(entity -> runtime.locks.contains(entity.getUUID()) ? 0 : 1).thenComparingDouble(player::distanceToSqr));
         present.clear();
         for (LivingEntity entity : candidates) present.add(entity.getId());
-        var iterator = cache.keySet().iterator();
+        var iterator = contacts.keySet().iterator();
         while (iterator.hasNext()) {
-            int id = iterator.nextInt();
+            int id = iterator.next().getId();
             if (!present.contains(id)) {
                 iterator.remove();
                 retract(id);
@@ -81,23 +89,49 @@ final class PlatformRadar {
         if (cursor >= candidates.size()) cursor = 0;
     }
 
-    private void updateTargets(PlatformRuntime runtime, GunTargeting targeting) {
-        var player = runtime.player;
-        for (int count = Math.min(8, candidates.size()); count > 0; count--) {
+    /** Revisit known contacts in publication order. Metadata work stays bounded even in a crowded room. */
+    private void updateReports(PlatformRuntime runtime, GunTargeting targeting) {
+        for (int count = Math.min(REPORTS_PER_TICK, contacts.size()); count > 0; count--) {
+            observe(runtime, targeting, contacts.firstKey(), true);
+        }
+    }
+
+    /** Check manual locks first. The remaining work is bounded by both target count and ray length. */
+    private void sweep(PlatformRuntime runtime, GunTargeting targeting) {
+        int priority = REPORTS_PER_TICK;
+        for (var id : runtime.locks) {
+            if (runtime.level.getEntity(id) instanceof LivingEntity entity) observe(runtime, targeting, entity, false);
+            if (--priority == 0) break;
+        }
+        int travel = RAY_DISTANCE_PER_TICK;
+        for (int count = Math.min(RAYS_PER_TICK, candidates.size()); count > 0 && travel > 0; count--) {
             LivingEntity entity = candidates.get(cursor++);
             if (cursor == candidates.size()) cursor = 0;
-            int id = entity.getId();
-            if (player.distanceToSqr(entity) > RADIUS * RADIUS || !runtime.sight.visible(entity)) {
-                if (cache.remove(id) != null) retract(id);
-                continue;
-            }
+            travel -= observe(runtime, targeting, entity, false);
+        }
+    }
 
-            var bounds = entity.getBoundingBox();
-            boolean friendly = entity instanceof Player ally ? targeting.allied(ally) : player.isAlliedTo(entity);
-            int color = friendly ? 0x75e8a6 : entity instanceof Enemy || runtime.locks.contains(entity.getUUID()) ? 0xff626f : 0xffd367;
-            var snapshot = new TargetSnapshot(id, entity.getHealth(), entity.getMaxHealth(), RadixRedundancyEffectLogic.layers(entity), color, entity.getDisplayName(),
-                    new Vec3(bounds.minX, bounds.minY, bounds.minZ), new Vec3(bounds.maxX, bounds.maxY, bounds.maxZ), entity.position().subtract(entity.xo, entity.yo, entity.zo));
-            if (!snapshot.equals(cache.put(id, snapshot))) changed.put(id, snapshot);
+    private int observe(PlatformRuntime runtime, GunTargeting targeting, LivingEntity entity, boolean refresh) {
+        double distance = runtime.player.distanceToSqr(entity);
+        if (distance > RADIUS * RADIUS || !runtime.sight.visible(entity)) {
+            if (contacts.remove(entity) != null) retract(entity.getId());
+        } else if (refresh || !contacts.containsKey(entity)) {
+            report(runtime, targeting, entity);
+        }
+        return (int) Math.sqrt(distance);
+    }
+
+    private void report(PlatformRuntime runtime, GunTargeting targeting, LivingEntity entity) {
+        var player = runtime.player;
+        int id = entity.getId();
+        var bounds = entity.getBoundingBox();
+        boolean friendly = entity instanceof Player ally ? targeting.allied(ally) : player.isAlliedTo(entity);
+        int color = friendly ? 0x75e8a6 : entity instanceof Enemy || runtime.locks.contains(entity.getUUID()) ? 0xff626f : 0xffd367;
+        var snapshot = new TargetSnapshot(id, entity.getHealth(), entity.getMaxHealth(), RadixRedundancyEffectLogic.layers(entity), color, entity.getDisplayName(),
+                new Vec3(bounds.minX, bounds.minY, bounds.minZ), new Vec3(bounds.maxX, bounds.maxY, bounds.maxZ), entity.position().subtract(entity.xo, entity.yo, entity.zo));
+        if (!snapshot.equals(contacts.putAndMoveToLast(entity, snapshot))) {
+            changed.put(id, snapshot);
+            if (changed.size() == RadarDelta.MAX_CHANGES) send(player);
         }
     }
 

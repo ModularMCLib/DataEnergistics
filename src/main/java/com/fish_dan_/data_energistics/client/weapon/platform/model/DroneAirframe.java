@@ -3,9 +3,11 @@ package com.fish_dan_.data_energistics.client.weapon.platform.model;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.weapon.platform.animation.DronePose;
 
+import net.minecraft.client.resources.model.Material;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -22,23 +24,23 @@ import java.util.function.Consumer;
 @Getter
 public enum DroneAirframe {
 
-    WHITE("item/weapon_platform/drones/white/", "textures/item/weapon_platform/floating_gun/drones/white.png",
+    WHITE("item/weapon_platform/drones/white/", "item/weapon_platform/floating_gun/drones/white",
             new WingPair(new DronePivot(-4, 8.75f, -.1f), new DronePivot(-9.5f, 8.7f, -2.1f), -12, -7, -10),
             new WingPair(new DronePivot(-2.9f, 8.75f, 3.6f), new DronePivot(-6.8f, 8.7f, 5.8f), 12, 9, 14)),
-    BLACK("item/weapon_platform/drones/black/", "textures/item/weapon_platform/floating_gun/drones/black.png",
+    BLACK("item/weapon_platform/drones/black/", "item/weapon_platform/floating_gun/drones/black",
             new WingPair(new DronePivot(-2.9f, 8.75f, -3.6f), new DronePivot(-6.8f, 8.7f, -5.8f), -4, -7, 12),
             new WingPair(new DronePivot(-3.35f, 8.75f, 1.8f), new DronePivot(-9.5f, 8.7f, 2.1f), 0, 5, 14));
 
     private final ModelResourceLocation body;
-    private final ModelResourceLocation assembled;
+    private final Material particle;
     private final ResourceLocation texture;
     private final ObjectList<Wing> wings;
 
     DroneAirframe(String path, String skin, WingPair front, WingPair rear) {
         ResourceLocation root = Data_Energistics.id(path);
         body = ModelResourceLocation.standalone(root.withSuffix("body"));
-        assembled = ModelResourceLocation.standalone(root.withSuffix("assembled"));
-        texture = Data_Energistics.id(skin);
+        particle = new Material(InventoryMenu.BLOCK_ATLAS, Data_Energistics.id(skin));
+        texture = particle.texture().withPrefix("textures/").withSuffix(".png");
         wings = ObjectList.of(front.wing(root, Station.FRONT_LEFT), front.wing(root, Station.FRONT_RIGHT),
                 rear.wing(root, Station.REAR_LEFT), rear.wing(root, Station.REAR_RIGHT));
     }

@@ -2,6 +2,7 @@ package com.fish_dan_.data_energistics.client.weapon.platform;
 
 import com.fish_dan_.data_energistics.client.weapon.platform.animation.DronePose;
 import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneAssembly;
+import com.fish_dan_.data_energistics.client.weapon.platform.model.DronePartQuads;
 import com.fish_dan_.data_energistics.common.weapon.platform.flight.FloatingGunFlight;
 
 import net.minecraft.client.renderer.LightTexture;
@@ -13,12 +14,10 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.IModelBuilder;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -39,17 +38,10 @@ public final class FloatingGunRenderer extends EntityRenderer<FloatingGunFlight>
         super(context);
         itemRenderer = context.getItemRenderer();
         var models = context.getModelManager();
-        var random = RandomSource.create();
-        var directions = Direction.values();
+        var faces = new DronePartQuads();
         for (var id : DroneAssembly.PARTS) {
-            var model = models.getModel(id);
             var quads = new ObjectArrayList<BakedQuad>();
-            for (var side : directions) {
-                random.setSeed(42);
-                quads.addAll(model.getQuads(null, side, random, ModelData.EMPTY, null));
-            }
-            random.setSeed(42);
-            quads.addAll(model.getQuads(null, null, random, ModelData.EMPTY, null));
+            faces.append(models.getModel(id), IModelBuilder.collecting(quads));
             parts.put(id, quads);
         }
     }

@@ -10,9 +10,7 @@ import com.fish_dan_.data_energistics.client.render.item.OrderPackageItemRendere
 import com.fish_dan_.data_energistics.client.render.item.trident.DataTridentModel;
 import com.fish_dan_.data_energistics.client.render.orbital.model.OrbitalModelPart;
 import com.fish_dan_.data_energistics.client.render.research.ResearchStationRenderer;
-import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneAirframe;
 import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneAssembly;
-import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneItemModel;
 import com.fish_dan_.data_energistics.common.data.DEStorageCells;
 
 import appeng.api.client.StorageCellModels;
@@ -32,7 +30,6 @@ public final class ClientModelRegistrar {
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
         FloatingGunProjectileRenderer.registerModels(event);
         DroneAssembly.PARTS.forEach(event::register);
-        for (var frame : DroneAirframe.values()) event.register(frame.getAssembled());
         event.register(DataTridentModel.GEOMETRY);
         StorageCellModels.models().values()
                 .forEach(model -> event.register(ModelResourceLocation.standalone(model)));
@@ -59,7 +56,6 @@ public final class ClientModelRegistrar {
     }
 
     public static void modifyBakingResult(ModelEvent.ModifyBakingResult event) {
-        DroneItemModel.install(event);
         ModelResourceLocation compass = ModelResourceLocation.inventory(Data_Energistics.id("data_meteorite_compass"));
         ModelResourceLocation base = ModelResourceLocation.standalone(Data_Energistics.id("item/data_meteorite_compass_base"));
         ModelResourceLocation pointer = ModelResourceLocation.standalone(Data_Energistics.id("item/data_meteorite_compass_pointer"));

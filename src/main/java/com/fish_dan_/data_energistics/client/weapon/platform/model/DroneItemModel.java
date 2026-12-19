@@ -1,107 +1,55 @@
 package com.fish_dan_.data_energistics.client.weapon.platform.model;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.client.weapon.platform.animation.DronePose;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
 
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.core.Direction;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.model.BakedModelWrapper;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraft.client.resources.model.Material;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.ModelState;
+import net.minecraft.util.StringRepresentable;
+import net.neoforged.neoforge.client.RenderTypeGroup;
+import net.neoforged.neoforge.client.model.IModelBuilder;
+import net.neoforged.neoforge.client.model.geometry.IGeometryBakingContext;
+import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
+import net.neoforged.neoforge.client.model.geometry.IUnbakedGeometry;
+import net.neoforged.neoforge.client.model.geometry.UnbakedGeometryHelper;
 
+import com.google.gson.JsonParseException;
 import com.mojang.blaze3d.vertex.PoseStack;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
+import com.mojang.math.Transformation;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
-/** Static item poses assembled from the same independent models/textures as deployed drones. */
+import java.util.function.Function;
+
+/** Bake the flight assembly at rest. Vanilla item predicates select the form and retain pack overrides. */
 @NullMarked
-public final class DroneItemModel extends BakedModelWrapper<BakedModel> {
+public record DroneItemModel(DroneAssembly assembly) implements IUnbakedGeometry<DroneItemModel> {
 
-    private final ObjectList<BakedQuad> quads;
-    private final ObjectList<ObjectList<BakedQuad>> directionalQuads;
-    private final ItemOverrides overrides;
-    private final ObjectList<BakedModel> renderPasses = ObjectList.of(this);
-
-    private DroneItemModel(BakedModel airframe, BakedModel mount, BakedModel barrel, ItemOverrides overrides) {
-        super(airframe);
-        var combined = new ObjectArrayList<BakedQuad>();
-        append(combined, airframe, null);
-        append(combined, mount, null);
-        append(combined, barrel, null);
-        quads = ObjectList.of(combined.toArray(BakedQuad[]::new));
-        var sided = new ObjectArrayList<ObjectList<BakedQuad>>(Direction.values().length);
-        for (Direction direction : Direction.values()) {
-            combined = new ObjectArrayList<>();
-            append(combined, airframe, direction);
-            append(combined, mount, direction);
-            append(combined, barrel, direction);
-            sided.add(ObjectList.of(combined.toArray(BakedQuad[]::new)));
-        }
-        directionalQuads = sided;
-        this.overrides = overrides;
-    }
-
-    /** Rebuilt on each resource reload, so no baked models survive their atlas lifecycle. */
-    public static void install(ModelEvent.ModifyBakingResult event) {
-        var forms = new ObjectArrayList<BakedModel>(GunForm.ALL.size());
-        ItemOverrides overrides = new ItemOverrides() {
-
-            @Override
-            public BakedModel resolve(BakedModel originalModel, ItemStack stack, @Nullable ClientLevel level,
-                                      @Nullable LivingEntity entity, int seed) {
-                return forms.get(GunForm.of(stack).ordinal());
-            }
-        };
-        var models = event.getModels();
-        for (GunForm form : GunForm.ALL) {
-            var assembly = DroneAssembly.forForm(form);
-            forms.add(new DroneItemModel(models.get(assembly.airframe().getAssembled()),
-                    models.get(assembly.weapon().getMount()), models.get(assembly.weapon().getBarrel()), overrides));
-        }
-        event.getModels().put(ModelResourceLocation.inventory(Data_Energistics.id("digital_floating_gun")),
-                forms.get(GunForm.NORMAL.ordinal()));
-    }
+    private static final Codec<GunForm> FORM = StringRepresentable.fromValues(GunForm::values).fieldOf("form").codec();
+    public static final IGeometryLoader<DroneItemModel> LOADER = (json, context) -> new DroneItemModel(
+            DroneAssembly.forForm(FORM.parse(JsonOps.INSTANCE, json).getOrThrow(JsonParseException::new)));
 
     @Override
-    public ObjectList<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random) {
-        return side == null ? quads : directionalQuads.get(side.ordinal());
-    }
-
-    @Override
-    public ObjectList<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
-                                          ModelData data, @Nullable RenderType renderType) {
-        return getQuads(state, side, random);
-    }
-
-    @Override
-    public ItemOverrides getOverrides() {
-        return overrides;
-    }
-
-    @Override
-    public BakedModel applyTransform(ItemDisplayContext context, PoseStack poses, boolean leftHand) {
-        originalModel.applyTransform(context, poses, leftHand);
-        return this;
-    }
-
-    @Override
-    public ObjectList<BakedModel> getRenderPasses(ItemStack stack, boolean fabulous) {
-        return renderPasses;
-    }
-
-    private static void append(ObjectArrayList<BakedQuad> target, BakedModel model, @Nullable Direction side) {
-        target.addAll(model.getQuads(null, side, RandomSource.create(42), ModelData.EMPTY, null));
+    public BakedModel bake(IGeometryBakingContext context, ModelBaker baker, Function<Material, TextureAtlasSprite> sprites,
+                           ModelState state, ItemOverrides overrides) {
+        var builder = IModelBuilder.of(context.useAmbientOcclusion(), context.useBlockLight(), context.isGui3d(),
+                context.getTransforms(), overrides, sprites.apply(assembly.airframe().getParticle()), RenderTypeGroup.EMPTY);
+        var poses = new PoseStack();
+        var quads = new DronePartQuads();
+        var root = UnbakedGeometryHelper.composeRootTransformIntoModelState(state, context.getRootTransform());
+        assembly.pose(poses, DronePose.PARKED, part -> {
+            // The OBJ loader centers its input transform. Our pivots already use the exported coordinates.
+            var local = UnbakedGeometryHelper.composeRootTransformIntoModelState(root, new Transformation(poses.last().pose()));
+            var model = baker.bake(part.id(), local, sprites);
+            if (model != null) quads.append(model, builder);
+            else Data_Energistics.LOGGER.warn("Model baker returned no geometry for drone part {}", part);
+        });
+        return builder.build();
     }
 }

@@ -8,7 +8,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import lombok.Getter;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.NullMarked;
 
@@ -16,7 +15,6 @@ import java.util.function.Consumer;
 
 /** Interchangeable belly modules, each with its own OBJ parts and texture atlas. */
 @NullMarked
-@Getter
 public enum DroneWeapon {
 
     NORMAL("item/weapon_platform/drones/weapons/normal/", false),

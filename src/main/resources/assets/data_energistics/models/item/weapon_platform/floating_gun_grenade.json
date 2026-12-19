@@ -1,3 +1,5 @@
 {
-	"parent": "data_energistics:item/weapon_platform/drones/black/assembled"
+	"parent": "data_energistics:item/weapon_platform/drones/display",
+	"loader": "data_energistics:drone",
+	"form": "grenade"
 }

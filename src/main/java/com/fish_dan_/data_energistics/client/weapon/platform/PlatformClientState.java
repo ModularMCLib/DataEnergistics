@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.client.weapon.platform;
 
-import com.fish_dan_.data_energistics.client.hud.weapon_platform.TacticalHudInteractionScreen;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.TacticalHudLayer;
 import com.fish_dan_.data_energistics.client.weapon.platform.vision.PlatformVisionRenderer;
 import com.fish_dan_.data_energistics.client.weapon.platform.vision.VisionSectionCache;
@@ -8,8 +7,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSn
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.RadarDelta;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisualSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.TargetSnapshot;
-
-import net.minecraft.client.Minecraft;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -38,6 +35,7 @@ public final class PlatformClientState {
     public static void clear() {
         accept(PlatformSnapshot.EMPTY);
         shields.clear();
+        TacticalHudLayer.clear();
     }
 
     public static void radar(RadarDelta delta) {
@@ -45,13 +43,5 @@ public final class PlatformClientState {
         for (int id : delta.removed()) RADAR.remove(id);
         for (TargetSnapshot target : delta.changed()) RADAR.put(target.entity(), target);
         targets = new ObjectArrayList<>(RADAR.values());
-    }
-
-    public static void openAppearance() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !snapshot.hud()) return;
-        client.player.closeContainer();
-        TacticalHudLayer.openAppearance();
-        client.setScreen(new TacticalHudInteractionScreen());
     }
 }

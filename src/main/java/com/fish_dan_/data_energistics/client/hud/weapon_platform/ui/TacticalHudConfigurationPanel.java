@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform.ui;
 
+import com.fish_dan_.data_energistics.client.hud.weapon_platform.TacticalHudInteractionScreen;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.HudModule;
@@ -14,6 +15,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -33,7 +35,7 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
         appearance.setText(Component.translatable("hud.data_energistics.weapon_platform.appearance"));
         appearance.addClass("platform-action");
         appearance.addClass("platform-hud-appearance-entry");
-        appearance.setOnClick(event -> PlatformClientState.openAppearance());
+        appearance.setOnClick(event -> TacticalHudInteractionScreen.open(Minecraft.getInstance(), true));
         content.addChild(appearance);
         for (HudModule module : HudModule.ALL) {
             UIElement group = new UIElement();

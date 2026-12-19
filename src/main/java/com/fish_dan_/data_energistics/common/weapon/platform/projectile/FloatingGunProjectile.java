@@ -59,15 +59,18 @@ public final class FloatingGunProjectile extends Projectile {
     }
 
     public FloatingGunProjectile(ServerLevel level, GunTargeting targeting, Vec3 origin, LivingEntity target, GunForm form, GunAmmunition ammunition) {
+        this(level, targeting, target, GunFiringSolution.aimed(form, origin, target), ammunition);
+    }
+
+    public FloatingGunProjectile(ServerLevel level, GunTargeting targeting, LivingEntity target, GunFiringSolution solution, GunAmmunition ammunition) {
         this(DEEntities.FLOATING_GUN_PROJECTILE.get(), level);
-        GunFiringSolution solution = GunFiringSolution.aimed(form, origin, target);
         setOwner(targeting.owner());
         setPos(solution.origin());
         targetId = target.getUUID();
         protectFriendlies = targeting.protectFriendlies();
-        entityData.set(FORM, form.ordinal());
+        entityData.set(FORM, solution.form().ordinal());
         entityData.set(AMMUNITION, ammunition.ordinal());
-        remaining = GunFiringSolution.lifetime(form);
+        remaining = GunFiringSolution.lifetime(solution.form());
         setDeltaMovement(solution.velocity());
     }
 
@@ -143,7 +146,7 @@ public final class FloatingGunProjectile extends Projectile {
                 return;
             }
             support = player;
-            setDeltaMovement(target.getBoundingBox().getCenter().subtract(from).normalize().scale(1.4));
+            setDeltaMovement(target.getBoundingBox().getCenter().subtract(from).normalize().scale(GunFiringSolution.MEDICAL_SPEED));
         }
         Vec3 to = from.add(getDeltaMovement());
         var block = GunRayTrace.clip(level, this, from, to);

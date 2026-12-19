@@ -140,7 +140,7 @@ public final class PlatformRuntime {
                 connection = TerminalQuantumAccess.resolve(player);
                 LivingEntity firingTarget = target;
                 GunAmmunition paid = connection == null ? null : NetworkShotPayment.pay(platform, connection, form.energy, selected, form == GunForm.MEDICAL,
-                        ammunition -> GunShot.fire(targeting, origin, firingTarget, form, ammunition));
+                        ammunition -> GunShot.fire(targeting, firingTarget, solution, ammunition));
                 if (paid == null) state = "resources";
                 else {
                     actual = paid;

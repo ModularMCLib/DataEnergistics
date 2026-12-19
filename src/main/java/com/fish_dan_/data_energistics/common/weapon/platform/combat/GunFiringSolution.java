@@ -14,31 +14,33 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public record GunFiringSolution(GunForm form, Vec3 origin, Vec3 impact, Vec3 velocity, double travelTicks) {
 
+    public static final double MEDICAL_SPEED = 1.4;
+
     public static GunFiringSolution aimed(GunForm form, Vec3 origin, LivingEntity target) {
+        Vec3 center = target.getBoundingBox().getCenter();
+        Vec3 delta = center.subtract(origin);
+        if (form == GunForm.SNIPER) return new GunFiringSolution(form, origin, center, delta.normalize(), 0);
+        if (form == GunForm.MEDICAL) return new GunFiringSolution(form, origin, center, delta.normalize().scale(MEDICAL_SPEED), delta.length() / MEDICAL_SPEED);
         Vec3 motion = target.getKnownMovement();
         if (target.onGround()) motion = motion.multiply(1, 0, 1);
-        return aimed(form, origin, target.getBoundingBox().getCenter(), motion);
+        if (form == GunForm.GRENADE) return grenade(origin, center, motion);
+        double speed = form == GunForm.NORMAL ? 3 : .7;
+        double ticks = intercept(delta, motion, speed);
+        Vec3 impact = Double.isFinite(ticks) ? center.add(motion.scale(ticks)) : center;
+        return new GunFiringSolution(form, origin, impact, impact.subtract(origin).normalize().scale(speed), ticks);
     }
 
-    private static GunFiringSolution aimed(GunForm form, Vec3 origin, Vec3 target, Vec3 motion) {
-        if (form == GunForm.GRENADE) {
-            GrenadeTrajectory trajectory = GrenadeTrajectory.aimed(origin, target);
-            Vec3 impact = target;
-            for (int iteration = 0; iteration < 8; iteration++) {
-                impact = target.add(motion.scale(trajectory.targetTick()));
-                GrenadeTrajectory next = GrenadeTrajectory.aimed(origin, impact);
-                double difference = Math.abs(next.targetTick() - trajectory.targetTick());
-                trajectory = next;
-                if (difference < .01 || trajectory.targetTick() > lifetime(form)) break;
-            }
-            return new GunFiringSolution(form, origin, impact, trajectory.velocity(), trajectory.targetTick());
+    private static GunFiringSolution grenade(Vec3 origin, Vec3 target, Vec3 motion) {
+        GrenadeTrajectory trajectory = GrenadeTrajectory.aimed(origin, target);
+        Vec3 impact = target;
+        for (int iteration = 0; iteration < 8; iteration++) {
+            impact = target.add(motion.scale(trajectory.targetTick()));
+            GrenadeTrajectory next = GrenadeTrajectory.aimed(origin, impact);
+            double difference = Math.abs(next.targetTick() - trajectory.targetTick());
+            trajectory = next;
+            if (difference < .01 || trajectory.targetTick() > lifetime(GunForm.GRENADE)) break;
         }
-        Vec3 delta = target.subtract(origin);
-        if (form == GunForm.SNIPER) return new GunFiringSolution(form, origin, target, delta.normalize(), 0);
-        double speed = form == GunForm.NORMAL ? 3 : form == GunForm.MEDICAL ? 1.4 : .7;
-        double ticks = form == GunForm.MEDICAL ? delta.length() / speed : intercept(delta, motion, speed);
-        Vec3 impact = Double.isFinite(ticks) ? target.add(motion.scale(form == GunForm.MEDICAL ? 0 : ticks)) : target;
-        return new GunFiringSolution(form, origin, impact, impact.subtract(origin).normalize().scale(speed), ticks);
+        return new GunFiringSolution(GunForm.GRENADE, origin, impact, trajectory.velocity(), trajectory.targetTick());
     }
 
     private static double intercept(Vec3 delta, Vec3 motion, double speed) {
@@ -61,19 +63,16 @@ public record GunFiringSolution(GunForm form, Vec3 origin, Vec3 impact, Vec3 vel
 
     /** Uses the same discrete gravity and collider segments as the actual grenade, without loading chunks. */
     public boolean clear(Level level, Entity source) {
-        if (Math.ceil(travelTicks) >= lifetime(form)) return false;
+        double steps = Math.ceil(travelTicks);
+        if (steps >= lifetime(form)) return false;
         if (form != GunForm.GRENADE) return GunRayTrace.clip(level, source, origin, impact).getType() == HitResult.Type.MISS;
+        var trajectory = new GrenadeTrajectory(origin, velocity, travelTicks);
         Vec3 from = origin;
-        for (int tick = 1; tick <= Math.ceil(travelTicks); tick++) {
-            Vec3 to = position(Math.min(tick, travelTicks));
+        for (int tick = 1; tick <= steps; tick++) {
+            Vec3 to = trajectory.position(Math.min(tick, travelTicks));
             if (GunRayTrace.clip(level, source, from, to).getType() != HitResult.Type.MISS) return false;
             from = to;
         }
         return true;
-    }
-
-    private Vec3 position(double tick) {
-        Vec3 point = origin.add(velocity.scale(tick));
-        return form == GunForm.GRENADE ? point.add(0, -GrenadeTrajectory.GRAVITY / 2 * tick * (tick - 1), 0) : point;
     }
 }

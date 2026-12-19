@@ -14,26 +14,28 @@ public final class GunShot {
     private GunShot() {}
 
     public static void fire(GunTargeting targeting, Vec3 origin, LivingEntity target, GunForm form, GunAmmunition ammunition) {
-        GunFiringSolution solution = GunFiringSolution.aimed(form, origin, target);
+        fire(targeting, target, GunFiringSolution.aimed(form, origin, target), ammunition);
+    }
+
+    /** Launch with the same origin and lead used for this tick's trajectory check. */
+    public static void fire(GunTargeting targeting, LivingEntity target, GunFiringSolution solution, GunAmmunition ammunition) {
         ServerLevel level = targeting.owner().serverLevel();
-        Vec3 direction = solution.impact().subtract(origin).normalize();
-        if (form == GunForm.SNIPER) {
-            Vec3 end = target.getBoundingBox().getCenter().add(direction.scale(target.getBoundingBox().getSize()));
-            var block = GunRayTrace.clip(level, targeting.owner(), origin, end);
-            if (block.getType() != HitResult.Type.MISS) end = block.getLocation();
-            double radius = 0.15;
-            var hits = GunRayTrace.collect(level, targeting.owner(), origin, end, radius, targeting::canAttack);
-            Vec3 impact = ammunition == GunAmmunition.BINARY || hits.isEmpty() ? end : hits.getFirst().position();
-            var beam = new FloatingGunProjectile(level, targeting, origin, target, form, ammunition);
-            beam.beam(impact.subtract(origin));
-            if (!level.addFreshEntity(beam)) throw new IllegalStateException("Floating gun beam could not enter the world");
-            for (GunRayTrace.Hit hit : hits) {
-                GunImpactEffects.hit(targeting, hit.target(), form, ammunition, form.energy);
-                if (ammunition != GunAmmunition.BINARY) break;
-            }
+        var projectile = new FloatingGunProjectile(level, targeting, target, solution, ammunition);
+        if (solution.form() != GunForm.SNIPER) {
+            if (!level.addFreshEntity(projectile)) throw new IllegalStateException("Floating gun projectile could not enter the world");
             return;
         }
-        var projectile = new FloatingGunProjectile(level, targeting, origin, target, form, ammunition);
-        if (!level.addFreshEntity(projectile)) throw new IllegalStateException("Floating gun projectile could not enter the world");
+        Vec3 origin = solution.origin();
+        Vec3 end = solution.impact().add(solution.velocity().scale(target.getBoundingBox().getSize()));
+        var block = GunRayTrace.clip(level, targeting.owner(), origin, end);
+        if (block.getType() != HitResult.Type.MISS) end = block.getLocation();
+        var hits = GunRayTrace.collect(level, targeting.owner(), origin, end, .15, targeting::canAttack);
+        Vec3 impact = ammunition == GunAmmunition.BINARY || hits.isEmpty() ? end : hits.getFirst().position();
+        projectile.beam(impact.subtract(origin));
+        if (!level.addFreshEntity(projectile)) throw new IllegalStateException("Floating gun beam could not enter the world");
+        for (GunRayTrace.Hit hit : hits) {
+            GunImpactEffects.hit(targeting, hit.target(), GunForm.SNIPER, ammunition, GunForm.SNIPER.energy);
+            if (ammunition != GunAmmunition.BINARY) break;
+        }
     }
 }

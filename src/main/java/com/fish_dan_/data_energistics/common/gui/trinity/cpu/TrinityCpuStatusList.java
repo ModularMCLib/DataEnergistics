@@ -42,13 +42,12 @@ import java.util.function.IntConsumer;
              registry = "ldlib2:ui_element")
 public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuListStatus> {
 
-    public static final int ROW_WIDTH = 67;
-    public static final int ROW_HEIGHT = 22;
-    public static final int VISIBLE_ROW_COUNT = 6;
-    public static final String ELEMENT_ID = "trinity_data_core_cpu_entries";
+    private static final int PROGRESS_WIDTH = 66;
+    private static final int VISIBLE_ROW_COUNT = 6;
+    private static final String ELEMENT_ID = "trinity_data_core_cpu_entries";
     public static final String SCROLLER_ID = "trinity_data_core_cpu_list";
 
-    static final int ROW_STRIDE = ROW_HEIGHT + 1;
+    private static final int ROW_STRIDE = 23;
     private static final float TARGET_RENDER_SCALE = 0.666F;
     private static final float TARGET_RENDER_DEPTH = 0.0F;
     private static final String UNLIMITED_KEY = "gui.data_energistics.trinity.unlimited";
@@ -264,7 +263,7 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
         fill.setId(rowPartId(cpu, "progress"));
         fill.setAllowHitTest(false);
         fill.addClass("trinity-cpu-progress");
-        fill.layout(layout -> layout.width(TrinityCpuListGeometry.progressWidth(cpu.progress())));
+        fill.layout(layout -> layout.width((int) (cpu.progress() * PROGRESS_WIDTH)));
         return fill;
     }
 

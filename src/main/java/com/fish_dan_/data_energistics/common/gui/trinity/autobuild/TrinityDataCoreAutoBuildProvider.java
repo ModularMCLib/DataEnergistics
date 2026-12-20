@@ -57,7 +57,6 @@ final class TrinityDataCoreAutoBuildProvider implements HostSubUiProvider {
         String windowId = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID;
         Template.AUTO_BUILD.get().initUI(root);
         TrinityDataCoreAutoBuildPanel.Layout controls = TrinityDataCoreAutoBuildPanel.requireLayout(root);
-        TrinityHostedWindowChrome.bindExisting(root, context);
 
         MultiblockPreviewSpec spec = this.previewSpec.get();
         if (spec == null) {

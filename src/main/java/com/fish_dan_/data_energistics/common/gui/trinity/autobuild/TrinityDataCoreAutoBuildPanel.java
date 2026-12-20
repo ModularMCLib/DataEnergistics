@@ -33,30 +33,30 @@ import java.util.function.LongPredicate;
  */
 final class TrinityDataCoreAutoBuildPanel {
 
-    static final String PANEL_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_controls";
-    static final String ADJUSTMENT_ID = PANEL_ID + "_adjustment";
-    static final String STRUCTURE_SELECTOR_ID = PANEL_ID + "_structure_selector";
-    static final String STRUCTURE_PREVIOUS_ID = PANEL_ID + "_structure_previous";
-    static final String STRUCTURE_TITLE_ID = PANEL_ID + "_structure_title";
-    static final String STRUCTURE_NEXT_ID = PANEL_ID + "_structure_next";
-    static final String CONTEXT_PREVIOUS_ID = PANEL_ID + "_context_previous";
-    static final String CONTEXT_TITLE_ID = PANEL_ID + "_context_title";
-    static final String CONTEXT_VALUE_ID = PANEL_ID + "_context_value";
-    static final String CONTEXT_NEXT_ID = PANEL_ID + "_context_next";
-    static final String VALUE_PREVIOUS_ID = PANEL_ID + "_value_previous";
-    static final String VALUE_TITLE_ID = PANEL_ID + "_value_title";
-    static final String VALUE_VALUE_ID = PANEL_ID + "_value_value";
-    static final String VALUE_NEXT_ID = PANEL_ID + "_value_next";
-    static final String CONFIRM_BUTTON_ID = PANEL_ID + "_confirm";
-    static final String CONFIRM_TITLE_ID = CONFIRM_BUTTON_ID + "_title";
+    private static final String PANEL_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_controls";
+    private static final String ADJUSTMENT_ID = PANEL_ID + "_adjustment";
+    private static final String STRUCTURE_SELECTOR_ID = PANEL_ID + "_structure_selector";
+    private static final String STRUCTURE_PREVIOUS_ID = PANEL_ID + "_structure_previous";
+    private static final String STRUCTURE_TITLE_ID = PANEL_ID + "_structure_title";
+    private static final String STRUCTURE_NEXT_ID = PANEL_ID + "_structure_next";
+    private static final String CONTEXT_PREVIOUS_ID = PANEL_ID + "_context_previous";
+    private static final String CONTEXT_TITLE_ID = PANEL_ID + "_context_title";
+    private static final String CONTEXT_VALUE_ID = PANEL_ID + "_context_value";
+    private static final String CONTEXT_NEXT_ID = PANEL_ID + "_context_next";
+    private static final String VALUE_PREVIOUS_ID = PANEL_ID + "_value_previous";
+    private static final String VALUE_TITLE_ID = PANEL_ID + "_value_title";
+    private static final String VALUE_VALUE_ID = PANEL_ID + "_value_value";
+    private static final String VALUE_NEXT_ID = PANEL_ID + "_value_next";
+    private static final String CONFIRM_BUTTON_ID = PANEL_ID + "_confirm";
+    private static final String CONFIRM_TITLE_ID = CONFIRM_BUTTON_ID + "_title";
 
-    static final String PREVIEW_MOUNT_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_preview_mount";
-    static final String LAYER_SCROLLER_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_layer_scroller";
-    static final String MATERIALS_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_materials";
-    static final String MATERIALS_SCROLLER_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID +
+    private static final String PREVIEW_MOUNT_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_preview_mount";
+    private static final String LAYER_SCROLLER_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_layer_scroller";
+    private static final String MATERIALS_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_materials";
+    private static final String MATERIALS_SCROLLER_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID +
             "_materials_scroller";
-    static final String CLOSE_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_close";
-    static final String WINDOW_TITLE_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_title";
+    private static final String CLOSE_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_close";
+    private static final String WINDOW_TITLE_ID = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID + "_title";
 
     private static final int AUTHORED_ROOT_CHILD_COUNT = 6;
     private static final int AUTHORED_ADJUSTMENT_CHILD_COUNT = 9;
@@ -218,6 +218,9 @@ final class TrinityDataCoreAutoBuildPanel {
         this.hostedAutoBuildAction = hostedAutoBuildAction;
         this.hostedAutoBuildPending = hostedAutoBuildPending;
         this.composition = composition;
+        layout.windowTitleLabel().setText(Component.translatable("screen.data_energistics.trinity_data_core.auto_build.title"));
+        layout.windowTitleLabel().setAllowHitTest(false);
+        layout.closeButton().setOnClick(event -> context.requestClose());
         this.confirmButton = layout.confirmButton();
         this.composition.bindStructureActions(new AutoBuildComposition.StructureActions(
                 () -> selectRelativeStructure(-1),

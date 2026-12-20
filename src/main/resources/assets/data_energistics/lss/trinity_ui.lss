@@ -556,8 +556,10 @@ button.__disabled__ .__button_text__ {
     height: 18px;
     min-width: 18px;
     background: sprite(data_energistics:textures/guis/autobuild/build.png);
-    tooltips: button.data_energistics.trinity_data_core.auto_build;
 }
+
+.trinity-core-build,
+.trinity-core-build-icon { tooltips: button.data_energistics.trinity_data_core.auto_build; }
 
 .trinity-core-storage-holder {
     position: absolute;
@@ -583,8 +585,10 @@ button.__disabled__ .__button_text__ {
     height: 18px;
     min-width: 18px;
     background: sprite(data_energistics:textures/guis/slot/storage.png);
-    tooltips: button.data_energistics.trinity_data_core.storage;
 }
+
+.trinity-core-storage,
+.trinity-core-storage-icon { tooltips: button.data_energistics.trinity_data_core.storage; }
 
 .trinity-core-pattern-holder {
     position: absolute;
@@ -599,8 +603,10 @@ button.__disabled__ .__button_text__ {
     height: 18px;
     min-width: 18px;
     background: sprite(data_energistics:textures/guis/slot/model.png);
-    tooltips: button.data_energistics.trinity_data_core.pattern;
 }
+
+.trinity-core-pattern,
+.trinity-core-pattern-icon { tooltips: button.data_energistics.trinity_data_core.pattern; }
 
 .trinity-core-home {
     position: absolute;
@@ -650,8 +656,12 @@ button.__disabled__ .__button_text__ {
     base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
     hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
     pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
-    tooltips: screen.data_energistics.multiblock_preview.window.close;
 }
+
+.trinity-core-close,
+.trinity-core-close-icon { tooltips: text.data_energistics.off; }
+
+.trinity-build-close-icon { tooltips: screen.data_energistics.multiblock_preview.window.close; }
 
 .trinity-core-drive {
     position: absolute;

@@ -42,11 +42,10 @@ import java.util.function.IntSupplier;
  */
 public final class TrinityDataCoreHostUi {
 
-    public static final String ROOT_ID = "trinity_data_core_root";
-    static final String PLAYER_INVENTORY_ID = "trinity_data_core_player_inventory";
-    static final String CPU_PANEL_ID = "trinity_data_core_cpu_panel";
-    static final String INFINITE_DRIVE_PANEL_ID = "trinity_data_core_infinite_drive_panel";
-    static final String CLOSE_ID = "trinity_data_core_close";
+    private static final String PLAYER_INVENTORY_ID = "trinity_data_core_player_inventory";
+    private static final String CPU_PANEL_ID = "trinity_data_core_cpu_panel";
+    private static final String INFINITE_DRIVE_PANEL_ID = "trinity_data_core_infinite_drive_panel";
+    private static final String CLOSE_ID = "trinity_data_core_close";
 
     private TrinityDataCoreHostUi() {}
 
@@ -90,8 +89,7 @@ public final class TrinityDataCoreHostUi {
                     root,
                     cpuList(menu, sync.cpuListStatusProvider()));
             TrinityInfiniteDriveGrid infiniteDriveGrid = mountInfiniteDriveGrid(root, menu);
-            TrinityDataCoreHostLauncherPanel.bindExisting(root, hostUi);
-            bindClose(root, menu);
+            bindWindowButtons(root, hostUi, menu);
             HostUiCoordinator coordinator = coordinatorFactory.apply(hostUi);
             if (coordinator == null || coordinator.hostUi() != hostUi) {
                 throw new IllegalStateException("Trinity Data Core coordinator must own the mounted host extension");
@@ -173,12 +171,15 @@ public final class TrinityDataCoreHostUi {
         return driveGrid;
     }
 
-    private static void bindClose(UIElement root, TrinityDataCoreMenu menu) {
-        Button close = DEUiResources.require(root, CLOSE_ID, Button.class);
-        Component tooltip = Component.translatable("text.data_energistics.off");
-        close.setOnServerClick(event -> menu.getPlayer().closeContainer());
-        close.text.style(style -> style.tooltips(tooltip));
-        close.style(style -> style.tooltips(tooltip));
+    private static void bindWindowButtons(UIElement root, HostUiExtension hostUi, TrinityDataCoreMenu menu) {
+        UIElement launchers = DEUiResources.require(root, "trinity_data_core_host_launchers", UIElement.class);
+        DEUiResources.require(launchers, "trinity_data_core_open_auto_build", Button.class)
+                .setOnClick(event -> hostUi.requestToggle(TrinityDataCoreHostUiKeys.AUTO_BUILD));
+        DEUiResources.require(launchers, "trinity_data_core_open_storage", Button.class)
+                .setOnClick(event -> hostUi.requestToggle(TrinityDataCoreHostUiKeys.STORAGE));
+        DEUiResources.require(launchers, "trinity_data_core_open_pattern_core", Button.class)
+                .setOnClick(event -> hostUi.requestToggle(TrinityDataCoreHostUiKeys.PATTERN));
+        DEUiResources.require(root, CLOSE_ID, Button.class).setOnServerClick(event -> menu.getPlayer().closeContainer());
     }
 
     /**

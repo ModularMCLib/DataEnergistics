@@ -45,10 +45,7 @@ public final class SanctifierHandPresentation {
         var model = event.getRenderer().getModel();
         SanctifierCarryPlayback carry = SanctifierCarryPlayback.find(player);
         if (execution(player) != null || carry != null && carry.state().carried() && carry.transitioning()) model.rightArmPose = DEEnumProxies.BLADE_MOTION.getValue();
-        else if (BladeAttackPlayback.motion(player, event.getPartialTick()) != null) {
-            if (player.getMainHandItem().is(DEItems.DATA_SANCTIFIER.get()) || player.getMainArm() == HumanoidArm.RIGHT) model.rightArmPose = DEEnumProxies.BLADE_MOTION.getValue();
-            else model.leftArmPose = DEEnumProxies.BLADE_MOTION.getValue();
-        } else if (player.getMainHandItem().is(DEItems.DATA_SANCTIFIER.get())) model.rightArmPose = DEEnumProxies.BLADE_MOTION.getValue();
+        else if (player.getMainHandItem().is(DEItems.DATA_SANCTIFIER.get())) model.rightArmPose = DEEnumProxies.BLADE_MOTION.getValue();
         else if (player.getMainHandItem().is(DEItems.DATA_LIGHT_SABER.get())) {
             if (player.getMainArm() == HumanoidArm.RIGHT) model.rightArmPose = DEEnumProxies.BLADE_MOTION.getValue();
             else model.leftArmPose = DEEnumProxies.BLADE_MOTION.getValue();
@@ -81,26 +78,32 @@ public final class SanctifierHandPresentation {
                 .mul(model.primaryHandTransform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND));
         if (SanctifierSecondaryPose.isCharging(player)) {
             float progress = SanctifierSecondaryPose.pickupProgress(player, event.getPartialTick());
-            Matrix4f secondaryRest = new Matrix4f().translation(-0.56F, -0.52F, -0.72F)
+            // Lift the secondary beyond the primary's guard plane.
+            Matrix4f secondaryRest = new Matrix4f().translation(-0.56F, -0.52F, -0.92F)
                     .mul(model.secondaryHandTransform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND, true));
-            Matrix4f secondary = new Matrix4f().translation(-(1 - progress) * 0.15F, -(1 - progress) * 0.8F, 0).mul(secondaryRest);
+            Matrix4f secondary = BladeGripPose.secondary(new Matrix4f().translation(-(1 - progress) * 0.15F, -(1 - progress) * 0.8F, 0).mul(secondaryRest));
             model.renderSecondary(weapon, poses, event.getMultiBufferSource(), event.getPackedLight(), secondary,
                     LightSaberColorData.getSanctifierAnimatedColor(player.level().getGameTime()),
                     ((PoweredSwordItem) weapon.getItem()).getAECurrentPower(weapon) > 0);
             BladeFirstPersonHand.render(player, poses, event.getMultiBufferSource(), event.getPackedLight(),
                     new Matrix4f(secondary).translate(0, 0, BladeGripPose.SANCTIFIER_SECONDARY_GRIP_Z), HumanoidArm.LEFT);
         }
+        BladeGripPose grip = BladeGripPose.primary(rest);
+        boolean melee = execution == null && (carry == null || !carry.transitioning());
         Matrix4f transform;
-        if (execution != null) transform = SanctifierExecutionPose.sample(execution.getPhaseTicks() + event.getPartialTick(), rest);
-        else if (carry != null && carry.transitioning()) transform = SanctifierCarryPose.firstPerson(carry.progress(event.getPartialTick()), rest);
-        else {
-            transform = new Matrix4f(rest);
-            Matrix4f motion = BladeAttackPlayback.motion(player, event.getPartialTick());
-            if (motion != null) transform.translate(0, 0, BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z).mul(motion)
-                    .translate(0, 0, -BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z);
+        if (execution != null) {
+            transform = grip.transform(SanctifierExecutionPose.motion(execution.getPhaseTicks() + event.getPartialTick()), new Matrix4f());
+        } else if (carry != null && carry.transitioning()) {
+            transform = SanctifierCarryPose.firstPerson(carry.progress(event.getPartialTick()), grip.transform(null, new Matrix4f()));
+        } else {
+            transform = grip.transform(BladeAttackPlayback.motion(player, event.getPartialTick()), new Matrix4f());
         }
         model.renderPrimary(weapon, poses, event.getMultiBufferSource(), event.getPackedLight(), transform);
         BladeFirstPersonHand.render(player, poses, event.getMultiBufferSource(), event.getPackedLight(),
                 new Matrix4f(transform).translate(0, 0, BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z), HumanoidArm.RIGHT);
+        if (melee) BladeAttackPlayback.renderTrail(player, event.getPartialTick(), grip, poses, event.getMultiBufferSource());
+        if (execution != null && !player.isInvisible()) {
+            BladeAttackPlayback.renderExecutionTrail(weapon, SanctifierExecutionPose.swingTick(execution.getPhaseTicks() + event.getPartialTick()), grip, poses, event.getMultiBufferSource());
+        }
     }
 }

@@ -1137,8 +1137,6 @@ button.__disabled__ .__button_text__ {
     background: empty;
 }
 
-#trinity_information_exchange_depot_migration_track_live { position: absolute; left: 0px; top: 0px; width: 175px; height: 10px; }
-
 /* Data core overview */
 #trinity_data_core_status_overview { position: absolute; left: 0px; top: 0px; width: 165px; height: 148px; overflow: hidden; }
 
@@ -1280,3 +1278,31 @@ button.__disabled__ .__button_text__ {
 .trinity-search-both,
 .trinity-search-both .trinity-pattern-mode-icon { tooltips: button.data_energistics.trinity_data_core.pattern.search_mode.input_output; }
 .trinity-search-both .trinity-pattern-mode-icon { background: sprite(data_energistics:textures/guis/model/input_and_output.png); }
+
+/* Keep the fill anchored to the starting edge while the reveal grows. */
+.trinity-maintenance-bar,
+.trinity-progress-vertical,
+.trinity-progress-horizontal { position: absolute; left: 0px; top: 0px; }
+
+.trinity-maintenance-bar,
+.trinity-progress-vertical { width: 10px; height: 154px; }
+
+.trinity-progress-vertical { background: sprite(data_energistics:textures/guis/trinity/progress/track_vertical.png); }
+.trinity-progress-horizontal { width: 175px; height: 10px; background: sprite(data_energistics:textures/guis/trinity/progress/track_horizontal.png); }
+.trinity-progress-reveal { position: absolute; overflow: hidden; }
+.trinity-progress-fill { position: absolute; left: 0px; }
+.trinity-progress-vertical .trinity-progress-reveal { left: 4px; bottom: 3px; width: 2px; }
+.trinity-progress-vertical .trinity-progress-fill { bottom: 0px; width: 2px; height: 148px; }
+.trinity-progress-horizontal .trinity-progress-reveal { left: 3px; top: 4px; height: 2px; }
+.trinity-progress-horizontal .trinity-progress-fill { top: 0px; width: 169px; height: 2px; }
+
+.trinity-progress-vertical .trinity-capacity { background: sprite(data_energistics:textures/guis/trinity/progress/capacity_vertical.png) wrap(repeat); }
+.trinity-progress-vertical .trinity-migration { background: sprite(data_energistics:textures/guis/trinity/progress/migration_vertical.png) wrap(repeat); }
+.trinity-progress-vertical .trinity-refund { background: sprite(data_energistics:textures/guis/trinity/progress/refund_vertical.png) wrap(repeat); }
+.trinity-progress-vertical .trinity-completed { background: sprite(data_energistics:textures/guis/trinity/progress/completed_vertical.png) wrap(repeat); }
+.trinity-progress-vertical .trinity-failed { background: sprite(data_energistics:textures/guis/trinity/progress/failed_vertical.png) wrap(repeat); }
+
+.trinity-progress-horizontal .trinity-migration { background: sprite(data_energistics:textures/guis/trinity/progress/migration_horizontal.png) wrap(repeat); }
+.trinity-progress-horizontal .trinity-refund { background: sprite(data_energistics:textures/guis/trinity/progress/refund_horizontal.png) wrap(repeat); }
+.trinity-progress-horizontal .trinity-completed { background: sprite(data_energistics:textures/guis/trinity/progress/completed_horizontal.png) wrap(repeat); }
+.trinity-progress-horizontal .trinity-failed { background: sprite(data_energistics:textures/guis/trinity/progress/failed_horizontal.png) wrap(repeat); }

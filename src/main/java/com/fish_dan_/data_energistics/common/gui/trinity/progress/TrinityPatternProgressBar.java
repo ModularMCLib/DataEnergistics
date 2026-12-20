@@ -1,125 +1,105 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.progress;
 
-import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot.Operation;
+import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot.Stage;
 
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 
-import net.minecraft.resources.ResourceLocation;
-
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import org.jspecify.annotations.Nullable;
 
-/** Renders an authored pattern-progress track with a fixed-phase, repeated fill texture. */
+/** Clips a full-length fill so that the repeated texture stays aligned as the value changes. */
 public final class TrinityPatternProgressBar extends UIElement {
 
-    private static final String TEXTURE_ROOT = "textures/guis/trinity/progress/";
-    private static final Geometry HORIZONTAL = new Geometry(175, 10, 3, 4, 169, 2);
-    private static final Geometry VERTICAL = new Geometry(10, 154, 4, 3, 148, 2);
+    private enum Orientation {
+
+        HORIZONTAL("trinity-progress-horizontal", 169),
+        VERTICAL("trinity-progress-vertical", 148);
+
+        final String style;
+        final int length;
+
+        Orientation(String style, int length) {
+            this.style = style;
+            this.length = length;
+        }
+    }
+
+    private enum Appearance {
+
+        CAPACITY("trinity-capacity"),
+        MIGRATION("trinity-migration"),
+        REFUND("trinity-refund"),
+        COMPLETED("trinity-completed"),
+        FAILED("trinity-failed");
+
+        final String style;
+
+        Appearance(String style) {
+            this.style = style;
+        }
+    }
 
     private final Orientation orientation;
-    private final Geometry geometry;
     private final UIElement reveal = new UIElement();
     private final UIElement fill = new UIElement();
-    private @Nullable TrinityPatternProgressAppearance appearance;
+    private @Nullable Appearance appearance;
 
-    private TrinityPatternProgressBar(
-                                      String id,
-                                      Orientation orientation,
-                                      Geometry geometry,
-                                      String trackTexture) {
+    private TrinityPatternProgressBar(String id, Orientation orientation) {
         this.orientation = orientation;
-        this.geometry = geometry;
         setId(id);
+        addClass(orientation.style);
         setAllowHitTest(false);
-        style(style -> style.backgroundTexture(sprite(trackTexture)));
-        layout(layout -> layout.width(geometry.width()).height(geometry.height()));
-
         this.reveal.setId(id + "_reveal");
+        this.reveal.addClass("trinity-progress-reveal");
         this.reveal.setAllowHitTest(false);
-        this.reveal.setOverflowVisible(false);
         this.fill.setId(id + "_fill");
+        this.fill.addClass("trinity-progress-fill");
         this.fill.setAllowHitTest(false);
         this.reveal.addChild(this.fill);
         addChild(this.reveal);
-        updateReveal(0);
+        clearProgress();
     }
 
     public static TrinityPatternProgressBar horizontal(String id) {
-        return new TrinityPatternProgressBar(
-                id,
-                Orientation.HORIZONTAL,
-                HORIZONTAL,
-                "track_horizontal");
+        return new TrinityPatternProgressBar(id, Orientation.HORIZONTAL);
     }
 
     public static TrinityPatternProgressBar vertical(String id) {
-        return new TrinityPatternProgressBar(
-                id, Orientation.VERTICAL, VERTICAL, "track_vertical");
+        return new TrinityPatternProgressBar(id, Orientation.VERTICAL);
     }
 
-    /** Shows {@code progress} of the selected state while preserving the fill texture's track-relative phase. */
-    public void setProgress(float progress, TrinityPatternProgressAppearance appearance) {
-        if (this.appearance != appearance) {
-            ResourceLocation texture = this.orientation == Orientation.HORIZONTAL ? appearance.horizontalTexture() : appearance.verticalTexture();
-            this.fill.style(style -> style.backgroundTexture(SpriteTexture
-                    .of(texture)
-                    .setWrapMode(SpriteTexture.WrapMode.REPEAT)));
-            this.appearance = appearance;
+    /** Updates the visible fraction and maintenance state on the UI thread. Only vertical bars show idle capacity. */
+    public void setProgress(float progress, Operation operation, Stage stage) {
+        Appearance next = switch (stage) {
+            case COMPLETED -> Appearance.COMPLETED;
+            case FAILED, CANCELLED -> Appearance.FAILED;
+            default -> switch (operation) {
+                case IDLE -> Appearance.CAPACITY;
+                case MIGRATION -> Appearance.MIGRATION;
+                case REFUND_PATTERNS -> Appearance.REFUND;
+            };
+        };
+        if (next == Appearance.CAPACITY && this.orientation == Orientation.HORIZONTAL) {
+            throw new IllegalStateException("Idle maintenance has no horizontal progress texture");
         }
-        updateReveal(Math.round(progress * this.geometry.laneLength()));
+        if (this.appearance != next) {
+            if (this.appearance != null) this.fill.removeClass(this.appearance.style);
+            this.fill.addClass(next.style);
+            this.appearance = next;
+        }
+        updateReveal(Math.round(progress * this.orientation.length));
     }
 
-    /** Hides the repeated fill while retaining the authored track background. */
+    /** Hides the repeated fill while retaining the track background. */
     public void clearProgress() {
         updateReveal(0);
     }
 
     private void updateReveal(int filledPixels) {
         if (this.orientation == Orientation.HORIZONTAL) {
-            place(
-                    this.reveal,
-                    this.geometry.laneLeft(),
-                    this.geometry.laneTop(),
-                    filledPixels,
-                    this.geometry.laneSize());
-            place(this.fill, 0, 0, this.geometry.laneLength(), this.geometry.laneSize());
-            return;
+            this.reveal.layout(layout -> layout.width(filledPixels));
+        } else {
+            this.reveal.layout(layout -> layout.height(filledPixels));
         }
-        int hiddenPixels = this.geometry.laneLength() - filledPixels;
-        place(
-                this.reveal,
-                this.geometry.laneLeft(),
-                this.geometry.laneTop() + hiddenPixels,
-                this.geometry.laneSize(),
-                filledPixels);
-        place(this.fill, 0, -hiddenPixels, this.geometry.laneSize(), this.geometry.laneLength());
     }
-
-    private static SpriteTexture sprite(String name) {
-        ResourceLocation texture = Data_Energistics.id(TEXTURE_ROOT + name + ".png");
-        return SpriteTexture.of(texture);
-    }
-
-    private static void place(UIElement element, int left, int top, int width, int height) {
-        element.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(left)
-                .top(top)
-                .width(width)
-                .height(height));
-    }
-
-    private enum Orientation {
-        HORIZONTAL,
-        VERTICAL
-    }
-
-    private record Geometry(
-                            int width,
-                            int height,
-                            int laneLeft,
-                            int laneTop,
-                            int laneLength,
-                            int laneSize) {}
 }

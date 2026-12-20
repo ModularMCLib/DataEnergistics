@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.pattern.aggregate;
 
-import com.fish_dan_.data_energistics.common.gui.trinity.progress.TrinityPatternProgressAppearance;
 import com.fish_dan_.data_energistics.common.gui.trinity.progress.TrinityPatternProgressBar;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot;
 
@@ -8,17 +7,13 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableUIElement;
 
 import net.minecraft.network.chat.Component;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.function.Consumer;
 
 /** Displays capacity or server-authoritative maintenance progress inside the authored status-track host. */
 final class TrinityPatternMaintenanceBar extends BindableUIElement<TrinityPatternMaintenanceSnapshot> {
-
-    private static final int WIDTH = 10;
-    private static final int HEIGHT = 154;
 
     private final TrinityPatternProgressBar progressBar;
     private final Consumer<Boolean> maintenanceState;
@@ -27,18 +22,9 @@ final class TrinityPatternMaintenanceBar extends BindableUIElement<TrinityPatter
     TrinityPatternMaintenanceBar(String id, Consumer<Boolean> maintenanceState) {
         this.maintenanceState = maintenanceState;
         setId(id);
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(0)
-                .width(WIDTH)
-                .height(HEIGHT));
+        addClass("trinity-maintenance-bar");
 
         this.progressBar = TrinityPatternProgressBar.vertical(id + "_texture");
-        this.progressBar.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(0));
         addChild(this.progressBar);
         apply(this.value);
         internalSetup();
@@ -65,28 +51,16 @@ final class TrinityPatternMaintenanceBar extends BindableUIElement<TrinityPatter
 
     @Override
     protected void onRemoved() {
-        for (var dataSource : List.copyOf(getBoundDataSources())) {
+        for (var dataSource : new ObjectArrayList<>(getBoundDataSources())) {
             unbindDataSource(dataSource);
         }
         super.onRemoved();
     }
 
     private void apply(TrinityPatternMaintenanceSnapshot snapshot) {
-        this.progressBar.setProgress(snapshot.progress(), appearance(snapshot));
+        this.progressBar.setProgress(snapshot.progress(), snapshot.operation(), snapshot.stage());
         style(style -> style.tooltips(tooltip(snapshot)));
         this.maintenanceState.accept(snapshot.active());
-    }
-
-    private static TrinityPatternProgressAppearance appearance(TrinityPatternMaintenanceSnapshot snapshot) {
-        return switch (snapshot.stage()) {
-            case COMPLETED -> TrinityPatternProgressAppearance.COMPLETED;
-            case FAILED, CANCELLED -> TrinityPatternProgressAppearance.FAILED;
-            default -> switch (snapshot.operation()) {
-                case IDLE -> TrinityPatternProgressAppearance.CAPACITY;
-                case MIGRATION -> TrinityPatternProgressAppearance.MIGRATION;
-                case REFUND_PATTERNS -> TrinityPatternProgressAppearance.REFUND;
-            };
-        };
     }
 
     private static Component tooltip(TrinityPatternMaintenanceSnapshot snapshot) {

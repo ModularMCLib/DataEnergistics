@@ -3,7 +3,6 @@ package com.fish_dan_.data_energistics.common.gui.trinity.exchange;
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.blockentity.trinity.TrinityInformationExchangeDepotBlockEntity.StorageMode;
-import com.fish_dan_.data_energistics.common.gui.trinity.progress.TrinityPatternProgressAppearance;
 import com.fish_dan_.data_energistics.common.gui.trinity.progress.TrinityPatternProgressBar;
 import com.fish_dan_.data_energistics.common.menu.trinity.TrinityInformationExchangeDepotMenu;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot.Operation;
@@ -302,7 +301,7 @@ public final class TrinityInformationExchangeDepotUi {
                 } else {
                     this.progressBar.setProgress(
                             (float) maintenanceProgressRatio(stage, nextCompleted, nextTotal),
-                            progressAppearance(operation, stage));
+                            operation, stage);
                 }
             }
 
@@ -323,18 +322,6 @@ public final class TrinityInformationExchangeDepotUi {
                         duration(this.migrationTickNanos),
                         this.migrationTickWorkUnits));
             }
-        }
-
-        private static TrinityPatternProgressAppearance progressAppearance(Operation operation, Stage stage) {
-            return switch (stage) {
-                case COMPLETED -> TrinityPatternProgressAppearance.COMPLETED;
-                case FAILED, CANCELLED -> TrinityPatternProgressAppearance.FAILED;
-                default -> switch (operation) {
-                    case MIGRATION -> TrinityPatternProgressAppearance.MIGRATION;
-                    case REFUND_PATTERNS -> TrinityPatternProgressAppearance.REFUND;
-                    case IDLE -> throw new IllegalStateException("Idle maintenance has no progress appearance");
-                };
-            };
         }
     }
 }

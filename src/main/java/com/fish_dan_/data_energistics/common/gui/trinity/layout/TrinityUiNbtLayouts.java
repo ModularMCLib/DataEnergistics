@@ -7,17 +7,15 @@ import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.UITemplate;
+import com.lowdragmc.lowdraglib2.utils.FileUtility;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 
-import java.io.DataInputStream;
 import java.io.FileNotFoundException;
-import java.io.InputStream;
 
 /**
  * Loads packaged LDLib2 UI templates from the mod JAR on both logical sides.
@@ -43,18 +41,18 @@ public final class TrinityUiNbtLayouts {
     }
 
     private static UITemplate loadTemplate(String name) {
-        DEStylesheets.SHARED_BACKPACK.get();
         if (name.isBlank()) {
             throw new IllegalArgumentException("Trinity NBT layout name must not be blank");
         }
 
+        DEStylesheets.SHARED_BACKPACK.get();
         ResourceLocation location = Data_Energistics.id(ROOT_PATH + name + ".ui.nbt");
-        String classpathLocation = "/assets/" + location.getNamespace() + "/" + location.getPath();
-        try (InputStream stream = TrinityUiNbtLayouts.class.getResourceAsStream(classpathLocation)) {
-            if (stream == null) {
-                throw new FileNotFoundException(classpathLocation);
-            }
-            CompoundTag wrapper = NbtIo.read(new DataInputStream(stream));
+        try {
+            // The menu builds slots on both sides. A client resource pack must not change their order.
+            var mod = ModList.get().getModFileById(location.getNamespace()).getFile();
+            var path = mod.findResource("assets", location.getNamespace(), location.getPath());
+            var wrapper = FileUtility.readNbt(path);
+            if (wrapper == null) throw new FileNotFoundException(path.toString());
             if (!"ui".equals(wrapper.getString("type"))) {
                 throw new IllegalArgumentException("Expected LDLib2 resource type 'ui', found '" +
                         wrapper.getString("type") + "'");
@@ -70,7 +68,7 @@ public final class TrinityUiNbtLayouts {
                     .getOrThrow();
         } catch (Exception failure) {
             String message = "Unable to load Trinity NBT layout '" + name + "' from " + location +
-                    " (classpath " + classpathLocation + ", runtime " + runtimeSide() + ")";
+                    " (runtime " + runtimeSide() + ")";
             Data_Energistics.LOGGER.error(message, failure);
             throw new IllegalStateException(message, failure);
         }

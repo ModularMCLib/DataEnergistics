@@ -28,7 +28,13 @@ public enum DEStylesheets {
     }
 
     /** Resolve on the calling UI thread; only a missing pack/builtin entry is loaded from the mod JAR. */
-    public synchronized Stylesheet get() {
+    public Stylesheet get() {
+        Stylesheet sheet = StylesheetManager.INSTANCE.getStylesheet(location);
+        return sheet != null ? sheet : loadBuiltin();
+    }
+
+    private synchronized Stylesheet loadBuiltin() {
+        // A concurrent menu may already have registered this sheet while we waited.
         Stylesheet sheet = StylesheetManager.INSTANCE.getStylesheet(location);
         if (sheet != null) return sheet;
         String path = "/assets/" + location.getNamespace() + "/" + location.getPath();

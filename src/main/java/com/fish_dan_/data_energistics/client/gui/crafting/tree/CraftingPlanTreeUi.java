@@ -1,10 +1,13 @@
 package com.fish_dan_.data_energistics.client.gui.crafting.tree;
 
+import com.fish_dan_.data_energistics.Data_Energistics;
+
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.utils.AssetFiles;
+import com.lowdragmc.lowdraglib2.utils.AssetMounts;
 
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.File;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -15,9 +18,8 @@ public final class CraftingPlanTreeUi {
     private CraftingPlanTreeUi() {}
 
     public static UI load() {
-        String path = "/assets/data_energistics/ui/crafting/plan_tree.xml";
-        try (InputStream input = CraftingPlanTreeUi.class.getResourceAsStream(path)) {
-            if (input == null) throw new IOException("Missing " + path);
+        var layout = new File(AssetMounts.directoryOf(Data_Energistics.MOD_ID), "ui/crafting/plan_tree.xml");
+        try (var input = AssetFiles.open(layout)) {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
@@ -25,7 +27,7 @@ public final class CraftingPlanTreeUi {
             factory.setExpandEntityReferences(false);
             return UI.of(factory.newDocumentBuilder().parse(input));
         } catch (Exception failure) {
-            throw new IllegalStateException("Cannot load the crafting plan tree layout", failure);
+            throw new IllegalStateException("Cannot load the crafting plan tree layout from " + layout, failure);
         }
     }
 

@@ -13,8 +13,6 @@ import net.minecraft.world.entity.player.Player;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /** Both camera perspectives sample the same server-accepted swings. */
@@ -99,15 +97,7 @@ public final class BladeAttackPlayback {
 
     private @Nullable Matrix4f sample(float elapsed) {
         if (elapsed >= swing.duration()) return null;
-        Matrix4f motion = BladeAttackMotion.sample(weapon, swing, elapsed);
-        float windup = swing.impactTick() - 1F;
-        if (precedingPose == null || elapsed >= windup) return motion;
-
-        // A quick follow-up starts from the previous grip and joins the new backswing before the cut.
-        float blend = elapsed / windup;
-        Vector3f position = precedingPose.getTranslation(new Vector3f()).lerp(motion.getTranslation(new Vector3f()), blend);
-        Quaternionf rotation = precedingPose.getNormalizedRotation(new Quaternionf()).slerp(motion.getNormalizedRotation(new Quaternionf()), blend);
-        return motion.translation(position).rotate(rotation);
+        return BladeAttackMotion.sample(weapon, swing, elapsed, precedingPose);
     }
 
     public static void clear() {

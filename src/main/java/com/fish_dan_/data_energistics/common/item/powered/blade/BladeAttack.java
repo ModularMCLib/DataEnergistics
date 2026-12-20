@@ -4,16 +4,19 @@ import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.entity.projectile.SanctifierBladeEntity;
 import com.fish_dan_.data_energistics.common.item.powered.PoweredSwordItem;
+import com.fish_dan_.data_energistics.common.network.packets.blade.BladeHitPayload;
 import com.fish_dan_.data_energistics.common.network.packets.blade.BladeSwingPayload;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -25,7 +28,7 @@ public final class BladeAttack {
 
     private static final int COMBO_WINDOW_TICKS = 30;
     private @Nullable Pending pending;
-    private @Nullable Entity heavyTarget;
+    private @Nullable Entity striking;
     private @Nullable SanctifierBladeEntity execution;
     private BladeSwing lastSwing = BladeSwing.HEAVY;
     private ItemStack lastWeapon = ItemStack.EMPTY;
@@ -77,7 +80,19 @@ public final class BladeAttack {
 
     public static boolean isHeavyHit(ServerPlayer player, Entity target) {
         BladeAttack attack = player.getExistingDataOrNull(DEAttachments.BLADE_ATTACK.get());
-        return attack != null && attack.heavyTarget == target;
+        return attack != null && attack.lastSwing == BladeSwing.HEAVY && attack.striking == target;
+    }
+
+    /** Vanilla invokes hurtEnemy only after the primary target has accepted the attack. */
+    public static void onHit(ServerPlayer player, ItemStack stack, LivingEntity target) {
+        BladeAttack attack = player.getExistingDataOrNull(DEAttachments.BLADE_ATTACK.get());
+        if (attack == null || attack.lastWeapon != stack || attack.striking == null) return;
+        Entity struck = attack.striking;
+        if (target != (struck instanceof PartEntity<?> part ? part.getParent() : struck)) return;
+        var bounds = struck.getBoundingBox();
+        var center = bounds.getCenter();
+        var contact = bounds.clip(player.getEyePosition(), center).orElse(center);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new BladeHitPayload(player.getUUID(), contact));
     }
 
     private void advance(ServerPlayer player) {
@@ -98,11 +113,11 @@ public final class BladeAttack {
         if (!canAttack(player, lastWeapon)) return;
         Entity target = strike.target();
         if (target != null && target.isAlive() && strike.level().getWorldBorder().isWithinBounds(target.blockPosition()) && player.canInteractWithEntity(target.getBoundingBox(), 1.0) && player.hasLineOfSight(target)) {
-            heavyTarget = lastSwing == BladeSwing.HEAVY ? target : null;
+            striking = target;
             try {
                 player.attack(target);
             } finally {
-                heavyTarget = null;
+                striking = null;
             }
         } else {
             player.resetAttackStrengthTicker();

@@ -124,6 +124,7 @@ public class PoweredSwordItem extends AbstractPoweredTieredItem implements Condi
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        if (attacker instanceof ServerPlayer player) BladeAttack.onHit(player, stack, target);
         if (!hasSufficientEnergy(stack)) return false;
         if (!attacker.level().isClientSide) {
             tryApplyRadixRedundancy(stack, target, attacker);

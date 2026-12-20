@@ -18,6 +18,10 @@ import com.fish_dan_.data_energistics.common.network.packets.blade.BladeHitPaylo
 import com.fish_dan_.data_energistics.common.network.packets.blade.BladeSwingPayload;
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.action.CraftingPlanTreeActionPayload;
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.protocol.CraftingPlanGraphPayload;
+import com.fish_dan_.data_energistics.common.network.packets.crank.CrankRodInteractPayload;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollActionPayload;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollSkinPackets;
+import com.fish_dan_.data_energistics.common.network.packets.doll.DollViewPayload;
 import com.fish_dan_.data_energistics.common.network.packets.input.KeyStatePayload;
 import com.fish_dan_.data_energistics.common.network.packets.meteorite.DataMeteoriteCompassRequestPayload;
 import com.fish_dan_.data_energistics.common.network.packets.meteorite.DataMeteoriteCompassResponsePayload;
@@ -70,6 +74,10 @@ public final class DEPayloads {
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("26.12.20");
+        registrar.playToServer(DollActionPayload.TYPE, DollActionPayload.STREAM_CODEC, DollActionPayload::handle);
+        registrar.playToClient(DollViewPayload.TYPE, DollViewPayload.STREAM_CODEC, DollViewPayload::handle);
+        DollSkinPackets.register(registrar);
+        registrar.playToServer(CrankRodInteractPayload.TYPE, CrankRodInteractPayload.STREAM_CODEC, CrankRodInteractPayload::handle);
         registrar.playToServer(KeyStatePayload.TYPE, KeyStatePayload.STREAM_CODEC, KeyStatePayload::handle);
         registrar.playToClient(SanctifierCarryPayload.TYPE, SanctifierCarryPayload.STREAM_CODEC, SanctifierCarryPayload::handle);
         registrar.playToServer(BladeAttackRequestPayload.TYPE, BladeAttackRequestPayload.STREAM_CODEC, BladeAttackRequestPayload::handle);

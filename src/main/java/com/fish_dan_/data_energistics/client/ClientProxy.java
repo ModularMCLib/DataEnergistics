@@ -32,6 +32,7 @@ import com.fish_dan_.data_energistics.client.weapon.platform.vision.PlatformVisi
 import com.fish_dan_.data_energistics.common.data.DEFluids;
 import com.fish_dan_.data_energistics.common.data.DEParticles;
 import com.fish_dan_.data_energistics.common.data.DEStorageCells;
+import com.fish_dan_.data_energistics.common.doll.skin.DollPresetLibrary;
 import com.fish_dan_.data_energistics.common.item.depot.DigitalStorageDepotTooltipComponent;
 import com.fish_dan_.data_energistics.config.client.ConfigurationClientRegistrar;
 import com.fish_dan_.data_energistics.integration.entrypoint.client.ClientPluginRegistry;
@@ -41,6 +42,7 @@ import com.fish_dan_.data_energistics.integration.map.ftbchunks.client.FtbChunks
 import com.fish_dan_.data_energistics.integration.map.xaero.client.XaeroWorldMapOrbitalAdapter;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMapping;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
@@ -105,6 +107,13 @@ public final class ClientProxy {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(ClientProxy::registerClientSetup);
+        Util.ioPool().execute(() -> {
+            try {
+                DollPresetLibrary.install();
+            } catch (IOException | RuntimeException error) {
+                Data_Energistics.LOGGER.error("Unable to install the bundled doll skin presets", error);
+            }
+        });
     }
 
     @SubscribeEvent

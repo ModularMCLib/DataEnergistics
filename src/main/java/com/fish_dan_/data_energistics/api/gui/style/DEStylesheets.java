@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 public enum DEStylesheets {
 
     CRAFTING_PLAN_TREE("crafting_plan_tree"),
+    DOLL("doll"),
     PLAYER_TERMINAL("player_terminal"),
     SHARED_BACKPACK("shared_backpack"),
     TRINITY("trinity_ui"),

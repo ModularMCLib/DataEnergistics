@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": ["CSC", " I "],
+	"key": {
+		"C": {
+			"item": "ae2:crank"
+		},
+		"S": {
+			"item": "minecraft:stick"
+		},
+		"I": {
+			"item": "minecraft:copper_ingot"
+		}
+	},
+	"result": {
+		"id": "data_energistics:wooden_crank"
+	}
+}

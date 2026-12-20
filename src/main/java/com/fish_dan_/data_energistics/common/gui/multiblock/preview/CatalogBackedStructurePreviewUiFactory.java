@@ -39,10 +39,10 @@ final class CatalogBackedStructurePreviewUiFactory implements StructurePreviewUi
     }
 
     @Override
-    public StructurePreviewUi create(ResourceLocation controllerId,
-                                     String structureKey,
-                                     String idPrefix,
-                                     boolean logicalClient) {
+    public StructurePreviewPanel create(ResourceLocation controllerId,
+                                        String structureKey,
+                                        String idPrefix,
+                                        boolean logicalClient) {
         if (structureKey.isBlank() || idPrefix.isBlank()) {
             throw new IllegalArgumentException("Structure preview UI factory strings cannot be blank");
         }
@@ -61,11 +61,11 @@ final class CatalogBackedStructurePreviewUiFactory implements StructurePreviewUi
     }
 
     @Override
-    public StructurePreviewUi create(MultiblockPreviewSpec spec,
-                                     PreviewSelection initialSelection,
-                                     List<String> allowedStructureKeys,
-                                     String idPrefix,
-                                     boolean logicalClient) {
+    public StructurePreviewPanel create(MultiblockPreviewSpec spec,
+                                        PreviewSelection initialSelection,
+                                        List<String> allowedStructureKeys,
+                                        String idPrefix,
+                                        boolean logicalClient) {
         if (idPrefix.isBlank()) {
             throw new IllegalArgumentException("Structure preview UI factory id prefix cannot be blank");
         }
@@ -86,11 +86,11 @@ final class CatalogBackedStructurePreviewUiFactory implements StructurePreviewUi
         }
     }
 
-    private StructurePreviewUi createResolved(MultiblockPreviewSpec spec,
-                                              PreviewSelection initialSelection,
-                                              List<String> allowedStructureKeys,
-                                              String idPrefix,
-                                              boolean logicalClient) {
+    private StructurePreviewPanel createResolved(MultiblockPreviewSpec spec,
+                                                 PreviewSelection initialSelection,
+                                                 List<String> allowedStructureKeys,
+                                                 String idPrefix,
+                                                 boolean logicalClient) {
         StructurePreviewSession session = new ProjectedStructurePreviewSession(
                 spec,
                 initialSelection,
@@ -114,6 +114,6 @@ final class CatalogBackedStructurePreviewUiFactory implements StructurePreviewUi
                 throw failure;
             }
         }
-        return new StructurePreviewUi(panel, session, panel.scene());
+        return panel;
     }
 }

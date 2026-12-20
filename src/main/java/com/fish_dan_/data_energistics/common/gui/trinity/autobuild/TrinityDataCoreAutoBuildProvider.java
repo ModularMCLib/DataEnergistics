@@ -7,7 +7,7 @@ import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
 import com.fish_dan_.data_energistics.common.gui.multiblock.autobuild.AutoBuildComposition;
-import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
+import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewPanel;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUiFactory;
 import com.fish_dan_.data_energistics.common.gui.trinity.core.TrinityDataCoreHostUiKeys;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewSpec;
@@ -62,7 +62,7 @@ final class TrinityDataCoreAutoBuildProvider implements HostSubUiProvider {
             throw new IllegalStateException("Trinity automatic-build preview supplier returned null");
         }
         TrinityAutoBuildDraft draft = TrinityAutoBuildDraft.initial(spec);
-        StructurePreviewUi preview = this.previewFactory.create(
+        StructurePreviewPanel preview = this.previewFactory.create(
                 spec,
                 draft.previewSelection(),
                 draft.structureKeys(),

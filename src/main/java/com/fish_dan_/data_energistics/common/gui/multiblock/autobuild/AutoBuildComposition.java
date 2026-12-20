@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.gui.multiblock.autobuild;
 
 import com.fish_dan_.data_energistics.api.gui.DEUiResources;
-import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
+import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewPanel;
 import com.fish_dan_.data_energistics.common.multiblock.preview.material.PreviewMaterial;
 import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewVisibleLayer;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
@@ -29,13 +29,13 @@ import java.util.function.UnaryOperator;
 @ApiStatus.Internal
 public final class AutoBuildComposition {
 
-    private final StructurePreviewUi preview;
+    private final StructurePreviewPanel preview;
     private final Elements elements;
     private final AutoBuildMaterialGrid materialGrid;
     private final AutoBuildAdjustmentRail adjustmentRail;
 
     /** Mounts one template on its UI thread. Only the recipe viewer exposes materials as inputs. */
-    public AutoBuildComposition(StructurePreviewUi preview, UIElement root, IngredientIO materialRole) {
+    public AutoBuildComposition(StructurePreviewPanel preview, UIElement root, IngredientIO materialRole) {
         this.preview = preview;
         this.elements = Elements.bind(root);
         bindThumb(this.elements.layerScroller());
@@ -43,10 +43,10 @@ public final class AutoBuildComposition {
 
         addBefore(
                 this.elements.previewMount(),
-                this.preview.panel(),
+                this.preview,
                 this.elements.layerScroller(),
                 "structure preview");
-        this.preview.panel().useAuthoredComposition(true);
+        this.preview.useAuthoredComposition(true);
 
         this.materialGrid = new AutoBuildMaterialGrid(
                 "build_material_grid",
@@ -78,7 +78,7 @@ public final class AutoBuildComposition {
     /**
      * Returns the single preview whose lifecycle remains owned by this composition.
      */
-    public StructurePreviewUi preview() {
+    public StructurePreviewPanel preview() {
         return this.preview;
     }
 
@@ -130,8 +130,8 @@ public final class AutoBuildComposition {
         int layers = this.preview.session().snapshot().layers().size();
         if (layers == 0) return;
         int index = Math.round(value * layers);
-        if (index == 0) this.preview.panel().showAllLayers();
-        else this.preview.panel().showLayer(index - 1);
+        if (index == 0) this.preview.showAllLayers();
+        else this.preview.showLayer(index - 1);
     }
 
     /**

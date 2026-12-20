@@ -3,7 +3,7 @@ package com.fish_dan_.data_energistics.common.gui.trinity.autobuild;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.common.gui.multiblock.autobuild.AutoBuildComposition;
-import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
+import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewPanel;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewSpec;
 import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewSelection;
 import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewTierDomain;
@@ -33,7 +33,7 @@ import java.util.function.LongPredicate;
  */
 final class TrinityDataCoreAutoBuildPanel {
 
-    private final StructurePreviewUi preview;
+    private final StructurePreviewPanel preview;
     private final HostSubUiContext context;
     private final BiConsumer<Long, TrinityAutoBuildSubmission> hostedAutoBuildAction;
     private final LongPredicate hostedAutoBuildPending;
@@ -42,7 +42,7 @@ final class TrinityDataCoreAutoBuildPanel {
     private TrinityAutoBuildDraft draft;
 
     TrinityDataCoreAutoBuildPanel(UIElement root,
-                                  StructurePreviewUi preview,
+                                  StructurePreviewPanel preview,
                                   TrinityAutoBuildDraft draft,
                                   HostSubUiContext context,
                                   BiConsumer<Long, TrinityAutoBuildSubmission> hostedAutoBuildAction,
@@ -74,7 +74,7 @@ final class TrinityDataCoreAutoBuildPanel {
         this.confirmButton.setOnClick(event -> submit());
         DEUiResources.require(this.confirmButton, "build_confirm_text", TextElement.class)
                 .setText(Component.translatable("screen.data_energistics.multiblock_auto_build.confirm"));
-        this.preview.panel().setSelectionChangeListener(this::replacePreviewSelection);
+        this.preview.setSelectionChangeListener(this::replacePreviewSelection);
         root.addEventListener(UIEvents.TICK, ignored -> screenTick());
         refreshBoundState(null);
         screenTick();
@@ -87,7 +87,7 @@ final class TrinityDataCoreAutoBuildPanel {
     }
 
     private void selectRelativeStructure(int direction) {
-        this.preview.panel().selectStructure(relativeStructureKey(direction));
+        this.preview.selectStructure(relativeStructureKey(direction));
     }
 
     private void replacePreviewSelection(PreviewSelection selection) {
@@ -148,8 +148,8 @@ final class TrinityDataCoreAutoBuildPanel {
                 "tier:" + tierDomain.id(),
                 tierDomain::label,
                 () -> tierDomain.option(this.draft.activeTierValue()).label(),
-                this.preview.panel()::previousTier,
-                this.preview.panel()::nextTier,
+                this.preview::previousTier,
+                this.preview::nextTier,
                 () -> tierDomain.options().size() > 1));
 
         OptionalInt repeatUnit = this.draft.activeVariableRepeatUnit();
@@ -159,8 +159,8 @@ final class TrinityDataCoreAutoBuildPanel {
                     "repeat:" + unitIndex,
                     () -> Component.translatable("screen.data_energistics.trinity_data_core.auto_build.adjustment.repeat"),
                     () -> Component.literal(Integer.toString(this.draft.activeRepeatCount())),
-                    () -> this.preview.panel().previousRepeat(unitIndex),
-                    () -> this.preview.panel().nextRepeat(unitIndex),
+                    () -> this.preview.previousRepeat(unitIndex),
+                    () -> this.preview.nextRepeat(unitIndex),
                     () -> true));
         }
 

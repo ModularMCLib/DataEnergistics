@@ -67,9 +67,7 @@ final class TrinityDataCoreAutoBuildPanel {
         title.setAllowHitTest(false);
         DEUiResources.require(root, "build_close", Button.class).setOnClick(event -> context.requestClose());
         this.confirmButton = DEUiResources.require(root, "build_confirm", Button.class);
-        this.composition.bindStructureActions(new AutoBuildComposition.StructureActions(
-                () -> selectRelativeStructure(-1),
-                () -> selectRelativeStructure(1)));
+        this.composition.bindStructureActions(this::selectRelativeStructure);
         this.confirmButton.setText(Component.empty());
         this.confirmButton.setOnClick(event -> submit());
         DEUiResources.require(this.confirmButton, "build_confirm_text", TextElement.class)

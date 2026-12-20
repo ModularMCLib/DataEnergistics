@@ -20,8 +20,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 /**
  * Host-neutral composition of one multiblock preview, its material viewport, layer rail, and adjustment controls.
@@ -30,80 +30,45 @@ import java.util.function.UnaryOperator;
 public final class AutoBuildComposition {
 
     private final StructurePreviewPanel preview;
-    private final Elements elements;
+    private final Scroller.Horizontal layerScroller;
+    private final Button previousStructure;
+    private final Button nextStructure;
+    private final Label structureTitle;
     private final AutoBuildMaterialGrid materialGrid;
     private final AutoBuildAdjustmentRail adjustmentRail;
 
     /** Mounts one template on its UI thread. Only the recipe viewer exposes materials as inputs. */
     public AutoBuildComposition(StructurePreviewPanel preview, UIElement root, IngredientIO materialRole) {
         this.preview = preview;
-        this.elements = Elements.bind(root);
-        bindThumb(this.elements.layerScroller());
-        bindThumb(this.elements.materialScroller());
+        UIElement previewMount = DEUiResources.require(root, "build_preview_mount", UIElement.class);
+        UIElement materials = DEUiResources.require(root, "build_materials", UIElement.class);
+        this.layerScroller = DEUiResources.require(previewMount, "build_layers", Scroller.Horizontal.class);
+        var materialScroller = DEUiResources.require(materials, "build_material_scroll", Scroller.Vertical.class);
+        this.previousStructure = DEUiResources.require(root, "build_structure_previous", Button.class);
+        this.nextStructure = DEUiResources.require(root, "build_structure_next", Button.class);
+        this.structureTitle = DEUiResources.require(root, "build_structure_title", Label.class);
+        this.adjustmentRail = new AutoBuildAdjustmentRail(root);
 
-        addBefore(
-                this.elements.previewMount(),
-                this.preview,
-                this.elements.layerScroller(),
-                "structure preview");
-        this.preview.useAuthoredComposition(true);
-
-        this.materialGrid = new AutoBuildMaterialGrid(
-                "build_material_grid",
-                FormattingUtils::format,
-                materialRole,
-                this.elements.materialScroller());
-        addBefore(
-                this.elements.materialsMount(),
-                this.materialGrid,
-                this.elements.materialScroller(),
-                "material grid");
-
-        this.elements.layerScroller().setRange(0.0F, 1.0F).setOnValueChanged(this::selectLayer);
-        this.adjustmentRail = new AutoBuildAdjustmentRail(this.elements.adjustmentControls());
-        Component context = Component.translatable("screen.data_energistics.trinity_data_core.auto_build.adjustment.context");
-        setAdjustmentHeadings(context, Component.translatable("screen.data_energistics.trinity_data_core.auto_build.adjustment.value"));
-        setAdjustmentTooltips(context,
-                label -> Component.translatable("screen.data_energistics.multiblock_preview.previous", label),
-                label -> Component.translatable("screen.data_energistics.multiblock_preview.next", label));
+        bindThumb(this.layerScroller);
+        bindThumb(materialScroller);
+        addBefore(previewMount, preview, this.layerScroller, "structure preview");
+        preview.useAuthoredComposition(true);
+        this.materialGrid = new AutoBuildMaterialGrid("build_material_grid", FormattingUtils::format, materialRole, materialScroller);
+        addBefore(materials, this.materialGrid, materialScroller, "material grid");
+        this.layerScroller.setRange(0.0F, 1.0F).setOnValueChanged(this::selectLayer);
     }
 
-    /**
-     * Returns the root that owns the authored controls and runtime preview children.
-     */
-    public UIElement root() {
-        return this.elements.root();
-    }
-
-    /**
-     * Returns the single preview whose lifecycle remains owned by this composition.
-     */
-    public StructurePreviewPanel preview() {
-        return this.preview;
-    }
-
-    /**
-     * Binds host-specific structure navigation callbacks without exposing the internal control tree.
-     */
-    public void bindStructureActions(StructureActions actions) {
-        configureButton(this.elements.structureControls().previous(), actions.previous());
-        configureButton(this.elements.structureControls().next(), actions.next());
-    }
-
-    /**
-     * Localizes the editor-authored adjustment headings while leaving their geometry host-defined.
-     */
-    private void setAdjustmentHeadings(Component adjustmentContext,
-                                       Component adjustmentValue) {
-        this.elements.adjustmentControls().contextTitle().setText(adjustmentContext);
-        this.elements.adjustmentControls().valueTitle().setText(adjustmentValue);
+    /** Binds the previous and next buttons to the host's relative structure selection. */
+    public void bindStructureActions(IntConsumer select) {
+        configureButton(this.previousStructure, () -> select.accept(-1));
+        configureButton(this.nextStructure, () -> select.accept(1));
     }
 
     /**
      * Replaces the current structure name shown by the authored navigation rail.
      */
     public void setStructureTitle(Component title) {
-        this.elements.structureControls().title().setText(title);
+        this.structureTitle.setText(title);
     }
 
     /**
@@ -117,7 +82,7 @@ public final class AutoBuildComposition {
      * Rebinds the authored layer scrollbar to the current preview snapshot.
      */
     public void refreshLayers() {
-        var scroller = this.elements.layerScroller();
+        var scroller = this.layerScroller;
         int layers = this.preview.session().snapshot().layers().size();
         var visible = this.preview.session().viewState().visibleLayer();
         int index = visible instanceof PreviewVisibleLayer.LogicalLayer layer ? layer.layerIndex() + 1 : 0;
@@ -149,20 +114,11 @@ public final class AutoBuildComposition {
         return this.adjustmentRail.activeStableKey();
     }
 
-    /**
-     * Supplies localized directional tooltips used by the adjustment rail.
-     */
-    private void setAdjustmentTooltips(Component contextLabel,
-                                       UnaryOperator<Component> previous,
-                                       UnaryOperator<Component> next) {
-        this.adjustmentRail.setTooltipFactories(contextLabel, previous, next);
-    }
-
     /** Updates the structure-navigation tooltips. */
     public void setStructureTooltips(Component previousStructure,
                                      Component nextStructure) {
-        setTooltip(this.elements.structureControls().previous(), previousStructure);
-        setTooltip(this.elements.structureControls().next(), nextStructure);
+        setTooltip(this.previousStructure, previousStructure);
+        setTooltip(this.nextStructure, nextStructure);
     }
 
     private static void configureButton(Button button, Runnable action) {
@@ -213,12 +169,6 @@ public final class AutoBuildComposition {
     }
 
     /**
-     * Host callbacks for the controls whose business meaning is not part of the generic composition.
-     */
-    public record StructureActions(Runnable previous,
-                                   Runnable next) {}
-
-    /**
      * One stable adjustment entry whose operations own their host-specific selection updates.
      */
     public record Adjustment(String stableKey,
@@ -227,56 +177,4 @@ public final class AutoBuildComposition {
                              Runnable previous,
                              Runnable next,
                              BooleanSupplier adjustable) {}
-
-    /**
-     * All host-authored elements consumed by one composition.
-     */
-    private record Elements(UIElement root,
-                            UIElement previewMount,
-                            Scroller.Horizontal layerScroller,
-                            UIElement materialsMount,
-                            Scroller.Vertical materialScroller,
-                            StructureControls structureControls,
-                            AdjustmentControls adjustmentControls) {
-
-        private static Elements bind(UIElement root) {
-            return new Elements(root,
-                    DEUiResources.require(root, "build_preview_mount", UIElement.class),
-                    DEUiResources.require(root, "build_layers", Scroller.Horizontal.class),
-                    DEUiResources.require(root, "build_materials", UIElement.class),
-                    DEUiResources.require(root, "build_material_scroll", Scroller.Vertical.class),
-                    new StructureControls(
-                            DEUiResources.require(root, "build_structure_previous", Button.class),
-                            DEUiResources.require(root, "build_structure_title", Label.class),
-                            DEUiResources.require(root, "build_structure_next", Button.class)),
-                    new AdjustmentControls(
-                            DEUiResources.require(root, "build_context_previous", Button.class),
-                            DEUiResources.require(root, "build_context_title", Label.class),
-                            DEUiResources.require(root, "build_context_value", Label.class),
-                            DEUiResources.require(root, "build_context_next", Button.class),
-                            DEUiResources.require(root, "build_value_previous", Button.class),
-                            DEUiResources.require(root, "build_value_title", Label.class),
-                            DEUiResources.require(root, "build_value", Label.class),
-                            DEUiResources.require(root, "build_value_next", Button.class)));
-        }
-    }
-
-    /**
-     * Structure navigation elements authored by the host layout.
-     */
-    private record StructureControls(Button previous,
-                                     Label title,
-                                     Button next) {}
-
-    /**
-     * Adjustment-context and current-value elements authored by the host layout.
-     */
-    public record AdjustmentControls(Button previousContext,
-                                     Label contextTitle,
-                                     Label contextValue,
-                                     Button nextContext,
-                                     Button previousValue,
-                                     Label valueTitle,
-                                     Label valueValue,
-                                     Button nextValue) {}
 }

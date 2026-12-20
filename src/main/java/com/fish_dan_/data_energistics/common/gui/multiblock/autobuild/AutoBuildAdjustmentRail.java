@@ -1,6 +1,10 @@
 package com.fish_dan_.data_energistics.common.gui.multiblock.autobuild;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 
 import net.minecraft.network.chat.Component;
 
@@ -10,44 +14,39 @@ import it.unimi.dsi.fastutil.objects.ObjectLists;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.UnaryOperator;
 
 /**
  * Owns the ordered adjustment-context cursor and delegates value changes to each registered entry.
  */
 final class AutoBuildAdjustmentRail {
 
-    private final AutoBuildComposition.AdjustmentControls controls;
+    private final Button previousContext;
+    private final Button nextContext;
+    private final Button previousValue;
+    private final Button nextValue;
+    private final Label contextValue;
+    private final Label value;
     private ObjectList<AutoBuildComposition.Adjustment> adjustments = ObjectLists.emptyList();
     private int adjustmentIndex;
-    @Nullable
-    private Component tooltipContext;
-    @Nullable
-    private UnaryOperator<Component> previousTooltip;
-    @Nullable
-    private UnaryOperator<Component> nextTooltip;
 
-    AutoBuildAdjustmentRail(AutoBuildComposition.AdjustmentControls controls) {
-        this.controls = controls;
-        configureButton(this.controls.previousContext(), () -> selectRelative(-1));
-        configureButton(this.controls.nextContext(), () -> selectRelative(1));
-        configureButton(this.controls.previousValue(), () -> adjustValue(false));
-        configureButton(this.controls.nextValue(), () -> adjustValue(true));
+    AutoBuildAdjustmentRail(UIElement root) {
+        this.previousContext = button(root, "build_context_previous", () -> selectRelative(-1));
+        this.nextContext = button(root, "build_context_next", () -> selectRelative(1));
+        this.previousValue = button(root, "build_value_previous", () -> adjustValue(false));
+        this.nextValue = button(root, "build_value_next", () -> adjustValue(true));
+        this.contextValue = DEUiResources.require(root, "build_context_value", Label.class);
+        this.value = DEUiResources.require(root, "build_value", Label.class);
+        Component context = Component.translatable("screen.data_energistics.trinity_data_core.auto_build.adjustment.context");
+        DEUiResources.require(root, "build_context_title", Label.class).setText(context);
+        DEUiResources.require(root, "build_value_title", Label.class)
+                .setText(Component.translatable("screen.data_energistics.trinity_data_core.auto_build.adjustment.value"));
+        setTooltips(this.previousContext, this.nextContext, context);
     }
 
     void setAdjustments(List<AutoBuildComposition.Adjustment> adjustments, @Nullable String retainedStableKey) {
         this.adjustments = ObjectLists.unmodifiable(new ObjectArrayList<>(adjustments));
         this.adjustmentIndex = indexOf(retainedStableKey);
         refresh();
-    }
-
-    void setTooltipFactories(Component context,
-                             UnaryOperator<Component> previous,
-                             UnaryOperator<Component> next) {
-        this.tooltipContext = context;
-        this.previousTooltip = previous;
-        this.nextTooltip = next;
-        refreshTooltips();
     }
 
     @Nullable
@@ -80,42 +79,21 @@ final class AutoBuildAdjustmentRail {
 
     private void refresh() {
         boolean multiple = this.adjustments.size() > 1;
-        this.controls.previousContext().setActive(multiple);
-        this.controls.nextContext().setActive(multiple);
-        if (this.adjustments.isEmpty()) {
-            this.controls.contextValue().setText(Component.empty());
-            this.controls.valueValue().setText(Component.empty());
-            this.controls.previousValue().setActive(false);
-            this.controls.nextValue().setActive(false);
-            refreshTooltips();
-            return;
-        }
-
-        AutoBuildComposition.Adjustment active = this.adjustments.get(this.adjustmentIndex);
-        this.controls.contextValue().setText(active.label().get());
-        this.controls.valueValue().setText(active.value().get());
-        boolean adjustable = active.adjustable().getAsBoolean();
-        this.controls.previousValue().setActive(adjustable);
-        this.controls.nextValue().setActive(adjustable);
-        refreshTooltips();
+        this.previousContext.setActive(multiple);
+        this.nextContext.setActive(multiple);
+        var active = this.adjustments.isEmpty() ? null : this.adjustments.get(this.adjustmentIndex);
+        boolean adjustable = active != null && active.adjustable().getAsBoolean();
+        this.previousValue.setActive(adjustable);
+        this.nextValue.setActive(adjustable);
+        Component label = active == null ? Component.empty() : active.label().get();
+        this.contextValue.setText(label);
+        this.value.setText(active == null ? Component.empty() : active.value().get());
+        setTooltips(this.previousValue, this.nextValue, label);
     }
 
-    private void refreshTooltips() {
-        if (this.tooltipContext == null || this.previousTooltip == null || this.nextTooltip == null) {
-            return;
-        }
-        AutoBuildComposition.setTooltip(
-                this.controls.previousContext(),
-                this.previousTooltip.apply(this.tooltipContext));
-        AutoBuildComposition.setTooltip(
-                this.controls.nextContext(),
-                this.nextTooltip.apply(this.tooltipContext));
-        if (this.adjustments.isEmpty()) {
-            return;
-        }
-        Component label = this.adjustments.get(this.adjustmentIndex).label().get();
-        AutoBuildComposition.setTooltip(this.controls.previousValue(), this.previousTooltip.apply(label));
-        AutoBuildComposition.setTooltip(this.controls.nextValue(), this.nextTooltip.apply(label));
+    private static void setTooltips(Button previous, Button next, Component label) {
+        AutoBuildComposition.setTooltip(previous, Component.translatable("screen.data_energistics.multiblock_preview.previous", label));
+        AutoBuildComposition.setTooltip(next, Component.translatable("screen.data_energistics.multiblock_preview.next", label));
     }
 
     private int indexOf(@Nullable String stableKey) {
@@ -129,8 +107,10 @@ final class AutoBuildAdjustmentRail {
         return 0;
     }
 
-    private static void configureButton(Button button, Runnable action) {
+    private static Button button(UIElement root, String id, Runnable action) {
+        Button button = DEUiResources.require(root, id, Button.class);
         button.setText(Component.empty());
         button.setOnClick(event -> action.run());
+        return button;
     }
 }

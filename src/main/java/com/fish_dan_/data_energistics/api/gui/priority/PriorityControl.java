@@ -2,8 +2,6 @@ package com.fish_dan_.data_energistics.api.gui.priority;
 
 import com.fish_dan_.data_energistics.utils.amount.AmountExpressionParser;
 
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -13,10 +11,8 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
-import java.util.stream.Stream;
 
 /**
  * Binds the shared hosted priority editor to primitive state and server-authoritative operations.
@@ -26,10 +22,6 @@ public final class PriorityControl {
 
     private static final int ENTER_KEY = 257;
     private static final int KEYPAD_ENTER_KEY = 335;
-    private static final IGuiTexture STEP_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/normal.png");
-    private static final IGuiTexture STEP_HIGHLIGHTED_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/hovered.png");
-    private static final IGuiTexture STEP_PRESSED_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/pressed.png");
-    private static final IGuiTexture STEP_DISABLED_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/disabled.png");
 
     private final PriorityControlLayout layout;
     private final IntSupplier priority;
@@ -76,7 +68,7 @@ public final class PriorityControl {
     }
 
     private void bindStepButtons() {
-        for (int index = 0; index < Step.values().length; index++) {
+        for (int index = 0; index < this.layout.increaseButtons().size(); index++) {
             Step step = Step.fromIndex(index);
             this.layout.increaseButtons().get(index).setOnClick(
                     event -> submitAdjustment(Direction.INCREASE, step));
@@ -144,7 +136,7 @@ public final class PriorityControl {
     }
 
     private void refreshStepLabels(ModifierState modifier) {
-        for (int index = 0; index < Step.values().length; index++) {
+        for (int index = 0; index < this.layout.increaseButtons().size(); index++) {
             Step step = Step.fromIndex(index);
             int magnitude = step.amount() * modifier.multiplier();
             this.layout.increaseButtons().get(index).setText(Component.literal("+" + magnitude));
@@ -153,28 +145,9 @@ public final class PriorityControl {
     }
 
     private void refreshControlState(boolean enabled) {
-        for (Button button : allStepButtons()) {
-            button.setActive(enabled);
-            button.buttonStyle(style -> {
-                if (enabled) {
-                    style.baseTexture(STEP_TEXTURE)
-                            .hoverTexture(STEP_HIGHLIGHTED_TEXTURE)
-                            .pressedTexture(STEP_PRESSED_TEXTURE);
-                } else {
-                    style.baseTexture(STEP_DISABLED_TEXTURE)
-                            .hoverTexture(STEP_DISABLED_TEXTURE)
-                            .pressedTexture(STEP_DISABLED_TEXTURE);
-                }
-            });
-        }
+        for (Button button : this.layout.increaseButtons()) button.setActive(enabled);
+        for (Button button : this.layout.decreaseButtons()) button.setActive(enabled);
         this.layout.value().setActive(enabled);
-    }
-
-    private List<Button> allStepButtons() {
-        return Stream.concat(
-                this.layout.increaseButtons().stream(),
-                this.layout.decreaseButtons().stream())
-                .toList();
     }
 
     private boolean submissionEnabled() {

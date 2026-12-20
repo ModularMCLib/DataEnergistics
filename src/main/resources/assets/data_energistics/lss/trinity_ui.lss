@@ -165,3 +165,977 @@ button.__disabled__ .__button_text__ {
     text-shadow: false;
     overflow: hidden;
 }
+
+/* Editor templates and their internal controls */
+.trinity-build-window,
+.trinity-xei-window {
+    width: 256px;
+    height: 186px;
+    background: sprite(data_energistics:textures/guis/background.png);
+    overlay: empty;
+}
+
+.trinity-build-preview,
+.trinity-xei-preview {
+    position: absolute;
+    left: 5px;
+    top: 13px;
+    width: 183px;
+    height: 133px;
+    background: sprite(data_energistics:textures/guis/autobuild/structure_view.png);
+    z-index: 1;
+}
+
+.trinity-build-layers-head-text,
+.trinity-build-layers-thumb-text,
+.trinity-build-layers-tail-text,
+.trinity-build-scroll-head-text,
+.trinity-build-scroll-tail-text,
+.trinity-hidden {
+    display: none;
+}
+
+.trinity-build-layers-rail { left: 16px; top: 128px; min-width: 185px; min-height: 0px; background: empty; }
+
+.trinity-build-layers-track { min-width: 1px; }
+
+.trinity-small-scroller-skin-disabled {
+    base-background: sprite(data_energistics:textures/guis/small_scroller.png);
+    hover-background: sprite(data_energistics:textures/guis/small_highlighted.png);
+    pressed-background: sprite(data_energistics:textures/guis/small_scroller_disabled.png);
+}
+
+.trinity-build-layers-thumb { min-width: 4px; min-height: 5px; max-width: 0px; max-height: 0px; }
+
+.trinity-build-materials,
+.trinity-xei-materials {
+    position: absolute;
+    left: 187px;
+    top: 13px;
+    width: 65px;
+    height: 112px;
+    background: sprite(data_energistics:textures/guis/autobuild/detailed_material_stats.png);
+}
+
+.trinity-build-scroll { position: absolute; left: 59px; top: 2px; width: 2px; height: 108px; }
+
+.trinity-build-scroll-rail,
+.trinity-build-previous-structure-icon,
+.trinity-confirm-scroll-rail {
+    background: empty;
+}
+
+.trinity-build-scroll-track { width: 2px; height: 0px; }
+
+.trinity-build-scroll-thumb { left: -1px; width: 0px; height: 0px; max-height: 8px; }
+
+.trinity-build-scroll-thumb-text { display: none; height: auto; }
+
+.trinity-build-structure {
+    position: absolute;
+    left: 187px;
+    top: 124px;
+    width: 65px;
+    height: 22px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/selector/structure/background.png);
+}
+
+.trinity-icon-flat {
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/normal.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+}
+
+.trinity-build-previous-structure {
+    position: absolute;
+    left: 4px;
+    top: 7px;
+    width: 8px;
+    height: 8px;
+    overlay: sprite(data_energistics:textures/guis/front.png);
+}
+
+.trinity-build-next-structure {
+    left: 53px;
+    top: 7px;
+    width: 8px;
+    height: 8px;
+    overlay: sprite(data_energistics:textures/guis/back.png);
+}
+
+.trinity-build-structure-label { position: absolute; left: 13px; top: 7px; width: 39px; height: 7px; }
+
+.trinity-build-adjustment {
+    position: absolute;
+    left: 5px;
+    top: 145px;
+    width: 247px;
+    height: 34px;
+    background: sprite(data_energistics:textures/guis/autobuild/detailed_adjustment.png);
+}
+
+.trinity-build-confirm {
+    left: 218px;
+    top: 13px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/autobuild/build.png);
+}
+
+.trinity-build-confirm-icon { bottom: 10px; max-width: 16px; max-height: 7px; }
+
+.trinity-build-confirm-title {
+    position: relative;
+    left: -10px;
+    top: -11px;
+    width: 28px;
+    height: 9px;
+    horizontal-align: center;
+    vertical-align: center;
+}
+
+.trinity-build-previous-context {
+    left: 5px;
+    bottom: 3px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/front.png);
+}
+
+.trinity-build-context-label { left: 23px; bottom: 15px; width: 47px; horizontal-align: center; }
+
+.trinity-build-context-value { left: 8px; bottom: 37px; width: 78px; horizontal-align: center; }
+
+.trinity-build-next-context {
+    left: 73px;
+    bottom: 37px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/back.png);
+}
+
+.trinity-build-next-value {
+    left: 186px;
+    bottom: 53px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/back.png);
+}
+
+.trinity-build-value-label { left: 117px; bottom: 65px; width: 66px; horizontal-align: center; }
+
+.trinity-build-value { left: 127px; bottom: 87px; width: 44px; horizontal-align: center; }
+
+.trinity-build-previous-value {
+    position: relative;
+    left: 98px;
+    bottom: 87px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/front.png);
+}
+
+.trinity-build-close {
+    position: absolute;
+    left: 232px;
+    top: -8px;
+    width: 20px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    tooltips: screen.data_energistics.multiblock_preview.window.close;
+}
+
+.trinity-build-close-icon,
+.trinity-core-close-icon,
+.trinity-pattern-close-icon,
+.trinity-pattern-core-close-icon,
+.trinity-storage-close-icon {
+    position: absolute;
+    top: -1px;
+    height: 20px;
+    min-width: 20px;
+    background: sprite(data_energistics:textures/guis/close.png);
+}
+
+.trinity-build-title,
+.trinity-xei-title {
+    position: absolute;
+    left: 5px;
+    top: 3px;
+    width: 79px;
+    height: 8px;
+}
+
+.trinity-xei-adjustment {
+    position: absolute;
+    left: 5px;
+    top: 145px;
+    width: 247px;
+    height: 34px;
+    background: sprite(data_energistics:textures/guis/autobuild/jei_detailed_adjustment.png);
+}
+
+.trinity-xei-previous-context {
+    left: 11px;
+    bottom: -11px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/front.png);
+}
+
+.trinity-xei-context-label { left: 37px; bottom: 0px; width: 47px; horizontal-align: center; }
+
+.trinity-xei-context-value { left: 22px; bottom: 20px; width: 78px; horizontal-align: center; }
+
+.trinity-xei-next-context {
+    left: 97px;
+    bottom: 23px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/back.png);
+}
+
+.trinity-xei-next-value {
+    left: 221px;
+    bottom: 40px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/back.png);
+}
+
+.trinity-xei-value-label { left: 150px; bottom: 50px; width: 66px; horizontal-align: center; }
+
+.trinity-xei-value { left: 161px; bottom: 70px; width: 44px; horizontal-align: center; }
+
+.trinity-xei-previous-value {
+    position: relative;
+    left: 130px;
+    bottom: 74px;
+    width: 16px;
+    height: 16px;
+    overlay: sprite(data_energistics:textures/guis/front.png);
+}
+
+.trinity-confirm-window {
+    width: 256px;
+    height: 256px;
+    padding-all: 5px;
+    gap-all: 4px;
+    background: sprite(data_energistics:textures/guis/craftingreport/craftingreport.png);
+}
+
+.trinity-confirm-cpu {
+    position: absolute;
+    left: 33px;
+    bottom: 70px;
+    width: 160px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/normal.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/list_entry/pressed.png);
+}
+
+.trinity-confirm-cancel {
+    position: absolute;
+    left: 15px;
+    bottom: 5px;
+    width: 48px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/normal.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/disabled.png);
+}
+
+.trinity-confirm-start {
+    position: absolute;
+    left: 165px;
+    bottom: 5px;
+    width: 48px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/normal.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/disabled.png);
+}
+
+.trinity-confirm-tree {
+    position: absolute;
+    left: 90px;
+    bottom: 5px;
+    width: 48px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/normal.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/dialog_action/disabled.png);
+}
+
+.trinity-confirm-heading { position: absolute; left: 27px; top: 8px; width: 86px; height: 10px; font-size: 7; overflow: hidden; }
+
+.trinity-confirm-metrics { position: absolute; left: 122px; top: 14px; width: 96px; height: 10px; font-size: 7; overflow: hidden; }
+
+.trinity-confirm-scroll { position: absolute; top: 18px; right: 23px; width: 6px; height: 167px; }
+
+.trinity-big-scroller-skin-pressed {
+    base-background: sprite(data_energistics:textures/guis/craftingreport/big_scroller.png);
+    hover-background: sprite(data_energistics:textures/guis/craftingreport/big_scroller_highlighted.png);
+    pressed-background: sprite(data_energistics:textures/guis/craftingreport/big_scroller_highlighted.png);
+}
+
+.trinity-confirm-scroll-thumb { position: absolute; right: -3px; width: 12px; height: 15px; max-height: 15px; }
+
+.trinity-confirm-status {
+    position: absolute;
+    left: 19px;
+    bottom: 53px;
+    width: 190px;
+    height: 10px;
+    horizontal-align: center;
+    overflow: hidden;
+}
+
+.trinity-confirm-cpu-stats {
+    position: absolute;
+    left: 19px;
+    bottom: 42px;
+    width: 190px;
+    height: 10px;
+    horizontal-align: center;
+    overflow: hidden;
+}
+
+.trinity-confirm-diagnostic {
+    position: absolute;
+    left: 19px;
+    bottom: 30px;
+    width: 190px;
+    height: 10px;
+    horizontal-align: center;
+    overflow: hidden;
+}
+
+.trinity-core-window {
+    width: 256px;
+    height: 256px;
+    padding-all: 5px;
+    gap-all: 4px;
+    background: sprite(data_energistics:textures/guis/background.png);
+}
+
+.trinity-core-launchers { left: -26px; top: -5px; width: 23px; height: 30px; background: empty; }
+
+.trinity-core-build-holder {
+    left: 0px;
+    bottom: 0px;
+    width: 23px;
+    height: 30px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/standalone.png);
+}
+
+.trinity-core-build { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; }
+
+.trinity-core-build-icon {
+    position: absolute;
+    top: 0px;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    background: sprite(data_energistics:textures/guis/autobuild/build.png);
+    tooltips: button.data_energistics.trinity_data_core.auto_build;
+}
+
+.trinity-core-storage-holder {
+    position: absolute;
+    top: 23px;
+    width: 23px;
+    height: 24px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/middle.png);
+}
+
+.trinity-core-storage,
+.trinity-core-pattern {
+    position: absolute;
+    left: 3px;
+    top: 2px;
+    width: 20px;
+    height: 20px;
+}
+
+.trinity-core-storage-icon {
+    position: absolute;
+    top: 1px;
+    width: auto;
+    height: 18px;
+    min-width: 18px;
+    background: sprite(data_energistics:textures/guis/slot/storage.png);
+    tooltips: button.data_energistics.trinity_data_core.storage;
+}
+
+.trinity-core-pattern-holder {
+    position: absolute;
+    top: 45px;
+    width: 23px;
+    height: 27px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/bottom.png);
+}
+
+.trinity-core-pattern-icon {
+    top: -1px;
+    height: 18px;
+    min-width: 18px;
+    background: sprite(data_energistics:textures/guis/slot/model.png);
+    tooltips: button.data_energistics.trinity_data_core.pattern;
+}
+
+.trinity-core-home {
+    position: absolute;
+    left: 6px;
+    top: 14px;
+    width: 165px;
+    height: 148px;
+    background: sprite(data_energistics:textures/guis/trinity_data_core/home.png);
+}
+
+.trinity-core-cpu {
+    position: absolute;
+    left: 170px;
+    top: 14px;
+    width: 79px;
+    height: 148px;
+    background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_panel.png);
+}
+
+.trinity-core-cpu-scroll { position: absolute; left: 72px; top: -4px; width: 6px; height: 158px; background: empty; }
+
+.trinity-core-cpu-scroll-rail { height: 153px; background: empty; }
+
+.trinity-core-cpu-scroll-track { min-height: 164px; }
+
+.trinity-small-scroller-skin-pressed {
+    base-background: sprite(data_energistics:textures/guis/small_scroller.png);
+    hover-background: sprite(data_energistics:textures/guis/small_highlighted.png);
+    pressed-background: sprite(data_energistics:textures/guis/small_highlighted.png);
+}
+
+.trinity-core-cpu-scroll-thumb,
+.trinity-core-drive-scroll-thumb {
+    position: absolute;
+    width: 6px;
+    height: 0px;
+    max-width: 6px;
+    max-height: 15px;
+}
+
+.trinity-core-close {
+    position: absolute;
+    left: 228px;
+    top: -8px;
+    width: 20px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    tooltips: screen.data_energistics.multiblock_preview.window.close;
+}
+
+.trinity-core-drive {
+    position: absolute;
+    left: 4px;
+    bottom: 6px;
+    width: 246px;
+    height: 81px;
+    background: sprite(data_energistics:textures/guis/trinity_data_core/trinity_drive.png);
+}
+
+.trinity-core-drive-scroll {
+    position: absolute;
+    left: 239px;
+    top: 1px;
+    width: 6px;
+    background: empty;
+    gap-column: 0px;
+    gap-row: 0px;
+}
+
+.trinity-core-drive-scroll-rail { height: 80px; background: empty; }
+
+.trinity-core-inventory { position: absolute; left: 6px; bottom: 8px; background: empty; }
+
+.trinity-player-slot { accept-quick-move: true; is-player-slot: true; show-item-tooltips: true; }
+
+.trinity-exchange-window { width: 202px; height: 156px; background: sprite(data_energistics:textures/guis/priority/home.png); }
+
+.trinity-exchange-content {
+    left: 3px;
+    top: 12px;
+    width: 187px;
+    height: 129px;
+    background: sprite(data_energistics:textures/guis/trinity_information_exchange_depot.png);
+}
+
+.trinity-exchange-mode-title { position: absolute; left: 6px; top: 6px; width: 175px; height: 9px; }
+
+.trinity-exchange-mode-group { position: absolute; left: 8px; top: 26px; width: 171px; height: 12px; }
+
+.trinity-exchange-storage {
+    position: absolute;
+    left: 17px;
+    top: 0px;
+    width: 22px;
+    height: 12px;
+    padding-all: 0px;
+    mark-background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/on.png);
+    unmark-background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/off.png);
+}
+
+.trinity-toggle-button {
+    width: 22px;
+    height: 12px;
+    padding-all: 0px;
+    base-background: empty;
+    hover-background: empty;
+    pressed-background: empty;
+}
+
+.trinity-exchange-input {
+    position: absolute;
+    left: 74px;
+    top: 0px;
+    width: 22px;
+    height: 12px;
+    padding-all: 0px;
+    mark-background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/on.png);
+    unmark-background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/off.png);
+}
+
+.trinity-exchange-output {
+    position: absolute;
+    left: 131px;
+    top: 0px;
+    width: 22px;
+    height: 12px;
+    padding-all: 0px;
+    mark-background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/on.png);
+    unmark-background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/off.png);
+}
+
+.trinity-exchange-storage-label { position: absolute; left: 8px; top: 17px; width: 57px; height: 8px; }
+
+.trinity-exchange-input-label { position: absolute; left: 65px; top: 17px; width: 57px; height: 8px; }
+
+.trinity-exchange-output-label { position: absolute; left: 122px; top: 17px; width: 57px; height: 8px; }
+
+.trinity-exchange-performance {
+    position: absolute;
+    left: 6px;
+    top: 42px;
+    width: 175px;
+    height: 42px;
+    background: sprite(data_energistics:textures/guis/trinity/exchange/panel.png);
+}
+
+.trinity-exchange-performance-title { position: absolute; left: 5px; top: 5px; width: 161px; height: 8px; }
+
+.trinity-exchange-exchange-label { position: absolute; left: 5px; top: 14px; width: 55px; height: 8px; }
+
+.trinity-exchange-exchange-value { position: absolute; left: 61px; top: 14px; width: 105px; height: 8px; }
+
+.trinity-exchange-core-label { position: absolute; left: 5px; top: 22px; width: 55px; height: 8px; }
+
+.trinity-exchange-core-value { position: absolute; left: 61px; top: 22px; width: 105px; height: 8px; }
+
+.trinity-exchange-migration-label { position: absolute; left: 5px; top: 30px; width: 55px; height: 8px; }
+
+.trinity-exchange-migration-value { position: absolute; left: 61px; top: 30px; width: 105px; height: 8px; }
+
+.trinity-exchange-migration {
+    position: absolute;
+    left: 6px;
+    top: 88px;
+    width: 175px;
+    height: 20px;
+    background: sprite(data_energistics:textures/guis/trinity/exchange/panel.png, 0, 0, 0, 0, 2, 2, 2, 2);
+}
+
+.trinity-exchange-migration-title { position: absolute; left: 5px; top: 6px; width: 61px; height: 8px; }
+
+.trinity-exchange-migration-state { position: absolute; left: 67px; top: 6px; width: 99px; height: 8px; }
+
+.trinity-exchange-migration-track {
+    position: absolute;
+    left: 6px;
+    top: 112px;
+    width: 175px;
+    height: 10px;
+    background: empty;
+    overflow: hidden;
+}
+
+.trinity-exchange-title { position: absolute; left: 8px; top: 3px; width: 160px; height: 10px; background: empty; }
+
+.trinity-exchange-close {
+    position: absolute;
+    left: 173px;
+    top: -8px;
+    width: 20px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+}
+
+.trinity-exchange-close-icon,
+.trinity-priority-close-icon {
+    position: absolute;
+    top: -2px;
+    min-width: 22px;
+    min-height: 22px;
+    background: sprite(data_energistics:textures/guis/close.png);
+}
+
+.trinity-pattern-window { width: 192px; height: 175px; background: sprite(data_energistics:textures/guis/background.png); }
+
+.trinity-pattern-content {
+    position: absolute;
+    left: 12px;
+    top: 15px;
+    width: 175px;
+    height: 154px;
+    background: sprite(data_energistics:textures/guis/model/home.png);
+}
+
+.trinity-pattern-scroll { position: absolute; left: 168px; top: 2px; width: 6px; height: 150px; gap-row: 0px; scroll-bar-size: 10; }
+
+.trinity-pattern-scroll-rail { width: 6px; height: 100%; background: empty; }
+
+.trinity-pattern-scroll-thumb,
+.trinity-pattern-core-scroll-thumb {
+    width: 6px;
+    height: 15px;
+    max-height: 15px;
+}
+
+.trinity-pattern-close {
+    position: absolute;
+    left: 166px;
+    top: -8px;
+    width: 20px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    tooltips: screen.data_energistics.multiblock_preview.window.close;
+}
+
+.trinity-pattern-search {
+    position: absolute;
+    left: 79px;
+    top: 3px;
+    width: 70px;
+    height: 10px;
+    background: sprite(data_energistics:textures/guis/text_field.png);
+    focus-overlay: empty;
+    font-size: 8;
+}
+
+.trinity-icon-button {
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/normal.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/normal.png);
+}
+
+.trinity-pattern-mode {
+    position: absolute;
+    left: 152px;
+    top: 3px;
+    width: 10px;
+    height: 10px;
+    tooltips: button.data_energistics.trinity_data_core.pattern.search_mode.input_output;
+}
+
+.trinity-pattern-mode-icon { position: absolute; top: 1px; height: 8px; min-width: 8px; }
+
+.trinity-pattern-priority-holder {
+    position: relative;
+    left: -25.3px;
+    bottom: 5px;
+    width: 22px;
+    height: 21px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/standalone.png);
+}
+
+.trinity-pattern-priority,
+.trinity-pattern-refund,
+.trinity-pattern-migrate,
+.trinity-pattern-recovery {
+    position: absolute;
+    left: 4px;
+    top: 2px;
+    width: 14px;
+    height: 15px;
+}
+
+.trinity-pattern-priority-icon {
+    position: absolute;
+    top: 0px;
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    background: sprite(data_energistics:textures/guis/priority.png);
+    tooltips: button.data_energistics.trinity_data_core.pattern.priority;
+}
+
+.trinity-pattern-refund-holder {
+    position: relative;
+    left: -25.3px;
+    bottom: 13px;
+    width: 22px;
+    height: 21px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/middle.png);
+}
+
+.trinity-pattern-refund-icon {
+    position: absolute;
+    top: 1px;
+    height: 12px;
+    min-width: 12px;
+    background: sprite(data_energistics:textures/guis/model/template_rollback.png);
+    tooltips: button.data_energistics.trinity_data_core.refund_patterns;
+}
+
+.trinity-pattern-migrate-holder {
+    position: relative;
+    left: -25.3px;
+    bottom: 21px;
+    width: 22px;
+    height: 21px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/middle.png);
+}
+
+.trinity-pattern-migrate-icon {
+    position: absolute;
+    top: 1px;
+    height: 12px;
+    min-width: 12px;
+    background: sprite(data_energistics:textures/guis/model/template_send.png);
+    tooltips: button.data_energistics.trinity_data_core.pattern_migrate;
+}
+
+.trinity-pattern-recovery-holder {
+    position: relative;
+    left: -25.3px;
+    bottom: 29px;
+    width: 22px;
+    height: 21px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/bottom.png);
+}
+
+.trinity-pattern-recovery-icon {
+    position: absolute;
+    top: 1px;
+    height: 12px;
+    min-width: 12px;
+    background: sprite(data_energistics:textures/guis/model/material_recycling.png);
+    tooltips: button.data_energistics.trinity_data_core.refund_retained_items;
+}
+
+.trinity-pattern-title { position: absolute; left: 12px; top: 3px; width: 64px; height: 8px; background: empty; }
+
+.trinity-pattern-maintenance { position: absolute; left: 3px; top: 15px; width: 10px; height: 154px; background: empty; }
+
+.trinity-pattern-core-window {
+    width: 187px;
+    height: 265px;
+    padding-all: 5px;
+    gap-all: 4px;
+    background: sprite(data_energistics:textures/guis/background.png);
+}
+
+.trinity-pattern-core-inventory { position: absolute; left: 11px; bottom: 8px; background: empty; }
+
+.trinity-pack-top-left { background: sprite(data_energistics:textures/guis/backpack/top_left.png); }
+
+.trinity-pack-cell { hover-overlay: empty; }
+
+.trinity-pattern-core-slot-overlay {
+    position: absolute;
+    left: -1px;
+    top: -1px;
+    width: 20px;
+    height: 20px;
+    background: empty;
+    hover-overlay: sprite(data_energistics:textures/guis/states/top_surface/selection/slot/selected.png);
+}
+
+.trinity-pack-above-average { background: sprite(data_energistics:textures/guis/backpack/above_average.png); }
+
+.trinity-pack-top-right { background: sprite(data_energistics:textures/guis/backpack/top_right.png); }
+
+.trinity-pack-left-center { background: sprite(data_energistics:textures/guis/backpack/left_center.png); }
+
+.trinity-pack-middle { background: sprite(data_energistics:textures/guis/backpack/middle.png); }
+
+.trinity-pack-right-middle { background: sprite(data_energistics:textures/guis/backpack/right_middle.png); }
+
+.trinity-pack-bottom-left { background: sprite(data_energistics:textures/guis/backpack/bottom_left.png); }
+
+.trinity-pack-below-average { background: sprite(data_energistics:textures/guis/backpack/below_average.png); }
+
+.trinity-pack-bottom-right { background: sprite(data_energistics:textures/guis/backpack/bottom_right.png); }
+
+.trinity-pack-left-of-the-inventory { background: sprite(data_energistics:textures/guis/backpack/left_of_the_inventory.png); }
+
+.trinity-pack-in-the-inventory { background: sprite(data_energistics:textures/guis/backpack/in_the_inventory.png); }
+
+.trinity-pack-right-side-of-the-inventory {
+    background: sprite(data_energistics:textures/guis/backpack/right_side_of_the_inventory.png);
+}
+
+.trinity-pattern-core-content {
+    position: absolute;
+    left: 6px;
+    top: 15px;
+    width: 175px;
+    height: 154px;
+    background: sprite(data_energistics:textures/guis/model/home.png);
+}
+
+.trinity-pattern-core-scroll {
+    position: absolute;
+    left: 168px;
+    top: -4px;
+    width: 6px;
+    height: 172px;
+    gap-column: 0px;
+    gap-row: 0px;
+}
+
+.trinity-pattern-core-scroll-rail { width: 6px; height: 171px; background: empty; }
+
+.trinity-pattern-core-close {
+    position: absolute;
+    left: 160px;
+    top: -8px;
+    width: 20px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    tooltips: screen.data_energistics.multiblock_preview.window.close;
+}
+
+.trinity-priority-window { width: 190px; height: 96px; background: sprite(data_energistics:textures/guis/priority/home.png); }
+
+.trinity-priority-title { position: absolute; left: 6px; top: 6px; width: 100px; height: 10px; background: empty; }
+
+.trinity-priority-up-one { position: absolute; left: 6px; top: 19px; width: 42px; height: 18px; }
+
+.trinity-priority-up-ten { position: absolute; left: 51px; top: 19px; width: 42px; height: 18px; }
+
+.trinity-priority-up-hundred { position: absolute; left: 96px; top: 19px; width: 42px; height: 18px; }
+
+.trinity-priority-up-thousand { position: absolute; left: 141px; top: 19px; width: 42px; height: 18px; }
+
+.trinity-priority-value {
+    position: absolute;
+    left: 42px;
+    top: 40px;
+    width: 106px;
+    height: 16px;
+    background: sprite(data_energistics:textures/guis/text_field.png);
+    focus-overlay: empty;
+}
+
+.trinity-priority-down-one { position: absolute; left: 6px; top: 60px; width: 42px; height: 18px; }
+
+.trinity-priority-down-ten { position: absolute; left: 51px; top: 60px; width: 42px; height: 18px; }
+
+.trinity-priority-down-hundred { position: absolute; left: 96px; top: 60px; width: 42px; height: 18px; }
+
+.trinity-priority-down-thousand { position: absolute; left: 141px; top: 60px; width: 42px; height: 18px; }
+
+.trinity-priority-insert { position: absolute; left: 6px; top: 81px; width: 84px; height: 9px; }
+
+.trinity-priority-extract { position: absolute; left: 100px; top: 81px; width: 84px; height: 9px; }
+
+.trinity-priority-close {
+    position: absolute;
+    left: 166px;
+    top: -6px;
+    width: 20px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+}
+
+.trinity-storage-window { width: 195px; height: 195px; background: sprite(data_energistics:textures/guis/background.png); }
+
+.trinity-storage-content {
+    position: absolute;
+    left: 6px;
+    top: 16px;
+    width: 182px;
+    height: 170px;
+    background: sprite(data_energistics:textures/guis/storage/home.png);
+}
+
+.trinity-storage-types { position: absolute; left: 132px; top: 141px; width: 36px; height: 23px; font-size: 6; }
+
+.trinity-storage-close {
+    position: absolute;
+    left: 166px;
+    top: -8px;
+    width: 20px;
+    height: 20px;
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
+}
+
+.trinity-storage-priority-holder {
+    position: relative;
+    left: -26px;
+    bottom: 5px;
+    width: 23px;
+    height: 23px;
+    background: sprite(data_energistics:textures/guis/states/top_surface/slot/group/standalone.png);
+}
+
+.trinity-storage-priority { position: absolute; left: 4px; top: 3px; width: 14px; height: 15px; }
+
+.trinity-storage-priority-icon {
+    position: absolute;
+    top: 0px;
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    background: sprite(data_energistics:textures/guis/priority.png);
+}
+
+/* Shared controls and hosted windows */
+.priority-control-step {
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/normal.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/hovered.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/pressed.png);
+}
+
+.priority-control-step.__disabled__ {
+    base-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/disabled.png);
+    hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/disabled.png);
+    pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/disabled.png);
+}
+
+.priority-control-step-text { width: 100%; height: 100%; margin-horizontal: 0px; }
+.trinity-storage-title { position: absolute; left: 6px; top: 3px; width: 120px; height: 8px; }
+#trinity_craft_confirm_material_table {
+    position: absolute;
+    left: 15px;
+    top: 25px;
+    width: 203px;
+    height: 137px;
+    overflow: hidden;
+    background: empty;
+}
+
+#trinity_information_exchange_depot_migration_track_live { position: absolute; left: 0px; top: 0px; width: 175px; height: 10px; }

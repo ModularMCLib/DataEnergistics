@@ -4,7 +4,6 @@ import com.fish_dan_.data_energistics.client.crafting.confirm.presentation.Trini
 import com.fish_dan_.data_energistics.client.crafting.confirm.table.TrinityCraftConfirmCycleBarRenderer;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleSummary;
 
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
@@ -24,7 +23,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -58,14 +56,6 @@ final class TrinityCraftConfirmMaterialTable extends UIElement {
         this.scrollbar = scrollbar;
         this.selectedCycleOrdinal = selectedCycleOrdinal;
         setId("trinity_craft_confirm_material_table");
-        setOverflowVisible(false);
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(15)
-                .top(25)
-                .width(TABLE_WIDTH)
-                .height(TABLE_HEIGHT));
-        style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         addEventListener(UIEvents.MOUSE_WHEEL, this::onMouseWheel);
         this.scrollbar.setRange(0.0F, 1.0F);
         this.scrollbar.setOnValueChanged(ignored -> refreshFromScrollbar());

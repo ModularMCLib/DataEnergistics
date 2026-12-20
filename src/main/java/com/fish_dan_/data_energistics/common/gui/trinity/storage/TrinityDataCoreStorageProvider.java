@@ -18,8 +18,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.network.chat.Component;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
-
 import java.util.function.IntConsumer;
 
 /**
@@ -65,12 +63,6 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
         UIElement content = DEUiResources.require(root, CONTENT_ID, UIElement.class);
         Label typeCapacity = DEUiResources.require(root, TYPE_CAPACITY_ID, Label.class);
         typeCapacity.addClass("trinity-storage-type-capacity");
-        typeCapacity.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(132)
-                .top(141)
-                .width(36)
-                .height(23));
         Button close = DEUiResources.require(root, CLOSE_ID, Button.class);
         Button priority = DEUiResources.require(root, PRIORITY_ID, Button.class);
         Label title = createTitle();
@@ -103,12 +95,7 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
         title.setId(TITLE_ID);
         title.setText(Component.translatable("screen.data_energistics.trinity_data_core.storage.title"));
         title.setAllowHitTest(false);
-        title.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(6)
-                .top(3)
-                .width(120)
-                .height(8));
+        title.addClass("trinity-storage-title");
         return title;
     }
 

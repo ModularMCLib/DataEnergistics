@@ -11,7 +11,6 @@ import com.fish_dan_.data_energistics.common.trinity.host.TrinityPatternCatalogV
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataProvider;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 
 import net.minecraft.network.chat.Component;
@@ -91,7 +90,6 @@ public final class TrinityAggregatePatternProvider implements HostSubUiProvider 
                 TrinityAggregatePatternLayout.MAINTENANCE_ID,
                 active -> setMaintenanceActive(controls, patterns, active));
         maintenanceBar.bindDataSource(this.maintenance);
-        controls.maintenanceHost().style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         controls.maintenanceHost().addChild(maintenanceBar);
 
         bindButton(controls.close(), Component.translatable("text.data_energistics.off"), context::requestClose);

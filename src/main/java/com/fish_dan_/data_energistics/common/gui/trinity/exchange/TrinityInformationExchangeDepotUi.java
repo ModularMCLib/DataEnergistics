@@ -10,7 +10,6 @@ import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaint
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot.Stage;
 import com.fish_dan_.data_energistics.integration.ae.ae2.gui.bridge.AeMenuBridge;
 
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -23,9 +22,6 @@ import com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper;
 
 import net.minecraft.network.chat.Component;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
-
-import java.util.List;
 import java.util.Locale;
 
 /** Binds the authored information-exchange-depot NBT to its server-authoritative storage mode. */
@@ -54,8 +50,6 @@ public final class TrinityInformationExchangeDepotUi {
     private static final String MIGRATION_TICK_ID = PERFORMANCE_PANEL_ID + "_migration_tick";
 
     private static final String TRANSLATION_PREFIX = "gui.data_energistics.trinity_information_exchange_depot.";
-    private static final int PROGRESS_TRACK_WIDTH = 175;
-    private static final int PROGRESS_TRACK_HEIGHT = 10;
     private static final double TICK_BUDGET_NANOS = 50_000_000.0D;
 
     private TrinityInformationExchangeDepotUi() {}
@@ -87,7 +81,6 @@ public final class TrinityInformationExchangeDepotUi {
         layout.title().setText(title);
         layout.title().setAllowHitTest(false);
         layout.title().addClass("trinity-information-exchange-title");
-        layout.title().style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         layout.close().text.style(style -> style.tooltips(Component.translatable("text.data_energistics.off")));
         layout.close().style(style -> style.tooltips(Component.translatable("text.data_energistics.off")));
     }
@@ -121,15 +114,6 @@ public final class TrinityInformationExchangeDepotUi {
         label.style(style -> style.tooltips(tooltip));
         toggle.style(style -> style.tooltips(tooltip));
         toggle.toggleButton(button -> button.style(style -> style.tooltips(tooltip)));
-    }
-
-    private static void placeProgressBar(TrinityPatternProgressBar progressBar) {
-        progressBar.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(0)
-                .width(PROGRESS_TRACK_WIDTH)
-                .height(PROGRESS_TRACK_HEIGHT));
     }
 
     private static Component maintenanceState(Operation operation, Stage stage) {
@@ -216,23 +200,18 @@ public final class TrinityInformationExchangeDepotUi {
                     TelemetryArea.bind(content));
         }
 
-        private static List<UIElement> authoredChildren(UIElement element) {
-            return element.getChildren().stream().filter(child -> !child.isInternalUI()).toList();
-        }
-
         private static <T extends UIElement> T requireChild(
                                                             UIElement parent,
                                                             String id,
                                                             Class<T> expected,
                                                             String role) {
-            List<UIElement> matches = authoredChildren(parent).stream()
-                    .filter(child -> id.equals(child.getId()))
-                    .toList();
-            if (matches.size() != 1) {
-                throw new IllegalStateException("Information exchange depot " + role + " expected one authored child '" +
-                        id + "', found " + matches.size());
+            UIElement child = null;
+            for (UIElement candidate : parent.getChildren()) {
+                if (candidate.isInternalUI() || !id.equals(candidate.getId())) continue;
+                if (child != null) throw new IllegalStateException("Duplicate information exchange depot " + role + " '" + id + "'");
+                child = candidate;
             }
-            UIElement child = matches.getFirst();
+            if (child == null) throw new IllegalStateException("Missing information exchange depot " + role + " '" + id + "'");
             if (!expected.isInstance(child)) {
                 throw new IllegalStateException("Information exchange depot " + role + " must be " +
                         expected.getSimpleName() + ", found " + child.getClass().getSimpleName());
@@ -280,11 +259,8 @@ public final class TrinityInformationExchangeDepotUi {
             UIElement progressHost = Layout.requireChild(
                     content, MIGRATION_PROGRESS_TRACK_ID, UIElement.class, "migration progress track");
             progressHost.setAllowHitTest(true);
-            progressHost.setOverflowVisible(false);
-            progressHost.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
             TrinityPatternProgressBar progressBar = TrinityPatternProgressBar.horizontal(
                     MIGRATION_PROGRESS_TRACK_ID + "_live");
-            placeProgressBar(progressBar);
             progressHost.addChild(progressBar);
 
             UIElement performancePanel = Layout.requireChild(

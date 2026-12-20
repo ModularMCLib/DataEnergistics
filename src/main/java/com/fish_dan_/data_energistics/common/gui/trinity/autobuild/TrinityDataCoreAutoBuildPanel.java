@@ -111,7 +111,6 @@ final class TrinityDataCoreAutoBuildPanel {
         confirmTitle.setId(CONFIRM_TITLE_ID);
         confirmTitle.addClass("trinity-auto-build-confirm-title");
         confirmTitle.setAllowHitTest(false);
-        confirmTitle.setOverflowVisible(false);
         return new Layout(
                 root,
                 previewMount,

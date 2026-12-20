@@ -136,7 +136,7 @@ button.__disabled__ .__button_text__ {
     text-shadow: false;
 }
 
-.priority-control-title {
+.trinity-priority-title {
     adaptive-width: false;
     adaptive-height: false;
     font-size: 7;
@@ -145,7 +145,10 @@ button.__disabled__ .__button_text__ {
     overflow: hidden;
 }
 
-.priority-control-step-text {
+.priority-control-step .__button_text__ {
+    width: 100%;
+    height: 100%;
+    margin-horizontal: 0px;
     adaptive-width: false;
     adaptive-height: false;
     font-size: 6;
@@ -155,12 +158,13 @@ button.__disabled__ .__button_text__ {
     overflow: hidden;
 }
 
-.priority-control-value {
+.trinity-priority-value {
     font-size: 7;
     text-shadow: false;
 }
 
-.priority-control-hint {
+.trinity-priority-insert,
+.trinity-priority-extract {
     adaptive-width: false;
     adaptive-height: false;
     font-size: 6;
@@ -1150,7 +1154,8 @@ button.__disabled__ .__button_text__ {
     pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/disabled.png);
 }
 
-.priority-control-step-text { width: 100%; height: 100%; margin-horizontal: 0px; }
+.trinity-priority-close,
+.trinity-priority-close-icon { tooltips: text.data_energistics.off; }
 .trinity-storage-title { position: absolute; left: 6px; top: 3px; width: 120px; height: 8px; }
 #trinity_craft_confirm_material_table {
     position: absolute;

@@ -69,7 +69,8 @@ public final class TrinityPriorityProvider implements HostSubUiProvider {
         }
         HostSubUiRoot root = context.createRoot();
         Template.PRIORITY.get().initUI(root);
-        PriorityControl.builder(root, this.windowId)
+        root.setId(this.windowId);
+        PriorityControl.builder(root)
                 .labels(this.title, this.firstHint, this.secondHint)
                 .state(
                         () -> this.priority.getValue(),

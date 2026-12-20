@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.screen.crafting.confirm;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.client.crafting.confirm.presentation.TrinityCraftConfirmPresentationState;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
@@ -15,6 +16,8 @@ import com.fish_dan_.data_energistics.utils.FormattingUtils;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventListener;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
@@ -56,7 +59,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
     private static final String TRANSLATION_PREFIX = "gui.data_energistics.craft_confirm.";
 
     private @Nullable Authored pendingAuthored;
-    private TrinityCraftConfirmLayout.@Nullable Layout layout;
+    private @Nullable Layout layout;
     private @Nullable ModularUI modularUI;
     private @Nullable TrinityCraftConfirmMaterialTable materialTable;
     private long observedRevision = -1L;
@@ -167,7 +170,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
     }
 
     private void updateAuthoredPresentation() {
-        TrinityCraftConfirmLayout.Layout currentLayout = this.layout;
+        Layout currentLayout = this.layout;
         TrinityCraftConfirmMaterialTable currentTable = this.materialTable;
         if (currentLayout == null || currentTable == null) {
             return;
@@ -493,12 +496,27 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
 
     private static Authored loadAuthored() {
         UI ui = Template.CRAFT_CONFIRM.get().createUI();
-        return new Authored(ui, TrinityCraftConfirmLayout.require(ui.rootElement));
+        var root = ui.rootElement;
+        return new Authored(ui, new Layout(
+                DEUiResources.require(root, "trinity_craft_confirm_cpu", Button.class),
+                DEUiResources.require(root, "trinity_craft_confirm_cancel", Button.class),
+                DEUiResources.require(root, "trinity_craft_confirm_start", Button.class),
+                DEUiResources.require(root, "trinity_craft_confirm_tree", Button.class),
+                DEUiResources.require(root, "trinity_craft_confirm_heading", Label.class),
+                DEUiResources.require(root, "trinity_craft_confirm_metrics", Label.class),
+                DEUiResources.require(root, "trinity_craft_confirm_scrollbar", Scroller.Vertical.class),
+                DEUiResources.require(root, "trinity_craft_confirm_status", Label.class),
+                DEUiResources.require(root, "trinity_craft_confirm_cpu_stats", Label.class),
+                DEUiResources.require(root, "trinity_craft_confirm_diagnostic", Label.class)));
     }
 
     private static Component text(String suffix) {
         return Component.translatable(TRANSLATION_PREFIX + suffix);
     }
 
-    private record Authored(UI ui, TrinityCraftConfirmLayout.Layout layout) {}
+    private record Authored(UI ui, Layout layout) {}
+
+    private record Layout(Button cpu, Button cancel, Button start, Button tree,
+                          Label heading, Label metrics, Scroller.Vertical scrollbar,
+                          Label status, Label cpuStats, Label diagnostic) {}
 }

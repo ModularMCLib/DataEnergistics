@@ -1139,3 +1139,98 @@ button.__disabled__ .__button_text__ {
 }
 
 #trinity_information_exchange_depot_migration_track_live { position: absolute; left: 0px; top: 0px; width: 175px; height: 10px; }
+
+/* Data core overview */
+#trinity_data_core_status_overview { position: absolute; left: 0px; top: 0px; width: 165px; height: 148px; overflow: hidden; }
+
+.trinity-status-heading,
+.trinity-status-label,
+.trinity-status-value,
+.trinity-cpu-text {
+    position: absolute;
+    height: 8px;
+    adaptive-width: false;
+    adaptive-height: false;
+    font-size: 6.5;
+    text-color: #FF413F54;
+    horizontal-align: left;
+    vertical-align: center;
+    text-wrap: none;
+    text-shadow: false;
+    overflow: hidden;
+}
+
+.trinity-status-heading { left: 6px; width: 153px; font-size: 7; text-color: #FF2F2E43; }
+.trinity-status-label { left: 6px; width: 60px; }
+.trinity-status-value { left: 66px; width: 93px; text-color: #FF246082; text-wrap: hover_roll; }
+
+#trinity_data_core_status_overview_online_label { top: 3px; width: 28px; }
+#trinity_data_core_status_overview_online_value { top: 3px; left: 34px; width: 38px; }
+#trinity_data_core_status_overview_tick_cost_label { top: 3px; left: 82px; width: 27px; }
+#trinity_data_core_status_overview_tick_cost_value { top: 3px; left: 109px; width: 50px; }
+
+#trinity_data_core_status_overview_structure_heading { top: 14px; }
+#trinity_data_core_status_overview_main_structure_label,
+#trinity_data_core_status_overview_main_structure_value { top: 23px; }
+#trinity_data_core_status_overview_cpu_structure_label,
+#trinity_data_core_status_overview_cpu_structure_value { top: 32px; }
+#trinity_data_core_status_overview_crafting_structure_label,
+#trinity_data_core_status_overview_crafting_structure_value { top: 41px; }
+#trinity_data_core_status_overview_diagnostic_label,
+#trinity_data_core_status_overview_diagnostic_value { top: 50px; }
+
+#trinity_data_core_status_overview_crafting_heading { top: 62px; }
+#trinity_data_core_status_overview_crafting_cpus_label,
+#trinity_data_core_status_overview_crafting_cpus_value { top: 72px; }
+#trinity_data_core_status_overview_cpu_storage_label,
+#trinity_data_core_status_overview_cpu_storage_value { top: 81px; }
+#trinity_data_core_status_overview_cpu_coprocessors_label,
+#trinity_data_core_status_overview_cpu_coprocessors_value { top: 90px; }
+
+#trinity_data_core_status_overview_storage_heading { top: 105px; }
+#trinity_data_core_status_overview_storage_types_label,
+#trinity_data_core_status_overview_storage_types_value { top: 114px; }
+#trinity_data_core_status_overview_storage_capacity_label,
+#trinity_data_core_status_overview_storage_capacity_value { top: 123px; }
+
+/* Crafting CPUs */
+#trinity_data_core_cpu_entries { position: absolute; left: -1px; top: 0px; width: 72px; height: 148px; overflow: hidden; }
+#trinity_data_core_cpu_rows { position: absolute; left: 4px; top: 3px; width: 67px; height: 137px; overflow: hidden; }
+
+.trinity-cpu-row {
+    position: absolute;
+    left: 0px;
+    width: 67px;
+    height: 22px;
+    padding-all: 0px;
+    base-background: group(sprite(data_energistics:textures/guis/trinity_data_core/cpu_entry.png), sprite(data_energistics:textures/guis/trinity_data_core/cpu_idle.png));
+    hover-background: group(sprite(data_energistics:textures/guis/trinity_data_core/cpu_entry_selected.png), sprite(data_energistics:textures/guis/trinity_data_core/cpu_idle.png));
+    pressed-background: group(sprite(data_energistics:textures/guis/trinity_data_core/cpu_entry_selected.png), sprite(data_energistics:textures/guis/trinity_data_core/cpu_idle.png));
+}
+
+.trinity-cpu-text { height: 6px; font-size: 6; vertical-align: top; }
+.trinity-cpu-name { left: 3px; top: 2px; width: 62px; }
+.trinity-cpu-processor_count { left: 14px; top: 13px; width: 13px; }
+.trinity-cpu-storage_amount { left: 39px; top: 13px; width: 16px; }
+.trinity-cpu-craft_amount { left: 14px; top: 13px; width: 41px; }
+.trinity-cpu-icon { position: absolute; top: 9px; width: 10px; height: 10px; }
+.trinity-cpu-icon-processor { left: 2px; background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_icon_processor.png); }
+.trinity-cpu-icon-storage { left: 27px; background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_icon_storage.png); }
+.trinity-cpu-icon-craft { left: 2px; background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_icon_craft.png); }
+.trinity-cpu-icon-terminal { left: 55px; background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_icon_terminal.png); }
+.trinity-cpu-icon-machine { left: 55px; background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_icon_machine.png); }
+.trinity-cpu-target { position: absolute; left: 55px; top: 9px; width: 11px; height: 11px; }
+.trinity-cpu-progress { position: absolute; left: 1px; top: 19px; height: 1px; background: #FFACE9FF; }
+.trinity-cpu-overlay {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    width: 67px;
+    height: 22px;
+    background: sprite(data_energistics:textures/guis/trinity_data_core/cpu_task_overlay.png);
+}
+
+/* Storage */
+.trinity-storage-entries { position: absolute; left: 3px; top: 4px; width: 112px; height: 144px; overflow: hidden; background: empty; }
+.trinity-storage-entry { position: absolute; left: 0px; width: 112px; }
+.trinity-storage-capacity { position: absolute; left: 140px; top: 8px; width: 20px; height: 135px; }

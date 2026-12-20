@@ -3,12 +3,10 @@ package com.fish_dan_.data_energistics.common.gui.trinity.storage;
 import com.fish_dan_.data_energistics.common.trinity.host.TrinityDataCoreStorageView;
 import com.fish_dan_.data_energistics.integration.ae.ae2.gui.resource.AeKeyAmountRow;
 
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableUIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -21,7 +19,6 @@ import java.util.function.IntConsumer;
 final class TrinityStorageContentsList extends BindableUIElement<TrinityDataCoreStorageView> {
 
     private static final int VISIBLE_ROW_COUNT = TrinityDataCoreStorageView.VISIBLE_ROW_COUNT;
-    private static final int ROW_WIDTH = 112;
     private static final int ROW_HEIGHT = AeKeyAmountRow.HEIGHT;
     private static final int VISIBLE_ENTRY_COUNT = TrinityDataCoreStorageView.PAGE_SIZE;
     private final ObjectList<AeKeyAmountRow> rows = new ObjectArrayList<>(VISIBLE_ENTRY_COUNT);
@@ -32,14 +29,7 @@ final class TrinityStorageContentsList extends BindableUIElement<TrinityDataCore
     TrinityStorageContentsList(String id, IntConsumer pageRequest) {
         this.pageRequest = pageRequest;
         setId(id);
-        setOverflowVisible(false);
-        style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(3)
-                .top(4)
-                .width(ROW_WIDTH)
-                .height(VISIBLE_ROW_COUNT * ROW_HEIGHT));
+        addClass("trinity-storage-entries");
         for (int index = 0; index < VISIBLE_ENTRY_COUNT; index++) {
             AeKeyAmountRow row = createRow(id, index);
             this.rows.add(row);
@@ -84,11 +74,8 @@ final class TrinityStorageContentsList extends BindableUIElement<TrinityDataCore
     private AeKeyAmountRow createRow(String idPrefix, int index) {
         AeKeyAmountRow row = new AeKeyAmountRow();
         row.setId(idPrefix + "_entry_" + index);
-        row.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(index * ROW_HEIGHT)
-                .width(ROW_WIDTH));
+        row.addClass("trinity-storage-entry");
+        row.layout(layout -> layout.top(index * ROW_HEIGHT));
         return row;
     }
 

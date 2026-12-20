@@ -31,7 +31,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
@@ -140,12 +139,6 @@ public final class TrinityDataCoreHostUi {
         }
 
         cpuList.bindScrollbar(scrollbar);
-        cpuList.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(-1)
-                .top(0)
-                .width(TrinityCpuStatusList.DEFAULT_WIDTH)
-                .height(TrinityCpuStatusList.DEFAULT_HEIGHT));
         panel.addChildAt(cpuList, scrollbarIndex);
         if (cpuList.getParent() != panel) {
             throw mountViolation("CPU list content was not attached to the expected panel");

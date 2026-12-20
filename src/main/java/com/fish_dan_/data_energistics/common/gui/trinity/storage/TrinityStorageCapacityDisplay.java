@@ -15,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -37,12 +36,7 @@ final class TrinityStorageCapacityDisplay extends BindableUIElement<TrinityDataC
 
     TrinityStorageCapacityDisplay(String id) {
         setId(id);
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(140)
-                .top(8)
-                .width(BAR_WIDTH)
-                .height(BAR_HEIGHT));
+        addClass("trinity-storage-capacity");
         addEventListener(
                 UIEvents.HOVER_TOOLTIPS,
                 event -> event.hoverTooltips = new HoverTooltips(tooltip(this.value.status()), null, null, null));

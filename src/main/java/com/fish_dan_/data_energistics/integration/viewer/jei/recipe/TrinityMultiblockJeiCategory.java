@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.integration.viewer.xei.multiblock.Multiblo
 import com.fish_dan_.data_energistics.integration.viewer.xei.multiblock.MultiblockXeiRecipe;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.integration.xei.IngredientIO;
 import com.lowdragmc.lowdraglib2.integration.xei.XEITooltipContext;
 import com.lowdragmc.lowdraglib2.integration.xei.jei.LDLibJEIPlugin;
@@ -17,7 +18,6 @@ import com.lowdragmc.lowdraglib2.integration.xei.jei.handler.JEIRecipeSlotHandle
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 
-import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -26,6 +26,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.cache.RemovalNotification;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
 import lombok.Getter;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -143,21 +144,20 @@ public final class TrinityMultiblockJeiCategory implements IRecipeCategory<Multi
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, MultiblockXeiRecipe recipe, IFocusGroup focuses) {
         ModularUI modularUI = compositionFor(recipe).modularUI();
-        var widget = new ModularUIJEIWidget(modularUI);
-        builder.addWidget(widget);
-        builder.addGuiEventListener(widget);
-        List<SlottedBinding> slots = new ObjectArrayList<>();
+        var widget = new MaterialSlotsWidget(modularUI);
+        var slots = new ObjectArrayList<IRecipeSlotDrawable>();
         for (var binding : JEIRecipeSlotHandler.collectBindings(modularUI)) {
             builder.getRecipeSlots().findSlotByName(binding.name()).ifPresent(slot -> {
                 if (binding.slotUpdater() != null) {
                     binding.slotUpdater().bind(slot);
+                    widget.interactiveSlots.put(binding.element(), slot);
                 }
-                slots.add(new SlottedBinding(binding, slot));
+                slots.add(slot);
             });
         }
-        if (!slots.isEmpty()) {
-            builder.addSlottedWidget(new MaterialSlotsWidget(widget, slots), slots.stream().map(SlottedBinding::slot).toList());
-        }
+        if (slots.isEmpty()) builder.addWidget(widget);
+        else builder.addSlottedWidget(widget, slots);
+        builder.addGuiEventListener(widget);
     }
 
     @Override
@@ -204,24 +204,25 @@ public final class TrinityMultiblockJeiCategory implements IRecipeCategory<Multi
         return MultiblockXeiComposition.HEIGHT;
     }
 
-    private record SlottedBinding(JEIRecipeSlotHandler.Binding binding, IRecipeSlotDrawable slot) {}
+    private static final class MaterialSlotsWidget extends ModularUIJEIWidget implements ISlottedRecipeWidget {
 
-    private record MaterialSlotsWidget(ModularUIJEIWidget widget, List<SlottedBinding> slots) implements ISlottedRecipeWidget {
+        private final Reference2ObjectLinkedOpenHashMap<UIElement, IRecipeSlotDrawable> interactiveSlots = new Reference2ObjectLinkedOpenHashMap<>();
 
-        @Override
-        public Optional<RecipeSlotUnderMouse> getSlotUnderMouse(double mouseX, double mouseY) {
-            var localMouse = this.widget.getWorldMouse((float) mouseX, (float) mouseY);
-            for (var slot : this.slots) {
-                if (slot.binding().isInteractive() && slot.binding().element().isMouseOverElement(localMouse.x, localMouse.y)) {
-                    return Optional.of(new RecipeSlotUnderMouse(slot.slot(), 0, 0));
-                }
-            }
-            return Optional.empty();
+        private MaterialSlotsWidget(ModularUI modularUI) {
+            super(modularUI);
         }
 
         @Override
-        public ScreenPosition getPosition() {
-            return ModularUIJEIWidget.ZERO;
+        public Optional<RecipeSlotUnderMouse> getSlotUnderMouse(double mouseX, double mouseY) {
+            var mouse = getWorldMouse((float) mouseX, (float) mouseY);
+            var slots = interactiveSlots.reference2ObjectEntrySet().fastIterator();
+            while (slots.hasNext()) {
+                var entry = slots.next();
+                if (entry.getKey().isMouseOverElement(mouse.x, mouse.y)) {
+                    return Optional.of(new RecipeSlotUnderMouse(entry.getValue(), 0, 0));
+                }
+            }
+            return Optional.empty();
         }
     }
 

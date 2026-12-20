@@ -1,5 +1,5 @@
 [versions]
-ldlib = "2.2.46.a"
+ldlib = "2.2.52"
 guideme = "21.1.22"
 ae2 = "19.2.20"
 ae2wt = "19.5.1"

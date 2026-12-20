@@ -39,7 +39,10 @@ final class TrinityDataCoreStatusPanel {
         }
 
         private Component apply(Label label, Component text) {
-            if (!label.hasClass(this.style)) label.setClasses("trinity-status-value", this.style);
+            if (!label.hasClass(this.style)) {
+                label.removeClasses(NORMAL.style, SUCCESS.style, WARNING.style, ERROR.style, BUSY.style);
+                label.addClass(this.style);
+            }
             return text;
         }
     }
@@ -55,89 +58,86 @@ final class TrinityDataCoreStatusPanel {
         UIElement content = new UIElement();
         content.setId(CONTENT_ID);
 
-        row(content, "online", "screen.data_energistics.trinity_data_core.status_label",
+        row(content, "trinity-status-online", "screen.data_energistics.trinity_data_core.status_label",
                 value -> onlineText(value, hostStatusProvider.getValue()));
-        row(content, "tick_cost", "screen.data_energistics.trinity_data_core.tick_cost_label",
+        row(content, "trinity-status-tick_cost", "screen.data_energistics.trinity_data_core.tick_cost_label",
                 ignored -> tickCostText(coreTickNanosProvider.getValue()));
 
-        heading(content, "structure");
+        heading(content, "trinity-section-structure", "screen.data_energistics.trinity_data_core.section.structure");
         row(
                 content,
-                "main_structure",
+                "trinity-status-main_structure",
                 "screen.data_energistics.trinity_data_core.main_structure_label",
                 value -> structureText(value, hostStatusProvider.getValue().mainStructure()));
         row(
                 content,
-                "cpu_structure",
+                "trinity-status-cpu_structure",
                 "screen.data_energistics.trinity_data_core.cpu_structure_label",
                 value -> structureText(value, hostStatusProvider.getValue().cpuStructure()));
         row(
                 content,
-                "crafting_structure",
+                "trinity-status-crafting_structure",
                 "screen.data_energistics.trinity_data_core.crafting_structure_label",
                 value -> structureText(value, hostStatusProvider.getValue().craftingStructure()));
         row(
                 content,
-                "diagnostic",
+                "trinity-status-diagnostic",
                 "screen.data_energistics.trinity_data_core.diagnostic_label",
                 value -> diagnosticText(value, hostStatusProvider.getValue()));
 
-        heading(content, "crafting");
+        heading(content, "trinity-section-crafting", "screen.data_energistics.trinity_data_core.section.crafting");
         row(
                 content,
-                "crafting_cpus",
+                "trinity-status-crafting_cpus",
                 "screen.data_energistics.trinity_data_core.cpu_label",
                 value -> workingCountText(value,
                         hostStatusProvider.getValue().busyCraftingCpuCount(),
                         cpuListStatusProvider.getValue().cpus().size()));
         row(
                 content,
-                "cpu_storage",
+                "trinity-status-cpu_storage",
                 "screen.data_energistics.trinity_data_core.cpu_storage_label",
                 ignored -> cpuStorageText(hostStatusProvider.getValue().cpuStorageBytes()));
         row(
                 content,
-                "cpu_coprocessors",
+                "trinity-status-cpu_coprocessors",
                 "screen.data_energistics.trinity_data_core.cpu_coprocessors_label",
                 ignored -> cpuCoProcessorsText(hostStatusProvider.getValue().cpuCoProcessors()));
 
-        heading(content, "storage");
+        heading(content, "trinity-section-storage", "screen.data_energistics.trinity_data_core.section.storage");
         row(
                 content,
-                "storage_types",
+                "trinity-status-storage_types",
                 "screen.data_energistics.trinity_data_core.storage_types_label",
                 ignored -> storageTypesText(storageStatusProvider.getValue()));
         row(
                 content,
-                "storage_capacity",
+                "trinity-status-storage_capacity",
                 "screen.data_energistics.trinity_data_core.storage_capacity_label",
                 ignored -> storageCapacityText(storageStatusProvider.getValue()));
 
         homePanel.addChild(content);
     }
 
-    private static void heading(UIElement content, String id) {
+    private static void heading(UIElement content, String style, String translationKey) {
         Label heading = new Label();
-        heading.setId(CONTENT_ID + "_" + id + "_heading");
-        heading.setText(Component.translatable("screen.data_energistics.trinity_data_core.section." + id));
+        heading.setText(Component.translatable(translationKey));
         heading.setAllowHitTest(false);
-        heading.addClass("trinity-status-heading");
+        heading.addClasses("trinity-status-heading", style);
         content.addChild(heading);
     }
 
     private static void row(UIElement content,
-                            String id,
+                            String style,
                             String labelTranslationKey,
                             Function<Label, Component> valueText) {
         Label label = new Label();
-        label.setId(CONTENT_ID + "_" + id + "_label");
         label.setText(Component.translatable(labelTranslationKey));
         label.setAllowHitTest(false);
-        label.addClass("trinity-status-label");
+        label.addClasses("trinity-status-label", style);
 
         Label value = new Label();
-        value.setId(CONTENT_ID + "_" + id + "_value");
-        value.addClass("trinity-status-value");
+        value.addClasses("trinity-status-value", style);
         value.bindDataSource(SupplierDataSource.of(() -> valueText.apply(value)));
 
         content.addChildren(label, value);

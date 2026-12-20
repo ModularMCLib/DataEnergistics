@@ -26,17 +26,17 @@ public final class DEUiResources {
 
     public enum Sheet {
 
-        CRAFTING_PLAN_TREE("crafting_plan_tree"),
-        DOLL("doll"),
-        PLAYER_TERMINAL("player_terminal"),
-        SHARED_BACKPACK("shared_backpack"),
-        TRINITY("trinity_ui"),
-        WEAPON_PLATFORM("weapon_platform");
+        CRAFTING_PLAN_TREE("lss/crafting_plan_tree.lss"),
+        DOLL("lss/doll.lss"),
+        PLAYER_TERMINAL("lss/player_terminal.lss"),
+        SHARED_BACKPACK("lss/shared_backpack.lss"),
+        TRINITY("lss/trinity_ui.lss"),
+        WEAPON_PLATFORM("lss/weapon_platform.lss");
 
         private final ResourceLocation id;
 
-        Sheet(String name) {
-            id = Data_Energistics.id("lss/" + name + ".lss");
+        Sheet(String path) {
+            id = Data_Energistics.id(path);
         }
 
         /** Look up the current sheet on each open. Dedicated servers have no client stylesheet listener. */
@@ -47,21 +47,21 @@ public final class DEUiResources {
 
     public enum Template {
 
-        AUTO_BUILD("auto_build"),
-        CRAFT_CONFIRM("craft_confirm"),
-        DATA_CORE("data_core"),
-        INFORMATION_EXCHANGE_DEPOT("information_exchange_depot"),
-        PATTERN("pattern"),
-        PATTERN_CORE("pattern_core"),
-        PRIORITY("priority"),
-        STORAGE("storage"),
-        XEI_AUTO_BUILD("xei_auto_build");
+        AUTO_BUILD("ui/auto_build.ui.nbt"),
+        CRAFT_CONFIRM("ui/craft_confirm.ui.nbt"),
+        DATA_CORE("ui/data_core.ui.nbt"),
+        INFORMATION_EXCHANGE_DEPOT("ui/information_exchange_depot.ui.nbt"),
+        PATTERN("ui/pattern.ui.nbt"),
+        PATTERN_CORE("ui/pattern_core.ui.nbt"),
+        PRIORITY("ui/priority.ui.nbt"),
+        STORAGE("ui/storage.ui.nbt"),
+        XEI_AUTO_BUILD("ui/xei_auto_build.ui.nbt");
 
         private final ResourceLocation id;
         private final FilePath path;
 
-        Template(String name) {
-            id = Data_Energistics.id("ui/" + name + UIResource.INSTANCE.getFileExtension());
+        Template(String resource) {
+            id = Data_Energistics.id(resource);
             path = new FilePath(id);
         }
 
@@ -78,12 +78,12 @@ public final class DEUiResources {
 
     public enum Xml {
 
-        CRAFTING_PLAN_TREE("plan_tree");
+        CRAFTING_PLAN_TREE("ui/plan_tree.xml");
 
         private final ResourceLocation id;
 
-        Xml(String name) {
-            id = Data_Energistics.id("ui/" + name + ".xml");
+        Xml(String path) {
+            id = Data_Energistics.id(path);
         }
 
         /** Creates a new client tree for each screen, failing at the missing or invalid resource. */

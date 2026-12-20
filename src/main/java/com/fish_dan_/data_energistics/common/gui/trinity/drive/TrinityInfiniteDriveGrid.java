@@ -32,6 +32,8 @@ public final class TrinityInfiniteDriveGrid extends UIElement {
 
     private static final String SLOT_ID_PREFIX = "trinity_data_core_infinite_drive_slot_";
     private static final int SLOT_SIZE = 18;
+    private static final ObjectList<String> COLUMN_STYLES = ObjectList.of(
+            "trinity-drive-column-0", "trinity-drive-column-1", "trinity-drive-column-2", "trinity-drive-column-3");
     private static final int VISIBLE_ROW_COUNT = 4;
 
     private final UIElement cellContent = new UIElement();
@@ -48,7 +50,7 @@ public final class TrinityInfiniteDriveGrid extends UIElement {
 
         setId(CONTENT_ID);
 
-        this.cellContent.setId(CONTENT_ID + "_rows");
+        this.cellContent.setId("trinity_data_core_infinite_drive_content_rows");
         addChild(this.cellContent);
 
         for (int index = 0; index < TrinityInfiniteDriveInventory.MAXIMUM_SLOT_COUNT; index++) {
@@ -88,7 +90,7 @@ public final class TrinityInfiniteDriveGrid extends UIElement {
         Slot slot = new InfiniteDriveSlot(inventory, index, this.availableSlotCount);
         ItemSlot itemSlot = new InfiniteDriveItemSlot(slot, index, this.availableSlotCount);
         itemSlot.setId(SLOT_ID_PREFIX + index);
-        itemSlot.addClasses("trinity-drive-slot", "trinity-drive-column-" + column);
+        itemSlot.addClasses("trinity-drive-slot", COLUMN_STYLES.get(column));
         itemSlot.layout(layout -> layout.top(row * SLOT_SIZE));
         this.cellContent.addChild(itemSlot);
         this.itemSlots.add(itemSlot);

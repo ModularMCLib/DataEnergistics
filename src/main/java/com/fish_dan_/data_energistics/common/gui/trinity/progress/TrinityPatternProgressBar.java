@@ -15,8 +15,8 @@ public final class TrinityPatternProgressBar extends UIElement {
         HORIZONTAL("trinity-progress-horizontal", 169),
         VERTICAL("trinity-progress-vertical", 148);
 
-        final String style;
-        final int length;
+        private final String style;
+        private final int length;
 
         Orientation(String style, int length) {
             this.style = style;
@@ -32,7 +32,7 @@ public final class TrinityPatternProgressBar extends UIElement {
         COMPLETED("trinity-completed"),
         FAILED("trinity-failed");
 
-        final String style;
+        private final String style;
 
         Appearance(String style) {
             this.style = style;
@@ -49,10 +49,8 @@ public final class TrinityPatternProgressBar extends UIElement {
         setId(id);
         addClass(orientation.style);
         setAllowHitTest(false);
-        this.reveal.setId(id + "_reveal");
         this.reveal.addClass("trinity-progress-reveal");
         this.reveal.setAllowHitTest(false);
-        this.fill.setId(id + "_fill");
         this.fill.addClass("trinity-progress-fill");
         this.fill.setAllowHitTest(false);
         this.reveal.addChild(this.fill);

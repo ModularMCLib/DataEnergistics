@@ -1211,34 +1211,25 @@ button.__disabled__ .__button_text__ {
 .trinity-status-value.trinity-error { text-color: #FFA12424; }
 .trinity-status-value.trinity-busy { text-color: #FF8A6300; }
 
-#trinity_data_core_status_overview_online_label { top: 3px; width: 28px; }
-#trinity_data_core_status_overview_online_value { top: 3px; left: 34px; width: 38px; }
-#trinity_data_core_status_overview_tick_cost_label { top: 3px; left: 82px; width: 27px; }
-#trinity_data_core_status_overview_tick_cost_value { top: 3px; left: 109px; width: 50px; }
+.trinity-status-online.trinity-status-label { top: 3px; width: 28px; }
+.trinity-status-online.trinity-status-value { top: 3px; left: 34px; width: 38px; }
+.trinity-status-tick_cost.trinity-status-label { top: 3px; left: 82px; width: 27px; }
+.trinity-status-tick_cost.trinity-status-value { top: 3px; left: 109px; width: 50px; }
 
-#trinity_data_core_status_overview_structure_heading { top: 14px; }
-#trinity_data_core_status_overview_main_structure_label,
-#trinity_data_core_status_overview_main_structure_value { top: 23px; }
-#trinity_data_core_status_overview_cpu_structure_label,
-#trinity_data_core_status_overview_cpu_structure_value { top: 32px; }
-#trinity_data_core_status_overview_crafting_structure_label,
-#trinity_data_core_status_overview_crafting_structure_value { top: 41px; }
-#trinity_data_core_status_overview_diagnostic_label,
-#trinity_data_core_status_overview_diagnostic_value { top: 50px; }
+.trinity-section-structure { top: 14px; }
+.trinity-status-main_structure { top: 23px; }
+.trinity-status-cpu_structure { top: 32px; }
+.trinity-status-crafting_structure { top: 41px; }
+.trinity-status-diagnostic { top: 50px; }
 
-#trinity_data_core_status_overview_crafting_heading { top: 62px; }
-#trinity_data_core_status_overview_crafting_cpus_label,
-#trinity_data_core_status_overview_crafting_cpus_value { top: 72px; }
-#trinity_data_core_status_overview_cpu_storage_label,
-#trinity_data_core_status_overview_cpu_storage_value { top: 81px; }
-#trinity_data_core_status_overview_cpu_coprocessors_label,
-#trinity_data_core_status_overview_cpu_coprocessors_value { top: 90px; }
+.trinity-section-crafting { top: 62px; }
+.trinity-status-crafting_cpus { top: 72px; }
+.trinity-status-cpu_storage { top: 81px; }
+.trinity-status-cpu_coprocessors { top: 90px; }
 
-#trinity_data_core_status_overview_storage_heading { top: 105px; }
-#trinity_data_core_status_overview_storage_types_label,
-#trinity_data_core_status_overview_storage_types_value { top: 114px; }
-#trinity_data_core_status_overview_storage_capacity_label,
-#trinity_data_core_status_overview_storage_capacity_value { top: 123px; }
+.trinity-section-storage { top: 105px; }
+.trinity-status-storage_types { top: 114px; }
+.trinity-status-storage_capacity { top: 123px; }
 
 /* Crafting CPUs */
 #trinity_data_core_cpu_entries { position: absolute; left: -1px; top: 0px; width: 72px; height: 148px; overflow: hidden; }

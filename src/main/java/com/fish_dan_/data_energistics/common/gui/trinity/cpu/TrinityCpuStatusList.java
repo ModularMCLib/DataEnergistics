@@ -195,7 +195,7 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
         row.noText();
         row.addClass("trinity-cpu-row");
         row.setOnClick(event -> activateCpu(cpu.number()));
-        row.addChild(label(cpu, "name", displayName(cpu)));
+        row.addChild(label("trinity-cpu-name", displayName(cpu)));
         if (cpu.busy()) {
             addBusyDetails(row, cpu);
         } else {
@@ -208,15 +208,15 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
     private static void addIdleDetails(Button row, TrinityCpuStatus cpu) {
         if (cpu.coProcessors() > 0) {
             row.addChildren(
-                    statusIcon(cpu, "processor", "processor"),
-                    label(cpu, "processor_count", formatCoProcessors(cpu.coProcessors())));
+                    statusIcon("trinity-cpu-icon-processor"),
+                    label("trinity-cpu-processor_count", formatCoProcessors(cpu.coProcessors())));
         }
         row.addChildren(
-                statusIcon(cpu, "storage", "storage"),
-                label(cpu, "storage_amount", formatStorage(cpu.storage())));
+                statusIcon("trinity-cpu-icon-storage"),
+                label("trinity-cpu-storage_amount", formatStorage(cpu.storage())));
         switch (cpu.mode()) {
-            case PLAYER_ONLY -> row.addChild(statusIcon(cpu, "mode", "terminal"));
-            case MACHINE_ONLY -> row.addChild(statusIcon(cpu, "mode", "machine"));
+            case PLAYER_ONLY -> row.addChild(statusIcon("trinity-cpu-icon-terminal"));
+            case MACHINE_ONLY -> row.addChild(statusIcon("trinity-cpu-icon-machine"));
             case ANY -> {}
         }
     }
@@ -227,49 +227,44 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
             throw new IllegalArgumentException("Busy Trinity CPU row requires a crafting target");
         }
         row.addChildren(
-                statusIcon(cpu, "craft", "craft"),
-                label(cpu, "craft_amount", Component.literal(job.amount())),
-                targetIcon(cpu, job),
+                statusIcon("trinity-cpu-icon-craft"),
+                label("trinity-cpu-craft_amount", Component.literal(job.amount())),
+                targetIcon(job),
                 progressBar(cpu),
-                taskOverlay(cpu));
+                taskOverlay());
     }
 
-    private static Label label(TrinityCpuStatus cpu, String part, Component text) {
+    private static Label label(String style, Component text) {
         Label label = new Label();
-        label.setId(rowPartId(cpu, part));
-        label.addClasses("trinity-cpu-text", "trinity-cpu-" + part);
+        label.addClasses("trinity-cpu-text", style);
         label.setText(text);
         label.setAllowHitTest(false);
         return label;
     }
 
-    private static UIElement statusIcon(TrinityCpuStatus cpu, String part, String type) {
+    private static UIElement statusIcon(String style) {
         UIElement icon = new UIElement();
-        icon.setId(rowPartId(cpu, part + "_icon"));
         icon.setAllowHitTest(false);
-        icon.addClasses("trinity-cpu-icon", "trinity-cpu-icon-" + type);
+        icon.addClasses("trinity-cpu-icon", style);
         return icon;
     }
 
-    private static UIElement targetIcon(TrinityCpuStatus cpu, CurrentJob currentJob) {
+    private static UIElement targetIcon(CurrentJob currentJob) {
         CpuTargetIcon icon = new CpuTargetIcon(currentJob.what());
-        icon.setId(rowPartId(cpu, "target_icon"));
         icon.addClass("trinity-cpu-target");
         return icon;
     }
 
     private static UIElement progressBar(TrinityCpuStatus cpu) {
         UIElement fill = new UIElement();
-        fill.setId(rowPartId(cpu, "progress"));
         fill.setAllowHitTest(false);
         fill.addClass("trinity-cpu-progress");
         fill.layout(layout -> layout.width((int) (cpu.progress() * PROGRESS_WIDTH)));
         return fill;
     }
 
-    private static UIElement taskOverlay(TrinityCpuStatus cpu) {
+    private static UIElement taskOverlay() {
         UIElement overlay = new UIElement();
-        overlay.setId(rowPartId(cpu, "task_overlay"));
         overlay.setAllowHitTest(false);
         overlay.addClass("trinity-cpu-overlay");
         return overlay;
@@ -353,10 +348,6 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
                     remainingSeconds);
         }
         return Component.translatable("gui.data_energistics.trinity.duration.seconds", remainingSeconds);
-    }
-
-    private static String rowPartId(TrinityCpuStatus cpu, String part) {
-        return "trinity_cpu_status_" + cpu.number() + "_" + part;
     }
 
     /**

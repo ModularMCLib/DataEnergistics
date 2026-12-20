@@ -18,7 +18,7 @@ public interface HostSubUiProvider {
      * Creates a fresh element tree for one opening.
      *
      * @param context host lifecycle and window actions for the new instance
-     * @return fresh root and its title drag handle
+     * @return the new root from the opening context, which also handles dragging
      */
-    HostSubUi create(HostSubUiContext context);
+    HostSubUiRoot create(HostSubUiContext context);
 }

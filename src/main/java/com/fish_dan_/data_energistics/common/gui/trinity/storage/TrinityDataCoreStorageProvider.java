@@ -3,7 +3,6 @@ package com.fish_dan_.data_energistics.common.gui.trinity.storage;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
-import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
@@ -43,7 +42,7 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
     }
 
     @Override
-    public HostSubUi create(HostSubUiContext context) {
+    public HostSubUiRoot create(HostSubUiContext context) {
         if (!key().equals(context.key())) {
             throw new IllegalArgumentException("Trinity storage provider received the wrong host context");
         }
@@ -67,7 +66,7 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
 
         close.setOnClick(event -> context.requestClose());
         priority.setOnClick(event -> this.openPriority.run());
-        return new HostSubUi(root, root);
+        return root;
     }
 
     private static Label createTitle() {

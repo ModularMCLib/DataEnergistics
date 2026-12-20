@@ -3,7 +3,6 @@ package com.fish_dan_.data_energistics.common.gui.trinity.pattern.aggregate;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
-import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
@@ -68,7 +67,7 @@ public final class TrinityAggregatePatternProvider implements HostSubUiProvider 
     }
 
     @Override
-    public HostSubUi create(HostSubUiContext context) {
+    public HostSubUiRoot create(HostSubUiContext context) {
         if (!key().equals(context.key())) {
             throw new IllegalArgumentException("Trinity aggregate pattern provider received the wrong host context");
         }
@@ -110,6 +109,6 @@ public final class TrinityAggregatePatternProvider implements HostSubUiProvider 
         refund.setOnClick(event -> this.refundPatterns.run());
         retained.setOnClick(event -> this.refundRetained.run());
         migrate.setOnClick(event -> this.migratePatterns.accept(context.generation()));
-        return new HostSubUi(root, root);
+        return root;
     }
 }

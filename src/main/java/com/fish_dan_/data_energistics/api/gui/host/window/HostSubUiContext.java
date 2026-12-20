@@ -34,7 +34,7 @@ public interface HostSubUiContext {
      * fails before mount, the context releases the complete root tree; after mount, normal LDLib2 removal owns it.
      * </p>
      *
-     * @return fresh root that must be returned through {@link HostSubUi}
+     * @return the fresh root to return from {@link HostSubUiProvider#create(HostSubUiContext)}
      */
     HostSubUiRoot createRoot();
 

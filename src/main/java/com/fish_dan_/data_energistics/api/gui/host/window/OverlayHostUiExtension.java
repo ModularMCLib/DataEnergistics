@@ -215,13 +215,13 @@ final class OverlayHostUiExtension implements HostUiExtension {
         OpeningContext context = new OpeningContext(key, generation);
         WindowEntry entry = null;
         try {
-            HostSubUi subUi = provider.create(context);
-            validateFreshSubUi(key, subUi, context);
-            entry = new WindowEntry(key, subUi, context);
+            HostSubUiRoot root = provider.create(context);
+            validateFreshSubUi(key, root, context);
+            entry = new WindowEntry(key, root, context);
             configureWindow(entry);
             context.transferElementOwnership();
-            this.overlayLayer.addChild(subUi.root());
-            if (subUi.root().getParent() != this.overlayLayer || !this.overlayLayer.hasChild(subUi.root())) {
+            this.overlayLayer.addChild(root);
+            if (root.getParent() != this.overlayLayer || !this.overlayLayer.hasChild(root)) {
                 throw violation("provider " + key.id() + " detached its root while mounting");
             }
             this.openWindows.put(key, entry);
@@ -411,19 +411,19 @@ final class OverlayHostUiExtension implements HostUiExtension {
     /**
      * Rejects element reuse before LDLib2 can detach it from another tree and release its resources.
      */
-    private void validateFreshSubUi(HostUiKey key, HostSubUi subUi, OpeningContext context) {
-        if (subUi == null) {
+    private void validateFreshSubUi(HostUiKey key, HostSubUiRoot root, OpeningContext context) {
+        if (root == null) {
             throw violation("provider " + key.id() + " returned null");
         }
-        if (subUi.root() != context.createdRoot()) {
+        if (root != context.createdRoot()) {
             throw violation("provider " + key.id() + " did not return the root created by its context");
         }
-        if (subUi.root() == this.hostRoot) {
+        if (root == this.hostRoot) {
             throw violation("provider " + key.id() + " reused the host root");
         }
         List<UIElement> newElements = new ObjectArrayList<>();
-        newElements.add(subUi.root());
-        newElements.addAll(subUi.root().getFlattenChildren());
+        newElements.add(root);
+        newElements.addAll(root.getFlattenChildren());
         purgeCollectedElements();
         for (UIElement element : newElements) {
             if (this.seenElements.contains(new WeakElementReference(element))) {
@@ -438,7 +438,7 @@ final class OverlayHostUiExtension implements HostUiExtension {
                 throw violation("provider " + key.id() + " returned an element already bound to a ModularUI");
             }
         }
-        if (subUi.root().hasParent()) {
+        if (root.hasParent()) {
             throw violation("provider " + key.id() + " returned a root that already has a parent");
         }
     }
@@ -457,7 +457,7 @@ final class OverlayHostUiExtension implements HostUiExtension {
      * Installs one instance's absolute positioning, promotion, drag, clamp, and removal hooks.
      */
     private void configureWindow(WindowEntry entry) {
-        HostSubUiRoot root = entry.subUi.root();
+        HostSubUiRoot root = entry.root;
         root.setFocusable(true);
         root.stopInteractionEventsPropagation();
         root.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE));
@@ -476,7 +476,7 @@ final class OverlayHostUiExtension implements HostUiExtension {
                 failure -> terminateAfterRemovalFailure(entry, failure),
                 () -> handleCompletedSelfRemoval(entry));
         WindowDragHelper.setDragMove(
-                entry.subUi.dragSurface(),
+                root,
                 root,
                 event -> event.button == 0 && event.target == root,
                 event -> clampAndRemember(entry));
@@ -500,7 +500,7 @@ final class OverlayHostUiExtension implements HostUiExtension {
         if (this.coordinator instanceof SequencedHostUiCoordinator coordinatorImpl) {
             coordinatorImpl.hostBecameTerminal(
                     "LDLib2 host UI became terminal after external removal of " + entry.key.id(),
-                    entry.subUi.root().removalFailure());
+                    entry.root.removalFailure());
         }
     }
 
@@ -522,14 +522,14 @@ final class OverlayHostUiExtension implements HostUiExtension {
             failure = exception;
         }
         try {
-            if (!this.overlayLayer.removeChild(entry.subUi.root())) {
+            if (!this.overlayLayer.removeChild(entry.root)) {
                 throw violation("tracked child UI " + key.id() + " is missing from its overlay layer");
             }
         } catch (RuntimeException | Error exception) {
             Data_Energistics.LOGGER.error("Failed to remove LDLib2 host child UI {}", key.id(), exception);
             failure = mergeFailures(failure, exception);
         }
-        failure = mergeFailures(failure, entry.subUi.root().removalFailure());
+        failure = mergeFailures(failure, entry.root.removalFailure());
         failure = mergeFailures(failure, entry.context.releaseFailure());
         if (failure != null) {
             terminateAfterRemovalFailure(entry, failure);
@@ -542,15 +542,15 @@ final class OverlayHostUiExtension implements HostUiExtension {
      * Prevents keyboard input from targeting a detached tree by focusing the next window or the host root.
      */
     private void moveFocusAfterClose(WindowEntry closingEntry) {
-        ModularUI modularUI = closingEntry.subUi.root().getModularUI();
-        if (modularUI == null || !closingEntry.subUi.root().isAncestorOf(modularUI.getFocusedElement())) {
+        ModularUI modularUI = closingEntry.root.getModularUI();
+        if (modularUI == null || !closingEntry.root.isAncestorOf(modularUI.getFocusedElement())) {
             return;
         }
         UIElement focusTarget = this.hostRoot;
         for (int index = this.bottomToTop.size() - 1; index >= 0; index--) {
             WindowEntry candidate = this.bottomToTop.get(index);
             if (candidate != closingEntry) {
-                focusTarget = candidate.subUi.root();
+                focusTarget = candidate.root;
                 break;
             }
         }
@@ -562,7 +562,7 @@ final class OverlayHostUiExtension implements HostUiExtension {
      */
     private void handleWindowRemoval(WindowEntry entry) {
         boolean externalRemoval = !entry.removalRequestedByHost;
-        Throwable failure = entry.subUi.root().removalFailure();
+        Throwable failure = entry.root.removalFailure();
         try {
             moveFocusAfterClose(entry);
         } catch (RuntimeException | Error exception) {
@@ -645,10 +645,10 @@ final class OverlayHostUiExtension implements HostUiExtension {
         if (entry != null) {
             this.openWindows.remove(key, entry);
             this.bottomToTop.remove(entry);
-            if (this.overlayLayer.hasChild(entry.subUi.root())) {
+            if (this.overlayLayer.hasChild(entry.root)) {
                 try {
                     entry.removalRequestedByHost = true;
-                    this.overlayLayer.removeChild(entry.subUi.root());
+                    this.overlayLayer.removeChild(entry.root);
                 } catch (RuntimeException | Error cleanupFailure) {
                     if (cleanupFailure != failure) {
                         failure.addSuppressed(cleanupFailure);
@@ -660,7 +660,7 @@ final class OverlayHostUiExtension implements HostUiExtension {
                             key.id(),
                             cleanupFailure);
                 }
-                Throwable removalFailure = entry.subUi.root().removalFailure();
+                Throwable removalFailure = entry.root.removalFailure();
                 if (removalFailure != null && removalFailure != failure) {
                     failure.addSuppressed(removalFailure);
                     this.disposed = true;
@@ -694,7 +694,7 @@ final class OverlayHostUiExtension implements HostUiExtension {
             WindowEntry entry = this.bottomToTop.get(index);
             int zIndex = BASE_WINDOW_Z + index;
             Style.importantPipeline(
-                    entry.subUi.root().getStyle(),
+                    entry.root.getStyle(),
                     style -> style.zIndex(zIndex));
         }
     }
@@ -706,11 +706,11 @@ final class OverlayHostUiExtension implements HostUiExtension {
         if (entry.clamping || this.openWindows.get(entry.key) != entry) {
             return;
         }
-        ModularUI modularUI = entry.subUi.root().getModularUI();
+        ModularUI modularUI = entry.root.getModularUI();
         if (modularUI == null || modularUI.getScreenWidth() <= 0 || modularUI.getScreenHeight() <= 0) {
             return;
         }
-        if (entry.subUi.root().getSizeWidth() <= 0 || entry.subUi.root().getSizeHeight() <= 0) {
+        if (entry.root.getSizeWidth() <= 0 || entry.root.getSizeHeight() <= 0) {
             return;
         }
         entry.clamping = true;
@@ -720,23 +720,23 @@ final class OverlayHostUiExtension implements HostUiExtension {
             HostWindowPlacement placement = HostWindowPlacement.clamp(
                     screenWidth,
                     screenHeight,
-                    entry.subUi.root().getPositionX(),
-                    entry.subUi.root().getPositionY(),
-                    entry.subUi.root().getLayoutX(),
-                    entry.subUi.root().getLayoutY(),
-                    entry.subUi.root().getSizeWidth(),
-                    entry.subUi.root().getSizeHeight());
+                    entry.root.getPositionX(),
+                    entry.root.getPositionY(),
+                    entry.root.getLayoutX(),
+                    entry.root.getLayoutY(),
+                    entry.root.getSizeWidth(),
+                    entry.root.getSizeHeight());
             HostWindowPlacement finalPlacement = placement;
             if (entry.viewportWidth != screenWidth || entry.viewportHeight != screenHeight) {
                 entry.viewportWidth = screenWidth;
                 entry.viewportHeight = screenHeight;
-                entry.subUi.root().layout(layout -> layout
+                entry.root.layout(layout -> layout
                         .maxWidth(finalPlacement.maximumWidth())
                         .maxHeight(finalPlacement.maximumHeight()));
             }
-            if (finalPlacement.left() != entry.subUi.root().getLayoutX() ||
-                    finalPlacement.top() != entry.subUi.root().getLayoutY()) {
-                entry.subUi.root().layout(layout -> layout
+            if (finalPlacement.left() != entry.root.getLayoutX() ||
+                    finalPlacement.top() != entry.root.getLayoutY()) {
+                entry.root.layout(layout -> layout
                         .left(finalPlacement.left())
                         .top(finalPlacement.top()));
             }
@@ -750,13 +750,13 @@ final class OverlayHostUiExtension implements HostUiExtension {
      * Saves a computed client position only after a real viewport has initialized.
      */
     private void rememberPosition(WindowEntry entry) {
-        ModularUI modularUI = entry.subUi.root().getModularUI();
+        ModularUI modularUI = entry.root.getModularUI();
         if (modularUI == null || modularUI.getScreenWidth() <= 0 || modularUI.getScreenHeight() <= 0) {
             return;
         }
         this.savedPositions.put(
                 entry.key,
-                new WindowPosition(entry.subUi.root().getLayoutX(), entry.subUi.root().getLayoutY()));
+                new WindowPosition(entry.root.getLayoutX(), entry.root.getLayoutY()));
     }
 
     /**
@@ -878,16 +878,16 @@ final class OverlayHostUiExtension implements HostUiExtension {
     private static final class WindowEntry {
 
         private final HostUiKey key;
-        private final HostSubUi subUi;
+        private final HostSubUiRoot root;
         private final OpeningContext context;
         private boolean removalRequestedByHost;
         private boolean clamping;
         private int viewportWidth = -1;
         private int viewportHeight = -1;
 
-        private WindowEntry(HostUiKey key, HostSubUi subUi, OpeningContext context) {
+        private WindowEntry(HostUiKey key, HostSubUiRoot root, OpeningContext context) {
             this.key = key;
-            this.subUi = subUi;
+            this.root = root;
             this.context = context;
         }
     }

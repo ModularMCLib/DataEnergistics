@@ -2,7 +2,6 @@ package com.fish_dan_.data_energistics.common.gui.trinity.priority;
 
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
-import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
@@ -63,7 +62,7 @@ public final class TrinityPriorityProvider implements HostSubUiProvider {
     }
 
     @Override
-    public HostSubUi create(HostSubUiContext context) {
+    public HostSubUiRoot create(HostSubUiContext context) {
         if (!this.key.equals(context.key())) {
             throw new IllegalArgumentException("Trinity priority provider received the wrong host context");
         }
@@ -81,6 +80,6 @@ public final class TrinityPriorityProvider implements HostSubUiProvider {
                         operation -> this.submit.test(context.generation(), operation),
                         context::requestClose)
                 .build();
-        return new HostSubUi(root, root);
+        return root;
     }
 }

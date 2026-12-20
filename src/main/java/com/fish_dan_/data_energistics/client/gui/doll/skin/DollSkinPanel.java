@@ -65,7 +65,7 @@ public final class DollSkinPanel {
     private DollAppearance observed;
     private @Nullable UUID group;
     private @Nullable UUID variant;
-    private long revision = -1;
+    private long revision = ClientDollSkins.getRevision();
     private @Nullable UUID revealPreset;
     private int galleryPage;
 
@@ -328,15 +328,11 @@ public final class DollSkinPanel {
             rebuild();
         });
         if (Objects.equals(id, group) && !editor.isEditing(PresetEdit.CREATE)) card.addClass("doll-card-selected");
-        if (revealPreset != null && revealPreset.equals(id == null ? DollSkinPackets.NONE : id)) {
-            card.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
-                if (presetsView.scrollToChild(card)) {
-                    revealPreset = null;
-                    card.removeEventListener(UIEvents.LAYOUT_CHANGED, event.currentListener);
-                }
-            });
-        }
         presetsView.addScrollViewChild(card);
+        if (revealPreset != null && revealPreset.equals(id == null ? DollSkinPackets.NONE : id)) {
+            presetsView.scrollToChildDelayed(card);
+            revealPreset = null;
+        }
         return card;
     }
 

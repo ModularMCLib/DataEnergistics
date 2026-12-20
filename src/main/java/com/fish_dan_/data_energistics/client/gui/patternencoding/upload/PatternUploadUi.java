@@ -96,7 +96,7 @@ public final class PatternUploadUi {
         list.addChildren(frame, viewport, scrollbar);
         list.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
             cancelEditing();
-            scrollbar.scrollByWheel(event.deltaY);
+            if (scrollbar.isActive()) scrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         status.addClass("terminal-label");
@@ -193,8 +193,9 @@ public final class PatternUploadUi {
 
     private void updateScrollRange() {
         int maximum = Math.max(0, rows.size() * ROW_HEIGHT - listHeight);
-        scrollbar.setRange(0, maximum);
-        scrollbar.setValue(Math.min(scrollbar.getValue(), maximum));
+        // Equal limits give LDLib2 an undefined normalized thumb position.
+        scrollbar.setRange(0, Math.max(1, maximum));
+        if (maximum == 0) scrollbar.setValue(0F, false);
         scrollbar.scrollerStyle(style -> style.scrollDelta(maximum == 0 ? 1 : (float) ROW_HEIGHT / maximum));
         scrollbar.setActive(maximum > 0);
         if (maximum == 0) scrollbar.addClass("inactive-scroll");

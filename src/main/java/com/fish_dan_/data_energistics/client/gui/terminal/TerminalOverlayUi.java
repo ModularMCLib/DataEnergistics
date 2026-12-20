@@ -330,13 +330,13 @@ public final class TerminalOverlayUi {
         configureProcessingScrollbar();
         for (String host : new String[] { "inputs", "outputs" })
             element(workspaces.get("processing"), host).addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-                scrollProcessing(event.deltaY > 0 ? -1 : 1);
+                processingScrollbar.scrollByWheel(event.deltaY);
                 event.stopPropagation();
             });
         stonecuttingScrollbar = TerminalUiLayout.require(workspaces.get("stonecutting"), "recipe_scroll", Scroller.Vertical.class);
         configureStonecuttingScrollbar();
         element(workspaces.get("stonecutting"), "recipes").addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-            scrollStonecutting(event.deltaY > 0 ? -1 : 1);
+            if (stonecuttingScrollbar.isActive()) stonecuttingScrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         UIElement filters = subWindows.root("filters");
@@ -367,10 +367,6 @@ public final class TerminalOverlayUi {
         });
     }
 
-    private void scrollProcessing(int rows) {
-        setProcessingScrollRow(processingScrollRow + rows, true);
-    }
-
     private void setProcessingScrollRow(int row, boolean updateScrollbar) {
         int maximumRow = 27 - 3;
         processingScrollRow = Math.clamp(row, 0, maximumRow);
@@ -384,11 +380,6 @@ public final class TerminalOverlayUi {
             TerminalUiLayout.at(outputs.get(index), 0, (index - processingScrollRow) * 18, 18, 18);
             outputs.get(index).setVisible(index >= processingScrollRow && index < processingScrollRow + 3);
         }
-    }
-
-    private void scrollStonecutting(int rows) {
-        setStonecuttingScrollRow(stonecuttingScrollRow + rows, true);
-        refreshStonecuttingRecipes();
     }
 
     private void setStonecuttingScrollRow(int row, boolean updateScrollbar) {

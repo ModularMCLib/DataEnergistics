@@ -81,8 +81,7 @@ public final class TrinityInfiniteDriveGrid extends UIElement {
         configureScrollbar();
         addEventListener(UIEvents.MOUSE_WHEEL, event -> {
             if (event.deltaY != 0 && this.maximumFirstRow > 0) {
-                float delta = this.scrollbar.getScrollerStyle().scrollDelta();
-                this.scrollbar.scrollValue(event.deltaY > 0 ? -delta : delta);
+                this.scrollbar.scrollByWheel(event.deltaY);
                 event.stopPropagation();
             }
         });

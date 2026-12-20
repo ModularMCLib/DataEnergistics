@@ -60,7 +60,7 @@ public final class TerminalCraftingRecipesUi {
         scrollbar.setScrollBarSize(1500F / HEIGHT);
         scrollbar.setOnValueChanged(value -> scroll(Math.round(value * maximumFirst()), false));
         root.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-            scroll(first + (event.deltaY > 0 ? -1 : 1), true);
+            if (scrollbar.isActive()) scrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         root.setVisible(false);

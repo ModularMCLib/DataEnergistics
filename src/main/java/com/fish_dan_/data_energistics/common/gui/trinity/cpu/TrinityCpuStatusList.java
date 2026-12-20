@@ -193,9 +193,7 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
         if (!this.overflowing || this.scrollbar == null || event.deltaY == 0.0F) {
             return;
         }
-        this.scrollbar.scrollValue(event.deltaY > 0.0F ?
-                -this.scrollbar.getScrollerStyle().scrollDelta() :
-                this.scrollbar.getScrollerStyle().scrollDelta());
+        this.scrollbar.scrollByWheel(event.deltaY);
         event.stopPropagation();
     }
 

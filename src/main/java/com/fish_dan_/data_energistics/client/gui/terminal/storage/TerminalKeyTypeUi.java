@@ -40,10 +40,7 @@ public final class TerminalKeyTypeUi {
         viewport.setOverflowVisible(false);
         viewport.addChild(content);
         viewport.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-            if (maximumScroll > 0) {
-                float step = (float) KeyTypeSelectionLayout.KEY_TYPE_SPACING / maximumScroll;
-                scrollbar.setNormalizedValue(scrollbar.getNormalizedValue() + (event.deltaY > 0 ? -step : step));
-            }
+            if (maximumScroll > 0) scrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         scrollbar.addClass("terminal-key-type-scroll");

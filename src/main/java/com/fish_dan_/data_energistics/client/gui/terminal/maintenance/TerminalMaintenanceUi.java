@@ -88,8 +88,7 @@ public final class TerminalMaintenanceUi {
             }
         });
         viewport.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-            if (maximumScroll > 0)
-                scrollbar.setNormalizedValue(scrollbar.getNormalizedValue() + (event.deltaY > 0 ? -1F : 1F) * ROW_HEIGHT / maximumScroll);
+            if (maximumScroll > 0) scrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         scrollbar.addClass("terminal-maintenance-scroll");

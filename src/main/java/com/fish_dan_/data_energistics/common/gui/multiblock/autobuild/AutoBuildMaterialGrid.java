@@ -143,9 +143,7 @@ final class AutoBuildMaterialGrid extends UIElement {
         if (!this.overflowing || event.deltaY == 0.0F) {
             return;
         }
-        this.scrollbar.scrollValue(event.deltaY > 0.0F ?
-                -this.scrollbar.getScrollerStyle().scrollDelta() :
-                this.scrollbar.getScrollerStyle().scrollDelta());
+        this.scrollbar.scrollByWheel(event.deltaY);
         event.stopPropagation();
     }
 

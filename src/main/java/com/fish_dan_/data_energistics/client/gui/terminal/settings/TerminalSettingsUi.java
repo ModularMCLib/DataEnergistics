@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.settings;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 
@@ -38,7 +39,7 @@ public final class TerminalSettingsUi {
         this.changed = changed;
         var config = AEConfig.instance();
         Component externalMod = Component.literal(ItemListMod.isEnabled() ? ItemListMod.getShortName() : "JEI/EMI");
-        TerminalUiLayout.require(root, "popup_title", Label.class).setText(GuiText.TerminalSettingsTitle.text());
+        DEUiResources.require(root, "popup_title", Label.class).setText(GuiText.TerminalSettingsTitle.text());
         pin = toggle(root, "pin_crafted", GuiText.TerminalSettingsPinAutoCraftedItems.text(), 25, 24,
                 config::isPinAutoCraftedItems, config::setPinAutoCraftedItems);
         notify = toggle(root, "notify_finished", GuiText.TerminalSettingsNotifyForFinishedJobs.text(), 50, 30,
@@ -80,8 +81,8 @@ public final class TerminalSettingsUi {
         TerminalActionButton button = TerminalUiLayout.toggle(id, text, left, 102, 85);
         wrap(button, id, 14);
         button.addClass("terminal-search-radio");
-        TerminalUiLayout.require(button, id + "_icon", UIElement.class).layout(layout -> layout.width(14).height(14));
-        TerminalUiLayout.require(button, id + "_label", Label.class).layout(layout -> layout.paddingLeft(16));
+        DEUiResources.require(button, id + "_icon", UIElement.class).layout(layout -> layout.width(14).height(14));
+        DEUiResources.require(button, id + "_label", Label.class).layout(layout -> layout.paddingLeft(16));
         button.setOnClick(event -> {
             if (event.button != 0) return;
             AEConfig.instance().setUseExternalSearch(externalSearch);
@@ -95,7 +96,7 @@ public final class TerminalSettingsUi {
     private static void wrap(TerminalActionButton button, String id, int height) {
         button.addClass("terminal-settings-option");
         button.layout(layout -> layout.height(height));
-        Label label = TerminalUiLayout.require(button, id + "_label", Label.class);
+        Label label = DEUiResources.require(button, id + "_label", Label.class);
         label.layout(layout -> layout.top(2).height(height - 2));
         label.textStyle(style -> style.textWrap(TextWrap.WRAP));
     }

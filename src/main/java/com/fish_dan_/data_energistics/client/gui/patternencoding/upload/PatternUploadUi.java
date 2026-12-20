@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.patternencoding.upload;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalResourceCell;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
@@ -121,8 +122,8 @@ public final class PatternUploadUi {
         listHeight = height - 50;
         root.layout(layout -> layout.width(width).height(height));
         boolean showHint = width >= 160;
-        TerminalUiLayout.at(TerminalUiLayout.require(root, "popup_title", Label.class), 7, 5, width - (showHint ? 90 : 31), 10);
-        TerminalUiLayout.at(TerminalUiLayout.require(root, "close", UIElement.class), width - 17, 3, 14, 14);
+        TerminalUiLayout.at(DEUiResources.require(root, "popup_title", Label.class), 7, 5, width - (showHint ? 90 : 31), 10);
+        TerminalUiLayout.at(DEUiResources.require(root, "close", UIElement.class), width - 17, 3, 14, 14);
         status.setDisplay(showHint);
         TerminalUiLayout.searchFieldAt(search, 28, 22, rowWidth - 23, 14);
         TerminalUiLayout.at(status, width - 78, 1, 56, 18);

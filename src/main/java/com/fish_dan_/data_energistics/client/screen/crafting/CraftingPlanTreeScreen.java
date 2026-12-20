@@ -1,6 +1,8 @@
 package com.fish_dan_.data_energistics.client.screen.crafting;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Xml;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphPngExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphSvgExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphCanvas;
@@ -9,7 +11,6 @@ import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGr
 import com.fish_dan_.data_energistics.client.crafting.tree.tooltip.CraftingPlanNodeTooltip;
 import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.gui.DataEnergisticsModularTexture;
-import com.fish_dan_.data_energistics.client.gui.crafting.tree.CraftingPlanTreeUi;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Layout;
@@ -128,14 +129,14 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     private void mountUi() {
         this.buttons.clear();
-        UI ui = CraftingPlanTreeUi.load();
+        UI ui = Xml.CRAFTING_PLAN_TREE.createUI();
         ui.rootElement.layout(layout -> layout.width(this.imageWidth).height(this.imageHeight));
         ui.rootElement.style(style -> style.backgroundTexture(new DataEnergisticsModularTexture()));
-        this.titleLabel = CraftingPlanTreeUi.element(ui, "title", Label.class);
-        this.statusLabel = CraftingPlanTreeUi.element(ui, "status", Label.class);
+        this.titleLabel = DEUiResources.require(ui.rootElement, "title", Label.class);
+        this.statusLabel = DEUiResources.require(ui.rootElement, "status", Label.class);
         place(this.titleLabel, 7, 6, this.imageWidth - 14, 14);
         place(this.statusLabel, 7, 47, this.imageWidth - 14, 25);
-        Label help = CraftingPlanTreeUi.element(ui, "help", Label.class);
+        Label help = DEUiResources.require(ui.rootElement, "help", Label.class);
         help.setText(text("help"));
         place(help, 7, this.imageHeight - 68, this.imageWidth - 14, 12);
         String[] toolbar = { "missing", "expand", "collapse", "fit", "density", "preferences", "screenshot", "list" };
@@ -172,7 +173,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     private Button button(UI ui, String id) {
-        Button button = CraftingPlanTreeUi.element(ui, id, Button.class);
+        Button button = DEUiResources.require(ui.rootElement, id, Button.class);
         button.setText(text(id));
         button.style(style -> style.tooltips(text(id + ".tooltip")));
         button.buttonStyle(style -> style.baseTexture(GuiTextureGroup.of(

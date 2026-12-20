@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.crafting;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalResourceCell;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 
@@ -40,7 +41,7 @@ public final class TerminalCraftingRecipesUi {
     public TerminalCraftingRecipesUi(UIElement root, HolderLookup.Provider registries, BiConsumer<String, CompoundTag> request) {
         this.root = root;
         this.registries = registries;
-        UIElement list = TerminalUiLayout.require(root, "crafting_recipes", UIElement.class);
+        UIElement list = DEUiResources.require(root, "crafting_recipes", UIElement.class);
         for (int index = 0; index < ROWS; index++) {
             int row = index;
             TerminalResourceCell cell = TerminalUiLayout.at(new TerminalResourceCell(), 0, index * CELL_SIZE, CELL_SIZE, CELL_SIZE);
@@ -55,7 +56,7 @@ public final class TerminalCraftingRecipesUi {
             cells.add(cell);
             list.addChild(cell);
         }
-        scrollbar = TerminalUiLayout.require(root, "crafting_recipe_scroll", Scroller.Vertical.class);
+        scrollbar = DEUiResources.require(root, "crafting_recipe_scroll", Scroller.Vertical.class);
         scrollbar.setRange(0, 1);
         scrollbar.setScrollBarSize(1500F / HEIGHT);
         scrollbar.setOnValueChanged(value -> scroll(Math.round(value * maximumFirst()), false));

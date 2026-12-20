@@ -6,7 +6,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.inventory.InventorySlots;
 import com.lowdragmc.lowdraglib2.gui.ui.style.PropertyRegistry;
 
-/** Semantic classes for the extracted Trinity backpack; DEStylesheets owns its resource loading. */
+/** Semantic classes for the shared Trinity backpack. */
 public final class SharedBackpackStyles {
 
     private SharedBackpackStyles() {}

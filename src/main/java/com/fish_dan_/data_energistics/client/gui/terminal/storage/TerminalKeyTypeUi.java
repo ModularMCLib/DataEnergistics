@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.storage;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
@@ -85,8 +86,8 @@ public final class TerminalKeyTypeUi {
         width = nextWidth;
         height = nextHeight;
         root.layout(layout -> layout.width(width).height(height));
-        TerminalUiLayout.at(TerminalUiLayout.require(root, "popup_title", Label.class), 7, 5, Math.max(0, width - 31), 10);
-        TerminalUiLayout.at(TerminalUiLayout.require(root, "close", Button.class), Math.max(0, width - 17), 3, 14, 14);
+        TerminalUiLayout.at(DEUiResources.require(root, "popup_title", Label.class), 7, 5, Math.max(0, width - 31), 10);
+        TerminalUiLayout.at(DEUiResources.require(root, "close", Button.class), Math.max(0, width - 17), 3, 14, 14);
         int listHeight = Math.max(0, height - KeyTypeSelectionLayout.CONTENT_TOP - KeyTypeSelectionLayout.BOTTOM_PADDING);
         int contentHeight = Math.max(0, rows.size() * KeyTypeSelectionLayout.KEY_TYPE_SPACING - KeyTypeSelectionLayout.PADDING);
         maximumScroll = Math.max(0, contentHeight - listHeight);

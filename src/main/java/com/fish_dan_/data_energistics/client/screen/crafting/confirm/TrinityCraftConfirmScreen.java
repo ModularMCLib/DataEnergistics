@@ -1,12 +1,12 @@
 package com.fish_dan_.data_energistics.client.screen.crafting.confirm;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.client.crafting.confirm.presentation.TrinityCraftConfirmPresentationState;
 import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
 import com.fish_dan_.data_energistics.common.crafting.display.CraftingDisplayAmount;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.TrinityPlanningProgressPhase;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
 import com.fish_dan_.data_energistics.common.menu.crafting.TrinityCraftConfirmMenuState;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleSummary;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanSessionTransfer;
@@ -500,7 +500,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
     }
 
     private static Authored loadAuthored() {
-        UI ui = TrinityUiNbtLayouts.load("craft_confirm");
+        UI ui = Template.CRAFT_CONFIRM.get().createUI();
         return new Authored(ui, TrinityCraftConfirmLayout.require(ui.rootElement));
     }
 

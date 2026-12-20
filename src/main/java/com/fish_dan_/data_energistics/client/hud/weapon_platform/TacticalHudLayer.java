@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.navigation.TacticalNavigationHeader;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalOreLabel;
@@ -110,7 +110,7 @@ public final class TacticalHudLayer {
             preferencesRevision = -1;
         });
         root.addChild(editor);
-        ui = ModularUI.of(UI.of(root, ObjectList.of(DEStylesheets.WEAPON_PLATFORM.get()), this::resize), player);
+        ui = ModularUI.of(UI.of(root, ObjectList.of(Sheet.WEAPON_PLATFORM.get()), this::resize), player);
         ui.setTickWhileRending(true);
         root.addEventListener(UIEvents.TICK, event -> refresh());
     }

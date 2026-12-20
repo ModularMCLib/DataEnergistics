@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.patternencoding.upload.PatternUploadUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.amount.TerminalAmountUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.crafting.TerminalCraftingRecipesUi;
@@ -136,7 +137,7 @@ public final class TerminalOverlayUi {
     private final ObjectList<TerminalStonecuttingRecipeCell> stonecuttingRecipes = new ObjectArrayList<>();
     private final ObjectList<TerminalResourceCell> pickup = new ObjectArrayList<>();
     private final ObjectList<TerminalResourceCell> insert = new ObjectArrayList<>();
-    private final Scroller.Vertical scrollbar = TerminalUiLayout.require(window, "storage_scroll", Scroller.Vertical.class);
+    private final Scroller.Vertical scrollbar = DEUiResources.require(window, "storage_scroll", Scroller.Vertical.class);
     private final Scroller.Vertical processingScrollbar;
     private final Scroller.Vertical stonecuttingScrollbar;
     private TerminalViewportLayout viewport = TerminalViewportLayout.compute(320, 240, 0.025F, 0.033333335F, TerminalViewportLayout.MIN_WIDTH, 168, true, true,
@@ -191,13 +192,13 @@ public final class TerminalOverlayUi {
         refreshSearchTooltip();
         window.setVisible(visible);
         element(ui.rootElement, "entry").setVisible(!visible);
-        Button entry = TerminalUiLayout.require(ui.rootElement, "entry", Button.class);
+        Button entry = DEUiResources.require(ui.rootElement, "entry", Button.class);
         entry.style(style -> style.tooltips(TerminalTooltipLines.split(text("entry_gestures"))));
         entry.setOnClick(event -> {
             if (event.button == 0) visible(true);
             else if (event.button == 1) openLargeTerminal.run();
         });
-        Button drag = TerminalUiLayout.require(window, "drag", Button.class);
+        Button drag = DEUiResources.require(window, "drag", Button.class);
         drag.style(style -> style.tooltips(TerminalTooltipLines.split(text("drag"))));
         drag.setOnClick(event -> {
             if (event.button == 1) visible(false);
@@ -247,7 +248,7 @@ public final class TerminalOverlayUi {
             view(true);
         });
         button(window, "type", () -> open("key_types"));
-        TerminalUiLayout.require(window, "pins", Button.class).setOnClick(event -> {
+        DEUiResources.require(window, "pins", Button.class).setOnClick(event -> {
             if (UIElement.isShiftDown() && pinnedUi.changeRows(event.button, viewport)) {
                 geometry(screenWidth, screenHeight);
                 view(false);
@@ -258,7 +259,7 @@ public final class TerminalOverlayUi {
         button(window, "settings", () -> open("settings"));
         tooltip(window, "settings", GuiText.TerminalSettingsTitle.text());
         button(window, "tasks", () -> networkAction("cpu_list", new CompoundTag()));
-        TerminalUiLayout.require(window, "destination", Button.class).setOnClick(event -> {
+        DEUiResources.require(window, "destination", Button.class).setOnClick(event -> {
             preferences.shiftClickDestination = preferences.shiftClickDestination == ShiftClickDestination.NETWORK ?
                     ShiftClickDestination.PLAYER_INVENTORY : ShiftClickDestination.NETWORK;
             preferences.save();
@@ -269,7 +270,7 @@ public final class TerminalOverlayUi {
             UIElement root = TerminalUiLayout.page(mode);
             workspaces.put(mode.id(), root);
             element(window, "workspaces").addChild(root);
-            Button tab = TerminalUiLayout.require(window, "tab_" + mode.id(), Button.class);
+            Button tab = DEUiResources.require(window, "tab_" + mode.id(), Button.class);
             tab.style(style -> style.tooltips(TerminalTooltipLines.split(text("page_gestures", text("workspace." + mode.id())))));
             tab.setOnClick(event -> {
                 preferences.folded = event.button == 1;
@@ -280,7 +281,7 @@ public final class TerminalOverlayUi {
             });
             if (mode.supportsEncoding()) {
                 if (mode != TerminalWorkspace.STONECUTTING) {
-                    TerminalUiLayout.require(root, "clear", Button.class).setOnClick(event -> {
+                    DEUiResources.require(root, "clear", Button.class).setOnClick(event -> {
                         if (event.button == 0)
                             request.accept("clear", booleanValue("to_network", preferences.shiftClickDestination == ShiftClickDestination.NETWORK));
                     });
@@ -296,7 +297,7 @@ public final class TerminalOverlayUi {
                 } else if (mode == TerminalWorkspace.SMITHING) {
                     button(root, "substitutes", () -> request.accept("substitutes", new CompoundTag()));
                 } else if (mode == TerminalWorkspace.PROCESSING) {
-                    TerminalUiLayout.require(root, "record_type", Button.class).setOnClick(event -> {
+                    DEUiResources.require(root, "record_type", Button.class).setOnClick(event -> {
                         if (event.button == 0) request.accept("record_type", new CompoundTag());
                         else if (event.button == 1) openPatternInfo(event.x, event.y);
                     });
@@ -326,14 +327,14 @@ public final class TerminalOverlayUi {
         });
         keyTypeUi = new TerminalKeyTypeUi(subWindows.root("key_types"), keyTypeSelection);
         settingsUi = new TerminalSettingsUi(subWindows.root("settings"), search::tick);
-        processingScrollbar = TerminalUiLayout.require(workspaces.get("processing"), "pattern_scroll", Scroller.Vertical.class);
+        processingScrollbar = DEUiResources.require(workspaces.get("processing"), "pattern_scroll", Scroller.Vertical.class);
         configureProcessingScrollbar();
         for (String host : new String[] { "inputs", "outputs" })
             element(workspaces.get("processing"), host).addEventListener(UIEvents.MOUSE_WHEEL, event -> {
                 processingScrollbar.scrollByWheel(event.deltaY);
                 event.stopPropagation();
             });
-        stonecuttingScrollbar = TerminalUiLayout.require(workspaces.get("stonecutting"), "recipe_scroll", Scroller.Vertical.class);
+        stonecuttingScrollbar = DEUiResources.require(workspaces.get("stonecutting"), "recipe_scroll", Scroller.Vertical.class);
         configureStonecuttingScrollbar();
         element(workspaces.get("stonecutting"), "recipes").addEventListener(UIEvents.MOUSE_WHEEL, event -> {
             if (stonecuttingScrollbar.isActive()) stonecuttingScrollbar.scrollByWheel(event.deltaY);
@@ -1395,19 +1396,19 @@ public final class TerminalOverlayUi {
     }
 
     private static UIElement element(UIElement root, String id) {
-        return TerminalUiLayout.require(root, id, UIElement.class);
+        return DEUiResources.require(root, id, UIElement.class);
     }
 
     private static Label label(UIElement root, String id) {
-        return TerminalUiLayout.require(root, id, Label.class);
+        return DEUiResources.require(root, id, Label.class);
     }
 
     private static TextField field(UIElement root, String id) {
-        return TerminalUiLayout.require(root, id, TextField.class);
+        return DEUiResources.require(root, id, TextField.class);
     }
 
     private static void button(UIElement root, String id, Runnable action) {
-        Button button = TerminalUiLayout.require(root, id, Button.class);
+        Button button = DEUiResources.require(root, id, Button.class);
         if (!button.hasClass("terminal-icon")) button.setText(text(id));
         button.style(style -> style.tooltips(TerminalTooltipLines.split(text(id))));
         button.setOnClick(event -> {

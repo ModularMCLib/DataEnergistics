@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 
 import com.lowdragmc.lowdraglib2.gui.hud.ModularHudLayer;
@@ -54,7 +54,7 @@ public final class PlatformShieldHudLayer implements ModularHudLayer {
         if (ui == null || owner != client.player) {
             if (ui != null) ui.onRemoved();
             owner = client.player;
-            ui = ModularUI.of(UI.of(root, ObjectList.of(DEStylesheets.WEAPON_PLATFORM.get()), viewport -> viewport), owner);
+            ui = ModularUI.of(UI.of(root, ObjectList.of(Sheet.WEAPON_PLATFORM.get()), viewport -> viewport), owner);
         }
         var size = getScreenSize();
         bar.layout(style -> style.positionType(TaffyPosition.ABSOLUTE).left(size.width / 2f + 11)

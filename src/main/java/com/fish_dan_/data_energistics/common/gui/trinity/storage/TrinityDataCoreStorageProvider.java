@@ -5,9 +5,9 @@ import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.gui.trinity.core.TrinityDataCoreHostUiKeys;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiXmlLayouts;
 import com.fish_dan_.data_energistics.common.trinity.host.TrinityDataCoreStorageView;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataProvider;
@@ -57,13 +57,13 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
             throw new IllegalArgumentException("Trinity storage provider received the wrong host context");
         }
         HostSubUiRoot root = context.createRoot();
-        TrinityUiNbtLayouts.init("storage", root);
+        Template.STORAGE.get().initUI(root);
         if (!WINDOW_ID.equals(root.getId())) {
             throw new IllegalStateException("Trinity storage NBT root has unexpected id " + root.getId());
         }
 
-        UIElement content = TrinityUiXmlLayouts.require(root, CONTENT_ID, UIElement.class);
-        Label typeCapacity = TrinityUiXmlLayouts.require(root, TYPE_CAPACITY_ID, Label.class);
+        UIElement content = DEUiResources.require(root, CONTENT_ID, UIElement.class);
+        Label typeCapacity = DEUiResources.require(root, TYPE_CAPACITY_ID, Label.class);
         typeCapacity.addClass("trinity-storage-type-capacity");
         typeCapacity.layout(layout -> layout
                 .positionType(TaffyPosition.ABSOLUTE)
@@ -71,8 +71,8 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
                 .top(141)
                 .width(36)
                 .height(23));
-        Button close = TrinityUiXmlLayouts.require(root, CLOSE_ID, Button.class);
-        Button priority = TrinityUiXmlLayouts.require(root, PRIORITY_ID, Button.class);
+        Button close = DEUiResources.require(root, CLOSE_ID, Button.class);
+        Button priority = DEUiResources.require(root, PRIORITY_ID, Button.class);
         Label title = createTitle();
         root.addChild(title);
 

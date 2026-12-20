@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.common.gui.timeemitter;
 
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.common.menu.timeemitter.TimeEmitterMenu;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterConfig;
@@ -65,7 +65,7 @@ public final class TimeEmitterUi {
     public static ModularUI create(TimeEmitterMenu menu, Player player) {
         var ui = new TimeEmitterUi(menu, player);
         ui.root.addChild(at(SharedBackpackStyles.createInventory(), 7, 117, 162, 76));
-        return ModularUI.of(UI.of(ui.root, ObjectList.of(DEStylesheets.SHARED_BACKPACK.get())), player);
+        return ModularUI.of(UI.of(ui.root, ObjectList.of(Sheet.SHARED_BACKPACK.get())), player);
     }
 
     private TimeEmitterUi(TimeEmitterMenu menu, Player player) {

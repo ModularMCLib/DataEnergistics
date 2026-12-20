@@ -1,9 +1,9 @@
 package com.fish_dan_.data_energistics.integration.viewer.xei.multiblock;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.gui.multiblock.autobuild.AutoBuildComposition;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUiFactory;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewCatalog;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewCatalogSnapshot;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewSpec;
@@ -75,7 +75,7 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
         spec.substructures().forEach(substructure -> structureKeys.add(substructure.id()));
         this.structureKeys = ObjectLists.unmodifiable(structureKeys);
 
-        UI ui = TrinityUiNbtLayouts.load("xei_auto_build");
+        UI ui = Template.XEI_AUTO_BUILD.get().createUI();
         MultiblockXeiLayout.Layout layout = MultiblockXeiLayout.require(ui.rootElement, idPrefix);
         layout.title().setText(spec.title());
         layout.root().addEventListener(UIEvents.REMOVED, ignored -> this.removed = true);

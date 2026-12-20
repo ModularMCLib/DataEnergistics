@@ -5,12 +5,12 @@ import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostModularUI;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostUiCoordinator;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostUiExtension;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityCpuListStatus;
 import com.fish_dan_.data_energistics.common.gui.trinity.autobuild.TrinityDataCoreStructureProviders;
 import com.fish_dan_.data_energistics.common.gui.trinity.cpu.TrinityCpuStatusList;
 import com.fish_dan_.data_energistics.common.gui.trinity.drive.TrinityInfiniteDriveGrid;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiXmlLayouts;
 import com.fish_dan_.data_energistics.common.gui.trinity.pattern.aggregate.TrinityAggregatePatternProvider;
 import com.fish_dan_.data_energistics.common.gui.trinity.priority.TrinityPriorityProvider;
 import com.fish_dan_.data_energistics.common.gui.trinity.storage.TrinityDataCoreStorageProvider;
@@ -72,7 +72,7 @@ public final class TrinityDataCoreHostUi {
 
         IModularUIHolderMenu holder = requireUnmountedMenu(menu);
         TrinityDataCoreUiSync sync = TrinityDataCoreUiSync.create(menu);
-        UI ui = TrinityUiNbtLayouts.load("data_core");
+        UI ui = Template.DATA_CORE.get().createUI();
         UIElement root = ui.rootElement;
         HostUiExtension hostUi = HostUiExtension.create(root);
         HostModularUI modularUI = null;
@@ -82,7 +82,7 @@ public final class TrinityDataCoreHostUi {
             sync.setPatternWindowOpen(() -> hostUi.isOpen(TrinityDataCoreHostUiKeys.PATTERN));
             InventorySlots playerInventorySlots = playerInventorySlots(root);
             TrinityDataCoreStatusPanel.bindExisting(
-                    TrinityUiXmlLayouts.require(root, TrinityDataCoreStatusPanel.PANEL_ID, UIElement.class),
+                    DEUiResources.require(root, TrinityDataCoreStatusPanel.PANEL_ID, UIElement.class),
                     sync.hostStatusProvider(),
                     sync.storageStatusProvider(),
                     sync.cpuListStatusProvider(),
@@ -122,12 +122,12 @@ public final class TrinityDataCoreHostUi {
     }
 
     private static InventorySlots playerInventorySlots(UIElement root) {
-        return TrinityUiXmlLayouts.require(root, PLAYER_INVENTORY_ID, InventorySlots.class);
+        return DEUiResources.require(root, PLAYER_INVENTORY_ID, InventorySlots.class);
     }
 
     private static void mountCpuList(UIElement root, TrinityCpuStatusList cpuList) {
-        UIElement panel = TrinityUiXmlLayouts.require(root, CPU_PANEL_ID, UIElement.class);
-        Scroller.Vertical scrollbar = TrinityUiXmlLayouts.require(
+        UIElement panel = DEUiResources.require(root, CPU_PANEL_ID, UIElement.class);
+        Scroller.Vertical scrollbar = DEUiResources.require(
                 root,
                 TrinityCpuStatusList.SCROLLER_ID,
                 Scroller.Vertical.class);
@@ -156,8 +156,8 @@ public final class TrinityDataCoreHostUi {
      * Mounts the fixed native infinite-drive grid before LDLib2 registers any menu slots.
      */
     private static TrinityInfiniteDriveGrid mountInfiniteDriveGrid(UIElement root, TrinityDataCoreMenu menu) {
-        UIElement panel = TrinityUiXmlLayouts.require(root, INFINITE_DRIVE_PANEL_ID, UIElement.class);
-        Scroller.Vertical scrollbar = TrinityUiXmlLayouts.require(
+        UIElement panel = DEUiResources.require(root, INFINITE_DRIVE_PANEL_ID, UIElement.class);
+        Scroller.Vertical scrollbar = DEUiResources.require(
                 root,
                 TrinityInfiniteDriveGrid.SCROLLER_ID,
                 Scroller.Vertical.class);
@@ -181,7 +181,7 @@ public final class TrinityDataCoreHostUi {
     }
 
     private static void bindClose(UIElement root, TrinityDataCoreMenu menu) {
-        Button close = TrinityUiXmlLayouts.require(root, CLOSE_ID, Button.class);
+        Button close = DEUiResources.require(root, CLOSE_ID, Button.class);
         Component tooltip = Component.translatable("text.data_energistics.off");
         close.setOnServerClick(event -> menu.getPlayer().closeContainer());
         close.text.style(style -> style.tooltips(tooltip));

@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.maintenance;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchField;
@@ -72,7 +73,7 @@ public final class TerminalMaintenanceUi {
         this.request = request;
         frame.addClass("terminal-maintenance-frame");
         frame.setAllowHitTest(false);
-        TerminalUiLayout.require(root, "popup_title", Label.class).layout(layout -> layout.width(44));
+        DEUiResources.require(root, "popup_title", Label.class).layout(layout -> layout.width(44));
         viewport.setOverflowVisible(false);
         viewport.addChild(content);
         search.addClass("terminal-field");

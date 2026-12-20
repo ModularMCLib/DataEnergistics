@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.pattern.physical;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.blockentity.trinity.TrinityPatternCoreBlockEntity;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -25,7 +25,7 @@ public final class TrinityPatternCoreUi {
      */
     public static ModularUI create(TrinityPatternCoreBlockEntity core, Player player) {
         try {
-            UI ui = TrinityUiNbtLayouts.load("pattern_core");
+            UI ui = Template.PATTERN_CORE.get().createUI();
             UIElement root = ui.rootElement;
             TrinityPatternCoreNbtLayout.Controls controls = TrinityPatternCoreNbtLayout.bind(
                     root,

@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.ui.TacticalHudConfigurationPanel;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
@@ -211,7 +211,7 @@ final class WeaponPlatformUi {
             var current = PlatformClientState.snapshot;
             if (view.snapshot != current) view.apply(current);
         });
-        var ui = UI.of(view.root, ObjectList.of(DEStylesheets.SHARED_BACKPACK.get(), DEStylesheets.WEAPON_PLATFORM.get()),
+        var ui = UI.of(view.root, ObjectList.of(Sheet.SHARED_BACKPACK.get(), Sheet.WEAPON_PLATFORM.get()),
                 view::resize);
         view.apply(PlatformClientState.snapshot);
         return ModularUI.of(ui, player);

@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.encoding;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
 import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalProcessingAmounts.Operation;
@@ -26,7 +27,7 @@ public final class TerminalProcessingControlsUi {
     public TerminalProcessingControlsUi(UIElement root, BiConsumer<String, CompoundTag> request) {
         this.root = root;
         for (Operation operation : Operation.values()) {
-            Button button = TerminalUiLayout.require(root, id(operation), Button.class);
+            Button button = DEUiResources.require(root, id(operation), Button.class);
             button.style(style -> style.tooltips(TerminalTooltipLines.split(tooltip(operation))));
             button.setOnClick(event -> {
                 if (event.button != 0) return;
@@ -62,7 +63,7 @@ public final class TerminalProcessingControlsUi {
             Component[] lines = operation == lastOperation && snapshot.getString("action").equals("processing_amount") && !message.isEmpty() ?
                     TerminalTooltipLines.split(description, Component.translatable("gui.data_energistics.player_terminal.message." + message)) :
                     TerminalTooltipLines.split(description);
-            TerminalUiLayout.require(root, id(operation), Button.class).style(style -> style.tooltips(lines));
+            DEUiResources.require(root, id(operation), Button.class).style(style -> style.tooltips(lines));
         }
     }
 

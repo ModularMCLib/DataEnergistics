@@ -3,8 +3,8 @@ package com.fish_dan_.data_energistics.common.gui.trinity.autobuild;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.common.gui.trinity.core.TrinityDataCoreHostUiKeys;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiXmlLayouts;
 
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -33,8 +33,8 @@ final class TrinityHostedWindowChrome {
             throw new IllegalStateException("Trinity automatic-build NBT root has unexpected id " + root.getId());
         }
 
-        Button close = TrinityUiXmlLayouts.require(root, CLOSE_ID, Button.class);
-        Label titleLabel = TrinityUiXmlLayouts.require(root, TITLE_ID, Label.class);
+        Button close = DEUiResources.require(root, CLOSE_ID, Button.class);
+        Label titleLabel = DEUiResources.require(root, TITLE_ID, Label.class);
         titleLabel.setText(Component.translatable("screen.data_energistics.trinity_data_core.auto_build.title"));
         titleLabel.setAllowHitTest(false);
         titleLabel.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));

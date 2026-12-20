@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.window;
 
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
-import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.util.UISoundUtils;
@@ -53,11 +53,11 @@ public final class TerminalSubWindow {
     public TerminalSubWindow(UIElement root, Runnable close) {
         this.root = root;
         this.close = close;
-        handle = TerminalUiLayout.require(root, "close", TerminalActionButton.class);
+        handle = DEUiResources.require(root, "close", TerminalActionButton.class);
     }
 
     public void resizable(int minimumWidth, int minimumHeight, BiConsumer<Integer, Integer> resize) {
-        resizeControls = new ResizeControls(TerminalUiLayout.require(root, "resize", TerminalActionButton.class), minimumWidth, minimumHeight, resize);
+        resizeControls = new ResizeControls(DEUiResources.require(root, "resize", TerminalActionButton.class), minimumWidth, minimumHeight, resize);
     }
 
     /** Notifies the client owner once when a move or resize ends, including cancellation by window closure. */

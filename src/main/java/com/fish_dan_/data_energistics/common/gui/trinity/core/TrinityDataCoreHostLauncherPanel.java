@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.gui.trinity.core;
 
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostUiExtension;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiXmlLayouts;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -28,19 +28,19 @@ final class TrinityDataCoreHostLauncherPanel {
      * @param hostUi sealed lifecycle endpoint that validates and transports toggle requests
      */
     static void bindExisting(UIElement root, HostUiExtension hostUi) {
-        TrinityUiXmlLayouts.require(root, PANEL_ID, UIElement.class);
+        DEUiResources.require(root, PANEL_ID, UIElement.class);
         launcher(
-                TrinityUiXmlLayouts.require(root, AUTO_BUILD_ID, Button.class),
+                DEUiResources.require(root, AUTO_BUILD_ID, Button.class),
                 hostUi,
                 TrinityDataCoreHostUiKeys.AUTO_BUILD,
                 "button.data_energistics.trinity_data_core.auto_build");
         launcher(
-                TrinityUiXmlLayouts.require(root, STORAGE_ID, Button.class),
+                DEUiResources.require(root, STORAGE_ID, Button.class),
                 hostUi,
                 TrinityDataCoreHostUiKeys.STORAGE,
                 "button.data_energistics.trinity_data_core.storage");
         launcher(
-                TrinityUiXmlLayouts.require(root, PATTERN_CORE_ID, Button.class),
+                DEUiResources.require(root, PATTERN_CORE_ID, Button.class),
                 hostUi,
                 TrinityDataCoreHostUiKeys.PATTERN,
                 "button.data_energistics.trinity_data_core.pattern");

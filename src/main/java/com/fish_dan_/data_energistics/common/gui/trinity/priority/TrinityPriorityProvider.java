@@ -6,7 +6,7 @@ import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
 import com.fish_dan_.data_energistics.api.gui.priority.PriorityControl;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataProvider;
 
@@ -68,7 +68,7 @@ public final class TrinityPriorityProvider implements HostSubUiProvider {
             throw new IllegalArgumentException("Trinity priority provider received the wrong host context");
         }
         HostSubUiRoot root = context.createRoot();
-        TrinityUiNbtLayouts.init("priority", root);
+        Template.PRIORITY.get().initUI(root);
         PriorityControl.builder(root, this.windowId)
                 .labels(this.title, this.firstHint, this.secondHint)
                 .state(

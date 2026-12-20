@@ -5,11 +5,11 @@ import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.gui.multiblock.autobuild.AutoBuildComposition;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUiFactory;
 import com.fish_dan_.data_energistics.common.gui.trinity.core.TrinityDataCoreHostUiKeys;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewSpec;
 import com.fish_dan_.data_energistics.common.trinity.autobuild.TrinityAutoBuildDraft;
 import com.fish_dan_.data_energistics.common.trinity.autobuild.TrinityAutoBuildSubmission;
@@ -55,7 +55,7 @@ final class TrinityDataCoreAutoBuildProvider implements HostSubUiProvider {
         }
         HostSubUiRoot root = context.createRoot();
         String windowId = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID;
-        TrinityUiNbtLayouts.init("auto_build", root);
+        Template.AUTO_BUILD.get().initUI(root);
         TrinityDataCoreAutoBuildPanel.Layout controls = TrinityDataCoreAutoBuildPanel.requireLayout(root);
         TrinityHostedWindowChrome.bindExisting(root, context);
 

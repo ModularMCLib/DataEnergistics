@@ -5,8 +5,8 @@ import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
+import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.gui.trinity.core.TrinityDataCoreHostUiKeys;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
 import com.fish_dan_.data_energistics.common.trinity.host.TrinityPatternCatalogView;
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot;
 
@@ -69,7 +69,7 @@ public final class TrinityAggregatePatternProvider implements HostSubUiProvider 
             throw new IllegalArgumentException("Trinity aggregate pattern provider received the wrong host context");
         }
         HostSubUiRoot root = context.createRoot();
-        TrinityUiNbtLayouts.init("pattern", root);
+        Template.PATTERN.get().initUI(root);
         TrinityAggregatePatternLayout.Controls controls = TrinityAggregatePatternLayout.bind(
                 root,
                 this.level.isClientSide());

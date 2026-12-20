@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.doll.skin;
 
+import com.fish_dan_.data_energistics.client.gui.doll.DollPreview;
 import com.fish_dan_.data_energistics.common.data.DEEntities;
 import com.fish_dan_.data_energistics.common.entity.doll.DollAppearance;
 import com.fish_dan_.data_energistics.common.entity.doll.DollContents;
@@ -13,12 +14,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 
 import net.minecraft.Util;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.Objects;
 
@@ -66,17 +62,6 @@ public final class DollSkinModel extends UIElement {
         preview.yBodyRotO = preview.yBodyRot = yaw;
         preview.yHeadRotO = preview.yHeadRot = yaw;
         preview.setYRot(yaw);
-        float scale = preview.getScale();
-        var offset = new Vector3f(0.0F, preview.getBbHeight() / 2.0F + 0.12F * scale, 0.0F);
-        var rotation = new Quaternionf().rotateZ(Mth.PI);
-
-        context.graphics.flush();
-        context.enableScissor(x, y, width, height);
-        try {
-            InventoryScreen.renderEntityInInventory(context.graphics, x + width / 2, y + height / 2,
-                    Math.min(width, height) * 0.9F / scale, offset, rotation, new Quaternionf(), preview);
-        } finally {
-            context.disableScissor();
-        }
+        DollPreview.drawModel(context, preview, x, y, width, height, Math.min(width, height) * 0.9F);
     }
 }

@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.menu.doll.DollMenu;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.UIBatching;
 
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.util.Mth;
@@ -55,16 +56,22 @@ public final class DollPreview extends UIElement {
         preview.xRotO = pitch;
         preview.setXRot(pitch);
 
-        float scale = preview.getScale();
-        var offset = new Vector3f(0.0F, preview.getBbHeight() / 2.0F + 0.12F * scale, 0.0F);
-        var pose = new Quaternionf().rotateZ(Mth.PI);
+        drawModel(context, preview, x, y, right - x, bottom - y, 35.0F);
+    }
+
+    /** Draws a posed doll on the render thread, keeping entity lighting and clipping local to the preview. */
+    public static void drawModel(GUIContext context, DollEntity preview, float x, float y, float width, float height, float size) {
         context.graphics.flush();
-        context.graphics.enableScissor(x, y, right, bottom);
-        try {
-            InventoryScreen.renderEntityInInventory(context.graphics, centerX, centerY, 35.0F / scale,
-                    offset, pose, new Quaternionf(), preview);
-        } finally {
-            context.graphics.disableScissor();
-        }
+        UIBatching.drawImmediately(() -> {
+            float scale = preview.getScale();
+            var offset = new Vector3f(0.0F, preview.getBbHeight() / 2.0F + 0.12F * scale, 0.0F);
+            context.enableScissor(x, y, width, height);
+            try {
+                InventoryScreen.renderEntityInInventory(context.graphics, x + width / 2, y + height / 2, size / scale,
+                        offset, new Quaternionf().rotateZ(Mth.PI), new Quaternionf(), preview);
+            } finally {
+                context.disableScissor();
+            }
+        });
     }
 }

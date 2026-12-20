@@ -27,6 +27,7 @@ import com.fish_dan_.data_energistics.client.research.ResearchClientEvents;
 import com.fish_dan_.data_energistics.client.screen.ClientScreenRegistrar;
 import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.client.ui.orbital.OrbitalControlClientBindings;
+import com.fish_dan_.data_energistics.client.weapon.platform.model.DroneItemModel;
 import com.fish_dan_.data_energistics.client.weapon.platform.vision.PlatformVisionRenderer;
 import com.fish_dan_.data_energistics.common.data.DEFluids;
 import com.fish_dan_.data_energistics.common.data.DEParticles;
@@ -162,6 +163,7 @@ public final class ClientProxy {
     public static void onRegisterGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
         event.register(Data_Energistics.id("star_shard"), new CrossbowModelLoader());
         event.register(Data_Energistics.id("sanctifier"), new SanctifierModelLoader());
+        event.register(Data_Energistics.id("drone"), DroneItemModel.LOADER);
     }
 
     @SubscribeEvent

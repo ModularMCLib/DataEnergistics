@@ -10,7 +10,6 @@ import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldState;
 import com.fish_dan_.data_energistics.common.weapon.platform.shield.ShieldUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformHudDisplay;
-import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 import com.fish_dan_.data_energistics.common.world.reboot.RebootCooldownSavedData;
 
 import com.mojang.serialization.Codec;
@@ -32,13 +31,13 @@ public record PlatformSystemsSnapshot(PlatformAbilities settings, int active, Sh
             ShieldAppearance.CODEC.fieldOf("shield_appearance").forGetter(PlatformSystemsSnapshot::shieldAppearance)).apply(instance, PlatformSystemsSnapshot::new));
 
     public static PlatformSystemsSnapshot capture(PlatformRuntime runtime) {
+        var server = runtime.level.getServer();
+        var owner = runtime.player.getUUID();
+        var domains = StasisDomainSavedData.get(server);
+        var shield = runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD, ShieldState.EMPTY);
         return new PlatformSystemsSnapshot(runtime.platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT),
-                runtime.abilities.active | (runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD, ShieldState.EMPTY).active() ? PlatformAbility.SHIELD.flag : 0),
-                runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD, ShieldState.EMPTY),
-                ShieldUpgrades.of(runtime.inventory.getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)),
-                RebootCooldownSavedData.get(runtime.player.serverLevel().getServer()).remaining(runtime.player.serverLevel().getServer(), runtime.player.getUUID()),
-                StasisDomainSavedData.get(runtime.player.serverLevel().getServer()).remaining(runtime.player.serverLevel().getServer(), runtime.player.getUUID()),
-                StasisDomainSavedData.get(runtime.player.serverLevel().getServer()).cooldown(runtime.player.serverLevel().getServer(), runtime.player.getUUID()),
+                runtime.abilities.active | (shield.active() ? PlatformAbility.SHIELD.flag : 0), shield, runtime.inventory.upgrades().shield,
+                RebootCooldownSavedData.get(server).remaining(server, owner), domains.remaining(server, owner), domains.cooldown(server, owner),
                 runtime.platform.getOrDefault(DEDataComponents.PLATFORM_PROSPECTING, ProspectingFilters.DEFAULT),
                 runtime.platform.getOrDefault(DEDataComponents.PLATFORM_HUD_SETTINGS, PlatformHudDisplay.DEFAULT),
                 runtime.platform.getOrDefault(DEDataComponents.PLATFORM_SHIELD_APPEARANCE, ShieldAppearance.DEFAULT));

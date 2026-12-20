@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.config.client.hud;
 
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.Builder;
@@ -9,11 +11,6 @@ import lombok.Builder;
 public record HudModuleStyle(double x, double y, float scale, int background, int textColor, int borderColor,
                              int borderWidth, boolean relationColors, int fields, boolean visible) {
 
-    public static final int NAME = 1, DISTANCE = 2, HEALTH = 4, BINARY = 8, HEAT = 16, AMMUNITION = 32, TARGET = 64;
-    public static final int LASER = 1, TRAJECTORY = 2, IMPACT = 4;
-    public static final int DIRECTIONS = 1, BEARING = 2, TICKS = 4;
-    public static final int CONNECTION = 1, ENERGY = 2, FLOW = 4;
-    public static final int SPEED = 128, ALTITUDE = 256, MOTION = 512;
     public static final Codec<HudModuleStyle> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.doubleRange(0, 1).fieldOf("x").forGetter(HudModuleStyle::x),
             Codec.doubleRange(0, 1).fieldOf("y").forGetter(HudModuleStyle::y),
@@ -25,7 +22,7 @@ public record HudModuleStyle(double x, double y, float scale, int background, in
             Codec.BOOL.fieldOf("relation_colors").forGetter(HudModuleStyle::relationColors))
             .apply(instance, (x, y, scale, background, textColor, borderColor, borderWidth, relationColors) -> new HudModuleStyle(x, y, scale, background, textColor, borderColor, borderWidth, relationColors, 0, true)));
 
-    public boolean shows(int field) {
-        return (fields & field) != 0;
+    public boolean shows(HudField field) {
+        return (fields & field.flag) != 0;
     }
 }

@@ -2,7 +2,6 @@ package com.fish_dan_.data_energistics.client.weapon.platform;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.data.DEAttachments;
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
 
 import net.minecraft.client.Minecraft;
@@ -23,6 +22,6 @@ public final class PlatformFlightMiningClient {
         var player = Minecraft.getInstance().player;
         if (player == null) return;
         var snapshot = PlatformClientState.snapshot;
-        player.getData(DEAttachments.PLATFORM_MOTION).miningPenaltyImmunity = snapshot.present() && ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformAbility.FLIGHT.research);
+        player.getData(DEAttachments.PLATFORM_MOTION).miningPenaltyImmunity = snapshot.unlocks().has(PlatformAbility.FLIGHT);
     }
 }

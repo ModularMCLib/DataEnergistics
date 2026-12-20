@@ -11,6 +11,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.neoforge.items.ComponentItemHandler;
 
 /** Live component view shared by menu slots and the server firing loop. */
@@ -20,26 +21,38 @@ public final class WeaponPlatformInventory extends ComponentItemHandler {
     public static final TagKey<Item> AERIAL_WEAPONS = TagKey.create(Registries.ITEM, Data_Energistics.id("platform/detached_aerial_weapons"));
     public static final TagKey<Item> AERIAL_HEALING = TagKey.create(Registries.ITEM, Data_Energistics.id("platform/aerial_healing"));
 
+    private ItemContainerContents observed = ItemContainerContents.EMPTY;
+    private PlatformChipUpgrades upgrades = PlatformChipUpgrades.EMPTY;
+
     public WeaponPlatformInventory(ItemStack platform) {
-        super(platform, DEDataComponents.PLATFORM_CONTENTS.get(), 9);
-        if (getContents().getSlots() > 9) throw new IllegalArgumentException("Invalid weapon platform inventory size");
+        super(platform, DEDataComponents.PLATFORM_CONTENTS.get(), CHIP_SLOT + 1);
     }
 
-    public int capacity() {
-        return PlatformChipUpgrades.capacity(getStackInSlot(CHIP_SLOT));
+    /** Heat updates replace the container but preserve the chip's immutable research component. */
+    public PlatformChipUpgrades upgrades() {
+        var contents = getContents();
+        if (contents != observed) {
+            var research = ItemResearchUpgrades.of(getStackFromContents(contents, CHIP_SLOT));
+            if (research.ids() != upgrades.research) upgrades = new PlatformChipUpgrades(research);
+            observed = contents;
+        }
+        return upgrades;
     }
 
-    public boolean permits(ItemStack gun, ItemStack chip) {
+    private static boolean permits(ItemStack gun, boolean specialized) {
         if (!gun.is(DEItems.DIGITAL_FLOATING_GUN)) return false;
         GunForm form = GunForm.of(gun);
-        return gun.is(form == GunForm.MEDICAL ? AERIAL_HEALING : AERIAL_WEAPONS) && (form == GunForm.NORMAL || ItemResearchUpgrades.of(chip).ids().contains(PlatformChipUpgrades.PLATFORM));
+        return (form == GunForm.NORMAL || specialized) && gun.is(form == GunForm.MEDICAL ? AERIAL_HEALING : AERIAL_WEAPONS);
     }
 
-    public boolean canReplaceChip(ItemStack chip) {
-        int capacity = PlatformChipUpgrades.capacity(chip);
+    private boolean canReplaceChip(ItemStack chip) {
+        var research = ItemResearchUpgrades.of(chip).ids();
+        int capacity = PlatformChipUpgrades.capacity(research);
+        boolean specialized = research.contains(PlatformChipUpgrades.PLATFORM);
+        var contents = getContents();
         for (int slot = 0; slot < CHIP_SLOT; slot++) {
-            ItemStack gun = getStackInSlot(slot);
-            if (!gun.isEmpty() && (slot >= capacity || !permits(gun, chip))) return false;
+            ItemStack gun = getStackFromContents(contents, slot);
+            if (!gun.isEmpty() && (slot >= capacity || !permits(gun, specialized))) return false;
         }
         return true;
     }
@@ -48,7 +61,8 @@ public final class WeaponPlatformInventory extends ComponentItemHandler {
     public boolean isItemValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return slot != CHIP_SLOT || canReplaceChip(stack);
         if (slot == CHIP_SLOT) return stack.is(DEItems.COMPLEXIFIED_BIOCHIPS) && canReplaceChip(stack);
-        return slot < capacity() && permits(stack, getStackInSlot(CHIP_SLOT));
+        var chip = upgrades();
+        return slot < chip.capacity && permits(stack, chip.research.contains(PlatformChipUpgrades.PLATFORM));
     }
 
     @Override

@@ -13,27 +13,38 @@ public final class SanctifierCarryPose {
 
     public static Matrix4f mounted(Matrix4f body) {
         // Body +Y points down. Keep the blade's +Y diagonal and its +Z cutting edge downward, not into the back.
-        return new Matrix4f(body).translate(-0.22F, 0.12F, 0.20F)
-                .rotateZ((float) Math.toRadians(-48)).rotateX((float) Math.toRadians(-7)).rotateY((float) Math.toRadians(-90))
-                .scale(0.72F);
+        return new Matrix4f().translation(-0.49F, body.m31() - 0.32F, 0.395F)
+                .rotateZ((float) Math.toRadians(-48)).rotateX(body.m12() * 0.55F).rotateY((float) Math.toRadians(-90))
+                .scale(0.72F).translate(0, 0, -BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z);
     }
 
     public static Matrix4f draw(Matrix4f mount, Matrix4f hand, Matrix4f body, float progress) {
         float bounded = Math.clamp(progress, 0, 1);
-        Matrix4f lifted = new Matrix4f(mount);
-        Vector3f lift = body.transformDirection(new Vector3f(-0.12F, -0.48F, -0.06F));
-        lifted.m30(lifted.m30() + lift.x).m31(lifted.m31() + lift.y).m32(lifted.m32() + lift.z);
-        if (bounded <= 0.45F) return blend(mount, lifted, smooth(bounded / 0.45F));
-        return blend(lifted, hand, smooth((bounded - 0.45F) / 0.55F));
+        // Clear the head behind the shoulder before bringing the edge forward past the face.
+        Matrix4f lifted = new Matrix4f().translation(-0.77F, body.m31() - 0.21F, 0.28F)
+                .rotateZ((float) Math.toRadians(-170)).rotateY((float) Math.toRadians(-90))
+                .scale(0.72F).translate(0, 0, -BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z);
+        Matrix4f forward = new Matrix4f().translation(-0.65F, body.m31() + 0.10F, -0.5F)
+                .rotateZ((float) Math.toRadians(-202)).rotateX(-1.30F).rotateY((float) Math.toRadians(-90))
+                .scale(0.72F).translate(0, 0, -BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z);
+        Matrix4f pose;
+        if (bounded <= 0.4F) pose = blend(mount, lifted, smooth(bounded / 0.4F));
+        else if (bounded <= 0.7F) pose = blend(lifted, forward, smooth((bounded - 0.4F) / 0.3F));
+        else pose = blend(forward, hand, smooth((bounded - 0.7F) / 0.3F));
+        Vector3f shoulder = new Vector3f(-5 / 16F, body.m31() + 2 / 16F, 0);
+        Vector3f grip = new Vector3f(0, 0, BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z);
+        float reach = hand.transformPosition(new Vector3f(grip)).distance(shoulder);
+        Vector3f offset = pose.transformPosition(grip).sub(shoulder).normalize(reach);
+        return pose.setTranslation(offset.add(shoulder)).translate(0, 0, -BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z);
     }
 
     public static Matrix4f firstPerson(float progress, Matrix4f held) {
         float bounded = Math.clamp(progress, 0, 1);
-        Matrix4f aboveShoulder = new Matrix4f().translation(0.70F, 0.75F, -0.55F)
-                .rotateXYZ((float) Math.toRadians(25), (float) Math.PI, (float) Math.toRadians(-35)).scale(held.getScale(new Vector3f()).x);
-        Matrix4f transform = blend(aboveShoulder, held, smooth(Math.clamp((bounded - 0.35F) / 0.65F, 0, 1)));
-        if (bounded < 0.35F) transform.translate(0, (0.35F - bounded) * 5, 0);
-        return transform;
+        // Lift alongside the right edge of the view. The tip stays in front of the near plane.
+        Matrix4f aboveShoulder = new Matrix4f().translation(1.02F, -0.38F, -0.53F)
+                .rotateX((float) Math.PI).rotateZ(3.82F).rotateX(0.55F)
+                .scale(held.getScale(new Vector3f()).x).translate(0, 0, -BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z);
+        return blend(aboveShoulder, held, smooth(Math.clamp((bounded - 0.35F) / 0.65F, 0, 1)));
     }
 
     private static Matrix4f blend(Matrix4f start, Matrix4f end, float progress) {

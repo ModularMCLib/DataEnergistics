@@ -57,7 +57,9 @@ public final class GunImpactEffects {
 
     public static void hit(GunTargeting targeting, LivingEntity target, GunForm form, GunAmmunition ammunition, float damage) {
         if (!targeting.canAttack(target)) return;
-        if (DomainStasis.defer(target, new DeferredImpact.Weapon(targeting.owner().getUUID(), targeting.protectFriendlies(), form.ordinal(), ammunition.ordinal(), damage))) return;
+        if (DomainStasis.defer(target, new DeferredImpact.Weapon(targeting.owner().getUUID(), targeting.protectFriendlies(),
+                form, ammunition, damage)))
+            return;
         float amount = ammunition == GunAmmunition.BINARY ? 1 : damage;
         if (!WeaponDamage.hurt(target, WeaponDamage.source(target, targeting.owner()), amount) || !target.isAlive()) return;
         switch (ammunition) {
@@ -78,15 +80,20 @@ public final class GunImpactEffects {
                     LivingEntity nearest = null;
                     double distance = 144;
                     Vec3 origin = previous.getBoundingBox().getCenter();
-                    for (LivingEntity candidate : previous.level().getEntitiesOfClass(LivingEntity.class, previous.getBoundingBox().inflate(12))) {
+                    for (LivingEntity candidate : previous.level().getEntitiesOfClass(LivingEntity.class,
+                            previous.getBoundingBox().inflate(12))) {
                         double candidateDistance = candidate.distanceToSqr(previous);
-                        if (candidateDistance >= distance || visited.contains(candidate.getUUID()) || !targeting.canAttack(candidate) || !targeting.visible(origin, candidate.getBoundingBox().getCenter())) continue;
+                        if (candidateDistance >= distance || visited.contains(candidate.getUUID()) ||
+                                !targeting.canAttack(candidate) ||
+                                !targeting.visible(origin, candidate.getBoundingBox().getCenter()))
+                            continue;
                         nearest = candidate;
                         distance = candidateDistance;
                     }
                     if (nearest == null) break;
                     visited.add(nearest.getUUID());
-                    trail((ServerLevel) target.level(), origin, nearest.getBoundingBox().getCenter(), GunAmmunition.STELLAR.color, 0.6f);
+                    trail((ServerLevel) target.level(), origin, nearest.getBoundingBox().getCenter(),
+                            GunAmmunition.STELLAR.color, 0.6f);
                     stellarHit(targeting, nearest, damage);
                     previous = nearest;
                 }
@@ -97,7 +104,8 @@ public final class GunImpactEffects {
 
     private static void afflict(GunTargeting targeting, LivingEntity target) {
         GunEffectState state = target.getData(DEAttachments.GUN_EFFECTS);
-        var stellar = new GunEffectState.Stellar(targeting.owner().getUUID(), targeting.owner().getGameProfile().getName(), targeting.protectFriendlies(), 0);
+        var stellar = new GunEffectState.Stellar(targeting.owner().getUUID(), targeting.owner().getGameProfile().getName(),
+                targeting.protectFriendlies(), 0);
         target.setData(DEAttachments.GUN_EFFECTS, new GunEffectState(Optional.of(stellar), state.echoes()));
         target.setRemainingFireTicks(40);
         target.setTicksFrozen(target.getTicksRequiredToFreeze() + 2);
@@ -108,13 +116,18 @@ public final class GunImpactEffects {
     /** One paid bounce; thawing applies its affliction without starting another bounce chain. */
     public static void stellarHit(GunTargeting targeting, LivingEntity target, float damage) {
         if (!targeting.canAttack(target)) return;
-        if (DomainStasis.defer(target, new DeferredImpact.Stellar(targeting.owner().getUUID(), targeting.protectFriendlies(), damage))) return;
-        if (WeaponDamage.hurt(target, WeaponDamage.source(target, targeting.owner()), damage) && target.isAlive()) afflict(targeting, target);
+        if (DomainStasis.defer(target,
+                new DeferredImpact.Stellar(targeting.owner().getUUID(), targeting.protectFriendlies(), damage)))
+            return;
+        if (WeaponDamage.hurt(target, WeaponDamage.source(target, targeting.owner()), damage) && target.isAlive())
+            afflict(targeting, target);
     }
 
     private static void accumulate(GunTargeting targeting, LivingEntity initial) {
         int layers = Math.min(32, RadixRedundancyEffectLogic.layers(initial) + 1);
-        if (!initial.addEffect(new MobEffectInstance(DEMobEffects.RADIX_REDUNDANCY, MobEffectInstance.INFINITE_DURATION, layers - 1, false, true, true))) return;
+        if (!initial.addEffect(new MobEffectInstance(DEMobEffects.RADIX_REDUNDANCY, MobEffectInstance.INFINITE_DURATION,
+                layers - 1, false, true, true)))
+            return;
         if (layers < 32) return;
         var subjects = new ObjectArrayList<LivingEntity>();
         var impacts = new ObjectArrayList<BinaryImpact>();
@@ -129,12 +142,16 @@ public final class GunImpactEffects {
             AABB area = new AABB(center.subtract(1.5, 1.5, 1.5), center.add(1.5, 1.5, 1.5));
             for (Entity candidate : subject.level().getEntities(subject, area)) {
                 LivingEntity nearby = WeaponDamage.target(candidate);
-                if (nearby == null || RadixRedundancyEffectLogic.layers(nearby) == 0 || visited.contains(nearby.getUUID()) || !targeting.canAttack(nearby) || StasisDomainSavedData.get(((ServerLevel) nearby.level()).getServer()).binaryReserved(nearby)) continue;
+                if (nearby == null || RadixRedundancyEffectLogic.layers(nearby) == 0 || visited.contains(nearby.getUUID()) ||
+                        !targeting.canAttack(nearby) ||
+                        StasisDomainSavedData.get(((ServerLevel) nearby.level()).getServer()).binaryReserved(nearby))
+                    continue;
                 visited.add(nearby.getUUID());
                 subjects.add(nearby);
             }
         }
-        for (BinaryImpact impact : impacts) if (!DomainStasis.frozen(impact.target)) impact.target.removeEffect(DEMobEffects.RADIX_REDUNDANCY);
+        for (BinaryImpact impact : impacts)
+            if (!DomainStasis.frozen(impact.target)) impact.target.removeEffect(DEMobEffects.RADIX_REDUNDANCY);
         for (BinaryImpact impact : impacts) {
             binaryBlast(targeting, impact.target, impact.damage);
         }
@@ -143,23 +160,29 @@ public final class GunImpactEffects {
     /** Uses the chain's precollected damage snapshot and clears frozen layers only when this impact can settle. */
     public static void binaryBlast(GunTargeting targeting, LivingEntity target, double damage) {
         if (!targeting.canAttack(target)) return;
-        if (DomainStasis.defer(target, new DeferredImpact.Binary(targeting.owner().getUUID(), targeting.protectFriendlies(), damage))) return;
+        if (DomainStasis.defer(target,
+                new DeferredImpact.Binary(targeting.owner().getUUID(), targeting.protectFriendlies(), damage)))
+            return;
         target.removeEffect(DEMobEffects.RADIX_REDUNDANCY);
-        ((ServerLevel) target.level()).sendParticles(ParticleTypes.EXPLOSION, target.getX(), target.getY(0.5), target.getZ(), 1, 0, 0, 0, 0);
+        ((ServerLevel) target.level()).sendParticles(ParticleTypes.EXPLOSION, target.getX(), target.getY(0.5), target.getZ(), 1,
+                0, 0, 0, 0);
         WeaponDamage.hurt(target, WeaponDamage.source(target, targeting.owner()), damage);
     }
 
     public static void heal(GunTargeting targeting, Player player) {
         if (!player.isAlive() || !targeting.allied(player)) return;
-        if (DomainStasis.defer(player, new DeferredImpact.Support(targeting.owner().getUUID(), targeting.protectFriendlies()))) return;
+        if (DomainStasis.defer(player, new DeferredImpact.Support(targeting.owner().getUUID(), targeting.protectFriendlies())))
+            return;
         player.heal(Math.max(player.getMaxHealth() * 0.01f, 4));
-        for (SupportEffect support : SUPPORT) player.addEffect(new MobEffectInstance(support.effect(), 60, support.amplifier()));
+        for (SupportEffect support : SUPPORT)
+            player.addEffect(new MobEffectInstance(support.effect(), 60, support.amplifier()));
     }
 
     public static void trail(ServerLevel level, Vec3 from, Vec3 to, int color, float size) {
         Vec3 delta = to.subtract(from);
         int steps = Math.clamp((int) (delta.length() * 4), 1, 128);
-        DustParticleOptions particle = new DustParticleOptions(new Vector3f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f), size);
+        DustParticleOptions particle = new DustParticleOptions(
+                new Vector3f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f), size);
         for (int step = 0; step <= steps; step++) {
             Vec3 point = from.add(delta.scale((double) step / steps));
             level.sendParticles(particle, point.x, point.y, point.z, 1, 0, 0, 0, 0);
@@ -191,13 +214,16 @@ public final class GunImpactEffects {
             target.removeData(DEAttachments.GUN_EFFECTS);
             return;
         }
-        ObjectList<GunEffectState.Echo> pending = state.echoes().isEmpty() ? ObjectList.of() : new ObjectArrayList<>(state.echoes().size());
+        ObjectList<GunEffectState.Echo> pending = state.echoes().isEmpty() ? ObjectList.of() :
+                new ObjectArrayList<>(state.echoes().size());
         ObjectList<GunEffectState.Echo> ready = state.echoes().isEmpty() ? ObjectList.of() : new ObjectArrayList<>();
         for (GunEffectState.Echo shot : state.echoes()) {
-            if (shot.remaining() > 1) pending.add(new GunEffectState.Echo(shot.owner(), shot.remaining() - 1, shot.form(), shot.protect()));
+            if (shot.remaining() > 1)
+                pending.add(new GunEffectState.Echo(shot.owner(), shot.remaining() - 1, shot.form(), shot.protect()));
             else ready.add(shot);
         }
-        var stellar = state.stellar().map(value -> new GunEffectState.Stellar(value.owner(), value.ownerName(), value.protect(), (value.tick() + 1) % 200));
+        var stellar = state.stellar().map(value -> new GunEffectState.Stellar(value.owner(), value.ownerName(), value.protect(),
+                (value.tick() + 1) % 200));
         GunEffectState updated = new GunEffectState(stellar, pending);
         // Publish before damage callbacks: a reboot replaces this value and stops the old effect pass.
         target.setData(DEAttachments.GUN_EFFECTS, updated);
@@ -210,7 +236,8 @@ public final class GunImpactEffects {
             Vec3 center = target.getBoundingBox().getCenter();
             Vec3 direction = owner.position().subtract(center).multiply(1, 0, 1).normalize().scale(4);
             if (direction.lengthSqr() < 1) direction = new Vec3(4, 0, 0);
-            GunShot.fire(targeting, center.add(direction).add(0, 4, 0), target, shot.form(), GunAmmunition.AE);
+            var solution = GunFiringSolution.aimed(shot.form(), center.add(direction).add(0, 4, 0), target);
+            GunShot.fire(targeting, target, solution, GunAmmunition.AE);
             if (!target.hasData(DEAttachments.GUN_EFFECTS) || target.getData(DEAttachments.GUN_EFFECTS) != updated) return;
         }
         if (stellar.isPresent()) {
@@ -221,7 +248,8 @@ public final class GunImpactEffects {
             if (!target.hasEffect(MobEffects.WITHER)) target.addEffect(new MobEffectInstance(MobEffects.WITHER, -1));
             if (!afflictionAllowed(level, target, marker)) return;
             int tick = marker.tick();
-            int damage = (tick % 20 == 0 ? 1 : 0) + (tick % 40 == 0 ? 3 : 0) + (tick % 25 == 0 && target.getHealth() > 1 ? 1 : 0);
+            int damage = (tick % 20 == 0 ? 1 : 0) + (tick % 40 == 0 ? 3 : 0) +
+                    (tick % 25 == 0 && target.getHealth() > 1 ? 1 : 0);
             if (damage > 0) WeaponDamage.hurt(target, new AttributedPlayerDamageSource(level, marker.owner()), damage);
         } else if (pending.isEmpty()) target.removeData(DEAttachments.GUN_EFFECTS);
     }
@@ -233,7 +261,8 @@ public final class GunImpactEffects {
         if (owner != null && owner.level() == level) return new GunTargeting(owner, marker.protect()).canAttack(target);
         boolean protect = marker.protect();
         if (target instanceof ServerPlayer player) {
-            if (player.isCreative() || player.isSpectator() || player.hasPermissions(2) || !level.getServer().isPvpAllowed()) return false;
+            if (player.isCreative() || player.isSpectator() || player.hasPermissions(2) || !level.getServer().isPvpAllowed())
+                return false;
             String name = owner == null ? marker.ownerName() : owner.getGameProfile().getName();
             // Offline damage still requires a known scoreboard identity.
             if (name.isEmpty()) return false;
@@ -251,7 +280,8 @@ public final class GunImpactEffects {
         // Only the cached environmental sources used by these vanilla effect ticks are replaced.
         // Indirect magic from potions and other attackers keeps its own damage path.
         var sources = event.getEntity().damageSources();
-        if (type == sources.onFire() || type == sources.freeze() || type == sources.magic() || type == sources.wither()) event.setCanceled(true);
+        if (type == sources.onFire() || type == sources.freeze() || type == sources.magic() || type == sources.wither())
+            event.setCanceled(true);
     }
 
     private record BinaryImpact(LivingEntity target, double damage) {}

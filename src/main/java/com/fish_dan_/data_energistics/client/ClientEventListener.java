@@ -32,6 +32,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 
 import java.util.Locale;
 
@@ -56,6 +57,15 @@ public final class ClientEventListener {
     @SubscribeEvent
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
         SanctifierHandPresentation.preparePlayerPose(event);
+    }
+
+    @SubscribeEvent
+    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        var player = minecraft.player;
+        if (player == null || event.getCamera().getEntity() != player || !minecraft.options.getCameraType().isFirstPerson()) return;
+        float roll = BladeAttackPlayback.impactRoll(player, (float) event.getPartialTick());
+        if (roll != 0) event.setRoll(event.getRoll() + roll * minecraft.options.screenEffectScale().get().floatValue());
     }
 
     @SubscribeEvent

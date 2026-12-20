@@ -8,6 +8,7 @@ import com.fish_dan_.data_energistics.common.terminal.player.connection.Terminal
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformAbility;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.DomainRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.NetworkShotPayment;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
@@ -35,7 +36,6 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.ticks.LevelChunkTicks;
 import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
-import net.minecraft.world.ticks.TickPriority;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -55,8 +55,7 @@ import java.util.UUID;
 /** World-owned domain clock, delayed impacts and paused native updates. No chunk tickets are issued. */
 public final class StasisDomainSavedData extends SavedData {
 
-    public static final ResourceLocation EXPANSION = Data_Energistics.id("biochip/specialized/weapon_platform/domain_expansion");
-    private static final String NAME = Data_Energistics.MOD_ID + "_stasis_domains";
+    private static final String NAME = "data_energistics_stasis_domains";
     private static final Reference2ObjectOpenHashMap<MinecraftServer, StasisDomainSavedData> SERVERS = new Reference2ObjectOpenHashMap<>();
     private static final Reference2ObjectOpenHashMap<LevelTicks<?>, ServerLevel> TICK_LEVELS = new Reference2ObjectOpenHashMap<>();
     private static final Codec<StasisDomainSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -141,7 +140,7 @@ public final class StasisDomainSavedData extends SavedData {
         var connection = TerminalQuantumAccess.resolve(player);
         if (connection == null) return;
         var settings = platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT);
-        int size = settings.domainChunks() == 5 && research.contains(EXPANSION) ? 5 : 3;
+        int size = settings.domainChunks() == 5 && research.contains(Feature.DOMAIN_EXPANSION.research) ? 5 : 3;
         var domain = new StasisDomain(player.getUUID(), player.level().dimension(), player.chunkPosition().x, player.chunkPosition().z, player.getY(), size, server.overworld().getGameTime() + 1200);
         NetworkShotPayment.pay(platform, connection, 64800, GunAmmunition.DATA_FLOW, 1000, true, ammo -> {
             domains.add(domain);
@@ -207,6 +206,7 @@ public final class StasisDomainSavedData extends SavedData {
     }
 
     private void replay(MinecraftServer server) {
+        if (impacts.isEmpty()) return;
         ObjectList<DeferredImpact> pending = replaySnapshot;
         if (pending == null) replaySnapshot = pending = new ObjectArrayList<>(impacts);
         var waiting = new ObjectOpenHashSet<UUID>();
@@ -221,7 +221,9 @@ public final class StasisDomainSavedData extends SavedData {
                 setDirty();
                 continue;
             }
-            if (target == null || DomainStasis.frozen(target) || waiting.contains(impact.subject()) || !impact.payload().ready(level)) {
+            if (waiting.contains(impact.subject())) continue;
+            var action = target == null || DomainStasis.frozen(target) ? null : impact.payload().bind(level);
+            if (action == null) {
                 waiting.add(impact.subject());
                 continue;
             }
@@ -229,7 +231,7 @@ public final class StasisDomainSavedData extends SavedData {
             replaySnapshot = null;
             setDirty();
             try {
-                impact.payload().apply(target, level);
+                action.accept(target);
             } catch (RuntimeException failure) {
                 Data_Energistics.LOGGER.error("Deferred domain impact failed for {} in {}", impact.subject(), impact.dimension().location(), failure);
             }
@@ -276,7 +278,7 @@ public final class StasisDomainSavedData extends SavedData {
         ResourceLocation type = fluid ? BuiltInRegistries.FLUID.getKey((Fluid) tick.type()) : BuiltInRegistries.BLOCK.getKey((Block) tick.type());
         DomainChunkState state = chunkState(level, ChunkPos.asLong(tick.pos()));
         for (var existing : state.ticks()) if (existing.fluid() == fluid && existing.position().equals(tick.pos()) && existing.type().equals(type)) return true;
-        state.ticks().add(new FrozenChunkTicks(tick.pos(), type, fluid, Math.max(0, tick.triggerTick() - level.getGameTime()), tick.priority().getValue(), tick.subTickOrder()));
+        state.ticks().add(new FrozenChunkTicks(tick.pos(), type, fluid, Math.max(0, tick.triggerTick() - level.getGameTime()), tick.priority(), tick.subTickOrder()));
         setDirty();
         return true;
     }
@@ -322,9 +324,8 @@ public final class StasisDomainSavedData extends SavedData {
             try {
                 for (var tick : state.ticks()) {
                     long at = level.getGameTime() + tick.delay();
-                    var priority = TickPriority.byValue(tick.priority());
-                    if (tick.fluid()) level.getFluidTicks().schedule(new ScheduledTick<>(BuiltInRegistries.FLUID.get(tick.type()), tick.position(), at, priority, tick.order()));
-                    else level.getBlockTicks().schedule(new ScheduledTick<>(BuiltInRegistries.BLOCK.get(tick.type()), tick.position(), at, priority, tick.order()));
+                    if (tick.fluid()) level.getFluidTicks().schedule(new ScheduledTick<>(BuiltInRegistries.FLUID.get(tick.type()), tick.position(), at, tick.priority(), tick.order()));
+                    else level.getBlockTicks().schedule(new ScheduledTick<>(BuiltInRegistries.BLOCK.get(tick.type()), tick.position(), at, tick.priority(), tick.order()));
                 }
             } finally {
                 replaying--;

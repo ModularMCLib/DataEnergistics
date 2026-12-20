@@ -11,10 +11,10 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.util.EnumMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 
@@ -28,9 +28,8 @@ public final class PriorityControl {
     private static final int KEYPAD_ENTER_KEY = 335;
 
     private final TextField value;
-    private final ObjectList<StepButtons> steps;
-
-    private record StepButtons(Step step, Button increase, Button decrease) {}
+    private final EnumMap<Step, Button> increase = new EnumMap<>(Step.class);
+    private final EnumMap<Step, Button> decrease = new EnumMap<>(Step.class);
 
     private final IntSupplier priority;
     private final IntSupplier modifierMask;
@@ -58,11 +57,10 @@ public final class PriorityControl {
         this.value = DEUiResources.require(root, "priority_value", TextField.class);
         this.value.setAnyString().setTextValidator(
                 text -> AmountExpressionParser.parseInt(text, Integer.MIN_VALUE, Integer.MAX_VALUE).isPresent());
-        this.steps = ObjectList.of(
-                bindStep(root, Step.ONE, "priority_increase_1", "priority_decrease_1"),
-                bindStep(root, Step.TEN, "priority_increase_10", "priority_decrease_10"),
-                bindStep(root, Step.HUNDRED, "priority_increase_100", "priority_decrease_100"),
-                bindStep(root, Step.THOUSAND, "priority_increase_1000", "priority_decrease_1000"));
+        for (Step step : Step.ALL) {
+            this.increase.put(step, bindStep(root, step.increaseId, Direction.INCREASE, step));
+            this.decrease.put(step, bindStep(root, step.decreaseId, Direction.DECREASE, step));
+        }
         bindValueField();
         DEUiResources.require(root, "priority_close", Button.class).setOnClick(event -> close.run());
         root.addEventListener(UIEvents.TICK, ignored -> refresh());
@@ -82,14 +80,11 @@ public final class PriorityControl {
         label.setAllowHitTest(false);
     }
 
-    private StepButtons bindStep(UIElement root, Step step, String increaseId, String decreaseId) {
-        Button increase = DEUiResources.require(root, increaseId, Button.class);
-        Button decrease = DEUiResources.require(root, decreaseId, Button.class);
-        increase.enableText().addClass("priority-control-step");
-        decrease.enableText().addClass("priority-control-step");
-        increase.setOnClick(event -> submitAdjustment(Direction.INCREASE, step));
-        decrease.setOnClick(event -> submitAdjustment(Direction.DECREASE, step));
-        return new StepButtons(step, increase, decrease);
+    private Button bindStep(UIElement root, String id, Direction direction, Step step) {
+        Button button = DEUiResources.require(root, id, Button.class);
+        button.enableText().addClass("priority-control-step");
+        button.setOnClick(event -> submitAdjustment(direction, step));
+        return button;
     }
 
     private void bindValueField() {
@@ -151,17 +146,17 @@ public final class PriorityControl {
     }
 
     private void refreshStepLabels(ModifierState modifier) {
-        for (StepButtons buttons : this.steps) {
-            int magnitude = buttons.step().amount() * modifier.multiplier();
-            buttons.increase().setText(Component.literal("+" + magnitude));
-            buttons.decrease().setText(Component.literal(Integer.toString(-magnitude)));
+        for (Step step : Step.ALL) {
+            int magnitude = step.amount() * modifier.multiplier();
+            this.increase.get(step).setText(Component.literal("+" + magnitude));
+            this.decrease.get(step).setText(Component.literal(Integer.toString(-magnitude)));
         }
     }
 
     private void refreshControlState(boolean enabled) {
-        for (StepButtons buttons : this.steps) {
-            buttons.increase().setActive(enabled);
-            buttons.decrease().setActive(enabled);
+        for (Step step : Step.ALL) {
+            this.increase.get(step).setActive(enabled);
+            this.decrease.get(step).setActive(enabled);
         }
         this.value.setActive(enabled);
     }
@@ -320,17 +315,22 @@ public final class PriorityControl {
      */
     public enum Step {
 
-        ONE(0, 1),
-        TEN(1, 10),
-        HUNDRED(2, 100),
-        THOUSAND(3, 1000);
+        ONE(0, 1, "priority_increase_1", "priority_decrease_1"),
+        TEN(1, 10, "priority_increase_10", "priority_decrease_10"),
+        HUNDRED(2, 100, "priority_increase_100", "priority_decrease_100"),
+        THOUSAND(3, 1000, "priority_increase_1000", "priority_decrease_1000");
 
+        private static final Step[] ALL = values();
         private final int index;
         private final int amount;
+        private final String increaseId;
+        private final String decreaseId;
 
-        Step(int index, int amount) {
+        Step(int index, int amount, String increaseId, String decreaseId) {
             this.index = index;
             this.amount = amount;
+            this.increaseId = increaseId;
+            this.decreaseId = decreaseId;
         }
 
         /**

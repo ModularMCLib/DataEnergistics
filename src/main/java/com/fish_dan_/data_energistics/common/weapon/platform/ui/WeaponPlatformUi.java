@@ -59,7 +59,8 @@ final class WeaponPlatformUi {
     private final Label supportTeamName = new Label();
     private final WeaponPlatformSettingsPanel settings;
     private final GunTargetSettingsPanel gunTargets;
-    private @Nullable ConfiguredWeapon configuration;
+    private @Nullable Item configuredItem;
+    private @Nullable WeaponConfigurationPanel configuration;
     private PlatformSnapshot snapshot = PlatformSnapshot.EMPTY;
     private int selected;
     private boolean expanded;
@@ -271,12 +272,14 @@ final class WeaponPlatformUi {
 
     private void configure(GunSnapshot active) {
         Item item = active.item().getItem();
-        if (configuration == null || configuration.item != item) {
+        if (configuration == null || configuredItem != item) {
+            var panel = WeaponConfigurationBindings.create(item, () -> selected);
             configurationHost.clearAllChildren();
-            configuration = new ConfiguredWeapon(item, WeaponConfigurationBindings.create(item, () -> selected));
-            configurationHost.addChild(configuration.panel);
+            configurationHost.addChild(panel);
+            configuredItem = item;
+            configuration = panel;
         }
-        configuration.panel.bind(active);
+        configuration.bind(active);
         gunTargets.bind(active, snapshot.targetMask());
         var options = active.settings();
         enabled.setOn(options.enabled(), false);
@@ -307,6 +310,4 @@ final class WeaponPlatformUi {
         connection.setDisplay(visible);
         if (visible) connection.layout(style -> style.top(top).height(bottom - top));
     }
-
-    private record ConfiguredWeapon(Item item, WeaponConfigurationPanel panel) {}
 }

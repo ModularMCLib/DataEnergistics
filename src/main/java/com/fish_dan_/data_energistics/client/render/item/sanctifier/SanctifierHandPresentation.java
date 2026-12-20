@@ -91,7 +91,7 @@ public final class SanctifierHandPresentation {
         BladeGripPose grip = BladeGripPose.primary(rest);
         Matrix4f transform;
         if (execution != null) {
-            transform = SanctifierExecutionPose.sample(execution.getPhaseTicks() + event.getPartialTick(), rest);
+            transform = grip.transform(SanctifierExecutionPose.motion(execution.getPhaseTicks() + event.getPartialTick()), new Matrix4f());
         } else if (carry != null && carry.transitioning()) {
             transform = SanctifierCarryPose.firstPerson(carry.progress(event.getPartialTick()), grip.transform(null, new Matrix4f()));
         } else {

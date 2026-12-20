@@ -50,16 +50,7 @@ public final class BladeThirdPersonPose {
 
     /** Fits the synchronized execution to the same right-hand grip and arm reach as ordinary attacks. */
     public static Matrix4f execution(HumanoidModel<?> model, LivingEntity entity, ItemStack weapon, float tick) {
-        Matrix4f camera = new Matrix4f().translation(0, 1.5F - entity.getEyeHeight() + 0.3F, 0).rotateZ(Mth.PI);
-        Matrix4f rest = new Matrix4f(camera).invert().mul(restingHand(model, entity, weapon, HumanoidArm.RIGHT));
-        Matrix4f target = camera.mul(SanctifierExecutionPose.sample(tick, rest));
-        Vector3f grip = grip(weapon);
-        Vector3f pivot = shoulder(model, HumanoidArm.RIGHT).getTranslation(new Vector3f());
-        Vector3f offset = target.transformPosition(new Vector3f(grip)).sub(pivot);
-        float reach = handTransform(entity, weapon, HumanoidArm.RIGHT).transformPosition(new Vector3f(grip)).length();
-        if (offset.lengthSquared() > 0.000001F) offset.normalize(reach);
-        else restingHand(model, entity, weapon, HumanoidArm.RIGHT).transformPosition(new Vector3f(grip), offset).sub(pivot);
-        return target.setTranslation(offset.add(pivot)).translate(grip.negate());
+        return attack(model, entity, weapon, HumanoidArm.RIGHT, SanctifierExecutionPose.motion(tick));
     }
 
     /** Called during HumanoidModel.setupAnim through NeoForge's ArmPose extension, before vanilla attack bobbing. */

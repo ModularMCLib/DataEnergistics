@@ -80,8 +80,9 @@ public final class SanctifierHandLayer extends PlayerItemInHandLayer<AbstractCli
         var execution = SanctifierHandPresentation.execution(player);
         if (execution != null) {
             ItemStack weapon = carry == null ? DEItems.DATA_SANCTIFIER.toStack() : carry.weapon();
-            model.renderPrimary(weapon, poses, buffers, light,
-                    BladeThirdPersonPose.execution(this.getParentModel(), player, weapon, execution.getPhaseTicks() + partialTick));
+            float phase = execution.getPhaseTicks() + partialTick;
+            BladeGripPose grip = BladeThirdPersonPose.attackGrip(getParentModel(), player, weapon, HumanoidArm.RIGHT);
+            model.renderPrimary(weapon, poses, buffers, light, grip.transform(SanctifierExecutionPose.motion(phase), new Matrix4f()));
         }
         if (carry == null || !carry.state().carried()) return;
         ItemStack weapon = carry.weapon();

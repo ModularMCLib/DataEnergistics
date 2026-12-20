@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.render.item.sanctifier;
 
+import com.fish_dan_.data_energistics.client.render.item.blade.BladeGripPose;
 import com.fish_dan_.data_energistics.client.render.item.blade.BladeThirdPersonPose;
 import com.fish_dan_.data_energistics.client.render.item.blade.animation.BladeAttackPlayback;
 import com.fish_dan_.data_energistics.client.render.item.sanctifier.model.SanctifierBakedModel;
@@ -46,8 +47,9 @@ public final class SanctifierHandLayer extends PlayerItemInHandLayer<AbstractCli
             if (weapon.is(DEItems.DATA_LIGHT_SABER.get()) && arm == entity.getMainArm()) {
                 var renderer = Minecraft.getInstance().getItemRenderer();
                 var model = renderer.getModel(weapon, entity.level(), entity, entity.getId());
+                BladeGripPose grip = BladeThirdPersonPose.attackGrip(getParentModel(), entity, weapon, arm);
                 poses.pushPose();
-                poses.mulPose(motion == null ? BladeThirdPersonPose.restingHand(this.getParentModel(), entity, weapon, arm) : BladeThirdPersonPose.attack(this.getParentModel(), entity, weapon, arm, motion));
+                poses.mulPose(grip.transform(motion, new Matrix4f()));
                 renderer.render(weapon, ItemDisplayContext.NONE, arm == HumanoidArm.LEFT, poses, buffers, light, OverlayTexture.NO_OVERLAY, model);
                 poses.popPose();
                 return;
@@ -59,11 +61,11 @@ public final class SanctifierHandLayer extends PlayerItemInHandLayer<AbstractCli
             if (!SanctifierSecondaryPose.isCharging(entity)) super.renderArmWithItem(entity, entity.getOffhandItem(), context, arm, poses, buffers, light);
             return;
         }
-        poses.pushPose();
         SanctifierBakedModel model = SanctifierBakedModel.current();
-        if (model != null) model.renderPrimary(weapon, poses, buffers, light,
-                motion == null ? BladeThirdPersonPose.restingHand(this.getParentModel(), entity, weapon, arm) : BladeThirdPersonPose.attack(this.getParentModel(), entity, weapon, arm, motion));
-        poses.popPose();
+        if (model != null) {
+            BladeGripPose grip = BladeThirdPersonPose.attackGrip(getParentModel(), entity, weapon, arm);
+            model.renderPrimary(weapon, poses, buffers, light, grip.transform(motion, new Matrix4f()));
+        }
     }
 
     @Override

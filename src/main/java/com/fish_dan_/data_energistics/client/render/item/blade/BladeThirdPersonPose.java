@@ -33,21 +33,19 @@ public final class BladeThirdPersonPose {
     private BladeThirdPersonPose() {}
 
     public static Matrix4f restingHand(HumanoidModel<?> model, LivingEntity entity, ItemStack weapon, HumanoidArm arm) {
-        return shoulder(model, arm).rotateX((float) Math.toRadians(-40) + (model.crouching ? 0.4F : 0))
-                .mul(handTransform(entity, weapon, arm));
+        return attackGrip(model, entity, weapon, arm).transform(null, new Matrix4f());
     }
 
     public static Matrix4f attack(HumanoidModel<?> model, LivingEntity entity, ItemStack weapon, HumanoidArm arm, Matrix4f motion) {
-        Matrix4f adjusted = arm == HumanoidArm.LEFT ? new Matrix4f().scaling(-1, 1, 1).mul(motion).scale(-1, 1, 1) : motion;
-        Vector3f grip = grip(weapon);
-        Matrix4f transform = restingHand(model, entity, weapon, arm).translate(grip).mul(adjusted);
-        Vector3f pivot = shoulder(model, arm).getTranslation(new Vector3f());
-        float reach = handTransform(entity, weapon, arm).transformPosition(new Vector3f(grip)).length();
-        Vector3f offset = transform.getTranslation(new Vector3f()).sub(pivot);
-        // A vanilla arm has no separate forearm bone. Keep the weapon gripped instead of stretching the shoulder.
-        if (offset.lengthSquared() > 0.000001F) offset.normalize(reach);
-        else restingHand(model, entity, weapon, arm).transformPosition(new Vector3f(grip), offset).sub(pivot);
-        return transform.setTranslation(offset.add(pivot)).translate(grip.negate());
+        return attackGrip(model, entity, weapon, arm).transform(motion, new Matrix4f());
+    }
+
+    public static BladeGripPose attackGrip(HumanoidModel<?> model, LivingEntity entity, ItemStack weapon, HumanoidArm arm) {
+        Matrix4f hand = shoulder(model, arm);
+        Vector3f pivot = hand.getTranslation(new Vector3f());
+        hand.rotateX((float) Math.toRadians(-40) + (model.crouching ? 0.4F : 0))
+                .mul(handTransform(entity, weapon, arm));
+        return new BladeGripPose(hand, grip(weapon), pivot, arm == HumanoidArm.LEFT, false);
     }
 
     /** Fits the synchronized execution to the same right-hand grip and arm reach as ordinary attacks. */
@@ -131,6 +129,8 @@ public final class BladeThirdPersonPose {
         if (entity instanceof AbstractClientPlayer player && player.getSkin().model() == PlayerSkin.Model.SLIM) {
             transform.m30(transform.m30() + (left ? -0.03125F : 0.03125F));
         }
+        // Grip at the far end of the fist so the Sanctifier's long pommel clears the forearm.
+        transform.m31(transform.m31() + 0.055F);
         return transform;
     }
 

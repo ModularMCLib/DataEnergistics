@@ -5,7 +5,6 @@ import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 
 import appeng.core.AEConfig;
@@ -66,7 +65,8 @@ public final class TerminalSettingsUi {
     private TerminalActionButton toggle(UIElement root, String id, Component text, int top, int height,
                                         BooleanSupplier value, Consumer<Boolean> save) {
         TerminalActionButton button = TerminalUiLayout.toggle(id, text, 10, top, WIDTH - 20);
-        wrap(button, id, height);
+        button.addClass("terminal-settings-option");
+        button.layout(layout -> layout.height(height));
         button.setOnClick(event -> {
             if (event.button != 0) return;
             save.accept(!value.getAsBoolean());
@@ -79,10 +79,7 @@ public final class TerminalSettingsUi {
 
     private TerminalActionButton radio(UIElement root, String id, Component text, int left, boolean externalSearch) {
         TerminalActionButton button = TerminalUiLayout.toggle(id, text, left, 102, 85);
-        wrap(button, id, 14);
-        button.addClass("terminal-search-radio");
-        DEUiResources.require(button, id + "_icon", UIElement.class).layout(layout -> layout.width(14).height(14));
-        DEUiResources.require(button, id + "_label", Label.class).layout(layout -> layout.paddingLeft(16));
+        button.addClasses("terminal-settings-option", "terminal-search-radio");
         button.setOnClick(event -> {
             if (event.button != 0) return;
             AEConfig.instance().setUseExternalSearch(externalSearch);
@@ -91,14 +88,6 @@ public final class TerminalSettingsUi {
         });
         root.addChild(button);
         return button;
-    }
-
-    private static void wrap(TerminalActionButton button, String id, int height) {
-        button.addClass("terminal-settings-option");
-        button.layout(layout -> layout.height(height));
-        Label label = DEUiResources.require(button, id + "_label", Label.class);
-        label.layout(layout -> layout.top(2).height(height - 2));
-        label.textStyle(style -> style.textWrap(TextWrap.WRAP));
     }
 
     public void refresh() {

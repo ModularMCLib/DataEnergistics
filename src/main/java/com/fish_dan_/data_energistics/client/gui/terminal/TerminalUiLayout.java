@@ -30,6 +30,8 @@ import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.EnumMap;
+
 /**
  * Fixed pixel structure from the terminal design; LSS supplies its surfaces and interaction states.
  */
@@ -44,7 +46,7 @@ public final class TerminalUiLayout {
 
     private TerminalUiLayout() {}
 
-    public static UI create() {
+    public static UI create(EnumMap<TerminalWorkspace, Button> workspaceTabs) {
         int width = TerminalViewportLayout.MIN_WIDTH;
         int panelWidth = width - TerminalViewportLayout.TAB_WIDTH - 12;
         int encodingCenter = width - TerminalViewportLayout.TAB_WIDTH - TerminalViewportLayout.ENCODING_WIDTH / 2;
@@ -86,9 +88,17 @@ public final class TerminalUiLayout {
         UIElement tabs = at(element("tabs", "terminal-tabs"), width - TerminalViewportLayout.TAB_WIDTH, 97, TerminalViewportLayout.TAB_WIDTH, 70);
         tabs.setOverflowVisible(true);
         for (TerminalWorkspace mode : TerminalWorkspace.values()) {
-            Button tab = icon("tab_" + mode.id(), "terminal-tab", "icon-" + mode.id(), 0, mode.ordinal() * 14, TerminalViewportLayout.TAB_WIDTH, 14);
+            String glyph = switch (mode) {
+                case CRAFTING -> "icon-crafting";
+                case PROCESSING -> "icon-processing";
+                case SMITHING -> "icon-smithing";
+                case STONECUTTING -> "icon-stonecutting";
+                case ANVIL -> "icon-anvil";
+            };
+            Button tab = icon("", "terminal-tab", glyph, 0, mode.ordinal() * 14, TerminalViewportLayout.TAB_WIDTH, 14);
+            workspaceTabs.put(mode, tab);
             tab.setOverflowVisible(true);
-            UIElement join = at(element("tab_" + mode.id() + "_join", "terminal-tab-join"), -2, 0, 2, 14);
+            UIElement join = at(new UIElement().addClass("terminal-tab-join"), -2, 0, 2, 14);
             join.setAllowHitTest(false);
             tab.addChild(join);
             tabs.addChild(tab);
@@ -102,7 +112,13 @@ public final class TerminalUiLayout {
         int width = pageWidth(mode);
         UIElement root = at(element(mode.id(), "terminal-page"), 0, 0, width, 58);
         root.setOverflowVisible(true);
-        root.addClass("page-" + mode.id());
+        root.addClass(switch (mode) {
+            case CRAFTING -> "page-crafting";
+            case PROCESSING -> "page-processing";
+            case SMITHING -> "page-smithing";
+            case STONECUTTING -> "page-stonecutting";
+            case ANVIL -> "page-anvil";
+        });
         UIElement background = at(element("page_surface", "terminal-page-surface"), -1, 0, width + 2, 58);
         background.setAllowHitTest(false);
         root.addChild(background);
@@ -436,7 +452,7 @@ public final class TerminalUiLayout {
         };
         int glyphHeight = glyph.equals("icon-close") ? 9 : glyphSize;
         int glyphTop = (height - glyphHeight) / 2;
-        UIElement icon = at(element(id + "_icon", "terminal-glyph"), (width - glyphSize) / 2, glyphTop, glyphSize, glyphHeight);
+        UIElement icon = at(new UIElement().addClass("terminal-glyph"), (width - glyphSize) / 2, glyphTop, glyphSize, glyphHeight);
         icon.addClass(glyph);
         icon.setAllowHitTest(false);
         button.addChild(icon);
@@ -450,13 +466,11 @@ public final class TerminalUiLayout {
     public static TerminalActionButton toggle(String id, Component text, int x, int y, int width) {
         TerminalActionButton row = at(named(new TerminalActionButton(), id, "terminal-toggle"), x, y, width, 14);
         row.noText();
-        UIElement glyph = at(element(id + "_icon", "terminal-toggle-glyph"), 0, 0, 22, 12);
+        UIElement glyph = new UIElement().addClass("terminal-toggle-glyph");
         glyph.setAllowHitTest(false);
-        Label name = at(label(id + "_label"), 0, 0, width, 14);
-        name.layout(layout -> layout.widthPercent(100).paddingLeft(26).paddingRight(2));
+        Label name = label("");
         name.addClass("terminal-toggle-name");
         name.setText(text);
-        name.textStyle(style -> style.textWrap(TextWrap.HOVER_ROLL));
         row.addChildren(glyph, name);
         return row;
     }

@@ -58,15 +58,20 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
     private static final int AUTHORED_HEIGHT = 256;
     private static final String TRANSLATION_PREFIX = "gui.data_energistics.craft_confirm.";
 
-    private @Nullable Authored pendingAuthored;
-    private @Nullable Layout layout;
-    private @Nullable ModularUI modularUI;
-    private @Nullable TrinityCraftConfirmMaterialTable materialTable;
+    private final ModularUI modularUI;
+    private final TrinityCraftConfirmMaterialTable materialTable;
+    private final Button cpuButton;
+    private final Button cancelButton;
+    private final Button treeButton;
+    private final Button startButton;
+    private final Label statusLabel;
+    private final Label metricsLabel;
+    private final Label headingLabel;
+    private final Label cpuStatsLabel;
+    private final Label diagnosticLabel;
     private long observedRevision = -1L;
     private @Nullable AEKey hoveredCycleKey;
     private int selectedRelatedCycleIndex;
-    private int savedFirstVisibleRow;
-    private boolean restoreMaterialScroll;
     private Component statusTooltip = Component.empty();
     private Component cpuStatsTooltip = Component.empty();
     private Component diagnosticTooltip = Component.empty();
@@ -75,54 +80,53 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
                               Inventory inventory,
                               Component title) {
         super(menu, inventory, title);
-        this.pendingAuthored = loadAuthored();
-    }
+        UI ui = Template.CRAFT_CONFIRM.get().createUI();
+        var root = ui.rootElement;
+        this.cpuButton = DEUiResources.require(root, "trinity_craft_confirm_cpu", Button.class);
+        this.cancelButton = DEUiResources.require(root, "trinity_craft_confirm_cancel", Button.class);
+        this.treeButton = DEUiResources.require(root, "trinity_craft_confirm_tree", Button.class);
+        this.startButton = DEUiResources.require(root, "trinity_craft_confirm_start", Button.class);
+        this.statusLabel = DEUiResources.require(root, "trinity_craft_confirm_status", Label.class);
+        this.metricsLabel = DEUiResources.require(root, "trinity_craft_confirm_metrics", Label.class);
+        this.headingLabel = DEUiResources.require(root, "trinity_craft_confirm_heading", Label.class);
+        this.cpuStatsLabel = DEUiResources.require(root, "trinity_craft_confirm_cpu_stats", Label.class);
+        this.diagnosticLabel = DEUiResources.require(root, "trinity_craft_confirm_diagnostic", Label.class);
 
-    @Override
-    protected void init() {
-        releaseModularUi();
-        this.imageWidth = AUTHORED_WIDTH;
-        this.imageHeight = AUTHORED_HEIGHT;
-        super.init();
-        mountAuthoredUi();
-    }
+        this.materialTable = new TrinityCraftConfirmMaterialTable(
+                DEUiResources.require(root, "trinity_craft_confirm_scrollbar", Scroller.Vertical.class),
+                this::data_energistics$selectedCycleOrdinal);
+        root.addChildAt(this.materialTable, 0);
+        this.modularUI = ModularUI.of(ui, menu.getPlayer());
+        this.modularUI.shouldCloseOnEsc(false).shouldCloseOnKeyInventory(false);
 
-    private void mountAuthoredUi() {
-        Authored authored = this.pendingAuthored == null ? loadAuthored() : this.pendingAuthored;
-        this.pendingAuthored = null;
-        this.layout = authored.layout();
-        configureButton(this.layout.cancel(), text("cancel"), event -> {
-            if (Screen.hasShiftDown()) {
-                favoriteMissingMaterials();
-                this.menu.goBack();
-            } else {
-                this.menu.goBack();
-            }
+        configureButton(this.cancelButton, text("cancel"), event -> {
+            if (Screen.hasShiftDown()) favoriteMissingMaterials();
+            this.menu.goBack();
         });
-        configureButton(this.layout.tree(), text("tree"), event -> ((CraftingPlanSessionTransfer) this.menu).data_energistics$openPlanTree());
-        configureButton(this.layout.start(), text("start"), event -> {
-            if (this.layout != null && this.layout.start().isActive()) {
+        configureButton(this.treeButton, text("tree"), event -> ((CraftingPlanSessionTransfer) this.menu).data_energistics$openPlanTree());
+        configureButton(this.startButton, text("start"), event -> {
+            if (!this.modularUI.isRemoved() && this.startButton.isActive()) {
                 this.menu.startJob();
             }
         });
-        this.layout.cpu().setOnClick(event -> this.menu.cycleSelectedCPU(true));
-        this.layout.cpu().addEventListener(UIEvents.MOUSE_DOWN, event -> {
-            if (event.button == 1 && this.layout != null && this.layout.cpu().isActive()) {
+        this.cpuButton.setOnClick(event -> this.menu.cycleSelectedCPU(true));
+        this.cpuButton.addEventListener(UIEvents.MOUSE_DOWN, event -> {
+            if (event.button == 1 && !this.modularUI.isRemoved() && this.cpuButton.isActive()) {
                 this.menu.cycleSelectedCPU(false);
                 event.stopPropagation();
             }
         });
-        setTooltip(this.layout.cpu(), Component.translatable("gui.data_energistics.plan_tree.cpu.tooltip"));
-        setTooltip(this.layout.cancel(), Component.translatable("gui.data_energistics.plan_tree.cancel.tooltip"));
-        setTooltip(this.layout.tree(), Component.translatable("gui.data_energistics.plan_tree.open"));
-        setTooltip(this.layout.start(), Component.translatable("gui.data_energistics.plan_tree.start.tooltip"));
+        setTooltip(this.cpuButton, Component.translatable("gui.data_energistics.plan_tree.cpu.tooltip"));
+        setTooltip(this.cancelButton, Component.translatable("gui.data_energistics.plan_tree.cancel.tooltip"));
+        setTooltip(this.treeButton, Component.translatable("gui.data_energistics.plan_tree.open"));
+        setTooltip(this.startButton, Component.translatable("gui.data_energistics.plan_tree.start.tooltip"));
+    }
 
-        this.materialTable = new TrinityCraftConfirmMaterialTable(
-                this.layout.scrollbar(),
-                this::data_energistics$selectedCycleOrdinal);
-        authored.ui().rootElement.addChildAt(this.materialTable, 0);
-        this.modularUI = new ModularUI(authored.ui(), this.menu.getPlayer());
-        this.modularUI.shouldCloseOnEsc(false).shouldCloseOnKeyInventory(false);
+    @Override
+    protected void init() {
+        this.imageWidth = AUTHORED_WIDTH;
+        this.imageHeight = AUTHORED_HEIGHT;
+        super.init();
         this.modularUI.setScreenAndInit(this);
         addRenderableWidget(this.modularUI.getWidget());
         setFocused(this.modularUI.getWidget());
@@ -170,28 +174,19 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
     }
 
     private void updateAuthoredPresentation() {
-        Layout currentLayout = this.layout;
-        TrinityCraftConfirmMaterialTable currentTable = this.materialTable;
-        if (currentLayout == null || currentTable == null) {
-            return;
-        }
         TrinityCraftConfirmMenuState state = (TrinityCraftConfirmMenuState) this.menu;
         CraftingPlanSessionTransfer session = (CraftingPlanSessionTransfer) this.menu;
         boolean hasTrinityCpu = session.data_energistics$hasTrinityCpu();
         CraftingPlanSummary plan = this.menu.getPlan();
         TrinityCraftingCycleSummary summary = state.data_energistics$cycleSummary();
         refreshRevision(state, summary);
-        currentTable.setPlan(plan, summary);
-        if (this.restoreMaterialScroll) {
-            currentTable.restoreFirstVisibleRow(this.savedFirstVisibleRow);
-            this.restoreMaterialScroll = false;
-        }
+        this.materialTable.setPlan(plan, summary);
 
-        currentLayout.heading().setText(heading(state, plan));
-        currentLayout.cancel().setText(Screen.hasShiftDown() ? text("favorite_missing") : text("cancel"));
-        setTooltip(currentLayout.cancel(), Screen.hasShiftDown() ? text("favorite_missing.tooltip") :
+        this.headingLabel.setText(heading(state, plan));
+        this.cancelButton.setText(Screen.hasShiftDown() ? text("favorite_missing") : text("cancel"));
+        setTooltip(this.cancelButton, Screen.hasShiftDown() ? text("favorite_missing.tooltip") :
                 Component.translatable("gui.data_energistics.plan_tree.cancel.tooltip"));
-        currentLayout.metrics().setText(metrics(state, plan, summary));
+        this.metricsLabel.setText(metrics(state, plan, summary));
         Component cpuStatistics = cpuStatistics(hasTrinityCpu);
         Component status;
         Component statusTooltip;
@@ -211,27 +206,27 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
             cpuStatsTooltip = cpuStatistics;
             diagnostic = Component.translatable(TRANSLATION_PREFIX + "diagnostic.none");
         }
-        currentLayout.status().setText(status);
+        this.statusLabel.setText(status);
         if (!Objects.equals(this.statusTooltip, statusTooltip)) {
             this.statusTooltip = statusTooltip;
-            currentLayout.status().style(style -> style.tooltips(statusTooltip));
+            this.statusLabel.style(style -> style.tooltips(statusTooltip));
         }
-        currentLayout.cpu().setText(cpuButtonText(hasTrinityCpu));
-        currentLayout.cpuStats().setText(cpuStats);
+        this.cpuButton.setText(cpuButtonText(hasTrinityCpu));
+        this.cpuStatsLabel.setText(cpuStats);
         if (!Objects.equals(this.cpuStatsTooltip, cpuStatsTooltip)) {
             this.cpuStatsTooltip = cpuStatsTooltip;
-            currentLayout.cpuStats().style(style -> style.tooltips(cpuStatsTooltip));
+            this.cpuStatsLabel.style(style -> style.tooltips(cpuStatsTooltip));
         }
-        currentLayout.diagnostic().setText(diagnostic);
+        this.diagnosticLabel.setText(diagnostic);
         if (!Objects.equals(this.diagnosticTooltip, diagnostic)) {
             this.diagnosticTooltip = diagnostic;
-            currentLayout.diagnostic().style(style -> style.tooltips(diagnostic));
+            this.diagnosticLabel.style(style -> style.tooltips(diagnostic));
         }
 
         boolean planIsStartable = plan != null && !plan.isSimulation();
-        currentLayout.cpu().setActive(hasTrinityCpu && planIsStartable && !this.menu.hasNoCPU());
-        currentLayout.tree().setActive(hasTrinityCpu && session.data_energistics$isTreeReady());
-        currentLayout.start().setActive(
+        this.cpuButton.setActive(hasTrinityCpu && planIsStartable && !this.menu.hasNoCPU());
+        this.treeButton.setActive(hasTrinityCpu && session.data_energistics$isTreeReady());
+        this.startButton.setActive(
                 hasTrinityCpu && state.data_energistics$isPlanReady() && planIsStartable && !this.menu.hasNoCPU());
     }
 
@@ -311,13 +306,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
                                  @Nullable TrinityCraftingCycleSummary summary) {
         long revision = state.data_energistics$planRevision();
         if (revision != this.observedRevision || summary == null) {
-            if (revision != this.observedRevision && this.materialTable != null) {
-                this.materialTable.resetRevision();
-            }
-            if (revision != this.observedRevision) {
-                this.savedFirstVisibleRow = 0;
-                this.restoreMaterialScroll = false;
-            }
+            if (revision != this.observedRevision) this.materialTable.resetRevision();
             this.observedRevision = revision;
             this.hoveredCycleKey = null;
             this.selectedRelatedCycleIndex = 0;
@@ -366,14 +355,10 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
             return;
         }
         super.render(graphics, mouseX, mouseY, partialTick);
-        TrinityCraftConfirmMaterialTable currentTable = this.materialTable;
-        if (currentTable == null) {
-            return;
-        }
-        CraftingPlanSummaryEntry hovered = currentTable.entryAt(mouseX, mouseY);
+        CraftingPlanSummaryEntry hovered = this.materialTable.entryAt(mouseX, mouseY);
         setHoveredCycleKey(hovered == null ? null : hovered.getWhat());
         if (hovered != null) {
-            renderMaterialTooltip(graphics, currentTable.tooltip(hovered), mouseX, mouseY);
+            renderMaterialTooltip(graphics, this.materialTable.tooltip(hovered), mouseX, mouseY);
         }
     }
 
@@ -401,8 +386,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
                                 int button,
                                 double dragX,
                                 double dragY) {
-        if (this.modularUI != null &&
-                this.modularUI.getWidget().mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+        if (this.modularUI.getWidget().mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -410,7 +394,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (this.modularUI != null && this.modularUI.getDragHandler().isDragging()) {
+        if (this.modularUI.getDragHandler().isDragging()) {
             this.modularUI.getWidget().mouseReleased(mouseX, mouseY, button);
             setDragging(false);
             return true;
@@ -436,7 +420,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-            if (this.layout != null && this.layout.start().isActive()) {
+            if (!this.modularUI.isRemoved() && this.startButton.isActive()) {
                 this.menu.startJob();
             }
             return true;
@@ -451,7 +435,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
 
     @Nullable
     public StackWithBounds getStackUnderMouse(double mouseX, double mouseY) {
-        return this.materialTable == null ? null : this.materialTable.stackAt(mouseX, mouseY);
+        return this.modularUI.isRemoved() ? null : this.materialTable.stackAt(mouseX, mouseY);
     }
 
     @Override
@@ -477,46 +461,11 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
 
     @Override
     public void removed() {
-        releaseModularUi();
+        this.modularUI.onRemoved();
         super.removed();
-    }
-
-    private void releaseModularUi() {
-        if (this.materialTable != null) {
-            this.savedFirstVisibleRow = this.materialTable.firstVisibleRow();
-            this.restoreMaterialScroll = true;
-        }
-        if (this.modularUI != null) {
-            this.modularUI.onRemoved();
-        }
-        this.modularUI = null;
-        this.layout = null;
-        this.materialTable = null;
-    }
-
-    private static Authored loadAuthored() {
-        UI ui = Template.CRAFT_CONFIRM.get().createUI();
-        var root = ui.rootElement;
-        return new Authored(ui, new Layout(
-                DEUiResources.require(root, "trinity_craft_confirm_cpu", Button.class),
-                DEUiResources.require(root, "trinity_craft_confirm_cancel", Button.class),
-                DEUiResources.require(root, "trinity_craft_confirm_start", Button.class),
-                DEUiResources.require(root, "trinity_craft_confirm_tree", Button.class),
-                DEUiResources.require(root, "trinity_craft_confirm_heading", Label.class),
-                DEUiResources.require(root, "trinity_craft_confirm_metrics", Label.class),
-                DEUiResources.require(root, "trinity_craft_confirm_scrollbar", Scroller.Vertical.class),
-                DEUiResources.require(root, "trinity_craft_confirm_status", Label.class),
-                DEUiResources.require(root, "trinity_craft_confirm_cpu_stats", Label.class),
-                DEUiResources.require(root, "trinity_craft_confirm_diagnostic", Label.class)));
     }
 
     private static Component text(String suffix) {
         return Component.translatable(TRANSLATION_PREFIX + suffix);
     }
-
-    private record Authored(UI ui, Layout layout) {}
-
-    private record Layout(Button cpu, Button cancel, Button start, Button tree,
-                          Label heading, Label metrics, Scroller.Vertical scrollbar,
-                          Label status, Label cpuStats, Label diagnostic) {}
 }

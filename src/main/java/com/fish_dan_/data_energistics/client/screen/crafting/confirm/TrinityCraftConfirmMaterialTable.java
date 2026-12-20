@@ -79,15 +79,6 @@ final class TrinityCraftConfirmMaterialTable extends UIElement {
         updateScrollbar();
     }
 
-    int firstVisibleRow() {
-        return this.firstVisibleRow;
-    }
-
-    void restoreFirstVisibleRow(int firstVisibleRow) {
-        this.firstVisibleRow = Math.clamp(firstVisibleRow, 0, maxFirstVisibleRow());
-        updateScrollbar();
-    }
-
     @Nullable
     CraftingPlanSummaryEntry entryAt(double mouseX, double mouseY) {
         int localX = (int) Math.floor(mouseX - getPositionX());

@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.pattern.aggregate;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
@@ -11,7 +12,11 @@ import com.fish_dan_.data_energistics.common.trinity.host.TrinityPatternCatalogV
 import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaintenanceSnapshot;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataProvider;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
@@ -69,65 +74,42 @@ public final class TrinityAggregatePatternProvider implements HostSubUiProvider 
         }
         HostSubUiRoot root = context.createRoot();
         Template.PATTERN.get().initUI(root);
-        TrinityAggregatePatternLayout.Controls controls = TrinityAggregatePatternLayout.bind(
-                root,
-                this.level.isClientSide());
-        controls.title().setText(Component.translatable("screen.data_energistics.trinity_data_core.pattern.title"));
-        controls.title().setAllowHitTest(false);
+        Label title = DEUiResources.require(root, "trinity_pattern_hosted_window_title", Label.class);
+        title.setText(Component.translatable("screen.data_energistics.trinity_data_core.pattern.title"));
+        title.setAllowHitTest(false);
+        UIElement content = DEUiResources.require(root, "pattern_content", UIElement.class);
+        Button refund = DEUiResources.require(root, "pattern_refund", Button.class);
+        Button retained = DEUiResources.require(root, "pattern_refund_retained", Button.class);
+        Button migrate = DEUiResources.require(root, "pattern_migrate", Button.class);
 
         TrinityAggregatePatternSlots patterns = new TrinityAggregatePatternSlots(
-                TrinityAggregatePatternLayout.WINDOW_ID + "_slots",
+                "pattern_slots",
                 context.generation(),
                 this.level,
                 this.pageRequest,
                 this.slotActionSender,
                 this.quickMoveSender);
         patterns.bindDataSource(this.catalogView);
-        controls.content().addChildAt(patterns, 0);
-        patterns.bindControls(controls.scrollbar(), controls.search(), controls.searchMode());
+        content.addChildAt(patterns, 0);
+        patterns.bindControls(
+                DEUiResources.require(content, "pattern_scroll", Scroller.Vertical.class),
+                DEUiResources.require(root, "pattern_search", TextField.class),
+                DEUiResources.require(root, "pattern_search_mode", Button.class));
 
-        TrinityPatternMaintenanceBar maintenanceBar = new TrinityPatternMaintenanceBar(
-                TrinityAggregatePatternLayout.MAINTENANCE_ID,
-                active -> setMaintenanceActive(controls, patterns, active));
+        TrinityPatternMaintenanceBar maintenanceBar = new TrinityPatternMaintenanceBar("pattern_maintenance", active -> {
+            refund.setActive(!active).setAllowHitTest(!active);
+            retained.setActive(!active).setAllowHitTest(!active);
+            migrate.setActive(!active).setAllowHitTest(!active);
+            patterns.setMaintenanceActive(active);
+        });
         maintenanceBar.bindDataSource(this.maintenance);
-        controls.maintenanceHost().addChild(maintenanceBar);
+        DEUiResources.require(root, "trinity_pattern_hosted_window_maintenance_host", UIElement.class).addChild(maintenanceBar);
 
-        bindButton(controls.close(), Component.translatable("text.data_energistics.off"), context::requestClose);
-        bindButton(
-                controls.priority(),
-                Component.translatable("button.data_energistics.trinity_data_core.pattern.priority"),
-                this.openPriority);
-        bindButton(
-                controls.refundPatterns(),
-                Component.translatable("button.data_energistics.trinity_data_core.refund_patterns"),
-                this.refundPatterns);
-        bindButton(
-                controls.refundRetained(),
-                Component.translatable("button.data_energistics.trinity_data_core.refund_retained_items"),
-                this.refundRetained);
-
-        bindButton(
-                controls.migrate(),
-                Component.translatable("button.data_energistics.trinity_data_core.pattern_migrate"),
-                () -> this.migratePatterns.accept(context.generation()));
+        DEUiResources.require(root, "pattern_close", Button.class).setOnClick(event -> context.requestClose());
+        DEUiResources.require(root, "pattern_priority", Button.class).setOnClick(event -> this.openPriority.run());
+        refund.setOnClick(event -> this.refundPatterns.run());
+        retained.setOnClick(event -> this.refundRetained.run());
+        migrate.setOnClick(event -> this.migratePatterns.accept(context.generation()));
         return new HostSubUi(root, root);
-    }
-
-    private static void bindButton(Button button, Component tooltip, Runnable action) {
-        button.setOnClick(event -> action.run());
-        button.text.style(style -> style.tooltips(tooltip));
-        button.style(style -> style.tooltips(tooltip));
-    }
-
-    private static void setMaintenanceActive(TrinityAggregatePatternLayout.Controls controls,
-                                             TrinityAggregatePatternSlots patterns,
-                                             boolean active) {
-        controls.refundPatterns().setActive(!active);
-        controls.refundPatterns().setAllowHitTest(!active);
-        controls.migrate().setActive(!active);
-        controls.migrate().setAllowHitTest(!active);
-        controls.refundRetained().setActive(!active);
-        controls.refundRetained().setAllowHitTest(!active);
-        patterns.setMaintenanceActive(active);
     }
 }

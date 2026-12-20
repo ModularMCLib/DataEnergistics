@@ -25,13 +25,6 @@ import java.util.function.IntConsumer;
  */
 public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
 
-    static final String WINDOW_ID = "trinity_storage_hosted_window";
-    private static final String CONTENT_ID = WINDOW_ID + "_content";
-    private static final String TYPE_CAPACITY_ID = WINDOW_ID + "_type_capacity";
-    private static final String CLOSE_ID = WINDOW_ID + "_close";
-    private static final String PRIORITY_ID = WINDOW_ID + "_priority";
-    private static final String TITLE_ID = WINDOW_ID + "_title";
-
     private final IDataProvider<TrinityDataCoreStorageView> storageView;
     private final IntConsumer storagePageRequest;
     private final Runnable openPriority;
@@ -56,43 +49,30 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
         }
         HostSubUiRoot root = context.createRoot();
         Template.STORAGE.get().initUI(root);
-        if (!WINDOW_ID.equals(root.getId())) {
-            throw new IllegalStateException("Trinity storage NBT root has unexpected id " + root.getId());
-        }
-
-        UIElement content = DEUiResources.require(root, CONTENT_ID, UIElement.class);
-        Label typeCapacity = DEUiResources.require(root, TYPE_CAPACITY_ID, Label.class);
-        typeCapacity.addClass("trinity-storage-type-capacity");
-        Button close = DEUiResources.require(root, CLOSE_ID, Button.class);
-        Button priority = DEUiResources.require(root, PRIORITY_ID, Button.class);
+        UIElement content = DEUiResources.require(root, "trinity_storage_hosted_window_content", UIElement.class);
+        Label typeCapacity = DEUiResources.require(content, "trinity_storage_hosted_window_type_capacity", Label.class);
+        Button close = DEUiResources.require(root, "trinity_storage_hosted_window_close", Button.class);
+        Button priority = DEUiResources.require(root, "trinity_storage_hosted_window_priority", Button.class);
         Label title = createTitle();
         root.addChild(title);
 
         TrinityStorageContentsList contents = new TrinityStorageContentsList(
-                WINDOW_ID + "_entries",
+                "trinity_storage_hosted_window_entries",
                 this.storagePageRequest);
-        TrinityStorageCapacityDisplay capacity = new TrinityStorageCapacityDisplay(WINDOW_ID + "_capacity_bar");
+        TrinityStorageCapacityDisplay capacity = new TrinityStorageCapacityDisplay("trinity_storage_hosted_window_capacity_bar");
         content.addChildren(contents, capacity);
         contents.bindDataSource(this.storageView);
         capacity.bindDataSource(this.storageView);
         bindTypeCapacity(typeCapacity);
 
         close.setOnClick(event -> context.requestClose());
-        Component closeTooltip = Component.translatable("screen.data_energistics.multiblock_preview.window.close");
-        close.text.style(style -> style.tooltips(closeTooltip));
-        close.style(style -> style.tooltips(closeTooltip));
-
-        Component priorityTooltip = Component.translatable(
-                "button.data_energistics.trinity_data_core.storage_priority");
         priority.setOnClick(event -> this.openPriority.run());
-        priority.text.style(style -> style.tooltips(priorityTooltip));
-        priority.style(style -> style.tooltips(priorityTooltip));
         return new HostSubUi(root, root);
     }
 
     private static Label createTitle() {
         Label title = new Label();
-        title.setId(TITLE_ID);
+        title.setId("trinity_storage_hosted_window_title");
         title.setText(Component.translatable("screen.data_energistics.trinity_data_core.storage.title"));
         title.setAllowHitTest(false);
         title.addClass("trinity-storage-title");

@@ -125,7 +125,7 @@ button.__disabled__ .__button_text__ {
     text-shadow: false;
 }
 
-.trinity-storage-type-capacity {
+.trinity-storage-types {
     adaptive-width: false;
     adaptive-height: false;
     font-size: 6;
@@ -853,7 +853,6 @@ button.__disabled__ .__button_text__ {
     base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
     hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
     pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
-    tooltips: screen.data_energistics.multiblock_preview.window.close;
 }
 
 .trinity-pattern-search {
@@ -910,8 +909,10 @@ button.__disabled__ .__button_text__ {
     height: 14px;
     min-width: 14px;
     background: sprite(data_energistics:textures/guis/priority.png);
-    tooltips: button.data_energistics.trinity_data_core.pattern.priority;
 }
+
+.trinity-pattern-priority,
+.trinity-pattern-priority-icon { tooltips: button.data_energistics.trinity_data_core.pattern.priority; }
 
 .trinity-pattern-refund-holder {
     position: relative;
@@ -928,8 +929,10 @@ button.__disabled__ .__button_text__ {
     height: 12px;
     min-width: 12px;
     background: sprite(data_energistics:textures/guis/model/template_rollback.png);
-    tooltips: button.data_energistics.trinity_data_core.refund_patterns;
 }
+
+.trinity-pattern-refund,
+.trinity-pattern-refund-icon { tooltips: button.data_energistics.trinity_data_core.refund_patterns; }
 
 .trinity-pattern-migrate-holder {
     position: relative;
@@ -946,8 +949,10 @@ button.__disabled__ .__button_text__ {
     height: 12px;
     min-width: 12px;
     background: sprite(data_energistics:textures/guis/model/template_send.png);
-    tooltips: button.data_energistics.trinity_data_core.pattern_migrate;
 }
+
+.trinity-pattern-migrate,
+.trinity-pattern-migrate-icon { tooltips: button.data_energistics.trinity_data_core.pattern_migrate; }
 
 .trinity-pattern-recovery-holder {
     position: relative;
@@ -964,8 +969,10 @@ button.__disabled__ .__button_text__ {
     height: 12px;
     min-width: 12px;
     background: sprite(data_energistics:textures/guis/model/material_recycling.png);
-    tooltips: button.data_energistics.trinity_data_core.refund_retained_items;
 }
+
+.trinity-pattern-recovery,
+.trinity-pattern-recovery-icon { tooltips: button.data_energistics.trinity_data_core.refund_retained_items; }
 
 .trinity-pattern-title { position: absolute; left: 12px; top: 3px; width: 64px; height: 8px; background: empty; }
 
@@ -1049,7 +1056,6 @@ button.__disabled__ .__button_text__ {
     base-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
     hover-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/hovered.png);
     pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/icon/disabled.png);
-    tooltips: screen.data_energistics.multiblock_preview.window.close;
 }
 
 .trinity-priority-window { width: 190px; height: 96px; background: sprite(data_energistics:textures/guis/priority/home.png); }
@@ -1154,8 +1160,18 @@ button.__disabled__ .__button_text__ {
     pressed-background: sprite(data_energistics:textures/guis/states/top_surface/button/step/disabled.png);
 }
 
+.trinity-pattern-close,
+.trinity-pattern-close-icon,
+.trinity-pattern-core-close,
+.trinity-pattern-core-close-icon,
 .trinity-priority-close,
 .trinity-priority-close-icon { tooltips: text.data_energistics.off; }
+
+.trinity-storage-close,
+.trinity-storage-close-icon { tooltips: screen.data_energistics.multiblock_preview.window.close; }
+
+.trinity-storage-priority,
+.trinity-storage-priority-icon { tooltips: button.data_energistics.trinity_data_core.storage_priority; }
 .trinity-storage-title { position: absolute; left: 6px; top: 3px; width: 120px; height: 8px; }
 #trinity_craft_confirm_material_table {
     position: absolute;

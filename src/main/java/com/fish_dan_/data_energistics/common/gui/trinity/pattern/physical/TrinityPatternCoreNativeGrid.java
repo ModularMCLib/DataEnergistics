@@ -36,7 +36,7 @@ final class TrinityPatternCoreNativeGrid extends UIElement {
         int capacity = core.patternCapacity();
         this.totalRows = rowsForCapacity(capacity);
         this.maximumFirstRow = Math.max(0, this.totalRows - VISIBLE_ROW_COUNT);
-        setId(TrinityPatternCoreNbtLayout.CONTENT_ID + "_grid");
+        setId("pattern_core_grid");
         addClass("trinity-pattern-grid");
         this.rowContent.addClass("trinity-pattern-rows");
         this.rowContent.layout(layout -> layout.height(this.totalRows * SLOT_SIZE));
@@ -76,7 +76,7 @@ final class TrinityPatternCoreNativeGrid extends UIElement {
         int column = index % COLUMN_COUNT;
         int row = index / COLUMN_COUNT;
         ItemSlot slot = new ItemSlot(new Slot(inventory, index, 0, 0));
-        slot.setId(TrinityPatternCoreNbtLayout.CONTENT_ID + "_slot_" + index);
+        slot.setId("pattern_core_slot_" + index);
         slot.addClass("trinity-pattern-slot");
         slot.layout(layout -> layout.left(column * SLOT_SIZE).top(row * SLOT_SIZE));
         this.rowContent.addChild(slot);

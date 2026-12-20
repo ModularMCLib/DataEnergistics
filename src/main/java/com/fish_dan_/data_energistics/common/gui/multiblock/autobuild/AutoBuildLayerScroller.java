@@ -14,12 +14,10 @@ final class AutoBuildLayerScroller {
     private final Scroller.Horizontal scroller;
     private boolean refreshing;
 
-    AutoBuildLayerScroller(StructurePreviewUi preview,
-                           Scroller.Horizontal scroller,
-                           AutoBuildComposition.HorizontalSpan track) {
+    AutoBuildLayerScroller(StructurePreviewUi preview, Scroller.Horizontal scroller) {
         this.preview = preview;
         this.scroller = scroller;
-        AuthoredScrollerThumbSize.bind(scroller, track);
+        AuthoredScrollerThumbSize.bind(scroller);
         scroller.setRange(0.0F, 1.0F);
         scroller.setOnValueChanged(ignored -> selectFromScroller());
     }

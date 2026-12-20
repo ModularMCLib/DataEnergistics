@@ -172,6 +172,7 @@ public final class LdlibStructurePreviewSceneBinder implements StructurePreviewS
             if (this.released) {
                 throw new IllegalStateException("Released structure preview scene binding cannot be constrained");
             }
+            if (this.viewportWidth == width && this.viewportHeight == height) return;
             this.viewportWidth = width;
             this.viewportHeight = height;
             double renderScale = Minecraft.getInstance().getWindow().getGuiScale() * RENDER_SUPERSAMPLE_SCALE;

@@ -83,7 +83,6 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
         this.previewUi = createPreview(initialSelection);
         this.ownerOutputMaterial = this.previewUi.session().recipeView().output();
         this.composition = AutoBuildComposition.builder(this.previewUi, layout.elements())
-                .geometry(layout.geometry())
                 .recipeInputs(idPrefix + MATERIAL_GRID_SUFFIX, FormattingUtils::format)
                 .build();
         this.composition.bindStructureActions(new AutoBuildComposition.StructureActions(

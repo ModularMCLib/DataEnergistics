@@ -31,6 +31,11 @@
 }
 
 .trinity-auto-build-material-amount {
+    position: absolute;
+    left: 1px;
+    top: 10px;
+    width: 16px;
+    height: 7px;
     adaptive-width: false;
     adaptive-height: false;
     font-size: 5;
@@ -195,7 +200,17 @@ button.__disabled__ .__button_text__ {
     display: none;
 }
 
-.trinity-build-layers-rail { left: 16px; top: 128px; min-width: 185px; min-height: 0px; background: empty; }
+.trinity-build-layers-rail {
+    left: 23px;
+    top: 128px;
+    width: 150px;
+    min-width: 150px;
+    max-width: 150px;
+    min-height: 0px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    background: empty;
+}
 
 .trinity-build-layers-track { min-width: 1px; }
 
@@ -1233,6 +1248,8 @@ button.__disabled__ .__button_text__ {
 .trinity-storage-capacity { position: absolute; left: 140px; top: 8px; width: 20px; height: 135px; }
 
 /* Native drive and pattern slots */
+.trinity-build-scroller .__scroller_head_button__,
+.trinity-build-scroller .__scroller_tail_button__,
 .trinity-core-drive-scroll .__scroller_head_button__,
 .trinity-core-drive-scroll .__scroller_tail_button__,
 .trinity-pattern-scroll .__scroller_head_button__,
@@ -1306,3 +1323,16 @@ button.__disabled__ .__button_text__ {
 .trinity-progress-horizontal .trinity-refund { background: sprite(data_energistics:textures/guis/trinity/progress/refund_horizontal.png) wrap(repeat); }
 .trinity-progress-horizontal .trinity-completed { background: sprite(data_energistics:textures/guis/trinity/progress/completed_horizontal.png) wrap(repeat); }
 .trinity-progress-horizontal .trinity-failed { background: sprite(data_energistics:textures/guis/trinity/progress/failed_horizontal.png) wrap(repeat); }
+
+/* Shared automatic build and recipe viewer content */
+.trinity-build-scroller { gap-row: 0px; gap-column: 0px; }
+.trinity-build-panel { position: absolute; left: 0px; top: 0px; width: 183px; height: 133px; background: empty; }
+.trinity-build-scene { position: absolute; left: 20px; top: 3px; width: 156px; height: 123px; }
+.trinity-build-selected-block { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; background: empty; }
+.trinity-build-grid { position: absolute; left: 2px; top: 2px; width: 54px; height: 108px; overflow: hidden; background: empty; }
+.trinity-build-cell,
+.trinity-build-item,
+.trinity-build-fluid { position: absolute; width: 18px; height: 18px; }
+.trinity-build-item,
+.trinity-build-fluid { left: 0px; top: 0px; }
+.trinity-build-item { background: empty; }

@@ -33,7 +33,6 @@ public final class AutoBuildComposition {
     private final AutoBuildAdjustmentRail adjustmentRail;
 
     private AutoBuildComposition(Builder builder) {
-        PreviewGeometry geometry = builder.requireGeometry();
         this.preview = builder.preview;
         this.elements = builder.elements;
 
@@ -42,11 +41,10 @@ public final class AutoBuildComposition {
                 this.preview.panel(),
                 this.elements.layerScroller(),
                 "structure preview");
-        this.preview.panel().useAuthoredComposition(geometry, builder.candidateSelectionVisible);
+        this.preview.panel().useAuthoredComposition(builder.candidateSelectionVisible);
 
         this.materialGrid = new AutoBuildMaterialGrid(
                 builder.requireMaterialGridId(),
-                geometry.materialGrid(),
                 builder.requireAmountFormatter(),
                 builder.materialRole,
                 this.elements.materialScroller());
@@ -56,10 +54,7 @@ public final class AutoBuildComposition {
                 this.elements.materialScroller(),
                 "material grid");
 
-        this.layerScroller = new AutoBuildLayerScroller(
-                this.preview,
-                this.elements.layerScroller(),
-                geometry.layerTrack());
+        this.layerScroller = new AutoBuildLayerScroller(this.preview, this.elements.layerScroller());
         this.adjustmentRail = new AutoBuildAdjustmentRail(this.elements.adjustmentControls());
     }
 
@@ -178,14 +173,12 @@ public final class AutoBuildComposition {
     }
 
     /**
-     * Builds one composition after all host-authored geometry and formatting dependencies are supplied.
+     * Builds the composition using the host template and its material amount formatter.
      */
     public static final class Builder {
 
         private final StructurePreviewUi preview;
         private final Elements elements;
-        @Nullable
-        private PreviewGeometry geometry;
         @Nullable
         private String materialGridId;
         @Nullable
@@ -196,14 +189,6 @@ public final class AutoBuildComposition {
         private Builder(StructurePreviewUi preview, Elements elements) {
             this.preview = preview;
             this.elements = elements;
-        }
-
-        /**
-         * Defines the exact content regions inside the host's editor-authored frames.
-         */
-        public Builder geometry(PreviewGeometry geometry) {
-            this.geometry = geometry;
-            return this;
         }
 
         /**
@@ -239,13 +224,6 @@ public final class AutoBuildComposition {
             return new AutoBuildComposition(this);
         }
 
-        private PreviewGeometry requireGeometry() {
-            if (this.geometry == null) {
-                throw new IllegalStateException("Automatic-build preview geometry was not configured");
-            }
-            return this.geometry;
-        }
-
         private String requireMaterialGridId() {
             if (this.materialGridId == null || this.materialGridId.isBlank()) {
                 throw new IllegalStateException("Automatic-build material grid id was not configured");
@@ -276,37 +254,6 @@ public final class AutoBuildComposition {
                              Runnable previous,
                              Runnable next,
                              BooleanSupplier adjustable) {}
-
-    /**
-     * Exact local rectangle inside one editor-authored mount.
-     */
-    public record Region(int left, int top, int width, int height) {
-
-        public Region {
-            if (width <= 0 || height <= 0) {
-                throw new IllegalArgumentException("Automatic-build regions require positive dimensions");
-            }
-        }
-    }
-
-    /** Exact horizontal span occupied by one editor-authored rail. */
-    public record HorizontalSpan(int left, int width) {
-
-        public HorizontalSpan {
-            if (width <= 0) {
-                throw new IllegalArgumentException("Automatic-build horizontal spans require a positive width");
-            }
-        }
-    }
-
-    /**
-     * Host-specific geometry used to fit runtime content inside editor-authored frames.
-     */
-    public record PreviewGeometry(Region panel,
-                                  Region scene,
-                                  HorizontalSpan layerTrack,
-                                  Region selectedBlock,
-                                  Region materialGrid) {}
 
     /**
      * All host-authored elements consumed by one composition.

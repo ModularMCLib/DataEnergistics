@@ -2,7 +2,6 @@ package com.fish_dan_.data_energistics.common.gui.multiblock.autobuild;
 
 import com.fish_dan_.data_energistics.common.multiblock.preview.material.PreviewMaterial;
 
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.FluidSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
@@ -20,7 +19,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
@@ -47,7 +45,6 @@ final class AutoBuildMaterialGrid extends UIElement {
     private boolean overflowing;
 
     AutoBuildMaterialGrid(String id,
-                          AutoBuildComposition.Region geometry,
                           LongFunction<String> amountFormatter,
                           IngredientIO recipeRole,
                           Scroller.Vertical scrollbar) {
@@ -58,14 +55,7 @@ final class AutoBuildMaterialGrid extends UIElement {
         this.recipeRole = recipeRole;
         this.scrollbar = scrollbar;
         setId(id);
-        setOverflowVisible(false);
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(geometry.left())
-                .top(geometry.top())
-                .width(geometry.width())
-                .height(geometry.height()));
-        style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
+        addClass("trinity-build-grid");
         for (int index = 0; index < VISIBLE_ENTRY_COUNT; index++) {
             MaterialEntry entry = createEntry(id, index);
             this.entries.add(entry);
@@ -93,12 +83,8 @@ final class AutoBuildMaterialGrid extends UIElement {
         int row = index / COLUMN_COUNT;
         UIElement root = new UIElement();
         root.setId(idPrefix + "_entry_" + index);
-        root.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(column * CELL_SIZE)
-                .top(row * CELL_SIZE)
-                .width(CELL_SIZE)
-                .height(CELL_SIZE));
+        root.addClass("trinity-build-cell");
+        root.layout(layout -> layout.left(column * CELL_SIZE).top(row * CELL_SIZE));
 
         ItemSlot slot = new MaterialItemSlot();
         slot.setId(root.getId() + "_slot");
@@ -106,32 +92,19 @@ final class AutoBuildMaterialGrid extends UIElement {
         if (this.recipeRole == IngredientIO.INPUT) {
             slot.xeiRecipeSlot(IngredientIO.INPUT, 1.0f);
         }
-        slot.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(0)
-                .width(CELL_SIZE)
-                .height(CELL_SIZE));
-        slot.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
+        slot.addClass("trinity-build-item");
 
         FluidSlot fluid = new FluidSlot();
         fluid.setId(root.getId() + "_fluid");
         fluid.amountLabel.setVisible(false);
         if (this.recipeRole == IngredientIO.INPUT) fluid.xeiRecipeSlot(IngredientIO.INPUT, 1.0f);
-        fluid.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(CELL_SIZE).height(CELL_SIZE));
+        fluid.addClass("trinity-build-fluid");
 
         Label amount = new Label();
         amount.setId(root.getId() + "_amount");
         amount.addClass("trinity-auto-build-material-amount");
         amount.setText(Component.empty());
         amount.setAllowHitTest(false);
-        amount.setOverflowVisible(false);
-        amount.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(1)
-                .top(10)
-                .width(CELL_SIZE - 2)
-                .height(7));
 
         root.addChildren(slot, fluid, amount);
         MaterialEntry entry = new MaterialEntry(root, slot, fluid, amount);

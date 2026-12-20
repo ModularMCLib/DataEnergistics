@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.gui.multiblock.preview;
 
-import com.fish_dan_.data_energistics.common.gui.multiblock.autobuild.AutoBuildComposition;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.scene.StructurePreviewSceneBinding;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.scene.StructurePreviewSceneElement;
 import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewCandidate;
@@ -256,30 +255,17 @@ public final class StructurePreviewPanel extends UIElement {
      * </p>
      */
     @ApiStatus.Internal
-    public void useAuthoredComposition(AutoBuildComposition.PreviewGeometry geometry,
-                                       boolean candidateSelectionVisible) {
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(geometry.panel().left())
-                .top(geometry.panel().top())
-                .width(geometry.panel().width())
-                .height(geometry.panel().height()));
-        this.scene.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(geometry.scene().left())
-                .top(geometry.scene().top())
-                .width(geometry.scene().width())
-                .height(geometry.scene().height()));
-        if (this.sceneBinding != null) {
-            this.sceneBinding.constrainToViewport(geometry.scene().width(), geometry.scene().height());
-        }
-        this.selectedBlockSlot.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(geometry.selectedBlock().left())
-                .top(geometry.selectedBlock().top())
-                .width(geometry.selectedBlock().width())
-                .height(geometry.selectedBlock().height()));
-        this.selectedBlockSlot.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
+    public void useAuthoredComposition(boolean candidateSelectionVisible) {
+        moveInlineAsDefault().addClass("trinity-build-panel");
+        this.scene.moveInlineAsDefault().addClass("trinity-build-scene");
+        this.selectedBlockSlot.moveInlineAsDefault().addClass("trinity-build-selected-block");
+        this.scene.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
+            int width = Math.round(this.scene.getSizeWidth());
+            int height = Math.round(this.scene.getSizeHeight());
+            if (this.sceneBinding != null && !this.sceneBindingReleased && width > 0 && height > 0) {
+                this.sceneBinding.constrainToViewport(width, height);
+            }
+        });
         this.candidateColumn.setDisplay(candidateSelectionVisible);
         detachIntegratedControl(this.layerSelector, "layer selector");
         detachIntegratedControl(this.recipeControls, "recipe controls");

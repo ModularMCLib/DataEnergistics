@@ -73,7 +73,6 @@ final class TrinityDataCoreAutoBuildProvider implements HostSubUiProvider {
         AutoBuildComposition composition = AutoBuildComposition.builder(
                 preview,
                 controls.elements())
-                .geometry(controls.geometry())
                 .materials(windowId + "_material_grid", FormattingUtils::format)
                 .build();
 

@@ -3,60 +3,29 @@ package com.fish_dan_.data_energistics.common.gui.multiblock.autobuild;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
-/** Keeps LDLib2's logical travel calculation aligned with a fixed thumb length authored in NBT. */
-public final class AuthoredScrollerThumbSize {
+/** Keeps LDLib2's logical travel calculation aligned with the fixed LSS thumb length. */
+final class AuthoredScrollerThumbSize {
 
     private static final float SIZE_EPSILON = 0.0001F;
 
     private AuthoredScrollerThumbSize() {}
 
-    public static void bind(Scroller.Vertical scroller) {
-        collapseStepButtons(scroller);
-        var authoredTrack = scroller.scrollBar.getParent();
-        if (authoredTrack == null || authoredTrack.getParent() != scroller.scrollContainer) {
-            throw new IllegalStateException("Vertical authored scroller thumb is detached from its track");
+    static void bind(Scroller scroller) {
+        var track = scroller.scrollBar.getParent();
+        if (track == null || track.getParent() != scroller.scrollContainer) {
+            throw new IllegalStateException("Authored scroller thumb is detached from its track");
         }
-        authoredTrack.addEventListener(
-                UIEvents.LAYOUT_CHANGED,
-                ignored -> synchronize(
-                        scroller,
-                        scroller.scrollBar.getSizeHeight(),
-                        authoredTrack.getContentHeight()));
-        synchronize(scroller, scroller.scrollBar.getSizeHeight(), authoredTrack.getContentHeight());
+        scroller.addClass("trinity-build-scroller");
+        track.addEventListener(UIEvents.LAYOUT_CHANGED, ignored -> synchronize(scroller));
+        scroller.scrollBar.addEventListener(UIEvents.LAYOUT_CHANGED, ignored -> synchronize(scroller));
+        synchronize(scroller);
     }
 
-    public static void bind(Scroller.Horizontal scroller, AutoBuildComposition.HorizontalSpan track) {
-        collapseStepButtons(scroller);
-        var authoredTrack = scroller.scrollBar.getParent();
-        if (authoredTrack == null || authoredTrack.getParent() != scroller.scrollContainer) {
-            throw new IllegalStateException("Horizontal authored scroller thumb is detached from its track");
-        }
-        scroller.scrollContainer.layout(layout -> layout
-                .left(track.left())
-                .width(track.width())
-                .minWidth(track.width())
-                .maxWidth(track.width())
-                .setFlexGrow(0)
-                .setFlexShrink(0));
-        authoredTrack.addEventListener(
-                UIEvents.LAYOUT_CHANGED,
-                ignored -> synchronize(
-                        scroller,
-                        scroller.scrollBar.getSizeWidth(),
-                        authoredTrack.getContentWidth()));
-        synchronize(scroller, scroller.scrollBar.getSizeWidth(), authoredTrack.getContentWidth());
-    }
-
-    /** Removes LDLib2's default five-pixel step-button reservations from arrowless authored rails. */
-    private static void collapseStepButtons(Scroller scroller) {
-        scroller.headButton.setDisplay(false);
-        scroller.tailButton.setDisplay(false);
-        scroller.layout(layout -> layout
-                .gapRow(0)
-                .gapColumn(0));
-    }
-
-    private static void synchronize(Scroller scroller, float thumbLength, float trackLength) {
+    private static void synchronize(Scroller scroller) {
+        var track = scroller.scrollBar.getParent();
+        boolean vertical = scroller instanceof Scroller.Vertical;
+        float thumbLength = vertical ? scroller.scrollBar.getSizeHeight() : scroller.scrollBar.getSizeWidth();
+        float trackLength = vertical ? track.getContentHeight() : track.getContentWidth();
         if (thumbLength <= 0.0F || trackLength <= 0.0F) {
             return;
         }

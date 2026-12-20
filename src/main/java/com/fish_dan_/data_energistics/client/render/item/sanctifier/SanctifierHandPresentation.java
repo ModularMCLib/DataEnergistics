@@ -89,6 +89,7 @@ public final class SanctifierHandPresentation {
                     new Matrix4f(secondary).translate(0, 0, BladeGripPose.SANCTIFIER_SECONDARY_GRIP_Z), HumanoidArm.LEFT);
         }
         BladeGripPose grip = BladeGripPose.primary(rest);
+        boolean melee = execution == null && (carry == null || !carry.transitioning());
         Matrix4f transform;
         if (execution != null) {
             transform = grip.transform(SanctifierExecutionPose.motion(execution.getPhaseTicks() + event.getPartialTick()), new Matrix4f());
@@ -100,5 +101,9 @@ public final class SanctifierHandPresentation {
         model.renderPrimary(weapon, poses, event.getMultiBufferSource(), event.getPackedLight(), transform);
         BladeFirstPersonHand.render(player, poses, event.getMultiBufferSource(), event.getPackedLight(),
                 new Matrix4f(transform).translate(0, 0, BladeGripPose.SANCTIFIER_PRIMARY_GRIP_Z), HumanoidArm.RIGHT);
+        if (melee) BladeAttackPlayback.renderTrail(player, event.getPartialTick(), grip, poses, event.getMultiBufferSource());
+        if (execution != null && !player.isInvisible()) {
+            BladeAttackPlayback.renderExecutionTrail(weapon, SanctifierExecutionPose.swingTick(execution.getPhaseTicks() + event.getPartialTick()), grip, poses, event.getMultiBufferSource());
+        }
     }
 }

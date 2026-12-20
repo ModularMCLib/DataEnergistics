@@ -1,15 +1,22 @@
 package com.fish_dan_.data_energistics.client.render.item.blade.animation;
 
+import com.fish_dan_.data_energistics.client.render.item.blade.BladeGripPose;
 import com.fish_dan_.data_energistics.client.render.item.blade.effect.BladeSlashRenderer;
+import com.fish_dan_.data_energistics.common.item.powered.LightSaberColorData;
+import com.fish_dan_.data_energistics.common.item.powered.PoweredSwordItem;
 import com.fish_dan_.data_energistics.common.item.powered.blade.BladeSwing;
 import com.fish_dan_.data_energistics.common.item.powered.blade.BladeWeapon;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.joml.Matrix4f;
@@ -53,23 +60,41 @@ public final class BladeAttackPlayback {
             clear();
             world = minecraft.level;
         }
-        BladeSlashRenderer.tick();
         if (SWINGS.isEmpty()) return;
         var entries = Int2ObjectMaps.fastIterator(SWINGS);
         while (entries.hasNext()) {
             BladeAttackPlayback playback = entries.next().getValue();
             Player player = playback.player;
             int elapsed = player.tickCount - playback.started;
-            if (!player.isAlive() || player.isUsingItem() || elapsed >= playback.swing.duration()) {
+            if (!player.isAlive() || player.isUsingItem() || !playback.weapon.matches(player.getMainHandItem()) || elapsed >= playback.swing.duration()) {
                 entries.remove();
             } else if (!playback.impacted && elapsed >= playback.swing.impactTick()) {
                 playback.impacted = true;
-                if (playback.weapon.matches(player.getMainHandItem())) {
-                    BladeSlashRenderer.start(player, playback.weapon, playback.swing);
-                    if (player == minecraft.player) player.resetAttackStrengthTicker();
-                }
+                if (player == minecraft.player) player.resetAttackStrengthTicker();
             }
         }
+    }
+
+    public static void renderTrail(LivingEntity player, float partialTick, BladeGripPose grip, PoseStack poses, MultiBufferSource buffers) {
+        BladeAttackPlayback playback = active(player);
+        if (playback == null || player.isUsingItem() || player.isInvisible()) return;
+        float tick = player.tickCount - playback.started + partialTick;
+        renderTrail(player.getMainHandItem(), playback.weapon, playback.swing, tick, grip, poses, buffers);
+    }
+
+    public static void renderExecutionTrail(ItemStack stack, float tick, BladeGripPose grip, PoseStack poses, MultiBufferSource buffers) {
+        renderTrail(stack, BladeWeapon.SANCTIFIER, BladeSwing.HEAVY, tick, grip, poses, buffers);
+    }
+
+    private static void renderTrail(ItemStack stack, BladeWeapon weapon, BladeSwing swing, float tick, BladeGripPose grip,
+                                    PoseStack poses, MultiBufferSource buffers) {
+        float age = tick - swing.impactTick();
+        float fade = swing == BladeSwing.HEAVY ? 3.5F : 2.4F;
+        if (tick <= BladeAttackMotion.cutStart(swing) || age >= fade) return;
+        if (weapon == BladeWeapon.LIGHT_SABER && ((PoweredSwordItem) stack.getItem()).getAECurrentPower(stack) <= 0) return;
+        int color = ARGB32.lerp(0.28F, LightSaberColorData.getBladeColor(stack), 0xFFFFFF);
+        float opacity = 1 - Math.max(0, age / fade);
+        BladeSlashRenderer.render(weapon, swing, color, BladeAttackMotion.fraction(swing, tick), opacity * opacity, grip, poses, buffers);
     }
 
     public static boolean isSwinging(Player player) {
@@ -102,7 +127,6 @@ public final class BladeAttackPlayback {
 
     public static void clear() {
         SWINGS.clear();
-        BladeSlashRenderer.clear();
         world = null;
     }
 }

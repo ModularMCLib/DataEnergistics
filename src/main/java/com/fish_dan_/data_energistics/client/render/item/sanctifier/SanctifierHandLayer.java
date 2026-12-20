@@ -52,6 +52,7 @@ public final class SanctifierHandLayer extends PlayerItemInHandLayer<AbstractCli
                 poses.mulPose(grip.transform(motion, new Matrix4f()));
                 renderer.render(weapon, ItemDisplayContext.NONE, arm == HumanoidArm.LEFT, poses, buffers, light, OverlayTexture.NO_OVERLAY, model);
                 poses.popPose();
+                BladeAttackPlayback.renderTrail(entity, partialTick, grip, poses, buffers);
                 return;
             }
             super.renderArmWithItem(entity, stack, context, arm, poses, buffers, light);
@@ -65,6 +66,7 @@ public final class SanctifierHandLayer extends PlayerItemInHandLayer<AbstractCli
         if (model != null) {
             BladeGripPose grip = BladeThirdPersonPose.attackGrip(getParentModel(), entity, weapon, arm);
             model.renderPrimary(weapon, poses, buffers, light, grip.transform(motion, new Matrix4f()));
+            BladeAttackPlayback.renderTrail(entity, partialTick, grip, poses, buffers);
         }
     }
 
@@ -83,6 +85,7 @@ public final class SanctifierHandLayer extends PlayerItemInHandLayer<AbstractCli
             float phase = execution.getPhaseTicks() + partialTick;
             BladeGripPose grip = BladeThirdPersonPose.attackGrip(getParentModel(), player, weapon, HumanoidArm.RIGHT);
             model.renderPrimary(weapon, poses, buffers, light, grip.transform(SanctifierExecutionPose.motion(phase), new Matrix4f()));
+            BladeAttackPlayback.renderExecutionTrail(weapon, SanctifierExecutionPose.swingTick(phase), grip, poses, buffers);
         }
         if (carry == null || !carry.state().carried()) return;
         ItemStack weapon = carry.weapon();

@@ -41,5 +41,6 @@ public final class BladeAttackPresentation {
         poses.popPose();
         BladeFirstPersonHand.render(player, poses, event.getMultiBufferSource(), event.getPackedLight(),
                 new Matrix4f(transform).translate(BladeGripPose.LIGHT_SABER_GRIP_X, BladeGripPose.LIGHT_SABER_GRIP_Y, BladeGripPose.LIGHT_SABER_GRIP_Z), player.getMainArm());
+        BladeAttackPlayback.renderTrail(player, event.getPartialTick(), grip, poses, event.getMultiBufferSource());
     }
 }

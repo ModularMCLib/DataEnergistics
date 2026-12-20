@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.gui.terminal;
 
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.gui.patternencoding.upload.PatternUploadUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.crafting.TerminalCraftingRecipesUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.encoding.TerminalProcessingControlsUi;
@@ -11,6 +12,7 @@ import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchFie
 import com.fish_dan_.data_energistics.client.terminal.TerminalViewportLayout;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalWorkspace;
 
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.Style;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -26,6 +28,9 @@ import net.minecraft.network.chat.Component;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.EnumMap;
 
 /**
  * Fixed pixel structure from the terminal design; LSS supplies its surfaces and interaction states.
@@ -41,7 +46,7 @@ public final class TerminalUiLayout {
 
     private TerminalUiLayout() {}
 
-    public static UI create() {
+    public static UI create(EnumMap<TerminalWorkspace, Button> workspaceTabs) {
         int width = TerminalViewportLayout.MIN_WIDTH;
         int panelWidth = width - TerminalViewportLayout.TAB_WIDTH - 12;
         int encodingCenter = width - TerminalViewportLayout.TAB_WIDTH - TerminalViewportLayout.ENCODING_WIDTH / 2;
@@ -83,23 +88,37 @@ public final class TerminalUiLayout {
         UIElement tabs = at(element("tabs", "terminal-tabs"), width - TerminalViewportLayout.TAB_WIDTH, 97, TerminalViewportLayout.TAB_WIDTH, 70);
         tabs.setOverflowVisible(true);
         for (TerminalWorkspace mode : TerminalWorkspace.values()) {
-            Button tab = icon("tab_" + mode.id(), "terminal-tab", "icon-" + mode.id(), 0, mode.ordinal() * 14, TerminalViewportLayout.TAB_WIDTH, 14);
+            String glyph = switch (mode) {
+                case CRAFTING -> "icon-crafting";
+                case PROCESSING -> "icon-processing";
+                case SMITHING -> "icon-smithing";
+                case STONECUTTING -> "icon-stonecutting";
+                case ANVIL -> "icon-anvil";
+            };
+            Button tab = icon("", "terminal-tab", glyph, 0, mode.ordinal() * 14, TerminalViewportLayout.TAB_WIDTH, 14);
+            workspaceTabs.put(mode, tab);
             tab.setOverflowVisible(true);
-            UIElement join = at(element("tab_" + mode.id() + "_join", "terminal-tab-join"), -2, 0, 2, 14);
+            UIElement join = at(new UIElement().addClass("terminal-tab-join"), -2, 0, 2, 14);
             join.setAllowHitTest(false);
             tab.addChild(join);
             tabs.addChild(tab);
         }
         window.addChildren(tabs, icon("resize", "terminal-resize", "icon-resize", width - TerminalViewportLayout.TAB_WIDTH - 5, 163, 4, 4));
         root.addChild(window);
-        return UI.of(root, ObjectImmutableList.of(DEStylesheets.PLAYER_TERMINAL.get()));
+        return UI.of(root, ObjectImmutableList.of(Sheet.PLAYER_TERMINAL.get()));
     }
 
     public static UIElement page(TerminalWorkspace mode) {
         int width = pageWidth(mode);
         UIElement root = at(element(mode.id(), "terminal-page"), 0, 0, width, 58);
         root.setOverflowVisible(true);
-        root.addClass("page-" + mode.id());
+        root.addClass(switch (mode) {
+            case CRAFTING -> "page-crafting";
+            case PROCESSING -> "page-processing";
+            case SMITHING -> "page-smithing";
+            case STONECUTTING -> "page-stonecutting";
+            case ANVIL -> "page-anvil";
+        });
         UIElement background = at(element("page_surface", "terminal-page-surface"), -1, 0, width + 2, 58);
         background.setAllowHitTest(false);
         root.addChild(background);
@@ -204,30 +223,30 @@ public final class TerminalUiLayout {
     public static void resize(UIElement window, TerminalViewportLayout viewport) {
         int panelWidth = viewport.width() - TerminalViewportLayout.TAB_WIDTH - 12;
         int encodingCenter = viewport.width() - TerminalViewportLayout.TAB_WIDTH - TerminalViewportLayout.ENCODING_WIDTH / 2;
-        atWithin(require(window, "panel", UIElement.class), 12, 0, panelWidth, viewport.height(), viewport.width(), viewport.height());
-        TextField search = require(window, "search", TextField.class);
+        atWithin(DEUiResources.require(window, "panel", UIElement.class), 12, 0, panelWidth, viewport.height(), viewport.width(), viewport.height());
+        TextField search = DEUiResources.require(window, "search", TextField.class);
         atWithin(search, searchLeft(viewport.width()),
                 3, TerminalViewportLayout.OPERATION_WIDTH, 12, viewport.width(), viewport.height());
         searchFieldInsets(search);
-        Label searchTitle = require(window, "player_terminal_title", Label.class);
+        Label searchTitle = DEUiResources.require(window, "player_terminal_title", Label.class);
         searchTitle.setVisible(canShowSearchTitle(viewport.width()));
         atWithin(searchTitle, Math.max(0, searchTitleLeft(viewport.width())), 3,
                 SEARCH_TITLE_WIDTH, 12, viewport.width(), viewport.height());
-        atWithin(require(window, "drag", UIElement.class), encodingCenter - ACTION_BUTTON_SIZE / 2, 2,
+        atWithin(DEUiResources.require(window, "drag", UIElement.class), encodingCenter - ACTION_BUTTON_SIZE / 2, 2,
                 ACTION_BUTTON_SIZE, ACTION_BUTTON_SIZE, viewport.width(), viewport.height());
-        atWithin(require(window, "storage", UIElement.class), 16, 18, viewport.storageWidth(), viewport.storageHeight(), viewport.width(), viewport.height());
-        atWithin(require(window, "pinned_resources", UIElement.class), 16, 18, viewport.storageWidth(), viewport.pinnedRows() * TerminalViewportLayout.CELL_SIZE, viewport.width(), viewport.height());
-        atWithin(require(window, "storage_scroll", UIElement.class), storageScrollLeft(viewport.width()),
+        atWithin(DEUiResources.require(window, "storage", UIElement.class), 16, 18, viewport.storageWidth(), viewport.storageHeight(), viewport.width(), viewport.height());
+        atWithin(DEUiResources.require(window, "pinned_resources", UIElement.class), 16, 18, viewport.storageWidth(), viewport.pinnedRows() * TerminalViewportLayout.CELL_SIZE, viewport.width(), viewport.height());
+        atWithin(DEUiResources.require(window, "storage_scroll", UIElement.class), storageScrollLeft(viewport.width()),
                 TerminalViewportLayout.STORAGE_TOP + viewport.pinnedRows() * TerminalViewportLayout.CELL_SIZE,
                 STORAGE_SCROLL_WIDTH, viewport.scrollHeight(), viewport.width(), viewport.height());
-        atWithin(require(window, "storage_rail", UIElement.class), 0, 0, STORAGE_SCROLL_WIDTH, viewport.scrollHeight(), STORAGE_SCROLL_WIDTH, viewport.scrollHeight());
-        atWithin(require(window, "storage_rail_rim", UIElement.class), 1, 1, STORAGE_SCROLL_WIDTH - 2, viewport.scrollHeight() - 2, STORAGE_SCROLL_WIDTH, viewport.scrollHeight());
-        atWithin(require(window, "storage_rail_center", UIElement.class), 2, 2, STORAGE_SCROLL_WIDTH - 4, viewport.scrollHeight() - 4, STORAGE_SCROLL_WIDTH, viewport.scrollHeight());
-        atWithin(require(window, "workspaces", UIElement.class), viewport.operationLeft(), viewport.operationTop(),
+        atWithin(DEUiResources.require(window, "storage_rail", UIElement.class), 0, 0, STORAGE_SCROLL_WIDTH, viewport.scrollHeight(), STORAGE_SCROLL_WIDTH, viewport.scrollHeight());
+        atWithin(DEUiResources.require(window, "storage_rail_rim", UIElement.class), 1, 1, STORAGE_SCROLL_WIDTH - 2, viewport.scrollHeight() - 2, STORAGE_SCROLL_WIDTH, viewport.scrollHeight());
+        atWithin(DEUiResources.require(window, "storage_rail_center", UIElement.class), 2, 2, STORAGE_SCROLL_WIDTH - 4, viewport.scrollHeight() - 4, STORAGE_SCROLL_WIDTH, viewport.scrollHeight());
+        atWithin(DEUiResources.require(window, "workspaces", UIElement.class), viewport.operationLeft(), viewport.operationTop(),
                 viewport.operationWidth(), TerminalViewportLayout.OPERATION_HEIGHT, viewport.width(), viewport.height());
-        atWithin(require(window, "tabs", UIElement.class), viewport.width() - TerminalViewportLayout.TAB_WIDTH, viewport.height() - 71,
+        atWithin(DEUiResources.require(window, "tabs", UIElement.class), viewport.width() - TerminalViewportLayout.TAB_WIDTH, viewport.height() - 71,
                 TerminalViewportLayout.TAB_WIDTH, 70, viewport.width(), viewport.height());
-        atWithin(require(window, "resize", UIElement.class), viewport.width() - TerminalViewportLayout.TAB_WIDTH - 5, viewport.height() - 5, 4, 4, viewport.width(), viewport.height());
+        atWithin(DEUiResources.require(window, "resize", UIElement.class), viewport.width() - TerminalViewportLayout.TAB_WIDTH - 5, viewport.height() - 5, 4, 4, viewport.width(), viewport.height());
     }
 
     private static int storageScrollLeft(int width) {
@@ -260,8 +279,10 @@ public final class TerminalUiLayout {
         };
     }
 
-    public static <T extends UIElement> T require(UIElement root, String id, Class<T> type) {
-        return root.selectId(id, type).findFirst().orElseThrow(() -> new IllegalStateException("Missing terminal element " + id));
+    /** Checks the current client focus without changing it. A field's child also owns terminal shortcuts. */
+    public static boolean textInputFocused(@Nullable ModularUI ui) {
+        UIElement focused = ui == null ? null : ui.getFocusedElement();
+        return focused != null && (focused.isTextInput() || focused.getFirstAncestorOfType(TextField.class) != null);
     }
 
     public static int popupWidth(String name) {
@@ -431,7 +452,7 @@ public final class TerminalUiLayout {
         };
         int glyphHeight = glyph.equals("icon-close") ? 9 : glyphSize;
         int glyphTop = (height - glyphHeight) / 2;
-        UIElement icon = at(element(id + "_icon", "terminal-glyph"), (width - glyphSize) / 2, glyphTop, glyphSize, glyphHeight);
+        UIElement icon = at(new UIElement().addClass("terminal-glyph"), (width - glyphSize) / 2, glyphTop, glyphSize, glyphHeight);
         icon.addClass(glyph);
         icon.setAllowHitTest(false);
         button.addChild(icon);
@@ -445,13 +466,11 @@ public final class TerminalUiLayout {
     public static TerminalActionButton toggle(String id, Component text, int x, int y, int width) {
         TerminalActionButton row = at(named(new TerminalActionButton(), id, "terminal-toggle"), x, y, width, 14);
         row.noText();
-        UIElement glyph = at(element(id + "_icon", "terminal-toggle-glyph"), 0, 0, 22, 12);
+        UIElement glyph = new UIElement().addClass("terminal-toggle-glyph");
         glyph.setAllowHitTest(false);
-        Label name = at(label(id + "_label"), 0, 0, width, 14);
-        name.layout(layout -> layout.widthPercent(100).paddingLeft(26).paddingRight(2));
+        Label name = label("");
         name.addClass("terminal-toggle-name");
         name.setText(text);
-        name.textStyle(style -> style.textWrap(TextWrap.HOVER_ROLL));
         row.addChildren(glyph, name);
         return row;
     }

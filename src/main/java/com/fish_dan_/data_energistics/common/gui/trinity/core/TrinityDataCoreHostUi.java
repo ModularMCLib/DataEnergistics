@@ -1,6 +1,8 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.core;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostModularUI;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostUiCoordinator;
@@ -9,8 +11,6 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityCpuL
 import com.fish_dan_.data_energistics.common.gui.trinity.autobuild.TrinityDataCoreStructureProviders;
 import com.fish_dan_.data_energistics.common.gui.trinity.cpu.TrinityCpuStatusList;
 import com.fish_dan_.data_energistics.common.gui.trinity.drive.TrinityInfiniteDriveGrid;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiXmlLayouts;
 import com.fish_dan_.data_energistics.common.gui.trinity.pattern.aggregate.TrinityAggregatePatternProvider;
 import com.fish_dan_.data_energistics.common.gui.trinity.priority.TrinityPriorityProvider;
 import com.fish_dan_.data_energistics.common.gui.trinity.storage.TrinityDataCoreStorageProvider;
@@ -31,7 +31,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
@@ -43,11 +42,10 @@ import java.util.function.IntSupplier;
  */
 public final class TrinityDataCoreHostUi {
 
-    public static final String ROOT_ID = "trinity_data_core_root";
-    static final String PLAYER_INVENTORY_ID = "trinity_data_core_player_inventory";
-    static final String CPU_PANEL_ID = "trinity_data_core_cpu_panel";
-    static final String INFINITE_DRIVE_PANEL_ID = "trinity_data_core_infinite_drive_panel";
-    static final String CLOSE_ID = "trinity_data_core_close";
+    private static final String PLAYER_INVENTORY_ID = "trinity_data_core_player_inventory";
+    private static final String CPU_PANEL_ID = "trinity_data_core_cpu_panel";
+    private static final String INFINITE_DRIVE_PANEL_ID = "trinity_data_core_infinite_drive_panel";
+    private static final String CLOSE_ID = "trinity_data_core_close";
 
     private TrinityDataCoreHostUi() {}
 
@@ -72,7 +70,7 @@ public final class TrinityDataCoreHostUi {
 
         IModularUIHolderMenu holder = requireUnmountedMenu(menu);
         TrinityDataCoreUiSync sync = TrinityDataCoreUiSync.create(menu);
-        UI ui = TrinityUiNbtLayouts.load("data_core");
+        UI ui = Template.DATA_CORE.get().createUI();
         UIElement root = ui.rootElement;
         HostUiExtension hostUi = HostUiExtension.create(root);
         HostModularUI modularUI = null;
@@ -82,7 +80,7 @@ public final class TrinityDataCoreHostUi {
             sync.setPatternWindowOpen(() -> hostUi.isOpen(TrinityDataCoreHostUiKeys.PATTERN));
             InventorySlots playerInventorySlots = playerInventorySlots(root);
             TrinityDataCoreStatusPanel.bindExisting(
-                    TrinityUiXmlLayouts.require(root, TrinityDataCoreStatusPanel.PANEL_ID, UIElement.class),
+                    DEUiResources.require(root, TrinityDataCoreStatusPanel.PANEL_ID, UIElement.class),
                     sync.hostStatusProvider(),
                     sync.storageStatusProvider(),
                     sync.cpuListStatusProvider(),
@@ -91,8 +89,7 @@ public final class TrinityDataCoreHostUi {
                     root,
                     cpuList(menu, sync.cpuListStatusProvider()));
             TrinityInfiniteDriveGrid infiniteDriveGrid = mountInfiniteDriveGrid(root, menu);
-            TrinityDataCoreHostLauncherPanel.bindExisting(root, hostUi);
-            bindClose(root, menu);
+            bindWindowButtons(root, hostUi, menu);
             HostUiCoordinator coordinator = coordinatorFactory.apply(hostUi);
             if (coordinator == null || coordinator.hostUi() != hostUi) {
                 throw new IllegalStateException("Trinity Data Core coordinator must own the mounted host extension");
@@ -122,12 +119,12 @@ public final class TrinityDataCoreHostUi {
     }
 
     private static InventorySlots playerInventorySlots(UIElement root) {
-        return TrinityUiXmlLayouts.require(root, PLAYER_INVENTORY_ID, InventorySlots.class);
+        return DEUiResources.require(root, PLAYER_INVENTORY_ID, InventorySlots.class);
     }
 
     private static void mountCpuList(UIElement root, TrinityCpuStatusList cpuList) {
-        UIElement panel = TrinityUiXmlLayouts.require(root, CPU_PANEL_ID, UIElement.class);
-        Scroller.Vertical scrollbar = TrinityUiXmlLayouts.require(
+        UIElement panel = DEUiResources.require(root, CPU_PANEL_ID, UIElement.class);
+        Scroller.Vertical scrollbar = DEUiResources.require(
                 root,
                 TrinityCpuStatusList.SCROLLER_ID,
                 Scroller.Vertical.class);
@@ -140,12 +137,6 @@ public final class TrinityDataCoreHostUi {
         }
 
         cpuList.bindScrollbar(scrollbar);
-        cpuList.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(-1)
-                .top(0)
-                .width(TrinityCpuStatusList.DEFAULT_WIDTH)
-                .height(TrinityCpuStatusList.DEFAULT_HEIGHT));
         panel.addChildAt(cpuList, scrollbarIndex);
         if (cpuList.getParent() != panel) {
             throw mountViolation("CPU list content was not attached to the expected panel");
@@ -156,8 +147,8 @@ public final class TrinityDataCoreHostUi {
      * Mounts the fixed native infinite-drive grid before LDLib2 registers any menu slots.
      */
     private static TrinityInfiniteDriveGrid mountInfiniteDriveGrid(UIElement root, TrinityDataCoreMenu menu) {
-        UIElement panel = TrinityUiXmlLayouts.require(root, INFINITE_DRIVE_PANEL_ID, UIElement.class);
-        Scroller.Vertical scrollbar = TrinityUiXmlLayouts.require(
+        UIElement panel = DEUiResources.require(root, INFINITE_DRIVE_PANEL_ID, UIElement.class);
+        Scroller.Vertical scrollbar = DEUiResources.require(
                 root,
                 TrinityInfiniteDriveGrid.SCROLLER_ID,
                 Scroller.Vertical.class);
@@ -180,12 +171,15 @@ public final class TrinityDataCoreHostUi {
         return driveGrid;
     }
 
-    private static void bindClose(UIElement root, TrinityDataCoreMenu menu) {
-        Button close = TrinityUiXmlLayouts.require(root, CLOSE_ID, Button.class);
-        Component tooltip = Component.translatable("text.data_energistics.off");
-        close.setOnServerClick(event -> menu.getPlayer().closeContainer());
-        close.text.style(style -> style.tooltips(tooltip));
-        close.style(style -> style.tooltips(tooltip));
+    private static void bindWindowButtons(UIElement root, HostUiExtension hostUi, TrinityDataCoreMenu menu) {
+        UIElement launchers = DEUiResources.require(root, "trinity_data_core_host_launchers", UIElement.class);
+        DEUiResources.require(launchers, "trinity_data_core_open_auto_build", Button.class)
+                .setOnClick(event -> hostUi.requestToggle(TrinityDataCoreHostUiKeys.AUTO_BUILD));
+        DEUiResources.require(launchers, "trinity_data_core_open_storage", Button.class)
+                .setOnClick(event -> hostUi.requestToggle(TrinityDataCoreHostUiKeys.STORAGE));
+        DEUiResources.require(launchers, "trinity_data_core_open_pattern_core", Button.class)
+                .setOnClick(event -> hostUi.requestToggle(TrinityDataCoreHostUiKeys.PATTERN));
+        DEUiResources.require(root, CLOSE_ID, Button.class).setOnServerClick(event -> menu.getPlayer().closeContainer());
     }
 
     /**

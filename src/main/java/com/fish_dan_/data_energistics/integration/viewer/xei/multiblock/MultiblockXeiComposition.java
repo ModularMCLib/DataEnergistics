@@ -1,9 +1,10 @@
 package com.fish_dan_.data_energistics.integration.viewer.xei.multiblock;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.gui.multiblock.autobuild.AutoBuildComposition;
-import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
+import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewPanel;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUiFactory;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewCatalog;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewCatalogSnapshot;
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewSpec;
@@ -14,11 +15,12 @@ import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewSel
 import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewTierDomain;
 import com.fish_dan_.data_energistics.common.multiblock.preview.projection.ProjectionFingerprint;
 import com.fish_dan_.data_energistics.common.multiblock.preview.projection.SubstructurePreviewSpec;
-import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.integration.xei.IngredientIO;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -38,17 +40,13 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
     /** Height authored by {@code xei_auto_build.ui.nbt}. */
     public static final int HEIGHT = 186;
 
-    private static final String PREVIEW_TRANSLATION_PREFIX = "screen.data_energistics.multiblock_preview.";
-    private static final String ADJUSTMENT_TRANSLATION_PREFIX = "screen.data_energistics.trinity_data_core.auto_build.adjustment.";
-    private static final String MATERIAL_GRID_SUFFIX = "_material_grid";
-
     private final MultiblockPreviewCatalog catalog;
     private final MultiblockPreviewSpec spec;
     private final StructurePreviewUiFactory previewFactory;
     private final boolean logicalClient;
     private final String idPrefix;
     private final ObjectList<String> structureKeys;
-    private final StructurePreviewUi previewUi;
+    private final StructurePreviewPanel previewUi;
     private final AutoBuildComposition composition;
     private final PreviewMaterial ownerOutputMaterial;
     private final ModularUI modularUI;
@@ -75,27 +73,14 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
         spec.substructures().forEach(substructure -> structureKeys.add(substructure.id()));
         this.structureKeys = ObjectLists.unmodifiable(structureKeys);
 
-        UI ui = TrinityUiNbtLayouts.load("xei_auto_build");
-        MultiblockXeiLayout.Layout layout = MultiblockXeiLayout.require(ui.rootElement, idPrefix);
-        layout.title().setText(spec.title());
-        layout.root().addEventListener(UIEvents.REMOVED, ignored -> this.removed = true);
+        UI ui = Template.XEI_AUTO_BUILD.get().createUI();
+        DEUiResources.require(ui.rootElement, "build_title", Label.class).setText(spec.title());
+        ui.rootElement.addEventListener(UIEvents.REMOVED, ignored -> this.removed = true);
 
         this.previewUi = createPreview(initialSelection);
         this.ownerOutputMaterial = this.previewUi.session().recipeView().output();
-        this.composition = AutoBuildComposition.builder(this.previewUi, layout.elements())
-                .geometry(layout.geometry())
-                .recipeInputs(idPrefix + MATERIAL_GRID_SUFFIX, FormattingUtils::format)
-                .build();
-        this.composition.bindStructureActions(new AutoBuildComposition.StructureActions(
-                () -> selectRelativeStructure(-1),
-                () -> selectRelativeStructure(1)));
-        this.composition.setAdjustmentHeadings(
-                Component.translatable(ADJUSTMENT_TRANSLATION_PREFIX + "context"),
-                Component.translatable(ADJUSTMENT_TRANSLATION_PREFIX + "value"));
-        this.composition.setAdjustmentTooltips(
-                Component.translatable(ADJUSTMENT_TRANSLATION_PREFIX + "context"),
-                label -> Component.translatable(PREVIEW_TRANSLATION_PREFIX + "previous", label),
-                label -> Component.translatable(PREVIEW_TRANSLATION_PREFIX + "next", label));
+        this.composition = new AutoBuildComposition(this.previewUi, ui.rootElement, IngredientIO.INPUT);
+        this.composition.bindStructureActions(this::selectRelativeStructure);
         refreshBoundState(null);
         this.modularUI = ModularUI.of(ui);
     }
@@ -106,7 +91,7 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
     }
 
     /** Returns the exact shared preview/session currently mounted by this composition. */
-    public StructurePreviewUi previewUi() {
+    public StructurePreviewPanel previewUi() {
         requireActive();
         return this.previewUi;
     }
@@ -148,14 +133,14 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
         return view;
     }
 
-    private StructurePreviewUi createPreview(PreviewSelection selection) {
-        StructurePreviewUi created = this.previewFactory.create(
+    private StructurePreviewPanel createPreview(PreviewSelection selection) {
+        StructurePreviewPanel created = this.previewFactory.create(
                 this.spec,
                 selection,
                 this.structureKeys,
                 this.idPrefix + "_preview",
                 this.logicalClient);
-        created.panel().setSelectionChangeListener(this::onSelectionChanged);
+        created.setSelectionChangeListener(this::onSelectionChanged);
         return created;
     }
 
@@ -188,9 +173,9 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
         if (substructure.variantCount() > 1) {
             adjustments.add(new AutoBuildComposition.Adjustment(
                     "variant",
-                    () -> Component.translatable(PREVIEW_TRANSLATION_PREFIX + "variant"),
+                    () -> Component.translatable("screen.data_energistics.multiblock_preview.variant"),
                     () -> Component.translatable(
-                            PREVIEW_TRANSLATION_PREFIX + "variant.value",
+                            "screen.data_energistics.multiblock_preview.variant.value",
                             this.previewUi.session().selection().activeSelection().variantIndex() + 1,
                             activeSubstructure().variantCount()),
                     () -> selectRelativeVariant(-1),
@@ -205,40 +190,40 @@ public final class MultiblockXeiComposition implements MultiblockRecipeViewSourc
                 () -> tierDomain.option(
                         this.previewUi.session().selection().activeSelection().tierSelections().getInt(tierDomain.id()))
                         .label(),
-                this.previewUi.panel()::previousTier,
-                this.previewUi.panel()::nextTier,
+                this.previewUi::previousTier,
+                this.previewUi::nextTier,
                 () -> tierDomain.options().size() > 1));
 
         for (int unitIndex : this.previewUi.session().variableRepeatUnits()) {
             adjustments.add(new AutoBuildComposition.Adjustment(
                     "repeat:" + unitIndex,
-                    () -> Component.translatable(PREVIEW_TRANSLATION_PREFIX + "repeat", unitIndex + 1),
+                    () -> Component.translatable("screen.data_energistics.multiblock_preview.repeat", unitIndex + 1),
                     () -> Component.literal(Integer.toString(
                             this.previewUi.session().selection().activeSelection().repeatCounts().getInt(unitIndex))),
-                    () -> this.previewUi.panel().previousRepeat(unitIndex),
-                    () -> this.previewUi.panel().nextRepeat(unitIndex),
+                    () -> this.previewUi.previousRepeat(unitIndex),
+                    () -> this.previewUi.nextRepeat(unitIndex),
                     () -> true));
         }
         return ObjectLists.unmodifiable(adjustments);
     }
 
     private void selectRelativeStructure(int direction) {
-        this.previewUi.panel().selectStructure(relativeStructureKey(direction));
+        this.previewUi.selectStructure(relativeStructureKey(direction));
     }
 
     private void selectRelativeVariant(int direction) {
         SubstructurePreviewSpec substructure = activeSubstructure();
         int current = this.previewUi.session().selection().activeSelection().variantIndex();
-        this.previewUi.panel().selectVariant(Math.floorMod(current + direction, substructure.variantCount()));
+        this.previewUi.selectVariant(Math.floorMod(current + direction, substructure.variantCount()));
     }
 
     private void refreshStructureTooltips() {
         this.composition.setStructureTooltips(
                 Component.translatable(
-                        PREVIEW_TRANSLATION_PREFIX + "previous",
+                        "screen.data_energistics.multiblock_preview.previous",
                         this.spec.substructure(relativeStructureKey(-1)).title()),
                 Component.translatable(
-                        PREVIEW_TRANSLATION_PREFIX + "next",
+                        "screen.data_energistics.multiblock_preview.next",
                         this.spec.substructure(relativeStructureKey(1)).title()));
     }
 

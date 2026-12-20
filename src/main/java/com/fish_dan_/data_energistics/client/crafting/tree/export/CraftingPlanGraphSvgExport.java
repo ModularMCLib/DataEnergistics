@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -104,20 +104,11 @@ public final class CraftingPlanGraphSvgExport {
     }
 
     private static IconBatch capture(Minecraft client, List<AEKey> keys, int start, int end) {
-        RenderSystem.assertOnRenderThread();
-        List<NativeImage> images = new ObjectArrayList<>(end - start);
-        try (CraftingPlanGraphCapture capture = new CraftingPlanGraphCapture(ICON_SIZE, ICON_SIZE)) {
-            for (int index = start; index < end; index++) {
-                GuiGraphics graphics = capture.begin(client, ICON_SIZE / 16D, 0, 0);
-                AEKeyRendering.drawInGui(client, graphics, 0, 0, keys.get(index));
-                graphics.flush();
-                images.add(capture.download());
-            }
-        } catch (Throwable failure) {
-            images.forEach(NativeImage::close);
-            throw failure;
-        }
-        return new IconBatch(images);
+        return new IconBatch(CraftingPlanGraphCapture.captureBatch(ICON_SIZE, ICON_SIZE, end - start, (capture, index) -> {
+            GuiGraphics graphics = capture.begin(client, ICON_SIZE / 16D, 0, 0);
+            AEKeyRendering.drawInGui(client, graphics, 0, 0, keys.get(start + index));
+            graphics.flush();
+        }));
     }
 
     private static void reportFailure(Minecraft client, Consumer<Component> feedback, Exception failure) {
@@ -127,7 +118,7 @@ public final class CraftingPlanGraphSvgExport {
         client.execute(() -> feedback.accept(Component.translatable("gui.data_energistics.plan_tree.export_svg_failed", detail)));
     }
 
-    private record IconBatch(List<NativeImage> images) implements AutoCloseable {
+    private record IconBatch(ObjectList<NativeImage> images) implements AutoCloseable {
 
         @Override
         public void close() {

@@ -1,14 +1,17 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.pattern.physical;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.blockentity.trinity.TrinityPatternCoreBlockEntity;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.inventory.InventorySlots;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
 /** Builds the native LDLib2 NBT surface for one physical Trinity pattern core. */
@@ -25,30 +28,21 @@ public final class TrinityPatternCoreUi {
      */
     public static ModularUI create(TrinityPatternCoreBlockEntity core, Player player) {
         try {
-            UI ui = TrinityUiNbtLayouts.load("pattern_core");
+            UI ui = Template.PATTERN_CORE.get().createUI();
             UIElement root = ui.rootElement;
-            TrinityPatternCoreNbtLayout.Controls controls = TrinityPatternCoreNbtLayout.bind(
-                    root,
-                    player.level().isClientSide());
-            int scrollbarIndex = controls.content().getChildren().indexOf(controls.scrollbar());
+            DEUiResources.require(root, "pattern_core_slots", InventorySlots.class);
+            UIElement content = DEUiResources.require(root, "pattern_core_content", UIElement.class);
+            var scrollbar = DEUiResources.require(content, "pattern_core_scroll", Scroller.Vertical.class);
+            int scrollbarIndex = content.getChildren().indexOf(scrollbar);
             if (scrollbarIndex < 0) {
                 throw new IllegalStateException("Physical pattern core authored scrollbar is detached from its content");
             }
-            controls.content().addChildAt(
-                    TrinityPatternCoreNativeGrid.create(core, controls.scrollbar()),
-                    scrollbarIndex);
-            bindClose(controls, player);
+            content.addChildAt(TrinityPatternCoreNativeGrid.create(core, scrollbar), scrollbarIndex);
+            DEUiResources.require(root, "pattern_core_close", Button.class).setOnServerClick(event -> player.closeContainer());
             return ModularUI.of(ui, player);
         } catch (RuntimeException | Error failure) {
             Data_Energistics.LOGGER.error("Failed to create the native Trinity Pattern Core LDLib2 UI", failure);
             throw failure;
         }
-    }
-
-    private static void bindClose(TrinityPatternCoreNbtLayout.Controls controls, Player player) {
-        Component tooltip = Component.translatable("text.data_energistics.off");
-        controls.close().setOnServerClick(event -> player.closeContainer());
-        controls.close().text.style(style -> style.tooltips(tooltip));
-        controls.close().style(style -> style.tooltips(tooltip));
     }
 }

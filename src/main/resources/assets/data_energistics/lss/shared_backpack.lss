@@ -35,3 +35,45 @@
 .shared-backpack-standalone {
     background: group(sprite(data_energistics:textures/guis/inventory_slot.png), border(-1, #FF696D88));
 }
+
+/* Read-only AE resource amounts */
+.ae-key-amount-row {
+    width: 100%;
+    height: 18px;
+    min-height: 18px;
+    padding-all: 1px;
+    gap-all: 3px;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.ae-key-amount-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.ae-key-amount-name,
+.ae-key-amount-value {
+    height: 100%;
+    adaptive-height: false;
+    font-size: 6;
+    vertical-align: center;
+    overflow: hidden;
+}
+
+.ae-key-amount-name {
+    flex: 1;
+    min-width: 0px;
+    adaptive-width: false;
+    horizontal-align: left;
+    text-color: #FF404052;
+    text-shadow: false;
+    text-wrap: hover_roll;
+}
+
+.ae-key-amount-value {
+    flex-shrink: 0;
+    adaptive-width: true;
+    horizontal-align: right;
+    text-color: #FFFFFFFF;
+    text-shadow: true;
+    text-wrap: none;
+}

@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.gui.patternencoding.upload;
 
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
 import com.fish_dan_.data_energistics.client.gui.terminal.window.TerminalSubWindow;
@@ -10,7 +11,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import appeng.api.stacks.GenericStack;
 
@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 public final class PatternUploadWindow {
 
     private final UIElement popup = TerminalUiLayout.popup("upload");
+    private final UIElement closeButton = DEUiResources.require(popup, "close", UIElement.class);
     private final PatternUploadUi view;
     private final TerminalSubWindow window;
     private final ModularUI ui;
@@ -54,10 +55,10 @@ public final class PatternUploadWindow {
         root.setAllowHitTest(false);
         root.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).widthPercent(100).heightPercent(100).paddingAll(0));
         root.addChild(popup);
-        TerminalUiLayout.require(popup, "popup_title", Label.class).setText(Component.translatable("gui.data_energistics.player_terminal.upload"));
-        TerminalUiLayout.require(popup, "close", UIElement.class).style(style -> style.tooltips(TerminalTooltipLines.split(
+        DEUiResources.require(popup, "popup_title", Label.class).setText(Component.translatable("gui.data_energistics.player_terminal.upload"));
+        closeButton.style(style -> style.tooltips(TerminalTooltipLines.split(
                 Component.translatable("screen.data_energistics.pattern_writer_preview.drag_handle"))));
-        ui = new ModularUI(UI.of(root, ObjectImmutableList.of(DEStylesheets.PLAYER_TERMINAL.get())), player);
+        ui = new ModularUI(UI.of(root, ObjectImmutableList.of(Sheet.PLAYER_TERMINAL.get())), player);
     }
 
     public void show(Screen screen, Rect2i preferred) {
@@ -114,14 +115,11 @@ public final class PatternUploadWindow {
     }
 
     public boolean textInputFocused() {
-        if (!visible) return false;
-        for (UIElement focused = ui.getFocusedElement(); focused != null; focused = focused.getParent())
-            if (focused instanceof TextField) return true;
-        return false;
+        return visible && TerminalUiLayout.textInputFocused(ui);
     }
 
     public boolean overHandle(double x, double y) {
-        return contains(x, y) && TerminalUiLayout.require(popup, "close", UIElement.class).isIntersectWithPoint(x, y);
+        return contains(x, y) && closeButton.isIntersectWithPoint(x, y);
     }
 
     public ObjectList<Rect2i> exclusions() {

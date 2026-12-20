@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.patternencoding.upload;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalResourceCell;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
@@ -9,7 +10,7 @@ import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternReci
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreviewMenu.SyncedPatternProvider;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreviewMenu.SyncedPatternProviderLeaf;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreviewMenu.SyncedPatternProviderList;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -53,7 +54,7 @@ public final class PatternUploadUi {
     private final TerminalResourceCell encoded = new TerminalResourceCell();
     private final Label status = new Label();
     private final ObjectList<ProviderRow> rows = new ObjectArrayList<>();
-    private final ObjectList<ProviderShortcut> shortcuts = new ObjectArrayList<>();
+    private final ObjectList<PatternProviderNameField> visibleNames = new ObjectArrayList<>();
     private SyncedPatternProviderList providers = SyncedPatternProviderList.EMPTY;
     private PatternProviderSearchContext searchContext = PatternProviderSearchContext.resolve(null);
     private @Nullable GenericStack pattern;
@@ -96,7 +97,7 @@ public final class PatternUploadUi {
         list.addChildren(frame, viewport, scrollbar);
         list.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
             cancelEditing();
-            scrollbar.scrollByWheel(event.deltaY);
+            if (scrollbar.isActive()) scrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         status.addClass("terminal-label");
@@ -121,8 +122,8 @@ public final class PatternUploadUi {
         listHeight = height - 50;
         root.layout(layout -> layout.width(width).height(height));
         boolean showHint = width >= 160;
-        TerminalUiLayout.at(TerminalUiLayout.require(root, "popup_title", Label.class), 7, 5, width - (showHint ? 90 : 31), 10);
-        TerminalUiLayout.at(TerminalUiLayout.require(root, "close", UIElement.class), width - 17, 3, 14, 14);
+        TerminalUiLayout.at(DEUiResources.require(root, "popup_title", Label.class), 7, 5, width - (showHint ? 90 : 31), 10);
+        TerminalUiLayout.at(DEUiResources.require(root, "close", UIElement.class), width - 17, 3, 14, 14);
         status.setDisplay(showHint);
         TerminalUiLayout.searchFieldAt(search, 28, 22, rowWidth - 23, 14);
         TerminalUiLayout.at(status, width - 78, 1, 56, 18);
@@ -181,7 +182,7 @@ public final class PatternUploadUi {
         rebuildPending = false;
         rows.clear();
         var ordered = PatternProviderDisplayOrder.order(providers, search.getValue(), searchContext,
-                id -> BuiltInRegistries.ITEM.get(id).getDescription().getString(), PatternProviderRecipeTypeNames::resolve);
+                id -> BuiltInRegistries.ITEM.get(id).getDescription().getString(), RecipeViewer::names);
         for (SyncedPatternProvider group : ordered) {
             rows.add(new ProviderRow(group, -1));
             if (expandedGroup == group.id()) {
@@ -193,8 +194,9 @@ public final class PatternUploadUi {
 
     private void updateScrollRange() {
         int maximum = Math.max(0, rows.size() * ROW_HEIGHT - listHeight);
-        scrollbar.setRange(0, maximum);
-        scrollbar.setValue(Math.min(scrollbar.getValue(), maximum));
+        // Equal limits give LDLib2 an undefined normalized thumb position.
+        scrollbar.setRange(0, Math.max(1, maximum));
+        if (maximum == 0) scrollbar.setValue(0F, false);
         scrollbar.scrollerStyle(style -> style.scrollDelta(maximum == 0 ? 1 : (float) ROW_HEIGHT / maximum));
         scrollbar.setActive(maximum > 0);
         if (maximum == 0) scrollbar.addClass("inactive-scroll");
@@ -205,7 +207,7 @@ public final class PatternUploadUi {
     /** Keeps the LDLib2 element tree bounded even when the network publishes thousands of providers. */
     private void rebuildViewport() {
         viewportPending = false;
-        shortcuts.clear();
+        visibleNames.clear();
         editing = null;
         viewport.clearAllChildren();
         int offset = Math.round(scrollbar.getValue());
@@ -240,9 +242,8 @@ public final class PatternUploadUi {
         ItemStack stack = BuiltInRegistries.ITEM.get(iconId).getDefaultInstance();
         icon.entry(stack.isEmpty() ? null : new GenericStack(AEItemKey.of(stack), 1), false);
         icon.setAllowHitTest(false);
-        PatternProviderNameField field = new PatternProviderNameField(name.getString(), renameable,
-                value -> actions.rename(group.id(), leaf, value));
-        shortcuts.add(new ProviderShortcut(button, field, group.id(), leaf, openable));
+        PatternProviderNameField field = new PatternProviderNameField(name.getString(), renameable, openable, group.id(), leaf, actions);
+        visibleNames.add(field);
         Label count = new Label();
         count.addClass("terminal-label");
         count.addClass("terminal-upload-count");
@@ -283,22 +284,16 @@ public final class PatternUploadUi {
     /** Acts on the visible row under the pointer without stealing an active rename/search edit. */
     public boolean providerShortcut(double x, double y, boolean rename) {
         if (!connected || !root.isVisible() || search.isFocused() || editing != null && editing.isFocused() || !viewport.isIntersectWithPoint(x, y)) return false;
-        for (ProviderShortcut shortcut : shortcuts) {
-            if (!shortcut.button.isIntersectWithPoint(x, y)) continue;
-            if (rename) {
-                if (!shortcut.field.isIntersectWithPoint(x, y)) return false;
-                if (!shortcut.field.beginEditing()) return false;
-                editing = shortcut.field;
-            } else {
-                if (!shortcut.openable) return false;
-                actions.open(shortcut.group, shortcut.leaf);
-            }
+        for (var field : visibleNames) {
+            var button = field.getParent();
+            if (button == null || !button.isIntersectWithPoint(x, y)) continue;
+            if (!rename) return field.openProvider();
+            if (!field.isIntersectWithPoint(x, y) || !field.beginEditing()) return false;
+            editing = field;
             return true;
         }
         return false;
     }
-
-    private record ProviderShortcut(UIElement button, PatternProviderNameField field, long group, long leaf, boolean openable) {}
 
     private static Component text(String key) {
         return Component.translatable("gui.data_energistics.player_terminal." + key);

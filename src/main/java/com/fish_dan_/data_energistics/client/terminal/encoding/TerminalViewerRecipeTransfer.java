@@ -4,7 +4,7 @@ import com.fish_dan_.data_energistics.client.terminal.TerminalOverlayClient;
 import com.fish_dan_.data_energistics.common.terminal.player.encoding.TerminalPatternContext;
 import com.fish_dan_.data_energistics.common.terminal.player.transfer.TerminalMachineRecipe;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalWorkspace;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderViewerWorkstations;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
@@ -68,7 +68,7 @@ public final class TerminalViewerRecipeTransfer {
         var state = level.getBlockState(pos);
         var item = state.getBlock().asItem();
         if (!TerminalMachineRecipe.usesMachine(recipe.value(), state, () -> item != Items.AIR &&
-                PatternProviderViewerWorkstations.resolve(category).contains(BuiltInRegistries.ITEM.getKey(item))))
+                RecipeViewer.workstations(category).contains(BuiltInRegistries.ITEM.getKey(item))))
             return null;
         return new CapabilityRecipe(id, BuiltInRegistries.BLOCK.getKey(state.getBlock()));
     }

@@ -11,15 +11,14 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
-
+import java.util.EnumMap;
 import java.util.function.IntSupplier;
 
 /** Floating-gun-specific circuit layout. Other weapon bindings choose their own component and texture. */
 public final class FloatingGunConfigurationPanel extends WeaponConfigurationPanel {
 
-    private final ObjectList<Effect> effects = new ObjectArrayList<>(GunAmmunition.SPECIAL.size());
+    private final EnumMap<GunAmmunition, Button> effects = new EnumMap<>(GunAmmunition.class);
+    private final EnumMap<GunAmmunition, UIElement> frames = new EnumMap<>(GunAmmunition.class);
     private final UIElement medical = new UIElement();
 
     public FloatingGunConfigurationPanel(IntSupplier slot) {
@@ -50,7 +49,8 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
             decoration(frame, "platform-ammunition-joint", "platform-ammunition-joint-vertical");
             circuitLayer.addChild(frame);
             Button button = new Button();
-            effects.add(new Effect(effect, button, frame));
+            effects.put(effect, button);
+            frames.put(effect, frame);
             button.noText();
             button.style(style -> style.tooltips(Component.translatable(effect.tooltipKey)));
             button.addClass("platform-ammunition");
@@ -83,14 +83,14 @@ public final class FloatingGunConfigurationPanel extends WeaponConfigurationPane
         super.bind(gun);
         boolean healing = gun.form() == GunForm.MEDICAL;
         var selected = gun.settings().ammunition();
-        for (var effect : effects) {
-            effect.button.setDisplay(!healing);
-            effect.frame.setDisplay(!healing || effect.ammunition == GunAmmunition.BINARY);
-            if (selected == effect.ammunition) effect.button.addClass("selected");
-            else effect.button.removeClass("selected");
+        for (var supply : GunAmmunition.SPECIAL) {
+            var ammunition = supply.ammunition();
+            var button = effects.get(ammunition);
+            button.setDisplay(!healing);
+            frames.get(ammunition).setDisplay(!healing || ammunition == GunAmmunition.BINARY);
+            if (selected == ammunition) button.addClass("selected");
+            else button.removeClass("selected");
         }
         medical.setDisplay(healing);
     }
-
-    private record Effect(GunAmmunition ammunition, Button button, UIElement frame) {}
 }

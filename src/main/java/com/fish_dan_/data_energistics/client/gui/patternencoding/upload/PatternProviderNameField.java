@@ -6,26 +6,36 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import org.jspecify.annotations.NullMarked;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.function.Consumer;
-
 /** A binding callback starts editing; Enter commits, while losing focus discards an unfinished name. */
 @NullMarked
 final class PatternProviderNameField extends TextField {
 
-    private final Consumer<String> commit;
+    private final PatternUploadActions actions;
+    private final long group;
+    private final long leaf;
+    private final boolean openable;
     private final boolean renameable;
     private String savedName;
 
-    PatternProviderNameField(String name, boolean renameable, Consumer<String> commit) {
+    PatternProviderNameField(String name, boolean renameable, boolean openable, long group, long leaf, PatternUploadActions actions) {
         this.savedName = name;
         this.renameable = renameable;
-        this.commit = commit;
+        this.actions = actions;
+        this.group = group;
+        this.leaf = leaf;
+        this.openable = openable;
         addClass("terminal-field");
         addClass("terminal-upload-name");
         setText(name, false);
         setCursor(0);
         setTextRegexValidator(".{0,50}");
         setFocusable(false);
+    }
+
+    boolean openProvider() {
+        if (!openable) return false;
+        actions.open(group, leaf);
+        return true;
     }
 
     @Override
@@ -50,7 +60,7 @@ final class PatternProviderNameField extends TextField {
         if (event.keyCode == GLFW.GLFW_KEY_ENTER || event.keyCode == GLFW.GLFW_KEY_KP_ENTER) {
             savedName = getValue();
             blur();
-            commit.accept(savedName);
+            actions.rename(group, leaf, savedName);
             event.stopPropagation();
         } else if (event.keyCode == GLFW.GLFW_KEY_ESCAPE) {
             blur();

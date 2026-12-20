@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.amount;
 
 import com.fish_dan_.data_energistics.api.crafting.matching.ProcessingMatchMode;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalOverlayUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalResourceCell;
@@ -73,7 +74,7 @@ public final class TerminalAmountUi {
         this.close = close;
         root.addClass("terminal-amount-popup");
         root.setOverflowVisible(true);
-        TerminalUiLayout.at(TerminalUiLayout.require(root, "popup_title", Label.class), 8, 6, 136, 10).setText(GuiText.SelectAmount.text());
+        TerminalUiLayout.at(DEUiResources.require(root, "popup_title", Label.class), 8, 6, 136, 10).setText(GuiText.SelectAmount.text());
         UIElement inputFrame = new UIElement();
         inputFrame.addClass("terminal-amount-input-frame");
         inputFrame.setAllowHitTest(false);

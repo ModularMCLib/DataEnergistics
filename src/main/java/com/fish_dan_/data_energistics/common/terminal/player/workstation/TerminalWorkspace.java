@@ -39,8 +39,10 @@ public enum TerminalWorkspace {
         return this != ANVIL;
     }
 
+    private static final TerminalWorkspace[] MODES = values();
+
     public static TerminalWorkspace byId(String id) {
-        for (TerminalWorkspace workspace : values()) {
+        for (TerminalWorkspace workspace : MODES) {
             if (workspace.id.equals(id)) return workspace;
         }
         throw new IllegalArgumentException("Unknown terminal workspace: " + id);

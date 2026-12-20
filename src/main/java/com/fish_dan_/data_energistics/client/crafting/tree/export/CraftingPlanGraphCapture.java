@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.export;
 
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.UIBatching;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -14,9 +16,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexSorting;
-import it.unimi.dsi.fastutil.ints.Int2IntMap;
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
@@ -27,6 +28,7 @@ import org.lwjgl.opengl.GL30;
 
 import java.util.List;
 import java.util.SequencedMap;
+import java.util.function.ObjIntConsumer;
 
 /** Reusable render-thread transparent target, with IO-thread pixel conversion before PNG encoding. */
 final class CraftingPlanGraphCapture implements AutoCloseable {
@@ -36,8 +38,24 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
     private final ByteBufferBuilder vertexMemory;
     private final SequencedMap<RenderType, ByteBufferBuilder> glintBuffers = new Object2ObjectLinkedOpenHashMap<>(5);
 
-    CraftingPlanGraphCapture(int width, int height) {
-        RenderSystem.assertOnRenderThread();
+    /** Keep raw GL state changes and readback together, outside any enclosing ModularUI draw batch. */
+    static ObjectArrayList<NativeImage> captureBatch(int width, int height, int count, ObjIntConsumer<CraftingPlanGraphCapture> draw) {
+        var images = new ObjectArrayList<NativeImage>(count);
+        UIBatching.drawImmediately(() -> {
+            try (var capture = new CraftingPlanGraphCapture(width, height)) {
+                for (int index = 0; index < count; index++) {
+                    draw.accept(capture, index);
+                    images.add(capture.download());
+                }
+            } catch (Throwable failure) {
+                images.forEach(NativeImage::close);
+                throw failure;
+            }
+        });
+        return images;
+    }
+
+    private CraftingPlanGraphCapture(int width, int height) {
         this.previous = new RenderState();
         this.vertexMemory = new ByteBufferBuilder(786432);
         try {
@@ -85,7 +103,7 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
     }
 
     /** Transfers ownership of one native RGBA image to the caller; no second raw-pixel copy is retained. */
-    NativeImage download() {
+    private NativeImage download() {
         NativeImage image = new NativeImage(this.target.width, this.target.height, false);
         try {
             RenderSystem.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
@@ -186,8 +204,9 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
         private final int pixelPackBuffer = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
         private final int pixelUnpackBuffer = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
         private final boolean stencilEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
-        private final Int2IntMap shaderTextures = new Int2IntOpenHashMap();
-        private final Int2IntMap textureBindings = new Int2IntOpenHashMap();
+        // Minecraft 1.21.1 owns twelve consecutive shader texture slots.
+        private final int[] shaderTextures = new int[12];
+        private final int[] textureBindings = new int[shaderTextures.length];
 
         private RenderState() {
             RenderSystem.backupGlState(flags);
@@ -195,11 +214,10 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
             GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissor);
             GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
             try {
-                // This Minecraft version owns twelve shader texture slots.
-                for (int slot = 0; slot < 12; slot++) {
-                    shaderTextures.put(slot, RenderSystem.getShaderTexture(slot));
+                for (int slot = 0; slot < shaderTextures.length; slot++) {
+                    shaderTextures[slot] = RenderSystem.getShaderTexture(slot);
                     RenderSystem.activeTexture(GL13.GL_TEXTURE0 + slot);
-                    textureBindings.put(slot, GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D));
+                    textureBindings[slot] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
                 }
             } finally {
                 RenderSystem.activeTexture(activeTexture);
@@ -214,10 +232,10 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
             RenderSystem.setShader(() -> shader);
             GlStateManager._glUseProgram(shaderProgram);
             RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3]);
-            for (int slot = 0; slot < 12; slot++) {
-                RenderSystem.setShaderTexture(slot, shaderTextures.get(slot));
+            for (int slot = 0; slot < shaderTextures.length; slot++) {
+                RenderSystem.setShaderTexture(slot, shaderTextures[slot]);
                 RenderSystem.activeTexture(GL13.GL_TEXTURE0 + slot);
-                RenderSystem.bindTexture(textureBindings.get(slot));
+                RenderSystem.bindTexture(textureBindings[slot]);
             }
             RenderSystem.activeTexture(activeTexture);
             GlStateManager._pixelStore(GL11.GL_PACK_ALIGNMENT, packAlignment);

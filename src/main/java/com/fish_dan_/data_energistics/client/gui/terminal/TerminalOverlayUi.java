@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.patternencoding.upload.PatternUploadUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.amount.TerminalAmountUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.crafting.TerminalCraftingRecipesUi;
@@ -33,7 +34,7 @@ import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.SortDirection;
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.SortMode;
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.UploadPanel;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -76,8 +77,6 @@ import net.minecraft.world.item.crafting.StonecutterRecipe;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -88,6 +87,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 
@@ -99,12 +99,13 @@ public final class TerminalOverlayUi {
 
     private static final int SEARCH_TOOLTIP_WIDTH = 260;
 
-    public final UI ui = TerminalUiLayout.create();
+    private final EnumMap<TerminalWorkspace, Button> tabs = new EnumMap<>(TerminalWorkspace.class);
+    public final UI ui = TerminalUiLayout.create(tabs);
     private final TerminalClientPreferences preferences;
     private final RegistryAccess registries;
     private final BiConsumer<String, CompoundTag> request;
     private final UIElement window = element(ui.rootElement, "window");
-    private final Object2ObjectMap<String, UIElement> workspaces = new Object2ObjectLinkedOpenHashMap<>();
+    private final EnumMap<TerminalWorkspace, UIElement> workspaces = new EnumMap<>(TerminalWorkspace.class);
     private final TerminalWindowStack subWindows = new TerminalWindowStack(ui.rootElement, window, this::mainContains, this::mainRectangles);
     private final ObjectList<TerminalResourceCell> storage = new ObjectArrayList<>();
     private final TerminalStorageIndex storageIndex = new TerminalStorageIndex();
@@ -136,14 +137,14 @@ public final class TerminalOverlayUi {
     private final ObjectList<TerminalStonecuttingRecipeCell> stonecuttingRecipes = new ObjectArrayList<>();
     private final ObjectList<TerminalResourceCell> pickup = new ObjectArrayList<>();
     private final ObjectList<TerminalResourceCell> insert = new ObjectArrayList<>();
-    private final Scroller.Vertical scrollbar = TerminalUiLayout.require(window, "storage_scroll", Scroller.Vertical.class);
+    private final Scroller.Vertical scrollbar = DEUiResources.require(window, "storage_scroll", Scroller.Vertical.class);
     private final Scroller.Vertical processingScrollbar;
     private final Scroller.Vertical stonecuttingScrollbar;
     private TerminalViewportLayout viewport = TerminalViewportLayout.compute(320, 240, 0.025F, 0.033333335F, TerminalViewportLayout.MIN_WIDTH, 168, true, true,
             TerminalViewportLayout.OPERATION_WIDTH + TerminalViewportLayout.ENCODING_WIDTH, 0, 0);
     private CompoundTag snapshot = new CompoundTag();
     private @Nullable Choices patternInfoMenu;
-    private String workspace = "crafting";
+    private TerminalWorkspace workspace = TerminalWorkspace.CRAFTING;
     private SortMode sort;
     private ResourceFilter filter;
     private SortDirection sortDirection;
@@ -191,13 +192,13 @@ public final class TerminalOverlayUi {
         refreshSearchTooltip();
         window.setVisible(visible);
         element(ui.rootElement, "entry").setVisible(!visible);
-        Button entry = TerminalUiLayout.require(ui.rootElement, "entry", Button.class);
+        Button entry = DEUiResources.require(ui.rootElement, "entry", Button.class);
         entry.style(style -> style.tooltips(TerminalTooltipLines.split(text("entry_gestures"))));
         entry.setOnClick(event -> {
             if (event.button == 0) visible(true);
             else if (event.button == 1) openLargeTerminal.run();
         });
-        Button drag = TerminalUiLayout.require(window, "drag", Button.class);
+        Button drag = DEUiResources.require(window, "drag", Button.class);
         drag.style(style -> style.tooltips(TerminalTooltipLines.split(text("drag"))));
         drag.setOnClick(event -> {
             if (event.button == 1) visible(false);
@@ -247,7 +248,7 @@ public final class TerminalOverlayUi {
             view(true);
         });
         button(window, "type", () -> open("key_types"));
-        TerminalUiLayout.require(window, "pins", Button.class).setOnClick(event -> {
+        DEUiResources.require(window, "pins", Button.class).setOnClick(event -> {
             if (UIElement.isShiftDown() && pinnedUi.changeRows(event.button, viewport)) {
                 geometry(screenWidth, screenHeight);
                 view(false);
@@ -258,7 +259,7 @@ public final class TerminalOverlayUi {
         button(window, "settings", () -> open("settings"));
         tooltip(window, "settings", GuiText.TerminalSettingsTitle.text());
         button(window, "tasks", () -> networkAction("cpu_list", new CompoundTag()));
-        TerminalUiLayout.require(window, "destination", Button.class).setOnClick(event -> {
+        DEUiResources.require(window, "destination", Button.class).setOnClick(event -> {
             preferences.shiftClickDestination = preferences.shiftClickDestination == ShiftClickDestination.NETWORK ?
                     ShiftClickDestination.PLAYER_INVENTORY : ShiftClickDestination.NETWORK;
             preferences.save();
@@ -267,20 +268,27 @@ public final class TerminalOverlayUi {
         refreshDestination();
         for (TerminalWorkspace mode : TerminalWorkspace.values()) {
             UIElement root = TerminalUiLayout.page(mode);
-            workspaces.put(mode.id(), root);
+            workspaces.put(mode, root);
             element(window, "workspaces").addChild(root);
-            Button tab = TerminalUiLayout.require(window, "tab_" + mode.id(), Button.class);
-            tab.style(style -> style.tooltips(TerminalTooltipLines.split(text("page_gestures", text("workspace." + mode.id())))));
+            Button tab = tabs.get(mode);
+            String titleKey = switch (mode) {
+                case CRAFTING -> "workspace.crafting";
+                case PROCESSING -> "workspace.processing";
+                case SMITHING -> "workspace.smithing";
+                case STONECUTTING -> "workspace.stonecutting";
+                case ANVIL -> "workspace.anvil";
+            };
+            tab.style(style -> style.tooltips(TerminalTooltipLines.split(text("page_gestures", text(titleKey)))));
             tab.setOnClick(event -> {
                 preferences.folded = event.button == 1;
-                if (event.button == 0 && !workspace.equals(mode.id()))
+                if (event.button == 0 && workspace != mode)
                     request.accept("workspace", string("id", mode.id()));
                 geometry(screenWidth, screenHeight);
                 preferences.save();
             });
             if (mode.supportsEncoding()) {
                 if (mode != TerminalWorkspace.STONECUTTING) {
-                    TerminalUiLayout.require(root, "clear", Button.class).setOnClick(event -> {
+                    DEUiResources.require(root, "clear", Button.class).setOnClick(event -> {
                         if (event.button == 0)
                             request.accept("clear", booleanValue("to_network", preferences.shiftClickDestination == ShiftClickDestination.NETWORK));
                     });
@@ -296,7 +304,7 @@ public final class TerminalOverlayUi {
                 } else if (mode == TerminalWorkspace.SMITHING) {
                     button(root, "substitutes", () -> request.accept("substitutes", new CompoundTag()));
                 } else if (mode == TerminalWorkspace.PROCESSING) {
-                    TerminalUiLayout.require(root, "record_type", Button.class).setOnClick(event -> {
+                    DEUiResources.require(root, "record_type", Button.class).setOnClick(event -> {
                         if (event.button == 0) request.accept("record_type", new CompoundTag());
                         else if (event.button == 1) openPatternInfo(event.x, event.y);
                     });
@@ -307,8 +315,8 @@ public final class TerminalOverlayUi {
                 button(root, "boost_up", () -> boost(1));
             }
         }
-        processingUi = new TerminalProcessingControlsUi(element(workspaces.get("processing"), "processing_amounts"), request);
-        craftingRecipesUi = new TerminalCraftingRecipesUi(element(workspaces.get("crafting"), "crafting_choices"), registries, request);
+        processingUi = new TerminalProcessingControlsUi(element(workspaces.get(TerminalWorkspace.PROCESSING), "processing_amounts"), request);
+        craftingRecipesUi = new TerminalCraftingRecipesUi(element(workspaces.get(TerminalWorkspace.CRAFTING), "crafting_choices"), registries, request);
         for (String name : new String[] { "magnet", "filters", "quantity", "upload", "key_types", "settings", "maintenance" }) {
             UIElement root = TerminalUiLayout.popup(name);
             subWindows.add(name, root);
@@ -326,17 +334,17 @@ public final class TerminalOverlayUi {
         });
         keyTypeUi = new TerminalKeyTypeUi(subWindows.root("key_types"), keyTypeSelection);
         settingsUi = new TerminalSettingsUi(subWindows.root("settings"), search::tick);
-        processingScrollbar = TerminalUiLayout.require(workspaces.get("processing"), "pattern_scroll", Scroller.Vertical.class);
+        processingScrollbar = DEUiResources.require(workspaces.get(TerminalWorkspace.PROCESSING), "pattern_scroll", Scroller.Vertical.class);
         configureProcessingScrollbar();
         for (String host : new String[] { "inputs", "outputs" })
-            element(workspaces.get("processing"), host).addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-                scrollProcessing(event.deltaY > 0 ? -1 : 1);
+            element(workspaces.get(TerminalWorkspace.PROCESSING), host).addEventListener(UIEvents.MOUSE_WHEEL, event -> {
+                processingScrollbar.scrollByWheel(event.deltaY);
                 event.stopPropagation();
             });
-        stonecuttingScrollbar = TerminalUiLayout.require(workspaces.get("stonecutting"), "recipe_scroll", Scroller.Vertical.class);
+        stonecuttingScrollbar = DEUiResources.require(workspaces.get(TerminalWorkspace.STONECUTTING), "recipe_scroll", Scroller.Vertical.class);
         configureStonecuttingScrollbar();
-        element(workspaces.get("stonecutting"), "recipes").addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-            scrollStonecutting(event.deltaY > 0 ? -1 : 1);
+        element(workspaces.get(TerminalWorkspace.STONECUTTING), "recipes").addEventListener(UIEvents.MOUSE_WHEEL, event -> {
+            if (stonecuttingScrollbar.isActive()) stonecuttingScrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         UIElement filters = subWindows.root("filters");
@@ -367,10 +375,6 @@ public final class TerminalOverlayUi {
         });
     }
 
-    private void scrollProcessing(int rows) {
-        setProcessingScrollRow(processingScrollRow + rows, true);
-    }
-
     private void setProcessingScrollRow(int row, boolean updateScrollbar) {
         int maximumRow = 27 - 3;
         processingScrollRow = Math.clamp(row, 0, maximumRow);
@@ -384,11 +388,6 @@ public final class TerminalOverlayUi {
             TerminalUiLayout.at(outputs.get(index), 0, (index - processingScrollRow) * 18, 18, 18);
             outputs.get(index).setVisible(index >= processingScrollRow && index < processingScrollRow + 3);
         }
-    }
-
-    private void scrollStonecutting(int rows) {
-        setStonecuttingScrollRow(stonecuttingScrollRow + rows, true);
-        refreshStonecuttingRecipes();
     }
 
     private void setStonecuttingScrollRow(int row, boolean updateScrollbar) {
@@ -469,9 +468,10 @@ public final class TerminalOverlayUi {
     }
 
     public void apply(CompoundTag value) {
-        boolean rebuild = !workspace.equals(value.getString("workspace"));
+        TerminalWorkspace next = TerminalWorkspace.byId(value.getString("workspace"));
+        boolean rebuild = workspace != next;
         snapshot = value.copy();
-        workspace = value.getString("workspace");
+        workspace = next;
         if (rebuild) {
             if (patternInfoMenu != null) patternInfoMenu.close();
             cancelSlotInput();
@@ -479,11 +479,10 @@ public final class TerminalOverlayUi {
             geometry(screenWidth, screenHeight);
         }
         maintenanceUi.refresh(value.getCompound("maintenance"), value.getInt("maintenance_delete_selection"));
-        for (var entry : workspaces.object2ObjectEntrySet()) {
-            entry.getValue().setVisible(entry.getKey().equals(workspace));
-            UIElement tab = element(window, "tab_" + entry.getKey());
-            stateClass(tab, "selected", !preferences.folded && entry.getKey().equals(workspace));
-        }
+        workspaces.forEach((mode, page) -> {
+            page.setVisible(mode == workspace);
+            stateClass(tabs.get(mode), "selected", !preferences.folded && mode == workspace);
+        });
         storageIndex.apply(value, registries);
         CompoundTag work = value.getCompound("work");
         ListTag realInputs = work.getList("items", Tag.TAG_COMPOUND);
@@ -493,7 +492,7 @@ public final class TerminalOverlayUi {
             GenericStack stack = actual != null ? actual : generic(configuredInputs.getCompound(index));
             TerminalStorageIndex.Entry entry = stack == null ? null : storageIndex.entry(stack.what());
             inputs.get(index).entry(stack, entry != null && entry.craftable());
-            inputs.get(index).configurable(!workspace.equals("anvil") && actual == null);
+            inputs.get(index).configurable(workspace != TerminalWorkspace.ANVIL && actual == null);
         }
         setCells(outputs, work.getList("ghost_outputs", Tag.TAG_COMPOUND), true);
         if (!encodedPatterns.isEmpty())
@@ -503,17 +502,17 @@ public final class TerminalOverlayUi {
             blankPattern.setActive(value.getBoolean("connected"));
         }
         UIElement active = workspaces.get(workspace);
-        if (workspace.equals("stonecutting")) {
+        if (workspace == TerminalWorkspace.STONECUTTING) {
             int selectedRow = work.getInt("recipe") / TerminalStonecuttingRecipeCell.COLUMNS;
             if (selectedRow < stonecuttingScrollRow) setStonecuttingScrollRow(selectedRow, true);
             else if (selectedRow >= stonecuttingScrollRow + TerminalStonecuttingRecipeCell.ROWS)
                 setStonecuttingScrollRow(selectedRow - TerminalStonecuttingRecipeCell.ROWS + 1, true);
             refreshStonecuttingRecipes();
-        } else if (!workspace.equals("processing")) {
+        } else if (workspace != TerminalWorkspace.PROCESSING) {
             TerminalResourceCell result = (TerminalResourceCell) element(active, "result").getChildren().getFirst();
             result.entry(physical(value.getCompound("result")), false);
-            if (workspace.equals("crafting")) craftingRecipesUi.apply(value);
-            if (workspace.equals("anvil")) {
+            if (workspace == TerminalWorkspace.CRAFTING) craftingRecipesUi.apply(value);
+            if (workspace == TerminalWorkspace.ANVIL) {
                 if (!field(active, "name").isFocused()) field(active, "name").setText(work.getString("name"), false);
                 label(active, "anvil_status").setText(Component.translatable("gui.data_energistics.me_digital_anvil." +
                         (result.stack() == null ? "invalid" : "cost"), value.getLong("anvil_energy"), value.getLong("anvil_levels")));
@@ -525,27 +524,27 @@ public final class TerminalOverlayUi {
                 element(active, "boost_up").setActive(levels && work.getInt("boost") < 254);
                 result.style(style -> style.tooltips(TerminalTooltipLines.split(text("anvil_cost", value.getLong("anvil_energy"), value.getLong("anvil_levels")))));
             }
-            result.setActive(!workspace.equals("anvil") || value.getBoolean("connected"));
+            result.setActive(workspace != TerminalWorkspace.ANVIL || value.getBoolean("connected"));
         }
-        if (!workspace.equals("anvil")) {
+        if (workspace != TerminalWorkspace.ANVIL) {
             tooltip(active, "encoding", text("encode_action"));
             boolean substitutes = value.getBoolean("substitutes");
             boolean fluidSubstitutes = value.getBoolean("fluid_substitutes");
-            if (workspace.equals("crafting") || workspace.equals("smithing")) {
+            if (workspace == TerminalWorkspace.CRAFTING || workspace == TerminalWorkspace.SMITHING) {
                 stateClass(element(active, "substitutes"), "option-enabled", substitutes);
                 tooltip(active, "substitutes", text(substitutes ? "substitutes_on" : "substitutes_off"));
             }
-            if (workspace.equals("crafting")) {
+            if (workspace == TerminalWorkspace.CRAFTING) {
                 stateClass(element(active, "fluid_substitutes"), "option-enabled", fluidSubstitutes);
                 tooltip(active, "fluid_substitutes", text(fluidSubstitutes ? "fluid_substitutes_on" : "fluid_substitutes_off"));
             }
-            if (workspace.equals("processing")) {
+            if (workspace == TerminalWorkspace.PROCESSING) {
                 boolean recordType = value.getBoolean("record_recipe_type");
                 stateClass(element(active, "record_type"), "option-enabled", recordType);
                 CompoundTag context = work.getCompound("context");
                 String type = context.getString("type");
                 Component recipeType = type.isEmpty() ? text("context_none") :
-                        PatternProviderRecipeTypeNames.resolveDisplayName(ResourceLocation.parse(type));
+                        RecipeViewer.displayName(ResourceLocation.parse(type));
                 Component transfer = text("transfer_details", recipeType,
                         context.getString("recipe").isEmpty() ? "—" : context.getString("recipe"));
                 var tooltip = TerminalTooltipLines.split(ObjectList.of(text("transfer_info"),
@@ -555,12 +554,12 @@ public final class TerminalOverlayUi {
                 element(active, "record_type").style(style -> style.tooltips(tooltip.toArray(Component[]::new)));
             }
         }
-        if (!workspace.equals("anvil") && !workspace.equals("stonecutting")) {
+        if (workspace != TerminalWorkspace.ANVIL && workspace != TerminalWorkspace.STONECUTTING) {
             var clearTooltip = new ObjectArrayList<Component>(ObjectImmutableList.of(ButtonToolTips.Clear.text(), ButtonToolTips.ClearSettings.text()));
             if (value.getString("action").equals("clear")) {
                 String message = value.getString("message");
                 if (!message.isEmpty()) clearTooltip.add(text("message." + message));
-                else if (workspace.equals("processing")) setProcessingScrollRow(0, true);
+                else if (workspace == TerminalWorkspace.PROCESSING) setProcessingScrollRow(0, true);
             }
             element(active, "clear").style(style -> style.tooltips(TerminalTooltipLines.split(clearTooltip).toArray(Component[]::new)));
         }
@@ -606,7 +605,7 @@ public final class TerminalOverlayUi {
         encodedPatterns.clear();
         blankPattern = null;
         UIElement root = workspaces.get(workspace);
-        TerminalWorkspace mode = TerminalWorkspace.byId(workspace);
+        TerminalWorkspace mode = workspace;
         int inputCount = mode == TerminalWorkspace.PROCESSING ? mode.patternInputSlots() : mode.inputSlots();
         createCells(element(root, "inputs"), inputs, inputCount, mode == TerminalWorkspace.ANVIL ? 2 : 3,
                 (index, event) -> {
@@ -700,7 +699,7 @@ public final class TerminalOverlayUi {
         boolean pick = Minecraft.getInstance().options.keyPickItem.matchesMouse(button);
         if (!pick && (button < 0 || button > 1)) return;
         CompoundTag data = string("inventory", inventory);
-        data.putString("workspace", workspace);
+        data.putString("workspace", workspace.id());
         data.putInt("index", index);
         data.putInt("button", button);
         data.putBoolean("shift", UIElement.isShiftDown());
@@ -717,7 +716,7 @@ public final class TerminalOverlayUi {
             default -> inputs;
         };
         GenericStack entry = cells.get(index).stack();
-        boolean processing = workspace.equals("processing") && (inventory.equals("inputs") || inventory.equals("outputs"));
+        boolean processing = workspace == TerminalWorkspace.PROCESSING && (inventory.equals("inputs") || inventory.equals("outputs"));
         boolean pick = Minecraft.getInstance().options.keyPickItem.matchesMouse(button);
         if (entry != null && (processing || inventory.equals("pickup") || inventory.equals("insert")) &&
                 (pick && processing || button == 0 && UIElement.isShiftDown())) {
@@ -750,7 +749,7 @@ public final class TerminalOverlayUi {
         }
         int index = physicalInputAt(x, y);
         if (index < 0) return false;
-        itemDrag.begin(workspace, button, carried);
+        itemDrag.begin(workspace.id(), button, carried);
         dragSlots(x, y, button);
         return true;
     }
@@ -788,7 +787,7 @@ public final class TerminalOverlayUi {
     }
 
     private int physicalInputAt(double x, double y) {
-        if (!visible || preferences.folded || workspace.equals("processing") || subWindows.contains(x, y)) return -1;
+        if (!visible || preferences.folded || workspace == TerminalWorkspace.PROCESSING || subWindows.contains(x, y)) return -1;
         for (int index = 0; index < inputs.size(); index++)
             if (inputs.get(index).isActive() && over(inputs.get(index), x, y)) return index;
         return -1;
@@ -800,7 +799,7 @@ public final class TerminalOverlayUi {
 
     private @Nullable Target ghostDragTarget(double x, double y) {
         for (GhostTarget target : ghostTargets()) {
-            if ((workspace.equals("processing") || !target.inventory().equals("inputs")) && target.area().contains((int) x, (int) y))
+            if ((workspace == TerminalWorkspace.PROCESSING || !target.inventory().equals("inputs")) && target.area().contains((int) x, (int) y))
                 return new Target(target.inventory(), target.index());
         }
         return null;
@@ -832,7 +831,7 @@ public final class TerminalOverlayUi {
     public void geometry(int width, int height) {
         screenWidth = width;
         screenHeight = height;
-        int operationWidth = TerminalUiLayout.operationWidth(TerminalWorkspace.byId(workspace));
+        int operationWidth = TerminalUiLayout.operationWidth(workspace);
         viewport = adjusting && resizing ?
                 viewport.resize(width, height, preferences.width, preferences.height, preferences.folded, operationWidth, pinnedUi.rows(), pinnedUi.automaticCount()) :
                 TerminalViewportLayout.compute(width, height, preferences.xPercent, preferences.yPercent,
@@ -852,8 +851,7 @@ public final class TerminalOverlayUi {
                 .topPercent(height == 0 ? 0 : viewport.y() * 100F / height)
                 .width(TerminalViewportLayout.ENTRY_SIZE).height(TerminalViewportLayout.ENTRY_SIZE).paddingAll(0));
         element(window, "workspaces").setVisible(!preferences.folded);
-        for (TerminalWorkspace mode : TerminalWorkspace.values())
-            stateClass(element(window, "tab_" + mode.id()), "selected", !preferences.folded && workspace.equals(mode.id()));
+        tabs.forEach((mode, tab) -> stateClass(tab, "selected", !preferences.folded && workspace == mode));
         int cellCount = viewport.cellCount();
         boolean gridChanged = !positionedStorage.equals(viewport.cells());
         if (storage.size() != cellCount) {
@@ -1024,8 +1022,7 @@ public final class TerminalOverlayUi {
     }
 
     public @Nullable TerminalWorkspace encodingWorkspace() {
-        TerminalWorkspace page = TerminalWorkspace.byId(workspace);
-        return visible && !preferences.folded && page.supportsEncoding() ? page : null;
+        return visible && !preferences.folded && workspace.supportsEncoding() ? workspace : null;
     }
 
     public long ingredientRank(AEKey key) {
@@ -1100,8 +1097,8 @@ public final class TerminalOverlayUi {
             collectTargets(targets, maintenanceUi.resourceCells(), "maintenance");
         collectTargets(targets, pinnedUi.manualCells(), "pins");
         if (!preferences.folded) {
-            if (!workspace.equals("anvil")) collectTargets(targets, inputs, "inputs");
-            if (workspace.equals("processing")) collectTargets(targets, outputs, "outputs");
+            if (workspace != TerminalWorkspace.ANVIL) collectTargets(targets, inputs, "inputs");
+            if (workspace == TerminalWorkspace.PROCESSING) collectTargets(targets, outputs, "outputs");
         }
         targets.removeIf(target -> subWindows.covers(target.area(), switch (target.inventory()) {
             case "pickup", "insert" -> "filters";
@@ -1112,7 +1109,7 @@ public final class TerminalOverlayUi {
     }
 
     private void collectTargets(ObjectList<GhostTarget> targets, ObjectList<? extends UIElement> cells, String inventory) {
-        boolean itemsOnly = inventory.equals("inputs") && !workspace.equals("processing");
+        boolean itemsOnly = inventory.equals("inputs") && workspace != TerminalWorkspace.PROCESSING;
         for (int index = 0; index < cells.size(); index++)
             if (cells.get(index).isVisible() && cells.get(index).isActive())
                 targets.add(new GhostTarget(rect(cells.get(index)), inventory, index, itemsOnly));
@@ -1252,7 +1249,7 @@ public final class TerminalOverlayUi {
      */
     public boolean pickStorage(double x, double y) {
         Target target = ghostDragTarget(x, y);
-        if (target != null && workspace.equals("processing") && (target.inventory().equals("inputs") || target.inventory().equals("outputs"))) {
+        if (target != null && workspace == TerminalWorkspace.PROCESSING && (target.inventory().equals("inputs") || target.inventory().equals("outputs"))) {
             GenericStack entry = (target.inventory().equals("inputs") ? inputs : outputs).get(target.index()).stack();
             if (entry != null) {
                 amountUi.edit(target.inventory(), target.index(), entry, true, snapshot.getCompound("work"));
@@ -1316,7 +1313,7 @@ public final class TerminalOverlayUi {
                 data.put("key", stack.what().toTagGeneric(registries));
             }
             cancelSlotInput();
-            data.putString("workspace", workspace);
+            data.putString("workspace", workspace.id());
             data.putInt("index", index);
             data.putString("shortcut", shortcut);
             data.putInt("hotbar", hotbar);
@@ -1404,19 +1401,19 @@ public final class TerminalOverlayUi {
     }
 
     private static UIElement element(UIElement root, String id) {
-        return TerminalUiLayout.require(root, id, UIElement.class);
+        return DEUiResources.require(root, id, UIElement.class);
     }
 
     private static Label label(UIElement root, String id) {
-        return TerminalUiLayout.require(root, id, Label.class);
+        return DEUiResources.require(root, id, Label.class);
     }
 
     private static TextField field(UIElement root, String id) {
-        return TerminalUiLayout.require(root, id, TextField.class);
+        return DEUiResources.require(root, id, TextField.class);
     }
 
     private static void button(UIElement root, String id, Runnable action) {
-        Button button = TerminalUiLayout.require(root, id, Button.class);
+        Button button = DEUiResources.require(root, id, Button.class);
         if (!button.hasClass("terminal-icon")) button.setText(text(id));
         button.style(style -> style.tooltips(TerminalTooltipLines.split(text(id))));
         button.setOnClick(event -> {

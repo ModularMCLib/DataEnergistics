@@ -1,13 +1,12 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.storage;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
-import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
 import com.fish_dan_.data_energistics.common.gui.trinity.core.TrinityDataCoreHostUiKeys;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiNbtLayouts;
-import com.fish_dan_.data_energistics.common.gui.trinity.layout.TrinityUiXmlLayouts;
 import com.fish_dan_.data_energistics.common.trinity.host.TrinityDataCoreStorageView;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataProvider;
@@ -18,21 +17,12 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.network.chat.Component;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
-
 import java.util.function.IntConsumer;
 
 /**
  * Creates the independent exact-key storage window from its editor-authored NBT layout.
  */
 public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
-
-    static final String WINDOW_ID = "trinity_storage_hosted_window";
-    private static final String CONTENT_ID = WINDOW_ID + "_content";
-    private static final String TYPE_CAPACITY_ID = WINDOW_ID + "_type_capacity";
-    private static final String CLOSE_ID = WINDOW_ID + "_close";
-    private static final String PRIORITY_ID = WINDOW_ID + "_priority";
-    private static final String TITLE_ID = WINDOW_ID + "_title";
 
     private final IDataProvider<TrinityDataCoreStorageView> storageView;
     private final IntConsumer storagePageRequest;
@@ -52,63 +42,39 @@ public final class TrinityDataCoreStorageProvider implements HostSubUiProvider {
     }
 
     @Override
-    public HostSubUi create(HostSubUiContext context) {
+    public HostSubUiRoot create(HostSubUiContext context) {
         if (!key().equals(context.key())) {
             throw new IllegalArgumentException("Trinity storage provider received the wrong host context");
         }
         HostSubUiRoot root = context.createRoot();
-        TrinityUiNbtLayouts.init("storage", root);
-        if (!WINDOW_ID.equals(root.getId())) {
-            throw new IllegalStateException("Trinity storage NBT root has unexpected id " + root.getId());
-        }
-
-        UIElement content = TrinityUiXmlLayouts.require(root, CONTENT_ID, UIElement.class);
-        Label typeCapacity = TrinityUiXmlLayouts.require(root, TYPE_CAPACITY_ID, Label.class);
-        typeCapacity.addClass("trinity-storage-type-capacity");
-        typeCapacity.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(132)
-                .top(141)
-                .width(36)
-                .height(23));
-        Button close = TrinityUiXmlLayouts.require(root, CLOSE_ID, Button.class);
-        Button priority = TrinityUiXmlLayouts.require(root, PRIORITY_ID, Button.class);
+        Template.STORAGE.get().initUI(root);
+        UIElement content = DEUiResources.require(root, "trinity_storage_hosted_window_content", UIElement.class);
+        Label typeCapacity = DEUiResources.require(content, "trinity_storage_hosted_window_type_capacity", Label.class);
+        Button close = DEUiResources.require(root, "trinity_storage_hosted_window_close", Button.class);
+        Button priority = DEUiResources.require(root, "trinity_storage_hosted_window_priority", Button.class);
         Label title = createTitle();
         root.addChild(title);
 
         TrinityStorageContentsList contents = new TrinityStorageContentsList(
-                WINDOW_ID + "_entries",
+                "trinity_storage_hosted_window_entries",
                 this.storagePageRequest);
-        TrinityStorageCapacityDisplay capacity = new TrinityStorageCapacityDisplay(WINDOW_ID + "_capacity_bar");
+        TrinityStorageCapacityDisplay capacity = new TrinityStorageCapacityDisplay("trinity_storage_hosted_window_capacity_bar");
         content.addChildren(contents, capacity);
         contents.bindDataSource(this.storageView);
         capacity.bindDataSource(this.storageView);
         bindTypeCapacity(typeCapacity);
 
         close.setOnClick(event -> context.requestClose());
-        Component closeTooltip = Component.translatable("screen.data_energistics.multiblock_preview.window.close");
-        close.text.style(style -> style.tooltips(closeTooltip));
-        close.style(style -> style.tooltips(closeTooltip));
-
-        Component priorityTooltip = Component.translatable(
-                "button.data_energistics.trinity_data_core.storage_priority");
         priority.setOnClick(event -> this.openPriority.run());
-        priority.text.style(style -> style.tooltips(priorityTooltip));
-        priority.style(style -> style.tooltips(priorityTooltip));
-        return new HostSubUi(root, root);
+        return root;
     }
 
     private static Label createTitle() {
         Label title = new Label();
-        title.setId(TITLE_ID);
+        title.setId("trinity_storage_hosted_window_title");
         title.setText(Component.translatable("screen.data_energistics.trinity_data_core.storage.title"));
         title.setAllowHitTest(false);
-        title.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(6)
-                .top(3)
-                .width(120)
-                .height(8));
+        title.addClass("trinity-storage-title");
         return title;
     }
 

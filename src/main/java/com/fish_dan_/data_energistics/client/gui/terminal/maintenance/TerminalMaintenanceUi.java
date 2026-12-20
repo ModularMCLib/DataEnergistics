@@ -1,5 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.maintenance;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchField;
@@ -72,7 +73,7 @@ public final class TerminalMaintenanceUi {
         this.request = request;
         frame.addClass("terminal-maintenance-frame");
         frame.setAllowHitTest(false);
-        TerminalUiLayout.require(root, "popup_title", Label.class).layout(layout -> layout.width(44));
+        DEUiResources.require(root, "popup_title", Label.class).layout(layout -> layout.width(44));
         viewport.setOverflowVisible(false);
         viewport.addChild(content);
         search.addClass("terminal-field");
@@ -88,8 +89,7 @@ public final class TerminalMaintenanceUi {
             }
         });
         viewport.addEventListener(UIEvents.MOUSE_WHEEL, event -> {
-            if (maximumScroll > 0)
-                scrollbar.setNormalizedValue(scrollbar.getNormalizedValue() + (event.deltaY > 0 ? -1F : 1F) * ROW_HEIGHT / maximumScroll);
+            if (maximumScroll > 0) scrollbar.scrollByWheel(event.deltaY);
             event.stopPropagation();
         });
         scrollbar.addClass("terminal-maintenance-scroll");

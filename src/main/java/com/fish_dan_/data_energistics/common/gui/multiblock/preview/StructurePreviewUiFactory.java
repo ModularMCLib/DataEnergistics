@@ -39,10 +39,10 @@ public interface StructurePreviewUiFactory {
      * @param logicalClient whether the menu player's current level is the logical client
      * @return fresh independently owned preview UI
      */
-    StructurePreviewUi create(ResourceLocation controllerId,
-                              String structureKey,
-                              String idPrefix,
-                              boolean logicalClient);
+    StructurePreviewPanel create(ResourceLocation controllerId,
+                                 String structureKey,
+                                 String idPrefix,
+                                 boolean logicalClient);
 
     /**
      * Creates a fresh preview from one already resolved catalog generation and retained multi-structure selection.
@@ -54,9 +54,9 @@ public interface StructurePreviewUiFactory {
      * @param logicalClient        whether the menu player's current level is the logical client
      * @return fresh independently owned preview UI
      */
-    StructurePreviewUi create(MultiblockPreviewSpec spec,
-                              PreviewSelection initialSelection,
-                              List<String> allowedStructureKeys,
-                              String idPrefix,
-                              boolean logicalClient);
+    StructurePreviewPanel create(MultiblockPreviewSpec spec,
+                                 PreviewSelection initialSelection,
+                                 List<String> allowedStructureKeys,
+                                 String idPrefix,
+                                 boolean logicalClient);
 }

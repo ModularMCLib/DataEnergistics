@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.ui.TacticalHudConfigurationPanel;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
@@ -59,7 +59,8 @@ final class WeaponPlatformUi {
     private final Label supportTeamName = new Label();
     private final WeaponPlatformSettingsPanel settings;
     private final GunTargetSettingsPanel gunTargets;
-    private @Nullable ConfiguredWeapon configuration;
+    private @Nullable Item configuredItem;
+    private @Nullable WeaponConfigurationPanel configuration;
     private PlatformSnapshot snapshot = PlatformSnapshot.EMPTY;
     private int selected;
     private boolean expanded;
@@ -211,7 +212,7 @@ final class WeaponPlatformUi {
             var current = PlatformClientState.snapshot;
             if (view.snapshot != current) view.apply(current);
         });
-        var ui = UI.of(view.root, ObjectList.of(DEStylesheets.SHARED_BACKPACK.get(), DEStylesheets.WEAPON_PLATFORM.get()),
+        var ui = UI.of(view.root, ObjectList.of(Sheet.SHARED_BACKPACK.get(), Sheet.WEAPON_PLATFORM.get()),
                 view::resize);
         view.apply(PlatformClientState.snapshot);
         return ModularUI.of(ui, player);
@@ -271,12 +272,14 @@ final class WeaponPlatformUi {
 
     private void configure(GunSnapshot active) {
         Item item = active.item().getItem();
-        if (configuration == null || configuration.item != item) {
+        if (configuration == null || configuredItem != item) {
+            var panel = WeaponConfigurationBindings.create(item, () -> selected);
             configurationHost.clearAllChildren();
-            configuration = new ConfiguredWeapon(item, WeaponConfigurationBindings.create(item, () -> selected));
-            configurationHost.addChild(configuration.panel);
+            configurationHost.addChild(panel);
+            configuredItem = item;
+            configuration = panel;
         }
-        configuration.panel.bind(active);
+        configuration.bind(active);
         gunTargets.bind(active, snapshot.targetMask());
         var options = active.settings();
         enabled.setOn(options.enabled(), false);
@@ -307,6 +310,4 @@ final class WeaponPlatformUi {
         connection.setDisplay(visible);
         if (visible) connection.layout(style -> style.top(top).height(bottom - top));
     }
-
-    private record ConfiguredWeapon(Item item, WeaponConfigurationPanel panel) {}
 }

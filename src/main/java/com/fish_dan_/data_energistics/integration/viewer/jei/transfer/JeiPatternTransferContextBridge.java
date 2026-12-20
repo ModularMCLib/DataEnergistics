@@ -1,9 +1,7 @@
 package com.fish_dan_.data_energistics.integration.viewer.jei.transfer;
 
-import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingRankingContext;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternEncodingViewerContext;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderViewerWorkstations;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.ViewerRecipeIdentity;
 
 import net.minecraft.client.Minecraft;
@@ -18,24 +16,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class JeiPatternTransferContextBridge {
 
-    private static final ResourceLocation WORKSTATION_SOURCE_ID = Data_Energistics.id(
-            "jei_recipe_type_workstations");
-
     private JeiPatternTransferContextBridge() {}
-
-    /**
-     * Registers the workstation lookup owned by the current JEI runtime.
-     */
-    public static void registerWorkstationSource(PatternProviderViewerWorkstations.Source source) {
-        PatternProviderViewerWorkstations.register(WORKSTATION_SOURCE_ID, source);
-    }
-
-    /**
-     * Detaches the workstation lookup when the JEI runtime is released.
-     */
-    public static void unregisterWorkstationSource() {
-        PatternProviderViewerWorkstations.unregister(WORKSTATION_SOURCE_ID);
-    }
 
     /**
      * Resolves the recipe type directly from the transferred JEI layout.

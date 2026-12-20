@@ -23,7 +23,6 @@ import com.fish_dan_.data_energistics.common.orbital.control.ui.OrbitalControlDa
 import com.fish_dan_.data_energistics.common.orbital.control.ui.OrbitalControlDashboard.Page;
 import com.fish_dan_.data_energistics.common.orbital.control.ui.OrbitalControlUiSource;
 import com.fish_dan_.data_energistics.common.orbital.control.ui.map.OrbitalTacticalMapPanel.MapProviderOption;
-import com.fish_dan_.data_energistics.common.orbital.control.ui.weapon.StellarErasureDeviceStatusPanel.ModeRow;
 import com.fish_dan_.data_energistics.common.orbital.map.OrbitalMapTile;
 import com.fish_dan_.data_energistics.utils.amount.AmountExpressionParser;
 
@@ -265,13 +264,9 @@ public final class OrbitalControlClientBindings {
             this.dashboard.weapons.setSelectionListener(this::selectWeapon);
             this.dashboard.weapons.setRenameListener((id, name) -> send(new OrbitalControlIntent.RenameWeapon(id, name)));
             this.dashboard.hudLayout.setOnClick(ignored -> openHudEditor());
-            for (ModeRow row : this.dashboard.status.modeRows) {
-                row.action().setOnClick(ignored -> {
-                    if (this.operable) {
-                        send(new OrbitalControlIntent.CancelOrAbortMode(row.mode()));
-                    }
-                });
-            }
+            this.dashboard.status.setModeAction(mode -> {
+                if (this.operable) send(new OrbitalControlIntent.CancelOrAbortMode(mode));
+            });
             this.dashboard.refreshPreview.setOnClick(ignored -> requestPreview());
             this.dashboard.selectOnMap.setOnClick(ignored -> selectOnMap());
             this.dashboard.mapRefresh.setOnClick(ignored -> refreshMap());

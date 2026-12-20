@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.common.gui.doll;
 
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.gui.doll.DollPreview;
 import com.fish_dan_.data_energistics.client.gui.doll.skin.DollSkinPanel;
@@ -96,7 +96,7 @@ public final class DollUi {
     public static ModularUI mount(DollMenu menu) {
         DollUi screen = new DollUi(menu);
         ModularUI ui = ModularUI.of(UI.of(screen.root, ObjectImmutableList.of(
-                DEStylesheets.DOLL.get(), DEStylesheets.SHARED_BACKPACK.get())), menu.getPlayer());
+                Sheet.DOLL.get(), Sheet.SHARED_BACKPACK.get())), menu.getPlayer());
         ((IModularUIHolderMenu) (Object) menu).setModularUI(ui);
         if (menu.slots.size() != DollInventory.SIZE + 36 || menu.slots.get(DollInventory.CARRIER) != menu.getDollSlot(DollInventory.CARRIER)) {
             throw new IllegalStateException("Doll menu requires seven doll slots followed by the player inventory");

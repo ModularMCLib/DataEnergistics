@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.trinity.pattern;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 
 import com.mojang.serialization.Codec;
@@ -120,9 +121,18 @@ public record TrinityPatternMaintenanceSnapshot(Operation operation,
 
     /** Pattern-maintenance operation shown by the aggregate pattern view. */
     public enum Operation {
+
         IDLE,
         MIGRATION,
-        REFUND_PATTERNS
+        REFUND_PATTERNS;
+
+        public Component displayName() {
+            return Component.translatable(switch (this) {
+                case IDLE -> "gui.data_energistics.trinity_information_exchange_depot.migration.idle";
+                case MIGRATION -> "tooltip.data_energistics.trinity_data_core.pattern.operation.migration";
+                case REFUND_PATTERNS -> "tooltip.data_energistics.trinity_data_core.pattern.operation.refund_patterns";
+            });
+        }
     }
 
     /** Bounded task phase synchronized to the aggregate pattern view. */
@@ -143,6 +153,21 @@ public record TrinityPatternMaintenanceSnapshot(Operation operation,
 
         Stage(boolean terminal) {
             this.terminal = terminal;
+        }
+
+        public Component displayName() {
+            return Component.translatable(switch (this) {
+                case IDLE -> "gui.data_energistics.trinity_information_exchange_depot.migration.idle";
+                case SCANNING -> "tooltip.data_energistics.trinity_data_core.pattern.stage.scanning";
+                case STORAGE -> "tooltip.data_energistics.trinity_data_core.pattern.stage.storage";
+                case PATTERN_CONTAINERS -> "tooltip.data_energistics.trinity_data_core.pattern.stage.pattern_containers";
+                case PREPARING_REFUND -> "tooltip.data_energistics.trinity_data_core.pattern.stage.preparing_refund";
+                case WAITING_FOR_PLAYER -> "tooltip.data_energistics.trinity_data_core.pattern.stage.waiting_for_player";
+                case COMMITTING -> "tooltip.data_energistics.trinity_data_core.pattern.stage.committing";
+                case COMPLETED -> "tooltip.data_energistics.trinity_data_core.pattern.stage.completed";
+                case FAILED -> "tooltip.data_energistics.trinity_data_core.pattern.stage.failed";
+                case CANCELLED -> "tooltip.data_energistics.trinity_data_core.pattern.stage.cancelled";
+            });
         }
 
         public boolean terminal() {

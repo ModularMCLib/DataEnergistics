@@ -185,15 +185,36 @@
 .icon-filter-copy-down { background: sprite(ae2:textures/guis/states.png, 232, 192, 8, 8); }
 .icon-filter-swap { background: sprite(ae2:textures/guis/states.png, 232, 200, 8, 8); }
 .terminal-toggle { background: #00000000; base-background: #00000000; hover-background: #00000000; pressed-background: #00000000; }
-.terminal-toggle-name { font-size: 9; text-color: #FF343548; text-shadow: false; horizontal-align: left; vertical-align: center; }
+.terminal-toggle-glyph,
+.terminal-toggle-name {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    padding-all: 0px;
+    flex-shrink: 0;
+}
+.terminal-toggle-name {
+    bottom: 0px;
+    width: 100%;
+    height: auto;
+    padding-left: 26px;
+    padding-right: 2px;
+    font-size: 9;
+    text-color: #FF343548;
+    text-shadow: false;
+    horizontal-align: left;
+    vertical-align: center;
+    text-wrap: hover_roll;
+}
 .terminal-toggle:disabled .terminal-toggle-name { text-color: #FF858590; }
 .terminal-toggle:disabled .terminal-toggle-glyph { opacity: 0.5; }
-.terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/off.png); }
+.terminal-toggle-glyph { width: 22px; height: 12px; background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/off.png); }
 .terminal-toggle.hovered .terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/off_hovered.png); }
 .terminal-toggle.selected .terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/on.png); }
 .terminal-toggle.selected.hovered .terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/toggle/horizontal/on_hovered.png); }
-.terminal-settings-option .terminal-toggle-name { vertical-align: top; }
-.terminal-search-radio .terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/selector/radio/unchecked.png); }
+.terminal-settings-option .terminal-toggle-name { top: 2px; vertical-align: top; text-wrap: wrap; }
+.terminal-search-radio .terminal-toggle-name { padding-left: 16px; }
+.terminal-search-radio .terminal-toggle-glyph { width: 14px; height: 14px; background: sprite(data_energistics:textures/guis/states/top_surface/selector/radio/unchecked.png); }
 .terminal-search-radio.hovered .terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/selector/radio/unchecked_hovered.png); }
 .terminal-search-radio.selected .terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/selector/radio/checked.png); }
 .terminal-search-radio.selected.hovered .terminal-toggle-glyph { background: sprite(data_energistics:textures/guis/states/top_surface/selector/radio/checked_hovered.png); }

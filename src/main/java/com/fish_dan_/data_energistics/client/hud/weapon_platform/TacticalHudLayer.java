@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.navigation.TacticalNavigationHeader;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.preferences.TacticalHudPreferences;
 import com.fish_dan_.data_energistics.client.hud.weapon_platform.rendering.TacticalOreLabel;
@@ -37,9 +37,10 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
+
+import java.util.EnumMap;
 
 /** LDLib2 owns both the persistent HUD tree and its interactive controls, layout and hit testing. */
 public final class TacticalHudLayer {
@@ -47,7 +48,7 @@ public final class TacticalHudLayer {
     private static @Nullable TacticalHudLayer active;
     private final LocalPlayer player;
     private final ModularUI ui;
-    private final ObjectList<Overlay> overlays = new ObjectArrayList<>(3);
+    private final EnumMap<HudModule, Label> handles = new EnumMap<>(HudModule.class);
     private final TacticalNavigationHeader navigation = new TacticalNavigationHeader();
     private final TacticalHudSidebars weapons = new TacticalHudSidebars();
     private final TacticalOreLabel ores = new TacticalOreLabel();
@@ -110,7 +111,7 @@ public final class TacticalHudLayer {
             preferencesRevision = -1;
         });
         root.addChild(editor);
-        ui = ModularUI.of(UI.of(root, ObjectList.of(DEStylesheets.WEAPON_PLATFORM.get()), this::resize), player);
+        ui = ModularUI.of(UI.of(root, ObjectList.of(Sheet.WEAPON_PLATFORM.get()), this::resize), player);
         ui.setTickWhileRending(true);
         root.addEventListener(UIEvents.TICK, event -> refresh());
     }
@@ -120,7 +121,7 @@ public final class TacticalHudLayer {
         element.style(style -> style.zIndex(world ? -10 : 1));
         Label handle = label(element, Component.translatable(module.translationKey), module == HudModule.GUIDES ? 16 : 2,
                 module == HudModule.TARGETS ? 120 : 140);
-        overlays.add(new Overlay(module, element, handle, world));
+        handles.put(module, handle);
         WindowDragHelper.setDragMove(handle, element, event -> interactive, event -> {
             HudModuleStyle old = TacticalHudPreferences.get(module);
             float actualScale = world ? 1 : viewportScale(element.getSizeWidth(), element.getSizeHeight(), old.scale());
@@ -156,11 +157,11 @@ public final class TacticalHudLayer {
                 !displayed.systems().hud().equals(snapshot.systems().hud())) {
             preferencesRevision = TacticalHudPreferences.getRevision();
             displayed = snapshot;
-            for (var overlay : overlays) {
-                UIElement element = overlay.element;
-                HudModuleStyle style = TacticalHudPreferences.get(overlay.module);
+            handles.forEach((module, handle) -> {
+                UIElement element = handle.getParent();
+                HudModuleStyle style = TacticalHudPreferences.get(module);
                 colorText(element, style.textColor());
-                boolean world = overlay.world;
+                boolean world = module != HudModule.ORES;
                 int w = world ? width : 200;
                 int h = world ? height : 18;
                 float scale = world ? 1 : viewportScale(w, h, style.scale());
@@ -172,8 +173,8 @@ public final class TacticalHudLayer {
                             style.borderWidth() == 0 ? IGuiTexture.EMPTY :
                                     new ColorBorderTexture(-style.borderWidth(), style.borderColor()))));
                 element.setDisplay(style.visible());
-                overlay.handle.setDisplay(interactive);
-            }
+                handle.setDisplay(interactive);
+            });
             toolbar.setDisplay(interactive);
             at(toolbar, (int) (width * 0.015), (int) (height * 0.015), 188, 20);
             float toolbarScale = viewportScale(188, 20, 1);
@@ -186,8 +187,6 @@ public final class TacticalHudLayer {
             editor.style(style -> style.transform2D(Transform2D.identity().pivot(0, 0).scale(editorScale)));
         }
     }
-
-    private record Overlay(HudModule module, UIElement element, Label handle, boolean world) {}
 
     private static void colorText(UIElement element, int color) {
         if (element instanceof Label label) label.textStyle(style -> style.textColor(color));

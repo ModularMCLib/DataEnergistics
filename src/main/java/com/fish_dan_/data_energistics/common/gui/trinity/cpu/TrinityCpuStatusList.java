@@ -5,12 +5,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityCpuS
 import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityCpuStatus.CurrentJob;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
-import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
-import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableUIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -31,7 +26,6 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -48,54 +42,15 @@ import java.util.function.IntConsumer;
              registry = "ldlib2:ui_element")
 public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuListStatus> {
 
-    private static final int ROW_SPRITE_WIDTH = 67;
-    private static final int VIEWPORT_LEFT = 4;
-    private static final int VIEWPORT_RIGHT = 1;
-    public static final int ROW_WIDTH = ROW_SPRITE_WIDTH;
-    public static final int ROW_HEIGHT = 22;
-    public static final int VISIBLE_ROW_COUNT = 6;
-    public static final int DEFAULT_WIDTH = VIEWPORT_LEFT + ROW_WIDTH + VIEWPORT_RIGHT;
-    public static final int DEFAULT_HEIGHT = 148;
-    public static final String ELEMENT_ID = "trinity_data_core_cpu_entries";
+    private static final int PROGRESS_WIDTH = 66;
+    private static final int VISIBLE_ROW_COUNT = 6;
+    private static final String ELEMENT_ID = "trinity_data_core_cpu_entries";
     public static final String SCROLLER_ID = "trinity_data_core_cpu_list";
 
-    static final int ROW_STRIDE = ROW_HEIGHT + 1;
-    static final int VIEWPORT_HEIGHT = ROW_STRIDE * VISIBLE_ROW_COUNT - 1;
-    private static final int VIEWPORT_TOP = 3;
-    private static final int NAME_LEFT = 3;
-    private static final int NAME_TOP = 2;
-    private static final int NAME_WIDTH = ROW_WIDTH - NAME_LEFT - 2;
-    private static final int ICON_TOP = 9;
-    private static final int ICON_SIZE = 10;
-    private static final int DETAIL_TEXT_TOP = 13;
-    private static final int TEXT_HEIGHT = 6;
-    private static final int PROCESSOR_ICON_LEFT = 2;
-    private static final int PROCESSOR_TEXT_LEFT = 14;
-    private static final int STORAGE_ICON_LEFT = 27;
-    private static final int STORAGE_TEXT_LEFT = 39;
-    private static final int MODE_ICON_LEFT = 55;
-    private static final int CRAFT_ICON_LEFT = 2;
-    private static final int CRAFT_TEXT_LEFT = 14;
-    private static final int TARGET_ICON_LEFT = 55;
-    private static final int TARGET_ICON_TOP = ICON_TOP;
-    private static final int TARGET_ICON_SIZE = 11;
+    private static final int ROW_STRIDE = 23;
     private static final float TARGET_RENDER_SCALE = 0.666F;
     private static final float TARGET_RENDER_DEPTH = 0.0F;
     private static final String UNLIMITED_KEY = "gui.data_energistics.trinity.unlimited";
-    private static final int TEXT_COLOR = 0xFF413F54;
-    private static final int PROGRESS_FILL_COLOR = 0xFFACE9FF;
-
-    private static final SpriteTexture ROW_TEXTURE = rowTexture("cpu_entry.png");
-    private static final SpriteTexture ROW_SELECTED_TEXTURE = rowTexture("cpu_entry_selected.png");
-    private static final SpriteTexture IDLE_TEXTURE = SpriteTexture.of(
-            "data_energistics:textures/guis/trinity_data_core/cpu_idle.png");
-    private static final SpriteTexture TASK_OVERLAY_TEXTURE = SpriteTexture.of(
-            "data_energistics:textures/guis/trinity_data_core/cpu_task_overlay.png");
-    private static final SpriteTexture STORAGE_ICON_TEXTURE = iconTexture("cpu_icon_storage.png");
-    private static final SpriteTexture PROCESSOR_ICON_TEXTURE = iconTexture("cpu_icon_processor.png");
-    private static final SpriteTexture CRAFT_ICON_TEXTURE = iconTexture("cpu_icon_craft.png");
-    private static final SpriteTexture TERMINAL_ICON_TEXTURE = iconTexture("cpu_icon_terminal.png");
-    private static final SpriteTexture MACHINE_ICON_TEXTURE = iconTexture("cpu_icon_machine.png");
 
     private final UIElement rows;
     private Scroller.@Nullable Vertical scrollbar;
@@ -109,18 +64,9 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
      */
     public TrinityCpuStatusList() {
         setId(ELEMENT_ID);
-        setOverflowVisible(false);
-        layout(layout -> layout.width(DEFAULT_WIDTH).height(DEFAULT_HEIGHT));
 
         this.rows = new UIElement();
         this.rows.setId("trinity_data_core_cpu_rows");
-        this.rows.setOverflowVisible(false);
-        this.rows.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(VIEWPORT_LEFT)
-                .top(VIEWPORT_TOP)
-                .width(ROW_WIDTH)
-                .height(VIEWPORT_HEIGHT));
         addChild(this.rows);
         addEventListener(UIEvents.MOUSE_WHEEL, this::onMouseWheel);
         internalSetup();
@@ -193,9 +139,7 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
         if (!this.overflowing || this.scrollbar == null || event.deltaY == 0.0F) {
             return;
         }
-        this.scrollbar.scrollValue(event.deltaY > 0.0F ?
-                -this.scrollbar.getScrollerStyle().scrollDelta() :
-                this.scrollbar.getScrollerStyle().scrollDelta());
+        this.scrollbar.scrollByWheel(event.deltaY);
         event.stopPropagation();
     }
 
@@ -216,10 +160,7 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
         for (int index = this.firstVisibleIndex; index < end; index++) {
             Button row = createRow(cpus.get(index));
             int rowTop = (index - this.firstVisibleIndex) * ROW_STRIDE;
-            row.layout(layout -> layout
-                    .positionType(TaffyPosition.ABSOLUTE)
-                    .left(0)
-                    .top(rowTop));
+            row.layout(layout -> layout.top(rowTop));
             this.rows.addChild(row);
         }
     }
@@ -252,13 +193,9 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
         Button row = new Button();
         row.setId("trinity_cpu_status_" + cpu.number());
         row.noText();
-        row.layout(layout -> layout.width(ROW_WIDTH).height(ROW_HEIGHT).paddingAll(0));
-        row.buttonStyle(style -> style
-                .baseTexture(rowStateTexture(false))
-                .hoverTexture(rowStateTexture(true))
-                .pressedTexture(rowStateTexture(true)));
+        row.addClass("trinity-cpu-row");
         row.setOnClick(event -> activateCpu(cpu.number()));
-        row.addChild(nameLabel(cpu));
+        row.addChild(label("trinity-cpu-name", displayName(cpu)));
         if (cpu.busy()) {
             addBusyDetails(row, cpu);
         } else {
@@ -268,37 +205,18 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
         return row;
     }
 
-    private static Label nameLabel(TrinityCpuStatus cpu) {
-        return label(
-                rowPartId(cpu, "name"),
-                displayName(cpu),
-                NAME_LEFT,
-                NAME_TOP,
-                NAME_WIDTH);
-    }
-
     private static void addIdleDetails(Button row, TrinityCpuStatus cpu) {
         if (cpu.coProcessors() > 0) {
             row.addChildren(
-                    statusIcon(cpu, "processor", PROCESSOR_ICON_TEXTURE, PROCESSOR_ICON_LEFT),
-                    label(
-                            rowPartId(cpu, "processor_count"),
-                            formatCoProcessors(cpu.coProcessors()),
-                            PROCESSOR_TEXT_LEFT,
-                            DETAIL_TEXT_TOP,
-                            STORAGE_ICON_LEFT - PROCESSOR_TEXT_LEFT));
+                    statusIcon("trinity-cpu-icon-processor"),
+                    label("trinity-cpu-processor_count", formatCoProcessors(cpu.coProcessors())));
         }
         row.addChildren(
-                statusIcon(cpu, "storage", STORAGE_ICON_TEXTURE, STORAGE_ICON_LEFT),
-                label(
-                        rowPartId(cpu, "storage_amount"),
-                        formatStorage(cpu.storage()),
-                        STORAGE_TEXT_LEFT,
-                        DETAIL_TEXT_TOP,
-                        MODE_ICON_LEFT - STORAGE_TEXT_LEFT));
+                statusIcon("trinity-cpu-icon-storage"),
+                label("trinity-cpu-storage_amount", formatStorage(cpu.storage())));
         switch (cpu.mode()) {
-            case PLAYER_ONLY -> row.addChild(statusIcon(cpu, "mode", TERMINAL_ICON_TEXTURE, MODE_ICON_LEFT));
-            case MACHINE_ONLY -> row.addChild(statusIcon(cpu, "mode", MACHINE_ICON_TEXTURE, MODE_ICON_LEFT));
+            case PLAYER_ONLY -> row.addChild(statusIcon("trinity-cpu-icon-terminal"));
+            case MACHINE_ONLY -> row.addChild(statusIcon("trinity-cpu-icon-machine"));
             case ANY -> {}
         }
     }
@@ -309,99 +227,47 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
             throw new IllegalArgumentException("Busy Trinity CPU row requires a crafting target");
         }
         row.addChildren(
-                statusIcon(cpu, "craft", CRAFT_ICON_TEXTURE, CRAFT_ICON_LEFT),
-                label(
-                        rowPartId(cpu, "craft_amount"),
-                        Component.literal(job.amount()),
-                        CRAFT_TEXT_LEFT,
-                        DETAIL_TEXT_TOP,
-                        TARGET_ICON_LEFT - CRAFT_TEXT_LEFT),
-                targetIcon(cpu, job),
+                statusIcon("trinity-cpu-icon-craft"),
+                label("trinity-cpu-craft_amount", Component.literal(job.amount())),
+                targetIcon(job),
                 progressBar(cpu),
-                taskOverlay(cpu));
+                taskOverlay());
     }
 
-    private static Label label(String id, Component text, int left, int top, int width) {
+    private static Label label(String style, Component text) {
         Label label = new Label();
-        label.setId(id);
+        label.addClasses("trinity-cpu-text", style);
         label.setText(text);
-        label.setOverflowVisible(false);
         label.setAllowHitTest(false);
-        label.textStyle(style -> style
-                .adaptiveWidth(false)
-                .adaptiveHeight(false)
-                .fontSize(6.0F)
-                .textAlignHorizontal(Horizontal.LEFT)
-                .textAlignVertical(Vertical.TOP)
-                .textWrap(TextWrap.NONE)
-                .textColor(TEXT_COLOR)
-                .textShadow(false));
-        label.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(left)
-                .top(top)
-                .width(width)
-                .height(TEXT_HEIGHT));
         return label;
     }
 
-    private static UIElement statusIcon(TrinityCpuStatus cpu, String part, IGuiTexture texture, int left) {
+    private static UIElement statusIcon(String style) {
         UIElement icon = new UIElement();
-        icon.setId(rowPartId(cpu, part + "_icon"));
         icon.setAllowHitTest(false);
-        icon.style(style -> style.backgroundTexture(texture));
-        icon.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(left)
-                .top(ICON_TOP)
-                .width(ICON_SIZE)
-                .height(ICON_SIZE));
+        icon.addClasses("trinity-cpu-icon", style);
         return icon;
     }
 
-    private static UIElement targetIcon(TrinityCpuStatus cpu, CurrentJob currentJob) {
+    private static UIElement targetIcon(CurrentJob currentJob) {
         CpuTargetIcon icon = new CpuTargetIcon(currentJob.what());
-        icon.setId(rowPartId(cpu, "target_icon"));
-        icon.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(TARGET_ICON_LEFT)
-                .top(TARGET_ICON_TOP)
-                .width(TARGET_ICON_SIZE)
-                .height(TARGET_ICON_SIZE));
+        icon.addClass("trinity-cpu-target");
         return icon;
     }
 
     private static UIElement progressBar(TrinityCpuStatus cpu) {
         UIElement fill = new UIElement();
-        fill.setId(rowPartId(cpu, "progress"));
         fill.setAllowHitTest(false);
-        fill.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(1)
-                .top(19)
-                .width(TrinityCpuListGeometry.progressWidth(cpu.progress()))
-                .height(1));
-        fill.style(style -> style.backgroundTexture(new ColorRectTexture(PROGRESS_FILL_COLOR)));
+        fill.addClass("trinity-cpu-progress");
+        fill.layout(layout -> layout.width((int) (cpu.progress() * PROGRESS_WIDTH)));
         return fill;
     }
 
-    private static UIElement taskOverlay(TrinityCpuStatus cpu) {
+    private static UIElement taskOverlay() {
         UIElement overlay = new UIElement();
-        overlay.setId(rowPartId(cpu, "task_overlay"));
         overlay.setAllowHitTest(false);
-        overlay.style(style -> style.backgroundTexture(TASK_OVERLAY_TEXTURE));
-        overlay.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(0)
-                .width(ROW_WIDTH)
-                .height(ROW_HEIGHT));
+        overlay.addClass("trinity-cpu-overlay");
         return overlay;
-    }
-
-    private static IGuiTexture rowStateTexture(boolean selected) {
-        IGuiTexture background = selected ? ROW_SELECTED_TEXTURE : ROW_TEXTURE;
-        return IGuiTexture.group(background, IDLE_TEXTURE);
     }
 
     private static ObjectList<Component> tooltip(TrinityCpuStatus cpu) {
@@ -482,18 +348,6 @@ public final class TrinityCpuStatusList extends BindableUIElement<TrinityCpuList
                     remainingSeconds);
         }
         return Component.translatable("gui.data_energistics.trinity.duration.seconds", remainingSeconds);
-    }
-
-    private static String rowPartId(TrinityCpuStatus cpu, String part) {
-        return "trinity_cpu_status_" + cpu.number() + "_" + part;
-    }
-
-    private static SpriteTexture rowTexture(String fileName) {
-        return SpriteTexture.of("data_energistics:textures/guis/trinity_data_core/" + fileName);
-    }
-
-    private static SpriteTexture iconTexture(String fileName) {
-        return SpriteTexture.of("data_energistics:textures/guis/trinity_data_core/" + fileName);
     }
 
     /**

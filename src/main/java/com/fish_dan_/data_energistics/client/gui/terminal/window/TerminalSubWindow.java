@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.gui.terminal.window;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
-import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.util.UISoundUtils;
@@ -42,7 +42,10 @@ public final class TerminalSubWindow {
     private double pointerY;
     private int originX;
     private int originY;
-    private @Nullable ResizeControls resizeControls;
+    private @Nullable TerminalActionButton resizeHandle;
+    private @Nullable BiConsumer<Integer, Integer> resize;
+    private int minimumWidth;
+    private int minimumHeight;
     private int originWidth;
     private int originHeight;
     private int currentWidth;
@@ -53,11 +56,14 @@ public final class TerminalSubWindow {
     public TerminalSubWindow(UIElement root, Runnable close) {
         this.root = root;
         this.close = close;
-        handle = TerminalUiLayout.require(root, "close", TerminalActionButton.class);
+        handle = DEUiResources.require(root, "close", TerminalActionButton.class);
     }
 
     public void resizable(int minimumWidth, int minimumHeight, BiConsumer<Integer, Integer> resize) {
-        resizeControls = new ResizeControls(TerminalUiLayout.require(root, "resize", TerminalActionButton.class), minimumWidth, minimumHeight, resize);
+        this.resizeHandle = DEUiResources.require(root, "resize", TerminalActionButton.class);
+        this.minimumWidth = minimumWidth;
+        this.minimumHeight = minimumHeight;
+        this.resize = resize;
     }
 
     /** Notifies the client owner once when a move or resize ends, including cancellation by window closure. */
@@ -88,8 +94,7 @@ public final class TerminalSubWindow {
 
     public boolean beginDrag(double mouseX, double mouseY, int button) {
         if (button != 0) return false;
-        var controls = resizeControls;
-        resizing = controls != null && controls.handle.isIntersectWithPoint(mouseX, mouseY);
+        resizing = resizeHandle != null && resizeHandle.isIntersectWithPoint(mouseX, mouseY);
         if (!resizing && !overHandle(mouseX, mouseY)) return false;
         pressed = true;
         dragging = false;
@@ -99,7 +104,7 @@ public final class TerminalSubWindow {
         originY = y;
         originWidth = currentWidth;
         originHeight = currentHeight;
-        if (controls != null && resizing) controls.handle.press();
+        if (resizing && resizeHandle != null) resizeHandle.press();
         else handle.press();
         return true;
     }
@@ -111,12 +116,11 @@ public final class TerminalSubWindow {
         if (!dragging && Math.hypot(mouseX - pressX, mouseY - pressY) < 3) return true;
         dragging = true;
         positioned = true;
-        var controls = resizeControls;
-        if (controls != null && resizing) {
-            int width = Math.clamp(originWidth + (int) (mouseX - pressX), controls.minimumWidth, Math.max(controls.minimumWidth, screenRight - x));
-            int height = Math.clamp(originHeight + (int) (mouseY - pressY), controls.minimumHeight, Math.max(controls.minimumHeight, screenBottom - y));
+        if (resizing && resize != null) {
+            int width = Math.clamp(originWidth + (int) (mouseX - pressX), minimumWidth, Math.max(minimumWidth, screenRight - x));
+            int height = Math.clamp(originHeight + (int) (mouseY - pressY), minimumHeight, Math.max(minimumHeight, screenBottom - y));
             if (width != currentWidth || height != currentHeight) {
-                controls.resize.accept(width, height);
+                resize.accept(width, height);
                 currentWidth = width;
                 currentHeight = height;
                 maximumX = Math.max(minimumX, screenRight - width);
@@ -154,7 +158,7 @@ public final class TerminalSubWindow {
         dragging = false;
         resizing = false;
         handle.resetInteraction();
-        if (resizeControls != null) resizeControls.handle.resetInteraction();
+        if (resizeHandle != null) resizeHandle.resetInteraction();
         if (changed && geometryChanged != null) geometryChanged.accept(new Geometry(xPercent, yPercent, currentWidth, currentHeight));
     }
 
@@ -176,8 +180,6 @@ public final class TerminalSubWindow {
         return root.isVisible() && mouseX >= handle.getPositionX() && mouseY >= handle.getPositionY() &&
                 mouseX < handle.getPositionX() + handle.getSizeWidth() && mouseY < handle.getPositionY() + handle.getSizeHeight();
     }
-
-    private record ResizeControls(TerminalActionButton handle, int minimumWidth, int minimumHeight, BiConsumer<Integer, Integer> resize) {}
 
     public record Geometry(float xPercent, float yPercent, int width, int height) {}
 }

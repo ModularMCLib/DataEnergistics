@@ -17,8 +17,8 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.EnumMap;
 
@@ -55,13 +55,13 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
             ResourceLocation id = entry.getKey().location();
             MobEffect effect = entry.getValue();
             CategoryGroup group = groups.get(effect.getCategory());
-            WeaponPlatformToggleRow row = createEffectRow(id, effect);
-            group.rows.add(new EffectEntry(id, row));
+            group.rows.put(id, createEffectRow(id, effect));
         }
         for (var group : groups.values()) {
-            group.rows.sort((first, second) -> first.row().label.getValue().getString()
-                    .compareToIgnoreCase(second.row().label.getValue().getString()));
-            for (EffectEntry entry : group.rows) group.effects.addChild(entry.row());
+            var ordered = new ObjectArrayList<>(group.rows.values());
+            ordered.sort((first, second) -> first.label.getValue().getString()
+                    .compareToIgnoreCase(second.label.getValue().getString()));
+            for (var row : ordered) group.effects.addChild(row);
         }
 
         groups.get(MobEffectCategory.BENEFICIAL).setExpanded(true);
@@ -77,13 +77,16 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         for (var group : groups.values()) {
             group.master.setActive(researched);
             boolean allSuppressed = !group.rows.isEmpty();
-            for (EffectEntry entry : group.rows) {
-                boolean suppressed = snapshot.effects().suppresses(entry.id());
-                if (entry.row().toggle.isOn() != suppressed) {
-                    entry.row().toggle.setOn(suppressed, false);
-                    setEffectTooltip(entry.row(), suppressed);
+            var rows = group.rows.object2ObjectEntrySet().fastIterator();
+            while (rows.hasNext()) {
+                var entry = rows.next();
+                var row = entry.getValue();
+                boolean suppressed = snapshot.effects().suppresses(entry.getKey());
+                if (row.toggle.isOn() != suppressed) {
+                    row.toggle.setOn(suppressed, false);
+                    setEffectTooltip(row, suppressed);
                 }
-                entry.row().setActive(researched);
+                row.setActive(researched);
                 allSuppressed &= suppressed;
             }
             group.master.toggle.setOn(allSuppressed, false);
@@ -211,8 +214,6 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         });
     }
 
-    private record EffectEntry(ResourceLocation id, WeaponPlatformToggleRow row) {}
-
     private final class CategoryGroup {
 
         private final MobEffectCategory category;
@@ -221,7 +222,7 @@ final class PlatformEffectSettingsPanel extends WeaponPlatformScrollView {
         private final WeaponPlatformToggleRow master;
         private final Button fold;
         private final UIElement effects;
-        private final ObjectList<EffectEntry> rows = new ObjectArrayList<>();
+        private final Object2ObjectLinkedOpenHashMap<ResourceLocation, WeaponPlatformToggleRow> rows = new Object2ObjectLinkedOpenHashMap<>();
         private boolean expanded;
 
         private CategoryGroup(MobEffectCategory category, UIElement element, UIElement heading, WeaponPlatformToggleRow master,

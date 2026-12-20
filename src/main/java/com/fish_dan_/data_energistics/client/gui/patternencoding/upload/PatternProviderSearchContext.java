@@ -3,8 +3,7 @@ package com.fish_dan_.data_energistics.client.gui.patternencoding.upload;
 import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternRecipeReference;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreviewMenu;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingRankingContext;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderViewerWorkstations;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -27,29 +26,25 @@ final class PatternProviderSearchContext {
             ObjectLists.emptyList(),
             new ObjectOpenHashSet<>(),
             new Object2ObjectLinkedOpenHashMap<>(),
-            -1L,
             -1L);
 
     private final @Nullable EncodedPatternRecipeReference recipeReference;
     private final ObjectList<String> recipeTypeNames;
     private final ObjectSet<ResourceLocation> workstationIds;
     private final Object2ObjectMap<ResourceLocation, String> workstationNames;
-    private final long recipeNameRevision;
-    private final long workstationRevision;
+    private final long viewerRevision;
 
     private PatternProviderSearchContext(
                                          @Nullable EncodedPatternRecipeReference recipeReference,
                                          ObjectList<String> recipeTypeNames,
                                          ObjectSet<ResourceLocation> workstationIds,
                                          Object2ObjectMap<ResourceLocation, String> workstationNames,
-                                         long recipeNameRevision,
-                                         long workstationRevision) {
+                                         long viewerRevision) {
         this.recipeReference = recipeReference;
         this.recipeTypeNames = recipeTypeNames;
         this.workstationIds = workstationIds;
         this.workstationNames = workstationNames;
-        this.recipeNameRevision = recipeNameRevision;
-        this.workstationRevision = workstationRevision;
+        this.viewerRevision = viewerRevision;
     }
 
     static PatternProviderSearchContext resolve(@Nullable EncodedPatternRecipeReference reference) {
@@ -57,8 +52,9 @@ final class PatternProviderSearchContext {
             return EMPTY;
         }
         ResourceLocation recipeTypeId = reference.recipeTypeId();
-        ObjectList<String> typeNames = PatternProviderRecipeTypeNames.resolve(recipeTypeId);
-        ObjectList<ResourceLocation> resolvedWorkstations = PatternProviderViewerWorkstations.resolve(recipeTypeId);
+        long revision = RecipeViewer.revision();
+        ObjectList<String> typeNames = RecipeViewer.names(recipeTypeId);
+        ObjectList<ResourceLocation> resolvedWorkstations = RecipeViewer.workstations(recipeTypeId);
         ObjectSet<ResourceLocation> workstationIds = new ObjectOpenHashSet<>(resolvedWorkstations);
         Object2ObjectMap<ResourceLocation, String> workstationNames = new Object2ObjectLinkedOpenHashMap<>();
         for (ResourceLocation workstationId : resolvedWorkstations) {
@@ -71,8 +67,7 @@ final class PatternProviderSearchContext {
                 typeNames,
                 workstationIds,
                 workstationNames,
-                PatternProviderRecipeTypeNames.revision(),
-                PatternProviderViewerWorkstations.revision());
+                revision);
     }
 
     boolean current(@Nullable EncodedPatternRecipeReference reference) {
@@ -80,8 +75,7 @@ final class PatternProviderSearchContext {
             return true;
         }
         return Objects.equals(this.recipeReference, reference) &&
-                this.recipeNameRevision == PatternProviderRecipeTypeNames.revision() &&
-                this.workstationRevision == PatternProviderViewerWorkstations.revision();
+                this.viewerRevision == RecipeViewer.revision();
     }
 
     boolean hasRecipeReference() {

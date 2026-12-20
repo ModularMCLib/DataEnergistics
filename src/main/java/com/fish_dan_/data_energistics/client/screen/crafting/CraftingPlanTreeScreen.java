@@ -1,15 +1,15 @@
 package com.fish_dan_.data_energistics.client.screen.crafting;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Xml;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphPngExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphSvgExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphCanvas;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphPalette;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRenderer;
 import com.fish_dan_.data_energistics.client.crafting.tree.tooltip.CraftingPlanNodeTooltip;
-import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.gui.DataEnergisticsModularTexture;
-import com.fish_dan_.data_energistics.client.gui.crafting.tree.CraftingPlanTreeUi;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Layout;
@@ -24,6 +24,7 @@ import com.fish_dan_.data_energistics.common.menu.crafting.tree.CraftingPlanTree
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.action.CraftingPlanTreeActionPayload.Action;
 import com.fish_dan_.data_energistics.config.client.ClientConfigurations;
 import com.fish_dan_.data_energistics.config.client.crafting.CraftingPlanTreePreferences;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
 import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
@@ -128,14 +129,14 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     private void mountUi() {
         this.buttons.clear();
-        UI ui = CraftingPlanTreeUi.load();
+        UI ui = Xml.CRAFTING_PLAN_TREE.createUI();
         ui.rootElement.layout(layout -> layout.width(this.imageWidth).height(this.imageHeight));
         ui.rootElement.style(style -> style.backgroundTexture(new DataEnergisticsModularTexture()));
-        this.titleLabel = CraftingPlanTreeUi.element(ui, "title", Label.class);
-        this.statusLabel = CraftingPlanTreeUi.element(ui, "status", Label.class);
+        this.titleLabel = DEUiResources.require(ui.rootElement, "title", Label.class);
+        this.statusLabel = DEUiResources.require(ui.rootElement, "status", Label.class);
         place(this.titleLabel, 7, 6, this.imageWidth - 14, 14);
         place(this.statusLabel, 7, 47, this.imageWidth - 14, 25);
-        Label help = CraftingPlanTreeUi.element(ui, "help", Label.class);
+        Label help = DEUiResources.require(ui.rootElement, "help", Label.class);
         help.setText(text("help"));
         place(help, 7, this.imageHeight - 68, this.imageWidth - 14, 12);
         String[] toolbar = { "missing", "expand", "collapse", "fit", "density", "preferences", "screenshot", "list" };
@@ -156,7 +157,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.canvas = new CraftingPlanGraphCanvas();
         place(this.canvas, 6, 77, this.imageWidth - 12, this.imageHeight - 151);
         ui.rootElement.addChildAt(this.canvas, 0);
-        CraftingPlanIngredientViewers.bind(this.canvas.surface(), this::hoveredIngredient);
+        RecipeViewer.bind(this.canvas.surface(), this::hoveredIngredient);
         bindButtons();
         this.modularUI = new ModularUI(ui, this.menu.getPlayer());
         this.modularUI.shouldCloseOnEsc(false).shouldCloseOnKeyInventory(false);
@@ -172,7 +173,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     private Button button(UI ui, String id) {
-        Button button = CraftingPlanTreeUi.element(ui, id, Button.class);
+        Button button = DEUiResources.require(ui.rootElement, id, Button.class);
         button.setText(text(id));
         button.style(style -> style.tooltips(text(id + ".tooltip")));
         button.buttonStyle(style -> style.baseTexture(GuiTextureGroup.of(
@@ -437,7 +438,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
                     return true;
                 }
                 if (this.canvas.iconBounds(node).contains((int) mouseX, (int) mouseY)) {
-                    if (!CraftingPlanIngredientViewers.show(new GenericStack(CraftingPlanGraphRenderer.key(node), 1), button == 0)) feedback(text("viewer_unavailable"));
+                    if (!RecipeViewer.show(new GenericStack(CraftingPlanGraphRenderer.key(node), 1), button == 0)) feedback(text("viewer_unavailable"));
                 }
                 return true;
             }

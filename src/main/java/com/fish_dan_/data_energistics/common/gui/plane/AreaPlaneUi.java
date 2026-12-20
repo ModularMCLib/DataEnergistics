@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.gui.plane;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.gui.plane.AreaPlanePreview;
 import com.fish_dan_.data_energistics.common.blockentity.plane.AreaPlaneBlockEntity;
@@ -233,7 +233,7 @@ public final class AreaPlaneUi {
     public static ModularUI create(AreaPlaneBlockEntity host, Player player) {
         AreaPlaneUi view = new AreaPlaneUi(host, player);
         ModularUI ui = ModularUI.of(UI.of(view.root, ObjectList.of(
-                DEStylesheets.PLAYER_TERMINAL.get(), DEStylesheets.SHARED_BACKPACK.get())), player);
+                Sheet.PLAYER_TERMINAL.get(), Sheet.SHARED_BACKPACK.get())), player);
         for (int index = 0; index < view.filters.length; index++) {
             int slot = index;
             var filter = new SyncValue<>("plane_filter_" + slot, ItemStack.class, ItemStack.EMPTY);

@@ -14,13 +14,15 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.EnumMap;
+import java.util.function.Consumer;
 
 /** Readable weapon details and task controls, kept separate from target editing. */
 public final class StellarErasureDeviceStatusPanel {
 
     public final ScrollerView root = OrbitalControlUiTheme.scrollPanel("stellar_erasure_device_status");
-    public final ObjectArrayList<ModeRow> modeRows = new ObjectArrayList<>();
+    private final EnumMap<OrbitalAttackMode, Label> statuses = new EnumMap<>(OrbitalAttackMode.class);
+    private final EnumMap<OrbitalAttackMode, Button> actions = new EnumMap<>(OrbitalAttackMode.class);
     private final Label details = OrbitalControlUiTheme.label("stellar_erasure_device_details", Component.empty(),
             4, 4, 216, 110, OrbitalControlUiTheme.TEXT, 9, TextWrap.WRAP);
 
@@ -36,7 +38,8 @@ public final class StellarErasureDeviceStatusPanel {
                     4, 30, 212, 22, Tone.DANGER);
             row.addChildren(status, action);
             root.addScrollViewChild(row);
-            modeRows.add(new ModeRow(mode, status, action));
+            statuses.put(mode, status);
+            actions.put(mode, action);
         }
     }
 
@@ -51,17 +54,18 @@ public final class StellarErasureDeviceStatusPanel {
                     .append(OrbitalControlPresentation.stellarFlux(weapon)).append("\n")
                     .append(OrbitalControlPresentation.aeEnergy(weapon)));
         }
-        for (ModeRow row : modeRows) {
-            boolean available = weapon != null && OrbitalControlPresentation.modeActionAvailable(weapon, row.mode());
-            row.status().setValue(weapon == null ? OrbitalControlPresentation.modeName(row.mode()) :
-                    OrbitalControlPresentation.modeRail(weapon, row.mode()));
-            row.action().setActive(available);
-            row.action().setDisplay(available);
-            if (available) {
-                row.action().setText(OrbitalControlPresentation.modeAction(weapon, row.mode()));
-            }
-        }
+        actions.forEach((mode, action) -> {
+            boolean available = weapon != null && OrbitalControlPresentation.modeActionAvailable(weapon, mode);
+            statuses.get(mode).setValue(weapon == null ? OrbitalControlPresentation.modeName(mode) :
+                    OrbitalControlPresentation.modeRail(weapon, mode));
+            action.setActive(available);
+            action.setDisplay(available);
+            if (available) action.setText(OrbitalControlPresentation.modeAction(weapon, mode));
+        });
     }
 
-    public record ModeRow(OrbitalAttackMode mode, Label status, Button action) {}
+    /** Installs the client action for each mode when the dashboard is mounted. */
+    public void setModeAction(Consumer<OrbitalAttackMode> action) {
+        actions.forEach((mode, button) -> button.setOnClick(ignored -> action.accept(mode)));
+    }
 }

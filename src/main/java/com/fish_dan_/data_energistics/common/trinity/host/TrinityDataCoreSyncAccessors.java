@@ -6,46 +6,31 @@ import com.fish_dan_.data_energistics.common.trinity.pattern.TrinityPatternMaint
 import com.lowdragmc.lowdraglib2.syncdata.AccessorRegistries;
 import com.lowdragmc.lowdraglib2.syncdata.accessor.direct.CustomDirectAccessor;
 
-/**
- * Registers immutable Trinity host snapshots with LDLib2's synchronization type system.
- */
-public final class TrinityDataCoreSyncAccessors {
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
-    private static boolean initialized;
+import com.mojang.serialization.Codec;
 
-    private TrinityDataCoreSyncAccessors() {}
+/** Immutable Trinity snapshots registered during common mod construction. */
+public enum TrinityDataCoreSyncAccessors {
 
-    /**
-     * Registers each accessor exactly once before any Trinity menu constructs a {@code SyncValue}.
-     */
-    public static synchronized void init() {
-        if (initialized) {
-            return;
+    STORAGE_STATUS(TrinityDataCoreStorageStatus.class, TrinityDataCoreStorageStatus.CODEC, TrinityDataCoreStorageStatus.STREAM_CODEC),
+    STORAGE_VIEW(TrinityDataCoreStorageView.class, TrinityDataCoreStorageView.CODEC, TrinityDataCoreStorageView.STREAM_CODEC),
+    PATTERN_CATALOG(TrinityPatternCatalogView.class, TrinityPatternCatalogView.CODEC, TrinityPatternCatalogView.STREAM_CODEC),
+    CPU_LIST(TrinityCpuListStatus.class, TrinityCpuListStatus.CODEC, TrinityCpuListStatus.STREAM_CODEC),
+    HOST_STATUS(TrinityDataCoreHostStatus.class, TrinityDataCoreHostStatus.CODEC, TrinityDataCoreHostStatus.STREAM_CODEC),
+    PATTERN_MAINTENANCE(TrinityPatternMaintenanceSnapshot.class, TrinityPatternMaintenanceSnapshot.CODEC, TrinityPatternMaintenanceSnapshot.STREAM_CODEC);
+
+    private final CustomDirectAccessor<?> accessor;
+
+    <T> TrinityDataCoreSyncAccessors(Class<T> type, Codec<T> codec, StreamCodec<RegistryFriendlyByteBuf, T> streamCodec) {
+        this.accessor = CustomDirectAccessor.builder(type).codec(codec).streamCodec(streamCodec).build();
+    }
+
+    /** Called once by the common proxy before menus are constructed. LDLib2 serializes registry writes. */
+    public static void init() {
+        for (var snapshot : values()) {
+            AccessorRegistries.registerAccessor(snapshot.accessor, 100);
         }
-        AccessorRegistries.registerAccessor(CustomDirectAccessor.builder(TrinityDataCoreStorageStatus.class)
-                .codec(TrinityDataCoreStorageStatus.CODEC)
-                .streamCodec(TrinityDataCoreStorageStatus.STREAM_CODEC)
-                .build(), 100);
-        AccessorRegistries.registerAccessor(CustomDirectAccessor.builder(TrinityDataCoreStorageView.class)
-                .codec(TrinityDataCoreStorageView.CODEC)
-                .streamCodec(TrinityDataCoreStorageView.STREAM_CODEC)
-                .build(), 100);
-        AccessorRegistries.registerAccessor(CustomDirectAccessor.builder(TrinityPatternCatalogView.class)
-                .codec(TrinityPatternCatalogView.CODEC)
-                .streamCodec(TrinityPatternCatalogView.STREAM_CODEC)
-                .build(), 100);
-        AccessorRegistries.registerAccessor(CustomDirectAccessor.builder(TrinityCpuListStatus.class)
-                .codec(TrinityCpuListStatus.CODEC)
-                .streamCodec(TrinityCpuListStatus.STREAM_CODEC)
-                .build(), 100);
-        AccessorRegistries.registerAccessor(CustomDirectAccessor.builder(TrinityDataCoreHostStatus.class)
-                .codec(TrinityDataCoreHostStatus.CODEC)
-                .streamCodec(TrinityDataCoreHostStatus.STREAM_CODEC)
-                .build(), 100);
-        AccessorRegistries.registerAccessor(CustomDirectAccessor.builder(TrinityPatternMaintenanceSnapshot.class)
-                .codec(TrinityPatternMaintenanceSnapshot.CODEC)
-                .streamCodec(TrinityPatternMaintenanceSnapshot.STREAM_CODEC)
-                .build(), 100);
-        initialized = true;
     }
 }

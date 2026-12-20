@@ -17,7 +17,6 @@ import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
@@ -62,6 +61,8 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
+
+import static com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout.textInputFocused;
 
 /**
  * Independent screen overlay. It never replaces a host menu, its modular UI, or its carried stack.
@@ -268,21 +269,21 @@ public final class TerminalOverlayClient {
 
     /** Keeps native host previews intact while applying the terminal's own drag distribution, on the render thread. */
     public static ItemStack carriedPreview(Screen screen, ItemStack carried) {
-        InputTarget target = active(screen);
+        TerminalOverlayClient target = active(screen);
         return target == null ? carried : target.composition.carriedPreview(carried);
     }
 
     /** Recipe viewers must resolve foreground overlay ingredients before consulting the host's slots. */
     public static boolean contains(Screen screen, double mouseX, double mouseY) {
-        InputTarget target = active(screen);
+        TerminalOverlayClient target = active(screen);
         return target != null && target.composition.contains(mouseX, mouseY);
     }
 
     /** Mouse bindings already handled by the foreground terminal take precedence over recipe-viewer bindings. */
     public static boolean ownsMouseButton(Screen screen, double mouseX, double mouseY, int button) {
-        InputTarget target = active(screen);
+        TerminalOverlayClient target = active(screen);
         if (target == null) return false;
-        if (target.overlay.pointerOwned && target.overlay.pointerButton == button) return true;
+        if (target.pointerOwned && target.pointerButton == button) return true;
         return target.composition.contains(mouseX, mouseY) && (button >= 0 && button <= 2 ||
                 Minecraft.getInstance().options.keyPickItem.matchesMouse(button) ||
                 SyncedKeyMappings.TERMINAL_MOVE.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(button)));
@@ -290,7 +291,7 @@ public final class TerminalOverlayClient {
 
     /** Client-thread lookup that preserves hover state, popup layering and text-field focus. */
     public static @Nullable StackWithBounds stackUnderMouse(Screen screen, double mouseX, double mouseY) {
-        InputTarget target = active(screen);
+        TerminalOverlayClient target = active(screen);
         if (target == null || !target.composition.contains(mouseX, mouseY)) return null;
         if (textInputFocused(target.modularUi)) return null;
         for (UIElement element = target.modularUi.hitTestAtScreen((float) mouseX, (float) mouseY); element != null; element = element.getParent()) {
@@ -310,7 +311,7 @@ public final class TerminalOverlayClient {
      * rules in charge; hovering the terminal uses its LDLib focus instead of an editor behind the window.
      */
     public static @Nullable Boolean recipeViewerTextInputFocus(Screen screen) {
-        InputTarget target = active(screen);
+        TerminalOverlayClient target = active(screen);
         if (target == null) return null;
         if (textInputFocused(target.modularUi)) return true;
         Minecraft minecraft = Minecraft.getInstance();
@@ -319,19 +320,13 @@ public final class TerminalOverlayClient {
         return target.composition.contains(mouseX, mouseY) ? Boolean.FALSE : null;
     }
 
-    private static boolean textInputFocused(ModularUI modularUi) {
-        for (UIElement focused = modularUi.getFocusedElement(); focused != null; focused = focused.getParent())
-            if (focused instanceof TextField) return true;
-        return false;
-    }
-
     public static ObjectList<TerminalOverlayUi.GhostTarget> ghostTargets(Screen screen) {
-        InputTarget target = active(screen);
+        TerminalOverlayClient target = active(screen);
         return target == null ? ObjectImmutableList.of() : target.composition.ghostTargets();
     }
 
     public static void drop(Screen screen, TerminalOverlayUi.GhostTarget target, GenericStack stack) {
-        InputTarget active = active(screen);
+        TerminalOverlayClient active = active(screen);
         if (active != null) active.composition.drop(target, stack);
     }
 
@@ -340,10 +335,10 @@ public final class TerminalOverlayClient {
      * previews.
      */
     public static void previewGhostDrag(Screen screen, Consumer<GuiGraphics> highlights, @Nullable Consumer<GuiGraphics> cursor) {
-        InputTarget target = active(screen);
-        if (target == null || target.overlay.viewerDragCursor != null && cursor == null) return;
-        target.overlay.viewerGhostHighlights = highlights;
-        target.overlay.viewerDragCursor = cursor;
+        TerminalOverlayClient target = active(screen);
+        if (target == null || target.viewerDragCursor != null && cursor == null) return;
+        target.viewerGhostHighlights = highlights;
+        target.viewerDragCursor = cursor;
     }
 
     public static void clear() {
@@ -548,49 +543,51 @@ public final class TerminalOverlayClient {
             event.setCanceled(true);
             return;
         }
-        InputTarget target = active(event.getScreen());
-        if (target == null) return;
-        TerminalOverlayClient overlay = target.overlay;
+        TerminalOverlayClient overlay = active(event.getScreen());
+        if (overlay == null) return;
+        var composition = overlay.composition;
+        var modularUi = overlay.modularUi;
         overlay.mouseX = event.getMouseX();
         overlay.mouseY = event.getMouseY();
-        target.composition.closePatternInfoOutside(event.getMouseX(), event.getMouseY());
+        composition.closePatternInfoOutside(event.getMouseX(), event.getMouseY());
         if (TerminalStowInput.matches(InputConstants.Type.MOUSE.getOrCreate(event.getButton())) &&
-                TerminalStowInput.stow(overlay.screen, target.composition, target.modularUi, event.getMouseX(), event.getMouseY(), overlay::send)) {
+                TerminalStowInput.stow(overlay.screen, composition, modularUi, event.getMouseX(), event.getMouseY(), overlay::send)) {
             event.setCanceled(true);
             return;
         }
-        if (!target.composition.contains(event.getMouseX(), event.getMouseY())) {
+        if (!composition.contains(event.getMouseX(), event.getMouseY())) {
             overlay.keyboardOwned = false;
-            target.modularUi.clearFocus();
+            modularUi.clearFocus();
             return;
         }
         if (!ownsMouseButton(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getButton())) return;
         overlay.keyboardOwned = true;
         overlay.pointerOwned = true;
         overlay.pointerButton = event.getButton();
-        if (!target.composition.beginDrag(event.getMouseX(), event.getMouseY(), event.getButton()) &&
-                !target.composition.beginSlotInput(event.getMouseX(), event.getMouseY(), event.getButton(), overlay.menu.getCarried())) {
-            target.modularUi.refreshHoveredElementAtScreen((float) event.getMouseX(), (float) event.getMouseY());
-            target.modularUi.getWidget().mouseClicked(event.getMouseX(), event.getMouseY(), event.getButton());
+        if (!composition.beginDrag(event.getMouseX(), event.getMouseY(), event.getButton()) &&
+                !composition.beginSlotInput(event.getMouseX(), event.getMouseY(), event.getButton(), overlay.menu.getCarried())) {
+            modularUi.refreshHoveredElementAtScreen((float) event.getMouseX(), (float) event.getMouseY());
+            modularUi.getWidget().mouseClicked(event.getMouseX(), event.getMouseY(), event.getButton());
         }
         event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void release(ScreenEvent.MouseButtonReleased.Pre event) {
-        InputTarget target = active(event.getScreen());
-        if (target == null) return;
-        TerminalOverlayClient overlay = target.overlay;
-        boolean slotsReleased = target.composition.releaseSlots(event.getMouseX(), event.getMouseY(), event.getButton());
-        boolean storageReleased = target.composition.releaseStorage(event.getMouseX(), event.getMouseY(), event.getButton());
-        if (target.composition.endDrag()) {
+        TerminalOverlayClient overlay = active(event.getScreen());
+        if (overlay == null) return;
+        var composition = overlay.composition;
+        var modularUi = overlay.modularUi;
+        boolean slotsReleased = composition.releaseSlots(event.getMouseX(), event.getMouseY(), event.getButton());
+        boolean storageReleased = composition.releaseStorage(event.getMouseX(), event.getMouseY(), event.getButton());
+        if (composition.endDrag()) {
             overlay.pointerOwned = false;
             overlay.publishGeometry(true);
             event.setCanceled(true);
             return;
         }
         if (slotsReleased || storageReleased || overlay.pointerOwned && overlay.pointerButton == event.getButton()) {
-            target.modularUi.getWidget().mouseReleased(event.getMouseX(), event.getMouseY(), event.getButton());
+            modularUi.getWidget().mouseReleased(event.getMouseX(), event.getMouseY(), event.getButton());
             overlay.pointerOwned = false;
             event.setCanceled(true);
         }
@@ -598,22 +595,23 @@ public final class TerminalOverlayClient {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void drag(ScreenEvent.MouseDragged.Pre event) {
-        InputTarget target = active(event.getScreen());
-        if (target == null) return;
-        TerminalOverlayClient overlay = target.overlay;
-        if (target.composition.drag(event.getMouseX(), event.getMouseY())) {
+        TerminalOverlayClient overlay = active(event.getScreen());
+        if (overlay == null) return;
+        var composition = overlay.composition;
+        var modularUi = overlay.modularUi;
+        if (composition.drag(event.getMouseX(), event.getMouseY())) {
             overlay.publishGeometry(false);
             event.setCanceled(true);
         } else if (overlay.pointerOwned) {
-            if (!target.composition.dragSlots(event.getMouseX(), event.getMouseY(), event.getMouseButton()))
-                target.modularUi.getWidget().mouseDragged(event.getMouseX(), event.getMouseY(), event.getMouseButton(), event.getDragX(), event.getDragY());
+            if (!composition.dragSlots(event.getMouseX(), event.getMouseY(), event.getMouseButton()))
+                modularUi.getWidget().mouseDragged(event.getMouseX(), event.getMouseY(), event.getMouseButton(), event.getDragX(), event.getDragY());
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void scroll(ScreenEvent.MouseScrolled.Pre event) {
-        InputTarget target = active(event.getScreen());
+        TerminalOverlayClient target = active(event.getScreen());
         if (target == null || !target.composition.contains(event.getMouseX(), event.getMouseY()))
             return;
         target.modularUi.getWidget().mouseScrolled(event.getMouseX(), event.getMouseY(), event.getScrollDeltaX(), event.getScrollDeltaY());
@@ -627,44 +625,45 @@ public final class TerminalOverlayClient {
             event.setCanceled(true);
             return;
         }
-        InputTarget target = active(event.getScreen());
+        TerminalOverlayClient target = active(event.getScreen());
         if (target == null) return;
         if (event.getKeyCode() == GLFW.GLFW_KEY_ESCAPE && target.composition.closePopup()) {
-            target.overlay.publishGeometry(true);
+            target.publishGeometry(true);
             event.setCanceled(true);
             return;
         }
         if (TerminalStowInput.matches(InputConstants.getKey(event.getKeyCode(), event.getScanCode())) &&
-                TerminalStowInput.stow(target.overlay.screen, target.composition, target.modularUi, target.overlay.mouseX, target.overlay.mouseY, target.overlay::send)) {
+                TerminalStowInput.stow(target.screen, target.composition, target.modularUi, target.mouseX, target.mouseY, target::send)) {
             event.setCanceled(true);
             return;
         }
-        if (!textInputFocused(target.modularUi) && Minecraft.getInstance().options.keyPickItem.matches(event.getKeyCode(), event.getScanCode()) &&
-                target.composition.pickStorage(target.overlay.mouseX, target.overlay.mouseY)) {
+        boolean editing = textInputFocused(target.modularUi);
+        if (!editing && Minecraft.getInstance().options.keyPickItem.matches(event.getKeyCode(), event.getScanCode()) &&
+                target.composition.pickStorage(target.mouseX, target.mouseY)) {
             event.setCanceled(true);
             return;
         }
-        if (!textInputFocused(target.modularUi) && target.composition.slotShortcut(target.overlay.mouseX, target.overlay.mouseY, event.getKeyCode(), event.getScanCode())) {
+        if (!editing && target.composition.slotShortcut(target.mouseX, target.mouseY, event.getKeyCode(), event.getScanCode())) {
             event.setCanceled(true);
             return;
         }
-        if (target.overlay.keyboardOwned && target.modularUi.getWidget().keyPressed(event.getKeyCode(), event.getScanCode(), event.getModifiers()))
+        if (target.keyboardOwned && target.modularUi.getWidget().keyPressed(event.getKeyCode(), event.getScanCode(), event.getModifiers()))
             event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void keyRelease(ScreenEvent.KeyReleased.Pre event) {
-        InputTarget target = active(event.getScreen());
+        TerminalOverlayClient target = active(event.getScreen());
         if (target == null) return;
-        if (target.overlay.keyboardOwned && target.modularUi.getWidget().keyReleased(event.getKeyCode(), event.getScanCode(), event.getModifiers()))
+        if (target.keyboardOwned && target.modularUi.getWidget().keyReleased(event.getKeyCode(), event.getScanCode(), event.getModifiers()))
             event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void character(ScreenEvent.CharacterTyped.Pre event) {
-        InputTarget target = active(event.getScreen());
+        TerminalOverlayClient target = active(event.getScreen());
         if (target == null) return;
-        if (target.overlay.keyboardOwned && target.modularUi.getWidget().charTyped(event.getCodePoint(), event.getModifiers()))
+        if (target.keyboardOwned && target.modularUi.getWidget().charTyped(event.getCodePoint(), event.getModifiers()))
             event.setCanceled(true);
     }
 
@@ -718,33 +717,27 @@ public final class TerminalOverlayClient {
         }
     }
 
-    private static @Nullable InputTarget active(Screen screen) {
+    private static @Nullable TerminalOverlayClient active(Screen screen) {
         TerminalOverlayClient overlay = current;
-        return overlay != null && !overlay.suspended && overlay.screen == screen && overlay.modularUi != null && overlay.composition != null ?
-                new InputTarget(overlay, overlay.composition, overlay.modularUi) : null;
+        return overlay != null && !overlay.suspended && overlay.screen == screen &&
+                overlay.modularUi != null && overlay.composition != null ? overlay : null;
     }
 
     public static boolean moveToMouse(Screen screen, double mouseX, double mouseY) {
-        InputTarget target = active(screen);
-        if (target == null) return false;
-        TerminalOverlayClient overlay = target.overlay;
+        TerminalOverlayClient overlay = active(screen);
+        if (overlay == null) return false;
         overlay.mouseX = mouseX;
         overlay.mouseY = mouseY;
-        target.composition.moveToMouse(overlay.mouseX, overlay.mouseY);
+        overlay.composition.moveToMouse(overlay.mouseX, overlay.mouseY);
         overlay.clearInputCapture();
         overlay.publishGeometry(true);
         return true;
     }
 
     public static boolean providerShortcut(Screen screen, double mouseX, double mouseY, boolean rename) {
-        InputTarget target = active(screen);
+        TerminalOverlayClient target = active(screen);
         return target != null && !textInputFocused(target.modularUi) && target.composition.providerShortcut(mouseX, mouseY, rename);
     }
-
-    /**
-     * Captures a complete, initialized UI for one synchronous client input event.
-     */
-    private record InputTarget(TerminalOverlayClient overlay, TerminalOverlayUi composition, ModularUI modularUi) {}
 
     private static boolean closeNativeScreen(Screen screen) {
         TerminalOverlayClient overlay = current;

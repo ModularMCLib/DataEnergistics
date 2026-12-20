@@ -14,9 +14,6 @@ import java.util.function.Supplier;
  */
 public interface CraftingPlanIngredientViewer {
 
-    /** Stable preference rank; EMI is preferred over JEI when both runtimes are ready. */
-    int priority();
-
     /** Whether native navigation is currently available, including after viewer reloads. */
     boolean available();
 

@@ -12,7 +12,7 @@ import com.fish_dan_.data_energistics.client.widget.PatternRecipeTypeToggleButto
 import com.fish_dan_.data_energistics.common.data.DEAE2Keys;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreferenceMenu;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingSourceAware;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 
 import appeng.api.stacks.GenericStack;
 import appeng.client.Point;
@@ -215,7 +215,7 @@ public abstract class PatternEncodingTermScreenMixin extends MEStorageScreen<Pat
         var session = ((PatternEncodingPreferenceMenu) menu).data_energistics$getPreferenceSession();
         var context = session.rankingContext();
         this.dataEnergistics$sourceButton.setDetailLine(context == null ? Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle.detail.none") :
-                Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle.detail", PatternProviderRecipeTypeNames.resolveDisplayName(context.recipeTypeId())));
+                Component.translatable("button.data_energistics.pattern_encoding_recipe_type_toggle.detail", RecipeViewer.displayName(context.recipeTypeId())));
         boolean visible = menu.getMode() == EncodingMode.PROCESSING;
         this.dataEnergistics$sourceButton.visible = visible;
         this.dataEnergistics$sourceButton.active = visible;

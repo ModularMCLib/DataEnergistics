@@ -1,12 +1,15 @@
 package com.fish_dan_.data_energistics.common.gui.multiblock.autobuild;
 
-import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewPanel;
 import com.fish_dan_.data_energistics.common.multiblock.preview.material.PreviewMaterial;
+import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewVisibleLayer;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.integration.xei.IngredientIO;
 
 import net.minecraft.network.chat.Component;
@@ -16,9 +19,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import java.util.function.LongFunction;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 /**
  * Host-neutral composition of one multiblock preview, its material viewport, layer rail, and adjustment controls.
@@ -26,86 +28,46 @@ import java.util.function.UnaryOperator;
 @ApiStatus.Internal
 public final class AutoBuildComposition {
 
-    private final StructurePreviewUi preview;
-    private final Elements elements;
+    private final StructurePreviewPanel preview;
+    private final Scroller.Horizontal layerScroller;
+    private final Button previousStructure;
+    private final Button nextStructure;
+    private final Label structureTitle;
     private final AutoBuildMaterialGrid materialGrid;
-    private final AutoBuildLayerScroller layerScroller;
     private final AutoBuildAdjustmentRail adjustmentRail;
 
-    private AutoBuildComposition(Builder builder) {
-        PreviewGeometry geometry = builder.requireGeometry();
-        this.preview = builder.preview;
-        this.elements = builder.elements;
+    /** Mounts one template on its UI thread. Only the recipe viewer exposes materials as inputs. */
+    public AutoBuildComposition(StructurePreviewPanel preview, UIElement root, IngredientIO materialRole) {
+        this.preview = preview;
+        UIElement previewMount = DEUiResources.require(root, "build_preview_mount", UIElement.class);
+        UIElement materials = DEUiResources.require(root, "build_materials", UIElement.class);
+        this.layerScroller = DEUiResources.require(previewMount, "build_layers", Scroller.Horizontal.class);
+        var materialScroller = DEUiResources.require(materials, "build_material_scroll", Scroller.Vertical.class);
+        this.previousStructure = DEUiResources.require(root, "build_structure_previous", Button.class);
+        this.nextStructure = DEUiResources.require(root, "build_structure_next", Button.class);
+        this.structureTitle = DEUiResources.require(root, "build_structure_title", Label.class);
+        this.adjustmentRail = new AutoBuildAdjustmentRail(root);
 
-        addBefore(
-                this.elements.previewMount(),
-                this.preview.panel(),
-                this.elements.layerScroller(),
-                "structure preview");
-        this.preview.panel().useAuthoredComposition(geometry, builder.candidateSelectionVisible);
-
-        this.materialGrid = new AutoBuildMaterialGrid(
-                builder.requireMaterialGridId(),
-                geometry.materialGrid(),
-                builder.requireAmountFormatter(),
-                builder.materialRole,
-                this.elements.materialScroller());
-        addBefore(
-                this.elements.materialsMount(),
-                this.materialGrid,
-                this.elements.materialScroller(),
-                "material grid");
-
-        this.layerScroller = new AutoBuildLayerScroller(
-                this.preview,
-                this.elements.layerScroller(),
-                geometry.layerTrack());
-        this.adjustmentRail = new AutoBuildAdjustmentRail(this.elements.adjustmentControls());
+        bindThumb(this.layerScroller);
+        bindThumb(materialScroller);
+        addBefore(previewMount, preview, this.layerScroller, "structure preview");
+        preview.useAuthoredComposition(true);
+        this.materialGrid = new AutoBuildMaterialGrid(materialRole, materialScroller);
+        addBefore(materials, this.materialGrid, materialScroller, "material grid");
+        this.layerScroller.setRange(0.0F, 1.0F).setOnValueChanged(this::selectLayer);
     }
 
-    /**
-     * Starts a composition builder around elements already authored into one host window.
-     */
-    public static Builder builder(StructurePreviewUi preview, Elements elements) {
-        return new Builder(preview, elements);
-    }
-
-    /**
-     * Returns the root that owns the authored controls and runtime preview children.
-     */
-    public UIElement root() {
-        return this.elements.root();
-    }
-
-    /**
-     * Returns the single preview whose lifecycle remains owned by this composition.
-     */
-    public StructurePreviewUi preview() {
-        return this.preview;
-    }
-
-    /**
-     * Binds host-specific structure navigation callbacks without exposing the internal control tree.
-     */
-    public void bindStructureActions(StructureActions actions) {
-        configureButton(this.elements.structureControls().previous(), actions.previous());
-        configureButton(this.elements.structureControls().next(), actions.next());
-    }
-
-    /**
-     * Localizes the editor-authored adjustment headings while leaving their geometry host-defined.
-     */
-    public void setAdjustmentHeadings(Component adjustmentContext,
-                                      Component adjustmentValue) {
-        this.elements.adjustmentControls().contextTitle().setText(adjustmentContext);
-        this.elements.adjustmentControls().valueTitle().setText(adjustmentValue);
+    /** Binds the previous and next buttons to the host's relative structure selection. */
+    public void bindStructureActions(IntConsumer select) {
+        configureButton(this.previousStructure, () -> select.accept(-1));
+        configureButton(this.nextStructure, () -> select.accept(1));
     }
 
     /**
      * Replaces the current structure name shown by the authored navigation rail.
      */
     public void setStructureTitle(Component title) {
-        this.elements.structureControls().title().setText(title);
+        this.structureTitle.setText(title);
     }
 
     /**
@@ -119,7 +81,21 @@ public final class AutoBuildComposition {
      * Rebinds the authored layer scrollbar to the current preview snapshot.
      */
     public void refreshLayers() {
-        this.layerScroller.refresh();
+        var scroller = this.layerScroller;
+        int layers = this.preview.session().snapshot().layers().size();
+        var visible = this.preview.session().viewState().visibleLayer();
+        int index = visible instanceof PreviewVisibleLayer.LogicalLayer layer ? layer.layerIndex() + 1 : 0;
+        scroller.scrollerStyle(style -> style.scrollDelta(layers == 0 ? 1.0F : 1.0F / layers));
+        scroller.setNormalizedValue(layers == 0 ? 0.0F : (float) index / layers, false);
+        scroller.selfAndAllChildren().forEach(element -> element.setAllowHitTest(layers > 0));
+    }
+
+    private void selectLayer(float value) {
+        int layers = this.preview.session().snapshot().layers().size();
+        if (layers == 0) return;
+        int index = Math.round(value * layers);
+        if (index == 0) this.preview.showAllLayers();
+        else this.preview.showLayer(index - 1);
     }
 
     /**
@@ -137,20 +113,11 @@ public final class AutoBuildComposition {
         return this.adjustmentRail.activeStableKey();
     }
 
-    /**
-     * Supplies localized directional tooltips used by the adjustment rail.
-     */
-    public void setAdjustmentTooltips(Component contextLabel,
-                                      UnaryOperator<Component> previous,
-                                      UnaryOperator<Component> next) {
-        this.adjustmentRail.setTooltipFactories(contextLabel, previous, next);
-    }
-
     /** Updates the structure-navigation tooltips. */
     public void setStructureTooltips(Component previousStructure,
                                      Component nextStructure) {
-        setTooltip(this.elements.structureControls().previous(), previousStructure);
-        setTooltip(this.elements.structureControls().next(), nextStructure);
+        setTooltip(this.previousStructure, previousStructure);
+        setTooltip(this.nextStructure, nextStructure);
     }
 
     private static void configureButton(Button button, Runnable action) {
@@ -177,95 +144,28 @@ public final class AutoBuildComposition {
         parent.addChildAt(element, index);
     }
 
-    /**
-     * Builds one composition after all host-authored geometry and formatting dependencies are supplied.
-     */
-    public static final class Builder {
-
-        private final StructurePreviewUi preview;
-        private final Elements elements;
-        @Nullable
-        private PreviewGeometry geometry;
-        @Nullable
-        private String materialGridId;
-        @Nullable
-        private LongFunction<String> amountFormatter;
-        private IngredientIO materialRole = IngredientIO.NONE;
-        private boolean candidateSelectionVisible = true;
-
-        private Builder(StructurePreviewUi preview, Elements elements) {
-            this.preview = preview;
-            this.elements = elements;
+    /** Keep LDLib2's travel distance aligned with the LSS thumb after layout or a style reload. */
+    private static void bindThumb(Scroller scroller) {
+        var track = scroller.scrollBar.getParent();
+        if (track == null || track.getParent() != scroller.scrollContainer) {
+            throw new IllegalStateException("Authored scroller thumb is detached from its track");
         }
-
-        /**
-         * Defines the exact content regions inside the host's editor-authored frames.
-         */
-        public Builder geometry(PreviewGeometry geometry) {
-            this.geometry = geometry;
-            return this;
-        }
-
-        /**
-         * Defines the runtime material element id and the host's compact amount formatter.
-         */
-        public Builder materials(String materialGridId, LongFunction<String> amountFormatter) {
-            this.materialGridId = materialGridId;
-            this.amountFormatter = amountFormatter;
-            this.materialRole = IngredientIO.NONE;
-            return this;
-        }
-
-        /**
-         * Publishes the fixed authored material grid as XEI recipe inputs while retaining its amount labels.
-         */
-        public Builder recipeInputs(String materialGridId, LongFunction<String> amountFormatter) {
-            this.materialGridId = materialGridId;
-            this.amountFormatter = amountFormatter;
-            this.materialRole = IngredientIO.INPUT;
-            return this;
-        }
-
-        /** Removes candidate-selection controls for a read-only authored composition. */
-        public Builder withoutCandidateSelection() {
-            this.candidateSelectionVisible = false;
-            return this;
-        }
-
-        /**
-         * Creates and mounts the complete composition.
-         */
-        public AutoBuildComposition build() {
-            return new AutoBuildComposition(this);
-        }
-
-        private PreviewGeometry requireGeometry() {
-            if (this.geometry == null) {
-                throw new IllegalStateException("Automatic-build preview geometry was not configured");
-            }
-            return this.geometry;
-        }
-
-        private String requireMaterialGridId() {
-            if (this.materialGridId == null || this.materialGridId.isBlank()) {
-                throw new IllegalStateException("Automatic-build material grid id was not configured");
-            }
-            return this.materialGridId;
-        }
-
-        private LongFunction<String> requireAmountFormatter() {
-            if (this.amountFormatter == null) {
-                throw new IllegalStateException("Automatic-build material amount formatter was not configured");
-            }
-            return this.amountFormatter;
-        }
+        scroller.addClass("trinity-build-scroller");
+        track.addEventListener(UIEvents.LAYOUT_CHANGED, ignored -> updateThumb(scroller, track));
+        scroller.scrollBar.addEventListener(UIEvents.LAYOUT_CHANGED, ignored -> updateThumb(scroller, track));
+        updateThumb(scroller, track);
     }
 
-    /**
-     * Host callbacks for the controls whose business meaning is not part of the generic composition.
-     */
-    public record StructureActions(Runnable previous,
-                                   Runnable next) {}
+    private static void updateThumb(Scroller scroller, UIElement track) {
+        boolean vertical = scroller instanceof Scroller.Vertical;
+        float thumb = vertical ? scroller.scrollBar.getSizeHeight() : scroller.scrollBar.getSizeWidth();
+        float length = vertical ? track.getContentHeight() : track.getContentWidth();
+        if (thumb <= 0 || length <= 0) return;
+        float percentage = Math.min(100.0F, thumb * 100.0F / length);
+        if (Math.abs(scroller.getScrollerStyle().scrollBarSize() - percentage) > 0.0001F) {
+            scroller.setScrollBarSize(percentage);
+        }
+    }
 
     /**
      * One stable adjustment entry whose operations own their host-specific selection updates.
@@ -276,65 +176,4 @@ public final class AutoBuildComposition {
                              Runnable previous,
                              Runnable next,
                              BooleanSupplier adjustable) {}
-
-    /**
-     * Exact local rectangle inside one editor-authored mount.
-     */
-    public record Region(int left, int top, int width, int height) {
-
-        public Region {
-            if (width <= 0 || height <= 0) {
-                throw new IllegalArgumentException("Automatic-build regions require positive dimensions");
-            }
-        }
-    }
-
-    /** Exact horizontal span occupied by one editor-authored rail. */
-    public record HorizontalSpan(int left, int width) {
-
-        public HorizontalSpan {
-            if (width <= 0) {
-                throw new IllegalArgumentException("Automatic-build horizontal spans require a positive width");
-            }
-        }
-    }
-
-    /**
-     * Host-specific geometry used to fit runtime content inside editor-authored frames.
-     */
-    public record PreviewGeometry(Region panel,
-                                  Region scene,
-                                  HorizontalSpan layerTrack,
-                                  Region selectedBlock,
-                                  Region materialGrid) {}
-
-    /**
-     * All host-authored elements consumed by one composition.
-     */
-    public record Elements(UIElement root,
-                           UIElement previewMount,
-                           Scroller.Horizontal layerScroller,
-                           UIElement materialsMount,
-                           Scroller.Vertical materialScroller,
-                           StructureControls structureControls,
-                           AdjustmentControls adjustmentControls) {}
-
-    /**
-     * Structure navigation elements authored by the host layout.
-     */
-    public record StructureControls(Button previous,
-                                    Label title,
-                                    Button next) {}
-
-    /**
-     * Adjustment-context and current-value elements authored by the host layout.
-     */
-    public record AdjustmentControls(Button previousContext,
-                                     Label contextTitle,
-                                     Label contextValue,
-                                     Button nextContext,
-                                     Button previousValue,
-                                     Label valueTitle,
-                                     Label valueValue,
-                                     Button nextValue) {}
 }

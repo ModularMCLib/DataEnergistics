@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.client.crafting.research;
 
-import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 
 import appeng.api.stacks.GenericStack;
 
@@ -16,7 +16,7 @@ public final class ResearchMaterialFavorites {
         int added = 0;
         int unavailable = 0;
         for (GenericStack stack : materials) {
-            if (CraftingPlanIngredientViewers.favorite(stack)) added++;
+            if (RecipeViewer.favorite(stack)) added++;
             else unavailable++;
         }
         if (added > 0) player.displayClientMessage(Component.translatable("research.data_energistics.material_favorites_added", added), false);

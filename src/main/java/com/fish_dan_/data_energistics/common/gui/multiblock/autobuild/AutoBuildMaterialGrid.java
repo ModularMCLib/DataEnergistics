@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.common.gui.multiblock.autobuild;
 
 import com.fish_dan_.data_energistics.common.multiblock.preview.material.PreviewMaterial;
+import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.FluidSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
@@ -20,13 +20,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
 
 import java.util.List;
-import java.util.function.LongFunction;
 
 /**
  * Renders the fixed three-column automatic-build material viewport through its editor-authored scrollbar.
@@ -38,41 +36,24 @@ final class AutoBuildMaterialGrid extends UIElement {
     private static final int CELL_SIZE = 18;
     private static final int VISIBLE_ENTRY_COUNT = COLUMN_COUNT * VISIBLE_ROW_COUNT;
 
-    private final ObjectList<MaterialEntry> entries = new ObjectArrayList<>(VISIBLE_ENTRY_COUNT);
-    private final LongFunction<String> amountFormatter;
-    private final IngredientIO recipeRole;
+    private final MaterialCell[] cells = new MaterialCell[VISIBLE_ENTRY_COUNT];
     private final Scroller.Vertical scrollbar;
     private ObjectList<PreviewMaterial> materials = ObjectLists.emptyList();
     private int firstVisibleRow;
     private boolean overflowing;
 
-    AutoBuildMaterialGrid(String id,
-                          AutoBuildComposition.Region geometry,
-                          LongFunction<String> amountFormatter,
-                          IngredientIO recipeRole,
-                          Scroller.Vertical scrollbar) {
+    AutoBuildMaterialGrid(IngredientIO recipeRole, Scroller.Vertical scrollbar) {
         if (recipeRole != IngredientIO.NONE && recipeRole != IngredientIO.INPUT) {
             throw new IllegalArgumentException("Automatic-build material grid only supports NONE and INPUT roles");
         }
-        this.amountFormatter = amountFormatter;
-        this.recipeRole = recipeRole;
         this.scrollbar = scrollbar;
-        setId(id);
-        setOverflowVisible(false);
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(geometry.left())
-                .top(geometry.top())
-                .width(geometry.width())
-                .height(geometry.height()));
-        style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
-        for (int index = 0; index < VISIBLE_ENTRY_COUNT; index++) {
-            MaterialEntry entry = createEntry(id, index);
-            this.entries.add(entry);
-            addChild(entry.root());
+        setId("build_material_grid");
+        addClass("trinity-build-grid");
+        for (int index = 0; index < cells.length; index++) {
+            cells[index] = new MaterialCell(index, recipeRole);
+            addChild(cells[index]);
         }
         addEventListener(UIEvents.MOUSE_WHEEL, this::onMouseWheel);
-        AuthoredScrollerThumbSize.bind(scrollbar);
         scrollbar.setRange(0.0F, 1.0F);
         scrollbar.setOnValueChanged(ignored -> refreshFromScrollbar());
         updateScrollbar();
@@ -88,64 +69,11 @@ final class AutoBuildMaterialGrid extends UIElement {
         refreshEntries();
     }
 
-    private MaterialEntry createEntry(String idPrefix, int index) {
-        int column = index % COLUMN_COUNT;
-        int row = index / COLUMN_COUNT;
-        UIElement root = new UIElement();
-        root.setId(idPrefix + "_entry_" + index);
-        root.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(column * CELL_SIZE)
-                .top(row * CELL_SIZE)
-                .width(CELL_SIZE)
-                .height(CELL_SIZE));
-
-        ItemSlot slot = new MaterialItemSlot();
-        slot.setId(root.getId() + "_slot");
-        slot.setItem(ItemStack.EMPTY);
-        if (this.recipeRole == IngredientIO.INPUT) {
-            slot.xeiRecipeSlot(IngredientIO.INPUT, 1.0f);
-        }
-        slot.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(0)
-                .width(CELL_SIZE)
-                .height(CELL_SIZE));
-        slot.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
-
-        FluidSlot fluid = new FluidSlot();
-        fluid.setId(root.getId() + "_fluid");
-        fluid.amountLabel.setVisible(false);
-        if (this.recipeRole == IngredientIO.INPUT) fluid.xeiRecipeSlot(IngredientIO.INPUT, 1.0f);
-        fluid.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(CELL_SIZE).height(CELL_SIZE));
-
-        Label amount = new Label();
-        amount.setId(root.getId() + "_amount");
-        amount.addClass("trinity-auto-build-material-amount");
-        amount.setText(Component.empty());
-        amount.setAllowHitTest(false);
-        amount.setOverflowVisible(false);
-        amount.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(1)
-                .top(10)
-                .width(CELL_SIZE - 2)
-                .height(7));
-
-        root.addChildren(slot, fluid, amount);
-        MaterialEntry entry = new MaterialEntry(root, slot, fluid, amount);
-        deactivate(entry);
-        return entry;
-    }
-
     private void onMouseWheel(UIEvent event) {
         if (!this.overflowing || event.deltaY == 0.0F) {
             return;
         }
-        this.scrollbar.scrollValue(event.deltaY > 0.0F ?
-                -this.scrollbar.getScrollerStyle().scrollDelta() :
-                this.scrollbar.getScrollerStyle().scrollDelta());
+        this.scrollbar.scrollByWheel(event.deltaY);
         event.stopPropagation();
     }
 
@@ -172,29 +100,56 @@ final class AutoBuildMaterialGrid extends UIElement {
     }
 
     private void refreshEntries() {
-        for (int visibleIndex = 0; visibleIndex < this.entries.size(); visibleIndex++) {
-            int row = visibleIndex / COLUMN_COUNT;
-            int column = visibleIndex % COLUMN_COUNT;
-            int materialIndex = (this.firstVisibleRow + row) * COLUMN_COUNT + column;
-            MaterialEntry entry = this.entries.get(visibleIndex);
-            if (materialIndex >= this.materials.size()) {
-                deactivate(entry);
-            } else {
-                activate(entry, this.materials.get(materialIndex));
-            }
+        int first = this.firstVisibleRow * COLUMN_COUNT;
+        for (int index = 0; index < this.cells.length; index++) {
+            int material = first + index;
+            if (material < this.materials.size()) this.cells[index].showMaterial(this.materials.get(material));
+            else this.cells[index].clearMaterial();
         }
     }
 
-    private void activate(MaterialEntry entry, PreviewMaterial material) {
-        entry.root().setVisible(true);
-        int displayAmount = this.recipeRole == IngredientIO.INPUT ? xeiAmount(material) : 1;
-        boolean isFluid = material.key() instanceof AEFluidKey;
-        entry.slot().setVisible(!isFluid);
-        entry.fluid().setVisible(isFluid);
-        entry.slot().setItem(isFluid ? ItemStack.EMPTY : material.displayStack(displayAmount));
-        entry.fluid().setFluid(isFluid ? ((AEFluidKey) material.key()).toStack(Math.toIntExact(material.amount())) : FluidStack.EMPTY);
-        entry.amount().setText(Component.literal(isFluid ? material.key().formatAmount(material.amount(), AmountFormat.SLOT) :
-                this.amountFormatter.apply(material.amount())));
+    private static final class MaterialCell extends UIElement {
+
+        private final ItemSlot item = new MaterialItemSlot();
+        private final FluidSlot fluid = new FluidSlot();
+        private final Label amount = new Label();
+        private final boolean recipeInput;
+
+        private MaterialCell(int index, IngredientIO role) {
+            recipeInput = role == IngredientIO.INPUT;
+            addClass("trinity-build-cell");
+            layout(layout -> layout.left(index % COLUMN_COUNT * CELL_SIZE).top(index / COLUMN_COUNT * CELL_SIZE));
+            item.addClass("trinity-build-item");
+            fluid.addClass("trinity-build-fluid");
+            fluid.amountLabel.setVisible(false);
+            if (recipeInput) {
+                item.xeiRecipeSlot(role, 1.0f);
+                fluid.xeiRecipeSlot(role, 1.0f);
+            }
+            amount.addClass("trinity-auto-build-material-amount");
+            amount.setAllowHitTest(false);
+            addChildren(item, fluid, amount);
+            clearMaterial();
+        }
+
+        private void showMaterial(PreviewMaterial material) {
+            setVisible(true);
+            int count = recipeInput ? xeiAmount(material) : 1;
+            boolean isFluid = material.key() instanceof AEFluidKey;
+            item.setVisible(!isFluid);
+            fluid.setVisible(isFluid);
+            item.setItem(isFluid ? ItemStack.EMPTY : material.displayStack(count));
+            fluid.setFluid(material.key() instanceof AEFluidKey key ? key.toStack(Math.toIntExact(material.amount())) : FluidStack.EMPTY);
+            amount.setText(Component.literal(isFluid ? material.key().formatAmount(material.amount(), AmountFormat.SLOT) :
+                    FormattingUtils.format(material.amount())));
+        }
+
+        private void clearMaterial() {
+            item.setItem(ItemStack.EMPTY);
+            fluid.setFluid(FluidStack.EMPTY);
+            amount.setText(Component.empty());
+            setVisible(false);
+        }
     }
 
     private static int xeiAmount(PreviewMaterial material) {
@@ -204,15 +159,6 @@ final class AutoBuildMaterialGrid extends UIElement {
         }
         return (int) material.amount();
     }
-
-    private static void deactivate(MaterialEntry entry) {
-        entry.slot().setItem(ItemStack.EMPTY);
-        entry.fluid().setFluid(FluidStack.EMPTY);
-        entry.amount().setText(Component.empty());
-        entry.root().setVisible(false);
-    }
-
-    private record MaterialEntry(UIElement root, ItemSlot slot, FluidSlot fluid, Label amount) {}
 
     /** Keeps the recipe count intact while the authored amount label owns visible quantity rendering. */
     private static final class MaterialItemSlot extends ItemSlot {

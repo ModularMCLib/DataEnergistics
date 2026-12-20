@@ -18,10 +18,12 @@ import net.minecraft.network.chat.Component;
 
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -37,9 +39,8 @@ public final class StellarErasureDeviceListPanel {
     private final Label count = OrbitalControlUiTheme.label("stellar_erasure_device_count", Component.empty(),
             4, 2, 120, 18, OrbitalControlUiTheme.ACCENT_TEXT, 9, TextWrap.HOVER_ROLL);
     private final ScrollerView list = OrbitalControlUiTheme.scrollPanel("stellar_erasure_device_list");
-    private final Object2ObjectLinkedOpenHashMap<UUID, Button> rows = new Object2ObjectLinkedOpenHashMap<>();
-    private List<UUID> order = List.of();
-    private List<WeaponEntry> entries = List.of();
+    private Object2ObjectMap<UUID, Button> rows = new Object2ObjectOpenHashMap<>();
+    private ObjectList<WeaponEntry> entries = ObjectList.of();
     private final TextField name = OrbitalControlUiTheme.textInput("stellar_erasure_device_name", "", 4, 0, 120);
     private final Button rename = OrbitalControlUiTheme.button("stellar_erasure_device_rename",
             Component.translatable(PREFIX + "rename"), 4, 0, 120, 20, Tone.ACCENT);
@@ -55,7 +56,7 @@ public final class StellarErasureDeviceListPanel {
         search.style(style -> style.tooltips(Component.translatable(PREFIX + "search_hint")));
         search.textFieldStyle(style -> style.placeholder(Component.translatable(PREFIX + "search_placeholder")));
         search.registerValueListener(ignored -> filter());
-        list.viewContainer.layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.COLUMN).gapAll(3));
+        list.getContentHost().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.COLUMN).gapAll(3));
         name.textFieldStyle(style -> style.placeholder(Component.translatable(PREFIX + "name_placeholder")));
         name.style(style -> style.tooltips(Component.translatable(PREFIX + "rename_hint", StellarErasureDeviceRecord.MAX_NAME_LENGTH)));
         name.setTextValidator(value -> {
@@ -95,6 +96,7 @@ public final class StellarErasureDeviceListPanel {
 
     public void apply(OrbitalControlTerminalSnapshot snapshot) {
         count.setValue(OrbitalControlPresentation.selectorPosition(snapshot));
+        if (!sameOrder(snapshot.weapons())) reconcileRows(snapshot.weapons());
         entries = snapshot.weapons();
         WeaponEntry selectedWeapon = snapshot.selectedWeapon().orElse(null);
         String nextName = selectedWeapon == null ? "" : selectedWeapon.customName();
@@ -106,31 +108,12 @@ public final class StellarErasureDeviceListPanel {
         owner = selectedWeapon != null && selectedWeapon.owner();
         name.setActive(owner);
         updateRename();
-        List<UUID> nextOrder = snapshot.weapons().stream().map(WeaponEntry::weaponId).toList();
-        if (!order.equals(nextOrder)) {
-            list.viewContainer.clearAllChildren();
-            rows.clear();
-            order = nextOrder;
-            for (UUID id : order) {
-                Button row = OrbitalControlUiTheme.button("stellar_erasure_device_" + id, Component.empty(), 0, 0, 116, 36, Tone.PANEL);
-                row.layout(layout -> layout.positionType(TaffyPosition.RELATIVE).widthPercent(100).height(36).flexShrink(0));
-                row.setOnClick(ignored -> {
-                    if (selection != null) {
-                        selection.accept(id);
-                    }
-                });
-                rows.put(id, row);
-                list.addScrollViewChild(row);
-            }
-            filter();
-        }
-        for (WeaponEntry weapon : snapshot.weapons()) {
+        for (WeaponEntry weapon : entries) {
             Button row = rows.get(weapon.weaponId());
             boolean selected = weapon.weaponId().equals(snapshot.selectedWeaponId());
             Component text = Component.literal((selected ? "> " : "") + OrbitalControlPresentation.weaponName(weapon))
                     .append("\n").append(OrbitalControlPresentation.weaponState(weapon));
             row.setText(text);
-            row.text.textStyle(style -> style.textWrap(TextWrap.WRAP).fontSize(9));
             row.style(style -> style.tooltips(Component.literal(OrbitalControlPresentation.weaponName(weapon)),
                     Component.literal(weapon.weaponId().toString()),
                     OrbitalControlPresentation.identity(weapon), OrbitalControlPresentation.stellarFlux(weapon),
@@ -140,13 +123,48 @@ public final class StellarErasureDeviceListPanel {
         filter();
     }
 
+    private boolean sameOrder(ObjectList<WeaponEntry> next) {
+        if (entries.size() != next.size()) return false;
+        for (int i = 0; i < next.size(); i++) {
+            if (!entries.get(i).weaponId().equals(next.get(i).weaponId())) return false;
+        }
+        return true;
+    }
+
+    private void reconcileRows(ObjectList<WeaponEntry> next) {
+        var nextRows = new Object2ObjectOpenHashMap<UUID, Button>(next.size());
+        var order = new ObjectArrayList<UIElement>(next.size());
+        for (WeaponEntry weapon : next) {
+            UUID id = weapon.weaponId();
+            Button row = rows.get(id);
+            if (row == null) {
+                row = OrbitalControlUiTheme.button("stellar_erasure_device_" + id, Component.empty(), 0, 0, 116, 36, Tone.PANEL);
+                row.layout(layout -> layout.positionType(TaffyPosition.RELATIVE).widthPercent(100).height(36).flexShrink(0));
+                row.text.textStyle(style -> style.textWrap(TextWrap.WRAP).fontSize(9));
+                row.setOnClick(ignored -> {
+                    if (selection != null) selection.accept(id);
+                });
+            }
+            if (nextRows.put(id, row) != null) throw new IllegalArgumentException("Duplicate orbital weapon " + id);
+            order.add(row);
+        }
+        for (WeaponEntry previous : entries) {
+            UUID id = previous.weaponId();
+            if (!nextRows.containsKey(id)) list.removeScrollViewChild(rows.get(id));
+        }
+        for (UIElement row : order) {
+            if (!row.hasParent()) list.addScrollViewChild(row);
+        }
+        list.getContentHost().reorderChildren(order);
+        rows = nextRows;
+    }
+
     private void filter() {
         String query = search.getRawText().strip().toLowerCase(Locale.ROOT);
         for (WeaponEntry entry : entries) {
             Button row = rows.get(entry.weaponId());
-            if (row != null) {
-                row.setDisplay(entry.weaponId().toString().contains(query) || entry.customName().toLowerCase(Locale.ROOT).contains(query) || entry.ownerName().toLowerCase(Locale.ROOT).contains(query));
-            }
+            row.setDisplay(query.isEmpty() || entry.weaponId().toString().contains(query) ||
+                    entry.customName().toLowerCase(Locale.ROOT).contains(query) || entry.ownerName().toLowerCase(Locale.ROOT).contains(query));
         }
     }
 

@@ -1,11 +1,12 @@
 package com.fish_dan_.data_energistics.api.gui.priority;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.utils.amount.AmountExpressionParser;
 
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.network.chat.Component;
@@ -13,10 +14,9 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
+import java.util.EnumMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
-import java.util.stream.Stream;
 
 /**
  * Binds the shared hosted priority editor to primitive state and server-authoritative operations.
@@ -26,12 +26,11 @@ public final class PriorityControl {
 
     private static final int ENTER_KEY = 257;
     private static final int KEYPAD_ENTER_KEY = 335;
-    private static final IGuiTexture STEP_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/normal.png");
-    private static final IGuiTexture STEP_HIGHLIGHTED_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/hovered.png");
-    private static final IGuiTexture STEP_PRESSED_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/pressed.png");
-    private static final IGuiTexture STEP_DISABLED_TEXTURE = SpriteTexture.of("data_energistics:textures/guis/states/top_surface/button/step/disabled.png");
 
-    private final PriorityControlLayout layout;
+    private final TextField value;
+    private final EnumMap<Step, Button> increase = new EnumMap<>(Step.class);
+    private final EnumMap<Step, Button> decrease = new EnumMap<>(Step.class);
+
     private final IntSupplier priority;
     private final IntSupplier modifierMask;
     private final BooleanSupplier canSubmit;
@@ -51,43 +50,46 @@ public final class PriorityControl {
         this.pending = configured(builder.pending, "pending state");
         this.submitter = configured(builder.submitter, "operation submitter");
         Runnable close = configured(builder.close, "close action");
-        this.layout = PriorityControlLayout.bind(builder.root, builder.idPrefix);
-
-        this.layout.title().setText(title);
-        this.layout.insertHint().setText(insertHint);
-        this.layout.extractHint().setText(extractHint);
-        this.layout.value().setAnyString().setTextValidator(
+        UIElement root = builder.root;
+        bindLabel(root, "priority_title", title);
+        bindLabel(root, "priority_insert_hint", insertHint);
+        bindLabel(root, "priority_extract_hint", extractHint);
+        this.value = DEUiResources.require(root, "priority_value", TextField.class);
+        this.value.setAnyString().setTextValidator(
                 text -> AmountExpressionParser.parseInt(text, Integer.MIN_VALUE, Integer.MAX_VALUE).isPresent());
-        bindStepButtons();
+        for (Step step : Step.ALL) {
+            this.increase.put(step, bindStep(root, step.increaseId, Direction.INCREASE, step));
+            this.decrease.put(step, bindStep(root, step.decreaseId, Direction.DECREASE, step));
+        }
         bindValueField();
-        this.layout.close().setOnClick(event -> close.run());
-        Component closeTooltip = Component.translatable("text.data_energistics.off");
-        this.layout.close().text.style(style -> style.tooltips(closeTooltip));
-        this.layout.close().style(style -> style.tooltips(closeTooltip));
-        this.layout.root().addEventListener(UIEvents.TICK, ignored -> refresh());
+        DEUiResources.require(root, "priority_close", Button.class).setOnClick(event -> close.run());
+        root.addEventListener(UIEvents.TICK, ignored -> refresh());
         refresh();
     }
 
     /**
      * Starts configuring a control around one already initialized editor-authored root.
      */
-    public static Builder builder(UIElement root, String idPrefix) {
-        return new Builder(root, idPrefix);
+    public static Builder builder(UIElement root) {
+        return new Builder(root);
     }
 
-    private void bindStepButtons() {
-        for (int index = 0; index < Step.values().length; index++) {
-            Step step = Step.fromIndex(index);
-            this.layout.increaseButtons().get(index).setOnClick(
-                    event -> submitAdjustment(Direction.INCREASE, step));
-            this.layout.decreaseButtons().get(index).setOnClick(
-                    event -> submitAdjustment(Direction.DECREASE, step));
-        }
+    private static void bindLabel(UIElement root, String id, Component text) {
+        Label label = DEUiResources.require(root, id, Label.class);
+        label.setText(text);
+        label.setAllowHitTest(false);
+    }
+
+    private Button bindStep(UIElement root, String id, Direction direction, Step step) {
+        Button button = DEUiResources.require(root, id, Button.class);
+        button.enableText().addClass("priority-control-step");
+        button.setOnClick(event -> submitAdjustment(direction, step));
+        return button;
     }
 
     private void bindValueField() {
-        this.layout.value().addEventListener(UIEvents.BLUR, ignored -> submitAbsoluteValue());
-        this.layout.value().addEventListener(UIEvents.KEY_DOWN, event -> {
+        this.value.addEventListener(UIEvents.BLUR, ignored -> submitAbsoluteValue());
+        this.value.addEventListener(UIEvents.KEY_DOWN, event -> {
             if (event.keyCode == ENTER_KEY || event.keyCode == KEYPAD_ENTER_KEY) {
                 submitAbsoluteValue();
                 event.stopPropagation();
@@ -106,11 +108,11 @@ public final class PriorityControl {
     }
 
     private void submitAbsoluteValue() {
-        if (!submissionEnabled() || this.layout.value().isError()) {
+        if (!submissionEnabled() || this.value.isError()) {
             restoreAuthoritativeValue();
             return;
         }
-        var parsed = AmountExpressionParser.parseInt(this.layout.value().getRawText(), Integer.MIN_VALUE, Integer.MAX_VALUE);
+        var parsed = AmountExpressionParser.parseInt(this.value.getRawText(), Integer.MIN_VALUE, Integer.MAX_VALUE);
         if (parsed.isEmpty()) {
             restoreAuthoritativeValue();
             return;
@@ -138,43 +140,25 @@ public final class PriorityControl {
             this.controlsEnabled = enabled;
             refreshControlState(enabled);
         }
-        if (!this.layout.value().isFocused() || !enabled) {
+        if (!this.value.isFocused() || !enabled) {
             restoreAuthoritativeValue();
         }
     }
 
     private void refreshStepLabels(ModifierState modifier) {
-        for (int index = 0; index < Step.values().length; index++) {
-            Step step = Step.fromIndex(index);
+        for (Step step : Step.ALL) {
             int magnitude = step.amount() * modifier.multiplier();
-            this.layout.increaseButtons().get(index).setText(Component.literal("+" + magnitude));
-            this.layout.decreaseButtons().get(index).setText(Component.literal("-" + magnitude));
+            this.increase.get(step).setText(Component.literal("+" + magnitude));
+            this.decrease.get(step).setText(Component.literal(Integer.toString(-magnitude)));
         }
     }
 
     private void refreshControlState(boolean enabled) {
-        for (Button button : allStepButtons()) {
-            button.setActive(enabled);
-            button.buttonStyle(style -> {
-                if (enabled) {
-                    style.baseTexture(STEP_TEXTURE)
-                            .hoverTexture(STEP_HIGHLIGHTED_TEXTURE)
-                            .pressedTexture(STEP_PRESSED_TEXTURE);
-                } else {
-                    style.baseTexture(STEP_DISABLED_TEXTURE)
-                            .hoverTexture(STEP_DISABLED_TEXTURE)
-                            .pressedTexture(STEP_DISABLED_TEXTURE);
-                }
-            });
+        for (Step step : Step.ALL) {
+            this.increase.get(step).setActive(enabled);
+            this.decrease.get(step).setActive(enabled);
         }
-        this.layout.value().setActive(enabled);
-    }
-
-    private List<Button> allStepButtons() {
-        return Stream.concat(
-                this.layout.increaseButtons().stream(),
-                this.layout.decreaseButtons().stream())
-                .toList();
+        this.value.setActive(enabled);
     }
 
     private boolean submissionEnabled() {
@@ -183,8 +167,8 @@ public final class PriorityControl {
 
     private void restoreAuthoritativeValue() {
         String authoritative = Integer.toString(this.priority.getAsInt());
-        if (!authoritative.equals(this.layout.value().getRawText())) {
-            this.layout.value().setText(authoritative, false);
+        if (!authoritative.equals(this.value.getRawText())) {
+            this.value.setText(authoritative, false);
         }
     }
 
@@ -201,7 +185,6 @@ public final class PriorityControl {
     public static final class Builder {
 
         private final UIElement root;
-        private final String idPrefix;
         private @Nullable Component title;
         private @Nullable Component insertHint;
         private @Nullable Component extractHint;
@@ -212,12 +195,8 @@ public final class PriorityControl {
         private @Nullable Submitter submitter;
         private @Nullable Runnable close;
 
-        private Builder(UIElement root, String idPrefix) {
-            if (idPrefix.isBlank()) {
-                throw new IllegalArgumentException("Priority control id prefix must not be blank");
-            }
+        private Builder(UIElement root) {
             this.root = root;
-            this.idPrefix = idPrefix;
         }
 
         /**
@@ -336,17 +315,22 @@ public final class PriorityControl {
      */
     public enum Step {
 
-        ONE(0, 1),
-        TEN(1, 10),
-        HUNDRED(2, 100),
-        THOUSAND(3, 1000);
+        ONE(0, 1, "priority_increase_1", "priority_decrease_1"),
+        TEN(1, 10, "priority_increase_10", "priority_decrease_10"),
+        HUNDRED(2, 100, "priority_increase_100", "priority_decrease_100"),
+        THOUSAND(3, 1000, "priority_increase_1000", "priority_decrease_1000");
 
+        private static final Step[] ALL = values();
         private final int index;
         private final int amount;
+        private final String increaseId;
+        private final String decreaseId;
 
-        Step(int index, int amount) {
+        Step(int index, int amount, String increaseId, String decreaseId) {
             this.index = index;
             this.amount = amount;
+            this.increaseId = increaseId;
+            this.decreaseId = decreaseId;
         }
 
         /**

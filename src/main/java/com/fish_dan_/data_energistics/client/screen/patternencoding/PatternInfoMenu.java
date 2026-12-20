@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.screen.patternencoding;
 
 import com.fish_dan_.data_energistics.api.entrypoint.client.PatternInfoEntry;
-import com.fish_dan_.data_energistics.api.gui.style.DEStylesheets;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalActionButton;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
 
@@ -48,7 +48,7 @@ public final class PatternInfoMenu {
         var root = new UIElement().setAllowHitTest(false)
                 .layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).widthPercent(100).heightPercent(100));
         root.addChild(menu);
-        this.ui = new ModularUI(UI.of(root, ObjectList.of(DEStylesheets.PLAYER_TERMINAL.get())), player);
+        this.ui = new ModularUI(UI.of(root, ObjectList.of(Sheet.PLAYER_TERMINAL.get())), player);
         ui.setScreenAndInit(screen);
     }
 

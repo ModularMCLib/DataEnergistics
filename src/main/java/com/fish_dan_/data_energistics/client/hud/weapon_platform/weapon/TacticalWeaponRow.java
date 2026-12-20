@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.client.hud.weapon_platform.weapon;
 import com.fish_dan_.data_energistics.client.gui.GenericStackDisplayHelper;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunAmmunition;
 import com.fish_dan_.data_energistics.common.weapon.platform.model.GunForm;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.HudField;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.GunSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformNetworkSnapshot;
 import com.fish_dan_.data_energistics.common.weapon.platform.ui.GunHeatBar;
@@ -16,8 +17,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import net.minecraft.network.chat.Component;
 
 import lombok.Getter;
-
-import java.util.Locale;
 
 /** One occupied platform slot; drag ownership and ordering belong to the surrounding columns. */
 public final class TacticalWeaponRow extends UIElement {
@@ -42,32 +41,32 @@ public final class TacticalWeaponRow extends UIElement {
         addChildren(preview, heat, name, ammunition);
     }
 
-    public void arrange(WeaponHudSide side) {
+    public void arrange(WeaponHudSide side, int textColor) {
+        name.textStyle(style -> style.textColor(textColor).textShadow(true));
+        ammunition.textStyle(style -> style.textColor(textColor).textShadow(true));
         if (side == WeaponHudSide.RIGHT) addClass("platform-hud-weapon-right");
         else removeClass("platform-hud-weapon-right");
     }
 
-    public void refresh(GunSnapshot gun, PlatformNetworkSnapshot network, HudModuleStyle fields, int textColor) {
+    public void refresh(GunSnapshot gun, PlatformNetworkSnapshot network, HudModuleStyle fields) {
         model.setItems(gun.item());
-        heat.setDisplay(fields.shows(HudModuleStyle.HEAT));
+        heat.setDisplay(fields.shows(HudField.HEAT));
         heat.setHeat(gun.heat(), gun.overheated());
-        var title = Component.literal((gun.slot() + 1) + " ");
-        if (fields.shows(HudModuleStyle.NAME)) title.append(gun.item().getHoverName());
+        var title = Component.literal(Integer.toString(gun.slot() + 1)).append(" ");
+        if (fields.shows(HudField.NAME)) title.append(gun.item().getHoverName());
         name.setValue(title);
-        name.textStyle(style -> style.textColor(textColor).textShadow(true));
-        ammunition.textStyle(style -> style.textColor(textColor).textShadow(true));
-        boolean showAmmunition = fields.shows(HudModuleStyle.AMMUNITION);
+        boolean showAmmunition = fields.shows(HudField.AMMUNITION);
         ammunition.setDisplay(showAmmunition);
         if (showAmmunition) {
-            GunForm form = GunForm.of(gun.item());
-            GunAmmunition ammo = GunAmmunition.values()[gun.actualAmmunition()];
+            GunForm form = gun.form();
+            GunAmmunition ammo = gun.actualAmmunition();
             long shots = (long) (network.stored() / form.energy);
             if (ammo.key != null) {
-                long special = network.ammunition().getLong(ammo.ordinal() - 1) / ammo.amount;
+                long special = network.specialShots(ammo);
                 if (special == 0 && form != GunForm.MEDICAL) ammo = GunAmmunition.AE;
                 else shots = Math.min(shots, special);
             }
-            ammunition.setValue(Component.translatable("hud.data_energistics.weapon_platform.ammunition." + ammo.name().toLowerCase(Locale.ROOT))
+            ammunition.setValue(Component.translatable(ammo.hudKey)
                     .append(" ").append(GenericStackDisplayHelper.formatCompactAmount(shots)));
         }
     }

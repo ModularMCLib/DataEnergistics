@@ -7,7 +7,7 @@ import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.data.DEDataComponents;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.DisarmProtection;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.PlatformAbilities;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
@@ -63,7 +63,7 @@ public final class EquipmentProtection {
         ItemStack platform = EquippedWeaponPlatform.find(player);
         if (platform.isEmpty()) return false;
         var settings = platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT).equipmentProtection();
-        if (!settings.enabled() || !ItemResearchUpgrades.of(new WeaponPlatformInventory(platform).getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.DISARM_PROTECTION)) return false;
+        if (!settings.enabled() || !ItemResearchUpgrades.of(new WeaponPlatformInventory(platform).getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(Feature.DISARM_PROTECTION.research)) return false;
         if (ItemStack.matches(stack, platform)) return true;
         if (settings.mainHand() && ItemStack.matches(stack, player.getMainHandItem()) || settings.offHand() && ItemStack.matches(stack, player.getOffhandItem())) return true;
         if (settings.armor()) for (ItemStack armor : player.getArmorSlots()) if (ItemStack.matches(stack, armor)) return true;
@@ -78,7 +78,7 @@ public final class EquipmentProtection {
         ItemStack platform = EquippedWeaponPlatform.find(player);
         if (platform.isEmpty()) return false;
         DisarmProtection settings = platform.getOrDefault(DEDataComponents.PLATFORM_ABILITIES, PlatformAbilities.DEFAULT).equipmentProtection();
-        if (!settings.enabled() || !ItemResearchUpgrades.of(new WeaponPlatformInventory(platform).getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(PlatformChipUpgrades.DISARM_PROTECTION)) return false;
+        if (!settings.enabled() || !ItemResearchUpgrades.of(new WeaponPlatformInventory(platform).getStackInSlot(WeaponPlatformInventory.CHIP_SLOT)).ids().contains(Feature.DISARM_PROTECTION.research)) return false;
         if (stack == platform) return true;
         return switch (group) {
             case ARMOR -> settings.armor();

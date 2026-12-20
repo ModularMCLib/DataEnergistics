@@ -26,8 +26,8 @@ public final class FlightPathScheduler {
         int budget = 2048;
         while (budget > 0 && !QUEUE.isEmpty()) {
             FlightPathSearch search = QUEUE.dequeue();
-            if (!search.complete() && !search.advance(64)) QUEUE.enqueue(search);
-            budget -= 64;
+            budget -= search.advance(Math.min(64, budget));
+            if (!search.isComplete()) QUEUE.enqueue(search);
         }
     }
 

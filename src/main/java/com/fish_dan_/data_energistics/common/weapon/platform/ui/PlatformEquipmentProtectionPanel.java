@@ -1,49 +1,44 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.AbilitySettingsRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
+import com.fish_dan_.data_energistics.common.weapon.platform.storage.DisarmProtection.Group;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
+import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 
 /** Research-gated protection defaults to the platform; extra groups remain independent user choices. */
 public final class PlatformEquipmentProtectionPanel extends UIElement {
 
-    private final WeaponPlatformToggleRow[] rows = new WeaponPlatformToggleRow[5];
+    private final WeaponPlatformToggleRow[] rows = new WeaponPlatformToggleRow[Group.ALL.size()];
 
-    public PlatformEquipmentProtectionPanel(Player player) {
+    public PlatformEquipmentProtectionPanel() {
         addClass("platform-shield-settings");
-        PlatformOptionGroup group = new PlatformOptionGroup(rows[0] = new WeaponPlatformToggleRow(
-                Component.translatable("gui.data_energistics.weapon_platform.disarm.enabled"), on -> request(player, 0, on)));
-        rows[0].addClass("platform-category-option");
-        String[] keys = { "enabled", "armor", "curios", "main_hand", "off_hand" };
-        for (int index = 1; index < rows.length; index++) {
-            int field = index;
-            var row = rows[index] = new WeaponPlatformToggleRow(Component.translatable("gui.data_energistics.weapon_platform.disarm." + keys[index]), on -> request(player, field, on));
+        for (var group : Group.ALL) {
+            var row = new WeaponPlatformToggleRow(Component.translatable(group.translationKey),
+                    on -> RPCPacketDistributor.rpcToServer(AbilitySettingsRpc.DISARM, group, on));
             row.addClass("platform-category-option");
-            group.addOptions(row);
+            rows[group.ordinal()] = row;
         }
-        addChild(group);
-        style(style -> style.tooltips(Component.translatable("research.data_energistics.biochip.specialized.weapon_platform.disarm_protection.description")));
-    }
-
-    private static void request(Player player, int field, boolean enabled) {
-        if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.DISARM_PROTECTION, field, enabled ? 1 : 0);
+        var options = new PlatformOptionGroup(rows[Group.ENABLED.ordinal()]);
+        for (var group : Group.ALL) if (group != Group.ENABLED) options.addOptions(rows[group.ordinal()]);
+        addChild(options);
+        var description = Util.makeDescriptionId("research", Feature.DISARM_PROTECTION.research.withSuffix(".description"));
+        WeaponPlatformStyle.description(this, description);
     }
 
     public void bind(PlatformSnapshot snapshot) {
-        boolean researched = ItemResearchUpgrades.of(snapshot.chip()).ids().contains(PlatformChipUpgrades.DISARM_PROTECTION);
+        boolean researched = snapshot.unlocks().has(Feature.DISARM_PROTECTION);
         setDisplay(researched);
         var settings = snapshot.systems().settings().equipmentProtection();
-        boolean[] values = { settings.enabled(), settings.armor(), settings.curios(), settings.mainHand(), settings.offHand() };
-        for (int index = 0; index < rows.length; index++) {
-            rows[index].setActive(researched && (index == 0 || settings.enabled()));
-            rows[index].toggle.setOn(values[index], false);
+        for (var group : Group.ALL) {
+            var row = rows[group.ordinal()];
+            row.setActive(researched && (group == Group.ENABLED || settings.enabled()));
+            row.toggle.setOn(settings.enabled(group), false);
         }
     }
 }

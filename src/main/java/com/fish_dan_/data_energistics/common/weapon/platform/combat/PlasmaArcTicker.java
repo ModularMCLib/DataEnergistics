@@ -36,7 +36,8 @@ public final class PlasmaArcTicker {
         HITS.object2LongEntrySet().removeIf(entry -> entry.getLongValue() + 10 <= now);
         var owners = new Object2ObjectOpenHashMap<ServerPlayer, ObjectArrayList<FloatingGunProjectile>>();
         for (var entity : level.getAllEntities()) {
-            if (entity instanceof FloatingGunProjectile ball && ball.form() == GunForm.PLASMA && ball.getOwner() instanceof ServerPlayer owner && owner.isAlive())
+            if (entity instanceof FloatingGunProjectile ball && ball.form() == GunForm.PLASMA &&
+                    ball.getOwner() instanceof ServerPlayer owner && owner.isAlive())
                 owners.computeIfAbsent(owner, ignored -> new ObjectArrayList<>()).add(ball);
         }
         for (var entry : owners.object2ObjectEntrySet()) {
@@ -51,13 +52,15 @@ public final class PlasmaArcTicker {
                     if (distance <= 36 && targeting.visible(a.position(), b.position())) edges.add(new Arc(a, b, distance));
                 }
             }
-            edges.sort(Comparator.comparingDouble(Arc::distance).thenComparingInt(arc -> arc.first.getId()).thenComparingInt(arc -> arc.second.getId()));
+            edges.sort(Comparator.comparingDouble(Arc::distance).thenComparingInt(arc -> arc.first.getId())
+                    .thenComparingInt(arc -> arc.second.getId()));
             var degrees = new Int2IntOpenHashMap();
             for (Arc edge : edges) {
                 if (degrees.get(edge.first.getId()) == 2 || degrees.get(edge.second.getId()) == 2) continue;
                 degrees.addTo(edge.first.getId(), 1);
                 degrees.addTo(edge.second.getId(), 1);
-                GunTargeting targeting = new GunTargeting(entry.getKey(), edge.first.protectsFriendlies() || edge.second.protectsFriendlies());
+                GunTargeting targeting = new GunTargeting(entry.getKey(),
+                        edge.first.protectsFriendlies() || edge.second.protectsFriendlies());
                 var from = edge.first.position();
                 var to = edge.second.position();
                 GunImpactEffects.trail(level, from, to, edge.first.ammunition().color, 0.6f);

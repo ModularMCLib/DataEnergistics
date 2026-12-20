@@ -10,7 +10,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import appeng.api.stacks.GenericStack;
 
@@ -32,6 +31,7 @@ import java.util.function.Consumer;
 public final class PatternUploadWindow {
 
     private final UIElement popup = TerminalUiLayout.popup("upload");
+    private final UIElement closeButton = TerminalUiLayout.require(popup, "close", UIElement.class);
     private final PatternUploadUi view;
     private final TerminalSubWindow window;
     private final ModularUI ui;
@@ -55,7 +55,7 @@ public final class PatternUploadWindow {
         root.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).widthPercent(100).heightPercent(100).paddingAll(0));
         root.addChild(popup);
         TerminalUiLayout.require(popup, "popup_title", Label.class).setText(Component.translatable("gui.data_energistics.player_terminal.upload"));
-        TerminalUiLayout.require(popup, "close", UIElement.class).style(style -> style.tooltips(TerminalTooltipLines.split(
+        closeButton.style(style -> style.tooltips(TerminalTooltipLines.split(
                 Component.translatable("screen.data_energistics.pattern_writer_preview.drag_handle"))));
         ui = new ModularUI(UI.of(root, ObjectImmutableList.of(DEStylesheets.PLAYER_TERMINAL.get())), player);
     }
@@ -114,14 +114,11 @@ public final class PatternUploadWindow {
     }
 
     public boolean textInputFocused() {
-        if (!visible) return false;
-        for (UIElement focused = ui.getFocusedElement(); focused != null; focused = focused.getParent())
-            if (focused instanceof TextField) return true;
-        return false;
+        return visible && TerminalUiLayout.textInputFocused(ui);
     }
 
     public boolean overHandle(double x, double y) {
-        return contains(x, y) && TerminalUiLayout.require(popup, "close", UIElement.class).isIntersectWithPoint(x, y);
+        return contains(x, y) && closeButton.isIntersectWithPoint(x, y);
     }
 
     public ObjectList<Rect2i> exclusions() {

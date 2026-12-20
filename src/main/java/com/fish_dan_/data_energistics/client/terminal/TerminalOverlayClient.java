@@ -17,7 +17,6 @@ import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
@@ -62,6 +61,8 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
+
+import static com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout.textInputFocused;
 
 /**
  * Independent screen overlay. It never replaces a host menu, its modular UI, or its carried stack.
@@ -317,12 +318,6 @@ public final class TerminalOverlayClient {
         double mouseX = minecraft.mouseHandler.xpos() * screen.width / minecraft.getWindow().getScreenWidth();
         double mouseY = minecraft.mouseHandler.ypos() * screen.height / minecraft.getWindow().getScreenHeight();
         return target.composition.contains(mouseX, mouseY) ? Boolean.FALSE : null;
-    }
-
-    private static boolean textInputFocused(ModularUI modularUi) {
-        for (UIElement focused = modularUi.getFocusedElement(); focused != null; focused = focused.getParent())
-            if (focused instanceof TextField) return true;
-        return false;
     }
 
     public static ObjectList<TerminalOverlayUi.GhostTarget> ghostTargets(Screen screen) {
@@ -639,12 +634,13 @@ public final class TerminalOverlayClient {
             event.setCanceled(true);
             return;
         }
-        if (!textInputFocused(target.modularUi) && Minecraft.getInstance().options.keyPickItem.matches(event.getKeyCode(), event.getScanCode()) &&
+        boolean editing = textInputFocused(target.modularUi);
+        if (!editing && Minecraft.getInstance().options.keyPickItem.matches(event.getKeyCode(), event.getScanCode()) &&
                 target.composition.pickStorage(target.overlay.mouseX, target.overlay.mouseY)) {
             event.setCanceled(true);
             return;
         }
-        if (!textInputFocused(target.modularUi) && target.composition.slotShortcut(target.overlay.mouseX, target.overlay.mouseY, event.getKeyCode(), event.getScanCode())) {
+        if (!editing && target.composition.slotShortcut(target.overlay.mouseX, target.overlay.mouseY, event.getKeyCode(), event.getScanCode())) {
             event.setCanceled(true);
             return;
         }

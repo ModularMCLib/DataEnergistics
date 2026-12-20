@@ -1,12 +1,11 @@
 package com.fish_dan_.data_energistics.client.terminal.storage;
 
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalOverlayUi;
+import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 import com.fish_dan_.data_energistics.client.screen.patternencoding.PatternEncodingUploadClient;
 
 import com.lowdragmc.lowdraglib2.gui.holder.IModularUIHolder;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
-import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
@@ -23,7 +22,6 @@ import net.minecraft.world.inventory.Slot;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 import java.util.function.BiConsumer;
 
@@ -41,7 +39,7 @@ public final class TerminalStowInput {
     /** Client-thread dispatch; text editors and foreground child windows retain their input and slot ownership. */
     public static boolean stow(AbstractContainerScreen<?> screen, TerminalOverlayUi overlay, ModularUI ui, double x, double y,
                                BiConsumer<String, CompoundTag> request) {
-        if (textInputFocused(ui)) return false;
+        if (TerminalUiLayout.textInputFocused(ui)) return false;
         var player = Minecraft.getInstance().player;
         if (player == null) return false;
         boolean foreground = overlay.contains(x, y);
@@ -71,13 +69,12 @@ public final class TerminalStowInput {
 
     private static boolean textInputFocused(GuiEventListener listener) {
         if (listener instanceof EditBox field && field.isFocused()) return true;
-        if (listener instanceof IModularUIHolder holder && textInputFocused(holder.getModularUI())) return true;
-        return listener instanceof ContainerEventHandler container && container.children().stream().anyMatch(TerminalStowInput::textInputFocused);
-    }
-
-    private static boolean textInputFocused(@Nullable ModularUI ui) {
-        for (UIElement focused = ui == null ? null : ui.getFocusedElement(); focused != null; focused = focused.getParent())
-            if (focused instanceof TextField) return true;
+        if (listener instanceof IModularUIHolder holder && TerminalUiLayout.textInputFocused(holder.getModularUI())) return true;
+        if (listener instanceof ContainerEventHandler container) {
+            for (var child : container.children()) {
+                if (textInputFocused(child)) return true;
+            }
+        }
         return false;
     }
 }

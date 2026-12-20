@@ -125,7 +125,7 @@ public final class TerminalWindowStack {
         }
         Window window = window(name);
         var ui = root.getModularUI();
-        if (ui != null && window.element.selfAndAllChildren().anyMatch(UIElement::isFocused)) ui.clearFocus();
+        if (ui != null && window.element.isChildFocused()) ui.clearFocus();
         window.placement.cancelDrag();
         if (pointerWindow == window.placement) pointerWindow = null;
         window.element.setVisible(false);
@@ -139,7 +139,7 @@ public final class TerminalWindowStack {
     }
 
     public ObjectList<Rect2i> rectangles() {
-        ObjectList<Rect2i> areas = new ObjectArrayList<>();
+        ObjectList<Rect2i> areas = new ObjectArrayList<>(order.size());
         for (String name : order) if (!name.equals(MAIN)) areas.add(rect(root(name)));
         return areas;
     }
@@ -174,7 +174,7 @@ public final class TerminalWindowStack {
     private void raise(String name) {
         if (!order.isEmpty() && order.getLast().equals(name)) return;
         var ui = root.getModularUI();
-        if (ui != null && ui.getFocusedElement() != null && root(name).selfAndAllChildren().noneMatch(UIElement::isFocused)) ui.clearFocus();
+        if (ui != null && ui.getFocusedElement() != null && !root(name).isChildFocused()) ui.clearFocus();
         order.remove(name);
         order.add(name);
         layers();

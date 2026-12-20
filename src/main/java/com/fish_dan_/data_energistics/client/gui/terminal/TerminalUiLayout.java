@@ -11,6 +11,7 @@ import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalSearchFie
 import com.fish_dan_.data_energistics.client.terminal.TerminalViewportLayout;
 import com.fish_dan_.data_energistics.common.terminal.player.workstation.TerminalWorkspace;
 
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.Style;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -26,6 +27,7 @@ import net.minecraft.network.chat.Component;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Fixed pixel structure from the terminal design; LSS supplies its surfaces and interaction states.
@@ -262,6 +264,12 @@ public final class TerminalUiLayout {
 
     public static <T extends UIElement> T require(UIElement root, String id, Class<T> type) {
         return root.selectId(id, type).findFirst().orElseThrow(() -> new IllegalStateException("Missing terminal element " + id));
+    }
+
+    /** Checks the current client focus without changing it. A field's child also owns terminal shortcuts. */
+    public static boolean textInputFocused(@Nullable ModularUI ui) {
+        UIElement focused = ui == null ? null : ui.getFocusedElement();
+        return focused != null && (focused.isTextInput() || focused.getFirstAncestorOfType(TextField.class) != null);
     }
 
     public static int popupWidth(String name) {

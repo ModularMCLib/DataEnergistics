@@ -1,5 +1,32 @@
 # ChangeLog
 
+## Version [v3.4.6](https://github.com/ModularMCLib/DataEnergistics/compare/v3.4.5-1.21...v3.4.6-1.21)
+### Added
+
+- 新增自定义附魔与数位化铁砧等级突破 by @fish1145 in [#485](https://github.com/ModularMCLib/DataEnergistics/pull/485)
+- 支持合成工具消耗耐电转换电量 by @QiuYe-QAQ in [#489](https://github.com/ModularMCLib/DataEnergistics/pull/489)
+- 修复订单包裹下单完成后不弹提示，并按目标资源显示名称 by @QiuYe-QAQ in [#494](https://github.com/ModularMCLib/DataEnergistics/pull/494)
+- 修复玩家终端配方转移并支持机器按面接收多种配料 by @QiuYe-QAQ in [#491](https://github.com/ModularMCLib/DataEnergistics/pull/491)
+- 新增 ME 时间发信器与纯 LDLib2 双时钟界面 by @QiuYe-QAQ in [#493](https://github.com/ModularMCLib/DataEnergistics/pull/493)
+- 扩展扩容附魔的储能、存储与耐久兼容 by @fish1145 in [#495](https://github.com/ModularMCLib/DataEnergistics/pull/495)
+- 将浮游炮替换为模块化无人机并改进飞行与战斗 AI by @QiuYe-QAQ in [#440](https://github.com/ModularMCLib/DataEnergistics/pull/440)
+- 优化数据光剑与数据圣裁者的挥击和剑气 by @QiuYe-QAQ in [#464](https://github.com/ModularMCLib/DataEnergistics/pull/464)
+- 新增可配置玩偶与曲柄协作 by @fish1145 in [#490](https://github.com/ModularMCLib/DataEnergistics/pull/490)
+
+### Fixed
+
+- 修复数据提取仪规则写坏时客户端崩溃（跳过空白行 + 失败降级） by @Merry0222 in [#488](https://github.com/ModularMCLib/DataEnergistics/pull/488)
+- 数据提取仪规则整表为空白占位行时回退到内置默认规则 by @Merry0222 in [#492](https://github.com/ModularMCLib/DataEnergistics/pull/492)
+- 修复订单包裹下单完成后不弹提示，并按目标资源显示名称 by @QiuYe-QAQ in [#494](https://github.com/ModularMCLib/DataEnergistics/pull/494)
+- 修复玩家终端配方转移并支持机器按面接收多种配料 by @QiuYe-QAQ in [#491](https://github.com/ModularMCLib/DataEnergistics/pull/491)
+- 将浮游炮替换为模块化无人机并改进飞行与战斗 AI by @QiuYe-QAQ in [#440](https://github.com/ModularMCLib/DataEnergistics/pull/440)
+
+### Changed
+
+- 优化三位一体首次规划、跨产物缓存复用与异步确认，简化供应器身份 API by @QiuYe-QAQ in [#496](https://github.com/ModularMCLib/DataEnergistics/pull/496)
+- 升级 LDLib2 至 2.2.52，统一 UI 模板、样式和控件绑定 by @QiuYe-QAQ in [#497](https://github.com/ModularMCLib/DataEnergistics/pull/497)
+
+ 
 ## Version [v3.4.5](https://github.com/ModularMCLib/DataEnergistics/compare/v3.4.4-1.21...v3.4.5-1.21)
 ### Added
 

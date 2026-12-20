@@ -1,12 +1,12 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.core;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostModularUI;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostUiCoordinator;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostUiExtension;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.crafting.trinity.status.TrinityCpuListStatus;
 import com.fish_dan_.data_energistics.common.gui.trinity.autobuild.TrinityDataCoreStructureProviders;
 import com.fish_dan_.data_energistics.common.gui.trinity.cpu.TrinityCpuStatusList;

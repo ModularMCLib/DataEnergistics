@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.client.screen.crafting.confirm;
 
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.client.crafting.confirm.presentation.TrinityCraftConfirmPresentationState;
 import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;

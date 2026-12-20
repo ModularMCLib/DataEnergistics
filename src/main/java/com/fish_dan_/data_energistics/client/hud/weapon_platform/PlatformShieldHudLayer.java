@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.hud.weapon_platform;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
 
 import com.lowdragmc.lowdraglib2.gui.hud.ModularHudLayer;

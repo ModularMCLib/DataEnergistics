@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.common.gui.doll;
 
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.gui.doll.DollPreview;
 import com.fish_dan_.data_energistics.client.gui.doll.skin.DollSkinPanel;

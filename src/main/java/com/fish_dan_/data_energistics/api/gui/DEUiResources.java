@@ -1,4 +1,4 @@
-package com.fish_dan_.data_energistics.api.gui.resource;
+package com.fish_dan_.data_energistics.api.gui;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 
@@ -61,7 +61,7 @@ public final class DEUiResources {
         private final FilePath path;
 
         Template(String name) {
-            id = Data_Energistics.id("ui/trinity/" + name + UIResource.INSTANCE.getFileExtension());
+            id = Data_Energistics.id("ui/" + name + UIResource.INSTANCE.getFileExtension());
             path = new FilePath(id);
         }
 
@@ -78,7 +78,7 @@ public final class DEUiResources {
 
     public enum Xml {
 
-        CRAFTING_PLAN_TREE("crafting/plan_tree");
+        CRAFTING_PLAN_TREE("plan_tree");
 
         private final ResourceLocation id;
 

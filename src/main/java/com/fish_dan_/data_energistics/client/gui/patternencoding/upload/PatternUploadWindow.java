@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.gui.patternencoding.upload;
 
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.client.gui.terminal.TerminalUiLayout;
 import com.fish_dan_.data_energistics.client.gui.terminal.text.TerminalTooltipLines;
 import com.fish_dan_.data_energistics.client.gui.terminal.window.TerminalSubWindow;

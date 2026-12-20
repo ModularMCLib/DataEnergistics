@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.client.gui.terminal;
 
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.client.gui.patternencoding.upload.PatternUploadUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.amount.TerminalAmountUi;
 import com.fish_dan_.data_energistics.client.gui.terminal.crafting.TerminalCraftingRecipesUi;

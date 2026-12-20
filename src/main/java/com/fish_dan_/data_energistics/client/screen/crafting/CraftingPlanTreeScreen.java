@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.client.screen.crafting;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Xml;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Xml;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphPngExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphSvgExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphCanvas;

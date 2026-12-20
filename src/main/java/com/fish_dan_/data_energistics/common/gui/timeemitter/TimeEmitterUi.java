@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.common.gui.timeemitter;
 
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.common.menu.timeemitter.TimeEmitterMenu;
 import com.fish_dan_.data_energistics.common.part.timeemitter.TimeEmitterConfig;

@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.exchange;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.blockentity.trinity.TrinityInformationExchangeDepotBlockEntity.StorageMode;
 import com.fish_dan_.data_energistics.common.gui.trinity.progress.TrinityPatternProgressAppearance;
 import com.fish_dan_.data_energistics.common.gui.trinity.progress.TrinityPatternProgressBar;

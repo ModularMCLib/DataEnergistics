@@ -1,12 +1,12 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.priority;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUi;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiContext;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiProvider;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostSubUiRoot;
 import com.fish_dan_.data_energistics.api.gui.priority.PriorityControl;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataProvider;
 

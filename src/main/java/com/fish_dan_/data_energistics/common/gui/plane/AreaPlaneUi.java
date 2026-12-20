@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.gui.plane;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Sheet;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Sheet;
 import com.fish_dan_.data_energistics.api.gui.style.SharedBackpackStyles;
 import com.fish_dan_.data_energistics.client.gui.plane.AreaPlanePreview;
 import com.fish_dan_.data_energistics.common.blockentity.plane.AreaPlaneBlockEntity;

@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.pattern.physical;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.blockentity.trinity.TrinityPatternCoreBlockEntity;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;

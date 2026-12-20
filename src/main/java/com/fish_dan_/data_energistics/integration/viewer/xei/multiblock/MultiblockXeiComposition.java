@@ -1,6 +1,6 @@
 package com.fish_dan_.data_energistics.integration.viewer.xei.multiblock;
 
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources.Template;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.gui.multiblock.autobuild.AutoBuildComposition;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUi;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewUiFactory;

@@ -1,8 +1,8 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.core;
 
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.api.gui.host.protocol.HostUiKey;
 import com.fish_dan_.data_energistics.api.gui.host.window.HostUiExtension;
-import com.fish_dan_.data_energistics.api.gui.resource.DEUiResources;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;

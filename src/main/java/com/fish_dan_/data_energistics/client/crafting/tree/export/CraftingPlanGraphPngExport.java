@@ -157,27 +157,19 @@ public final class CraftingPlanGraphPngExport {
     private static ObjectArrayList<NativeImage> capture(Minecraft client, CraftingPlanGraphRenderer renderer,
                                                         Layout layout, int tileWidth, int rows, int y,
                                                         int firstColumn, int count, boolean showAmounts) {
-        RenderSystem.assertOnRenderThread();
-        ObjectArrayList<NativeImage> images = new ObjectArrayList<>(count);
-        try (CraftingPlanGraphCapture capture = new CraftingPlanGraphCapture(tileWidth + TILE_GUARD * 2, rows + TILE_GUARD * 2)) {
-            for (int index = 0; index < count; index++) {
-                int x = (firstColumn + index) * tileWidth;
-                double originX = layout.bounds().x() + (x - TILE_GUARD) / (double) PIXEL_SCALE;
-                double originY = layout.bounds().y() + (y - TILE_GUARD) / (double) PIXEL_SCALE;
-                GuiGraphics graphics = capture.begin(client, PIXEL_SCALE, -originX, -originY);
-                // This is only tile-local clipping; every tile keeps the identical full-layout coordinate system.
-                Bounds tile = new Bounds(originX, originY, (tileWidth + TILE_GUARD * 2) / (double) PIXEL_SCALE,
-                        (rows + TILE_GUARD * 2) / (double) PIXEL_SCALE);
-                renderer.draw(graphics, layout, GraphViewLod.FULL, showAmounts, -1, IntSets.emptySet(),
-                        CraftingPlanSegmentSelection.NONE, IntSets.emptySet(), tile, PIXEL_SCALE, 1, false);
-                graphics.flush();
-                images.add(capture.download());
-            }
-        } catch (Throwable failure) {
-            images.forEach(NativeImage::close);
-            throw failure;
-        }
-        return images;
+        int width = tileWidth + TILE_GUARD * 2;
+        int height = rows + TILE_GUARD * 2;
+        double originY = layout.bounds().y() + (y - TILE_GUARD) / (double) PIXEL_SCALE;
+        return CraftingPlanGraphCapture.captureBatch(width, height, count, (capture, index) -> {
+            int x = (firstColumn + index) * tileWidth;
+            double originX = layout.bounds().x() + (x - TILE_GUARD) / (double) PIXEL_SCALE;
+            GuiGraphics graphics = capture.begin(client, PIXEL_SCALE, -originX, -originY);
+            // Clip to the tile while keeping every tile in the same full-layout coordinate system.
+            Bounds tile = new Bounds(originX, originY, width / (double) PIXEL_SCALE, height / (double) PIXEL_SCALE);
+            renderer.draw(graphics, layout, GraphViewLod.FULL, showAmounts, -1, IntSets.emptySet(),
+                    CraftingPlanSegmentSelection.NONE, IntSets.emptySet(), tile, PIXEL_SCALE, 1, false);
+            graphics.flush();
+        });
     }
 
     private static void reportFailure(Minecraft client, Consumer<Component> feedback, Exception failure) {

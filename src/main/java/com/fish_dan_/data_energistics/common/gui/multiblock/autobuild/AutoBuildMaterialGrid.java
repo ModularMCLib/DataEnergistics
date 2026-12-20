@@ -62,7 +62,6 @@ final class AutoBuildMaterialGrid extends UIElement {
             addChild(entry.root());
         }
         addEventListener(UIEvents.MOUSE_WHEEL, this::onMouseWheel);
-        AuthoredScrollerThumbSize.bind(scrollbar);
         scrollbar.setRange(0.0F, 1.0F);
         scrollbar.setOnValueChanged(ignored -> refreshFromScrollbar());
         updateScrollbar();

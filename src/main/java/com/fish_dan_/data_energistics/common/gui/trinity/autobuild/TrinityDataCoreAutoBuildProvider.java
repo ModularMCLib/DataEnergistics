@@ -13,7 +13,8 @@ import com.fish_dan_.data_energistics.common.gui.trinity.core.TrinityDataCoreHos
 import com.fish_dan_.data_energistics.common.multiblock.preview.catalog.MultiblockPreviewSpec;
 import com.fish_dan_.data_energistics.common.trinity.autobuild.TrinityAutoBuildDraft;
 import com.fish_dan_.data_energistics.common.trinity.autobuild.TrinityAutoBuildSubmission;
-import com.fish_dan_.data_energistics.utils.FormattingUtils;
+
+import com.lowdragmc.lowdraglib2.integration.xei.IngredientIO;
 
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -54,9 +55,7 @@ final class TrinityDataCoreAutoBuildProvider implements HostSubUiProvider {
             throw new IllegalArgumentException("Trinity automatic-build provider received the wrong host context");
         }
         HostSubUiRoot root = context.createRoot();
-        String windowId = TrinityDataCoreStructureProviders.AUTO_BUILD_WINDOW_ID;
         Template.AUTO_BUILD.get().initUI(root);
-        TrinityDataCoreAutoBuildPanel.Layout controls = TrinityDataCoreAutoBuildPanel.requireLayout(root);
 
         MultiblockPreviewSpec spec = this.previewSpec.get();
         if (spec == null) {
@@ -67,16 +66,12 @@ final class TrinityDataCoreAutoBuildProvider implements HostSubUiProvider {
                 spec,
                 draft.previewSelection(),
                 draft.structureKeys(),
-                windowId + "_preview",
+                "trinity_auto_build_preview",
                 this.logicalClient.getAsBoolean());
-        AutoBuildComposition composition = AutoBuildComposition.builder(
-                preview,
-                controls.elements())
-                .materials(windowId + "_material_grid", FormattingUtils::format)
-                .build();
+        AutoBuildComposition composition = new AutoBuildComposition(preview, root, IngredientIO.NONE);
 
         new TrinityDataCoreAutoBuildPanel(
-                controls,
+                root,
                 preview,
                 draft,
                 context,

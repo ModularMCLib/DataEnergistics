@@ -16,11 +16,6 @@ import java.util.function.Supplier;
  */
 public final class TrinityDataCoreStructureProviders {
 
-    /**
-     * Stable root id of the automatic-build hosted window.
-     */
-    public static final String AUTO_BUILD_WINDOW_ID = "trinity_auto_build_hosted_window";
-
     private static final StructurePreviewUiFactory PREVIEW_FACTORY = StructurePreviewUiFactory.createDefault();
 
     private TrinityDataCoreStructureProviders() {}

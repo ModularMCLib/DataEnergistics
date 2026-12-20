@@ -4,7 +4,6 @@ import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.common.gui.multiblock.preview.StructurePreviewPanel;
 import com.fish_dan_.data_energistics.common.multiblock.preview.material.PreviewMaterial;
 import com.fish_dan_.data_energistics.common.multiblock.preview.model.PreviewVisibleLayer;
-import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -53,7 +52,7 @@ public final class AutoBuildComposition {
         bindThumb(materialScroller);
         addBefore(previewMount, preview, this.layerScroller, "structure preview");
         preview.useAuthoredComposition(true);
-        this.materialGrid = new AutoBuildMaterialGrid("build_material_grid", FormattingUtils::format, materialRole, materialScroller);
+        this.materialGrid = new AutoBuildMaterialGrid(materialRole, materialScroller);
         addBefore(materials, this.materialGrid, materialScroller, "material grid");
         this.layerScroller.setRange(0.0F, 1.0F).setOnValueChanged(this::selectLayer);
     }

@@ -54,7 +54,7 @@ public final class PatternUploadUi {
     private final TerminalResourceCell encoded = new TerminalResourceCell();
     private final Label status = new Label();
     private final ObjectList<ProviderRow> rows = new ObjectArrayList<>();
-    private final ObjectList<ProviderShortcut> shortcuts = new ObjectArrayList<>();
+    private final ObjectList<PatternProviderNameField> visibleNames = new ObjectArrayList<>();
     private SyncedPatternProviderList providers = SyncedPatternProviderList.EMPTY;
     private PatternProviderSearchContext searchContext = PatternProviderSearchContext.resolve(null);
     private @Nullable GenericStack pattern;
@@ -207,7 +207,7 @@ public final class PatternUploadUi {
     /** Keeps the LDLib2 element tree bounded even when the network publishes thousands of providers. */
     private void rebuildViewport() {
         viewportPending = false;
-        shortcuts.clear();
+        visibleNames.clear();
         editing = null;
         viewport.clearAllChildren();
         int offset = Math.round(scrollbar.getValue());
@@ -242,9 +242,8 @@ public final class PatternUploadUi {
         ItemStack stack = BuiltInRegistries.ITEM.get(iconId).getDefaultInstance();
         icon.entry(stack.isEmpty() ? null : new GenericStack(AEItemKey.of(stack), 1), false);
         icon.setAllowHitTest(false);
-        PatternProviderNameField field = new PatternProviderNameField(name.getString(), renameable,
-                value -> actions.rename(group.id(), leaf, value));
-        shortcuts.add(new ProviderShortcut(button, field, group.id(), leaf, openable));
+        PatternProviderNameField field = new PatternProviderNameField(name.getString(), renameable, openable, group.id(), leaf, actions);
+        visibleNames.add(field);
         Label count = new Label();
         count.addClass("terminal-label");
         count.addClass("terminal-upload-count");
@@ -285,22 +284,16 @@ public final class PatternUploadUi {
     /** Acts on the visible row under the pointer without stealing an active rename/search edit. */
     public boolean providerShortcut(double x, double y, boolean rename) {
         if (!connected || !root.isVisible() || search.isFocused() || editing != null && editing.isFocused() || !viewport.isIntersectWithPoint(x, y)) return false;
-        for (ProviderShortcut shortcut : shortcuts) {
-            if (!shortcut.button.isIntersectWithPoint(x, y)) continue;
-            if (rename) {
-                if (!shortcut.field.isIntersectWithPoint(x, y)) return false;
-                if (!shortcut.field.beginEditing()) return false;
-                editing = shortcut.field;
-            } else {
-                if (!shortcut.openable) return false;
-                actions.open(shortcut.group, shortcut.leaf);
-            }
+        for (var field : visibleNames) {
+            var button = field.getParent();
+            if (button == null || !button.isIntersectWithPoint(x, y)) continue;
+            if (!rename) return field.openProvider();
+            if (!field.isIntersectWithPoint(x, y) || !field.beginEditing()) return false;
+            editing = field;
             return true;
         }
         return false;
     }
-
-    private record ProviderShortcut(UIElement button, PatternProviderNameField field, long group, long leaf, boolean openable) {}
 
     private static Component text(String key) {
         return Component.translatable("gui.data_energistics.player_terminal." + key);

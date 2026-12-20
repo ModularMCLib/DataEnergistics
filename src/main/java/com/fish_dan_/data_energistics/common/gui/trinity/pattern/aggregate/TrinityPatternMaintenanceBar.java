@@ -24,7 +24,7 @@ final class TrinityPatternMaintenanceBar extends BindableUIElement<TrinityPatter
         setId(id);
         addClass("trinity-maintenance-bar");
 
-        this.progressBar = TrinityPatternProgressBar.vertical(id + "_texture");
+        this.progressBar = TrinityPatternProgressBar.vertical("pattern_maintenance_progress");
         addChild(this.progressBar);
         apply(this.value);
         internalSetup();
@@ -73,26 +73,16 @@ final class TrinityPatternMaintenanceBar extends BindableUIElement<TrinityPatter
         if (snapshot.stage().terminal()) {
             return Component.translatable(
                     "tooltip.data_energistics.trinity_data_core.pattern.maintenance_result",
-                    operationName(snapshot.operation()),
-                    stageName(snapshot.stage()),
+                    snapshot.operation().displayName(),
+                    snapshot.stage().displayName(),
                     snapshot.succeededUnits(),
                     snapshot.failedUnits());
         }
         return Component.translatable(
                 "tooltip.data_energistics.trinity_data_core.pattern.maintenance_progress",
-                operationName(snapshot.operation()),
-                stageName(snapshot.stage()),
+                snapshot.operation().displayName(),
+                snapshot.stage().displayName(),
                 snapshot.completedUnits(),
                 snapshot.totalUnits());
-    }
-
-    private static Component operationName(TrinityPatternMaintenanceSnapshot.Operation operation) {
-        return Component.translatable("tooltip.data_energistics.trinity_data_core.pattern.operation." +
-                operation.name().toLowerCase());
-    }
-
-    private static Component stageName(TrinityPatternMaintenanceSnapshot.Stage stage) {
-        return Component.translatable("tooltip.data_energistics.trinity_data_core.pattern.stage." +
-                stage.name().toLowerCase());
     }
 }

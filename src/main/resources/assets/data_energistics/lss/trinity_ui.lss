@@ -706,6 +706,18 @@ button.__disabled__ .__button_text__ {
 
 .trinity-exchange-mode-group { position: absolute; left: 8px; top: 26px; width: 171px; height: 12px; }
 
+.trinity-exchange-storage,
+.trinity-exchange-storage .__toggle_button__,
+.trinity-exchange-storage-label { tooltips: gui.data_energistics.trinity_information_exchange_depot.mode.storage.hint; }
+
+.trinity-exchange-input,
+.trinity-exchange-input .__toggle_button__,
+.trinity-exchange-input-label { tooltips: gui.data_energistics.trinity_information_exchange_depot.mode.input.hint; }
+
+.trinity-exchange-output,
+.trinity-exchange-output .__toggle_button__,
+.trinity-exchange-output-label { tooltips: gui.data_energistics.trinity_information_exchange_depot.mode.output.hint; }
+
 .trinity-exchange-storage {
     position: absolute;
     left: 17px;
@@ -1164,6 +1176,8 @@ button.__disabled__ .__button_text__ {
 .trinity-pattern-close-icon,
 .trinity-pattern-core-close,
 .trinity-pattern-core-close-icon,
+.trinity-exchange-close,
+.trinity-exchange-close-icon,
 .trinity-priority-close,
 .trinity-priority-close-icon { tooltips: text.data_energistics.off; }
 

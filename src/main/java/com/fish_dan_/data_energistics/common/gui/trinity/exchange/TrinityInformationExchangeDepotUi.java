@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.gui.trinity.exchange;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
+import com.fish_dan_.data_energistics.api.gui.DEUiResources;
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.common.blockentity.trinity.TrinityInformationExchangeDepotBlockEntity.StorageMode;
 import com.fish_dan_.data_energistics.common.gui.trinity.progress.TrinityPatternProgressBar;
@@ -21,34 +22,13 @@ import com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper;
 
 import net.minecraft.network.chat.Component;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Locale;
 
 /** Binds the authored information-exchange-depot NBT to its server-authoritative storage mode. */
 public final class TrinityInformationExchangeDepotUi {
 
-    private static final String ROOT_ID = "trinity_information_exchange_depot_root";
-    private static final String CONTENT_ID = "trinity_information_exchange_depot_content";
-    private static final String MODE_GROUP_ID = "trinity_information_exchange_depot_mode_group";
-    private static final String TITLE_ID = "trinity_information_exchange_depot_title";
-    private static final String CLOSE_ID = "trinity_information_exchange_depot_close";
-    private static final String MODE_TITLE_ID = "trinity_information_exchange_depot_mode_title";
-    private static final String INPUT_MODE_ID = "trinity_information_exchange_depot_mode_input";
-    private static final String STORAGE_MODE_ID = "trinity_information_exchange_depot_mode_storage";
-    private static final String OUTPUT_MODE_ID = "trinity_information_exchange_depot_mode_output";
-    private static final String INPUT_MODE_LABEL_ID = INPUT_MODE_ID + "_label";
-    private static final String STORAGE_MODE_LABEL_ID = STORAGE_MODE_ID + "_label";
-    private static final String OUTPUT_MODE_LABEL_ID = OUTPUT_MODE_ID + "_label";
-    private static final String MIGRATION_ID = "trinity_information_exchange_depot_migration";
-    private static final String MIGRATION_TITLE_ID = MIGRATION_ID + "_title";
-    private static final String MIGRATION_STATE_ID = MIGRATION_ID + "_state";
-    private static final String MIGRATION_PROGRESS_TRACK_ID = MIGRATION_ID + "_track";
-    private static final String PERFORMANCE_PANEL_ID = "trinity_information_exchange_depot_performance";
-    private static final String PERFORMANCE_TITLE_ID = PERFORMANCE_PANEL_ID + "_title";
-    private static final String EXCHANGE_TICK_ID = PERFORMANCE_PANEL_ID + "_exchange_tick";
-    private static final String CORE_TICK_ID = PERFORMANCE_PANEL_ID + "_core_tick";
-    private static final String MIGRATION_TICK_ID = PERFORMANCE_PANEL_ID + "_migration_tick";
-
-    private static final String TRANSLATION_PREFIX = "gui.data_energistics.trinity_information_exchange_depot.";
     private static final double TICK_BUDGET_NANOS = 50_000_000.0D;
 
     private TrinityInformationExchangeDepotUi() {}
@@ -56,16 +36,17 @@ public final class TrinityInformationExchangeDepotUi {
     public static ModularUI mount(TrinityInformationExchangeDepotMenu menu, Component title) {
         try {
             UI ui = Template.INFORMATION_EXCHANGE_DEPOT.get().createUI();
-            Layout layout = Layout.bind(ui.rootElement);
-            bindText(layout, title);
-            bindModes(menu, layout);
-            layout.telemetry().bind(menu, layout.root());
-            layout.close().setOnClick(event -> menu.getPlayer().closeContainer());
-            WindowDragHelper.setDragMove(
-                    layout.root(),
-                    layout.root(),
-                    event -> event.button == 0 && event.target == layout.root(),
-                    ignored -> {});
+            UIElement root = ui.rootElement;
+            Label caption = DEUiResources.require(root, "trinity_information_exchange_depot_title", Label.class);
+            caption.setText(title);
+            caption.setAllowHitTest(false);
+            caption.addClass("trinity-information-exchange-title");
+            UIElement content = DEUiResources.require(root, "trinity_information_exchange_depot_content", UIElement.class);
+            bindModes(menu, content);
+            TelemetryArea.bind(content).bind(menu, root);
+            DEUiResources.require(root, "trinity_information_exchange_depot_close", Button.class)
+                    .setOnClick(event -> menu.getPlayer().closeContainer());
+            WindowDragHelper.setDragMove(root, root, event -> event.button == 0 && event.target == root, ignored -> {});
 
             ModularUI modularUI = ModularUI.of(ui, menu.getPlayer());
             AeMenuBridge.create(menu).mount(modularUI);
@@ -76,69 +57,49 @@ public final class TrinityInformationExchangeDepotUi {
         }
     }
 
-    private static void bindText(Layout layout, Component title) {
-        layout.title().setText(title);
-        layout.title().setAllowHitTest(false);
-        layout.title().addClass("trinity-information-exchange-title");
-        layout.close().text.style(style -> style.tooltips(Component.translatable("text.data_energistics.off")));
-        layout.close().style(style -> style.tooltips(Component.translatable("text.data_energistics.off")));
-    }
-
-    private static void bindModes(TrinityInformationExchangeDepotMenu menu, Layout layout) {
-        bindMode(menu, layout.storage(), layout.storageLabel(), StorageMode.STORAGE);
-        bindMode(menu, layout.input(), layout.inputLabel(), StorageMode.INPUT);
-        bindMode(menu, layout.output(), layout.outputLabel(), StorageMode.OUTPUT);
-        layout.root().addEventListener(UIEvents.TICK, ignored -> {
+    private static void bindModes(TrinityInformationExchangeDepotMenu menu, UIElement content) {
+        var group = DEUiResources.require(content, "trinity_information_exchange_depot_mode_group", ToggleGroupElement.class);
+        Toggle storage = DEUiResources.require(group, "trinity_information_exchange_depot_mode_storage", Toggle.class);
+        bindMode(menu, storage, StorageMode.STORAGE);
+        DEUiResources.require(content, "trinity_information_exchange_depot_mode_storage_label", Label.class)
+                .setText(Component.translatable("gui.data_energistics.trinity_information_exchange_depot.mode.storage"));
+        Toggle input = DEUiResources.require(group, "trinity_information_exchange_depot_mode_input", Toggle.class);
+        bindMode(menu, input, StorageMode.INPUT);
+        DEUiResources.require(content, "trinity_information_exchange_depot_mode_input_label", Label.class)
+                .setText(Component.translatable("gui.data_energistics.trinity_information_exchange_depot.mode.input"));
+        Toggle output = DEUiResources.require(group, "trinity_information_exchange_depot_mode_output", Toggle.class);
+        bindMode(menu, output, StorageMode.OUTPUT);
+        DEUiResources.require(content, "trinity_information_exchange_depot_mode_output_label", Label.class)
+                .setText(Component.translatable("gui.data_energistics.trinity_information_exchange_depot.mode.output"));
+        content.addEventListener(UIEvents.TICK, ignored -> {
             StorageMode mode = menu.mode();
-            layout.input().setOn(mode == StorageMode.INPUT, false);
-            layout.storage().setOn(mode == StorageMode.STORAGE, false);
-            layout.output().setOn(mode == StorageMode.OUTPUT, false);
+            input.setOn(mode == StorageMode.INPUT, false);
+            storage.setOn(mode == StorageMode.STORAGE, false);
+            output.setOn(mode == StorageMode.OUTPUT, false);
         });
     }
 
-    private static void bindMode(
-                                 TrinityInformationExchangeDepotMenu menu,
-                                 Toggle toggle,
-                                 Label label,
-                                 StorageMode mode) {
-        String translationKey = TRANSLATION_PREFIX + "mode." + mode.serializedName();
+    private static void bindMode(TrinityInformationExchangeDepotMenu menu, Toggle toggle, StorageMode mode) {
         toggle.noText();
         toggle.setOnToggleChanged(on -> {
             if (on && menu.mode() != mode) {
                 menu.sendSetMode(mode);
             }
         });
-        Component tooltip = Component.translatable(translationKey + ".hint");
-        label.setText(Component.translatable(translationKey));
-        label.style(style -> style.tooltips(tooltip));
-        toggle.style(style -> style.tooltips(tooltip));
-        toggle.toggleButton(button -> button.style(style -> style.tooltips(tooltip)));
     }
 
     private static Component maintenanceState(Operation operation, Stage stage) {
         if (operation == Operation.IDLE) {
-            return Component.translatable(TRANSLATION_PREFIX + "migration.idle");
+            return operation.displayName();
         }
         return Component.translatable(
-                TRANSLATION_PREFIX + "migration.state",
-                Component.translatable(maintenanceOperationKey(operation)),
-                Component.translatable(maintenanceStageKey(stage)));
-    }
-
-    private static String maintenanceOperationKey(Operation operation) {
-        return "tooltip.data_energistics.trinity_data_core.pattern.operation." +
-                operation.name().toLowerCase(Locale.ROOT);
-    }
-
-    private static String maintenanceStageKey(Stage stage) {
-        return "tooltip.data_energistics.trinity_data_core.pattern.stage." +
-                stage.name().toLowerCase(Locale.ROOT);
+                "gui.data_energistics.trinity_information_exchange_depot.migration.state", operation.displayName(), stage.displayName());
     }
 
     private static Component maintenanceProgress(Stage stage, long completed, long total) {
         long percentage = Math.round(maintenanceProgressRatio(stage, completed, total) * 100.0D);
         return Component.translatable(
-                TRANSLATION_PREFIX + "migration.progress",
+                "gui.data_energistics.trinity_information_exchange_depot.migration.progress",
                 completed,
                 total,
                 percentage);
@@ -160,65 +121,6 @@ public final class TrinityInformationExchangeDepotUi {
         return Component.literal(String.format(Locale.ROOT, "%.2f ms · %.1f%%", milliseconds, budgetPercentage));
     }
 
-    private record Layout(
-                          UIElement root,
-                          Toggle input,
-                          Toggle storage,
-                          Toggle output,
-                          Label title,
-                          Button close,
-                          Label inputLabel,
-                          Label storageLabel,
-                          Label outputLabel,
-                          TelemetryArea telemetry) {
-
-        private static Layout bind(UIElement root) {
-            UIElement content = requireChild(root, CONTENT_ID, UIElement.class, "content");
-            Label title = requireChild(root, TITLE_ID, Label.class, "title");
-            Button close = requireChild(root, CLOSE_ID, Button.class, "close");
-            ToggleGroupElement group = requireChild(content, MODE_GROUP_ID, ToggleGroupElement.class, "mode group");
-            requireChild(content, MODE_TITLE_ID, Label.class, "mode title");
-            Label storageLabel = requireChild(content, STORAGE_MODE_LABEL_ID, Label.class, "storage mode label");
-            Label inputLabel = requireChild(content, INPUT_MODE_LABEL_ID, Label.class, "input mode label");
-            Label outputLabel = requireChild(content, OUTPUT_MODE_LABEL_ID, Label.class, "output mode label");
-            Toggle storage = requireChild(group, STORAGE_MODE_ID, Toggle.class, "storage mode");
-            Toggle input = requireChild(group, INPUT_MODE_ID, Toggle.class, "input mode");
-            Toggle output = requireChild(group, OUTPUT_MODE_ID, Toggle.class, "output mode");
-
-            root.setId(ROOT_ID);
-            return new Layout(
-                    root,
-                    input,
-                    storage,
-                    output,
-                    title,
-                    close,
-                    inputLabel,
-                    storageLabel,
-                    outputLabel,
-                    TelemetryArea.bind(content));
-        }
-
-        private static <T extends UIElement> T requireChild(
-                                                            UIElement parent,
-                                                            String id,
-                                                            Class<T> expected,
-                                                            String role) {
-            UIElement child = null;
-            for (UIElement candidate : parent.getChildren()) {
-                if (candidate.isInternalUI() || !id.equals(candidate.getId())) continue;
-                if (child != null) throw new IllegalStateException("Duplicate information exchange depot " + role + " '" + id + "'");
-                child = candidate;
-            }
-            if (child == null) throw new IllegalStateException("Missing information exchange depot " + role + " '" + id + "'");
-            if (!expected.isInstance(child)) {
-                throw new IllegalStateException("Information exchange depot " + role + " must be " +
-                        expected.getSimpleName() + ", found " + child.getClass().getSimpleName());
-            }
-            return expected.cast(child);
-        }
-    }
-
     private static final class TelemetryArea {
 
         private final TrinityPatternProgressBar progressBar;
@@ -227,8 +129,8 @@ public final class TrinityInformationExchangeDepotUi {
         private final Label exchangeTick;
         private final Label coreTick;
         private final Label migrationTick;
-        private int operationId = -1;
-        private int stageId = -1;
+        private @Nullable Operation operation;
+        private @Nullable Stage stage;
         private long completed = -1L;
         private long total = -1L;
         private long exchangeTickNanos = -1L;
@@ -252,28 +154,16 @@ public final class TrinityInformationExchangeDepotUi {
         }
 
         private static TelemetryArea bind(UIElement content) {
-            UIElement migrationPanel = Layout.requireChild(content, MIGRATION_ID, UIElement.class, "migration panel");
-            Layout.requireChild(migrationPanel, MIGRATION_TITLE_ID, Label.class, "migration title");
-            Label state = Layout.requireChild(migrationPanel, MIGRATION_STATE_ID, Label.class, "migration state");
-            UIElement progressHost = Layout.requireChild(
-                    content, MIGRATION_PROGRESS_TRACK_ID, UIElement.class, "migration progress track");
+            Label state = DEUiResources.require(content, "trinity_information_exchange_depot_migration_state", Label.class);
+            UIElement progressHost = DEUiResources.require(content, "trinity_information_exchange_depot_migration_track", UIElement.class);
             progressHost.setAllowHitTest(true);
-            TrinityPatternProgressBar progressBar = TrinityPatternProgressBar.horizontal(
-                    MIGRATION_PROGRESS_TRACK_ID + "_live");
+            TrinityPatternProgressBar progressBar = TrinityPatternProgressBar.horizontal("trinity_information_exchange_depot_migration_track_live");
             progressHost.addChild(progressBar);
 
-            UIElement performancePanel = Layout.requireChild(
-                    content, PERFORMANCE_PANEL_ID, UIElement.class, "performance panel");
-            Layout.requireChild(performancePanel, PERFORMANCE_TITLE_ID, Label.class, "performance title");
-            Layout.requireChild(performancePanel, EXCHANGE_TICK_ID + "_label", Label.class, "exchange tick label");
-            Layout.requireChild(performancePanel, CORE_TICK_ID + "_label", Label.class, "core tick label");
-            Layout.requireChild(performancePanel, MIGRATION_TICK_ID + "_label", Label.class, "migration tick label");
-            Label exchangeTick = Layout.requireChild(
-                    performancePanel, EXCHANGE_TICK_ID + "_value", Label.class, "exchange tick value");
-            Label coreTick = Layout.requireChild(
-                    performancePanel, CORE_TICK_ID + "_value", Label.class, "core tick value");
-            Label migrationTick = Layout.requireChild(
-                    performancePanel, MIGRATION_TICK_ID + "_value", Label.class, "migration tick value");
+            UIElement panel = DEUiResources.require(content, "trinity_information_exchange_depot_performance", UIElement.class);
+            Label exchangeTick = DEUiResources.require(panel, "trinity_information_exchange_depot_performance_exchange_tick_value", Label.class);
+            Label coreTick = DEUiResources.require(panel, "trinity_information_exchange_depot_performance_core_tick_value", Label.class);
+            Label migrationTick = DEUiResources.require(panel, "trinity_information_exchange_depot_performance_migration_tick_value", Label.class);
             return new TelemetryArea(progressBar, progressHost, state, exchangeTick, coreTick, migrationTick);
         }
 
@@ -287,10 +177,10 @@ public final class TrinityInformationExchangeDepotUi {
             Stage stage = menu.maintenanceStage();
             long nextCompleted = menu.maintenanceCompletedUnits;
             long nextTotal = menu.maintenanceTotalUnits;
-            if (this.operationId != operation.ordinal() || this.stageId != stage.ordinal() ||
+            if (this.operation != operation || this.stage != stage ||
                     this.completed != nextCompleted || this.total != nextTotal) {
-                this.operationId = operation.ordinal();
-                this.stageId = stage.ordinal();
+                this.operation = operation;
+                this.stage = stage;
                 this.completed = nextCompleted;
                 this.total = nextTotal;
                 this.state.setText(maintenanceState(operation, stage));
@@ -318,7 +208,7 @@ public final class TrinityInformationExchangeDepotUi {
                 this.migrationTickNanos = menu.maintenanceTickNanos;
                 this.migrationTickWorkUnits = menu.maintenanceTickWorkUnits;
                 this.migrationTick.setText(Component.translatable(
-                        TRANSLATION_PREFIX + "performance.migration_value",
+                        "gui.data_energistics.trinity_information_exchange_depot.performance.migration_value",
                         duration(this.migrationTickNanos),
                         this.migrationTickWorkUnits));
             }

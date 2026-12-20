@@ -19,13 +19,13 @@ import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
+import java.util.EnumMap;
 
 /** HUD module visibility and contents within the full platform menu's HUD category. */
 public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollView {
 
-    private final ObjectList<ModuleToggle> modules = new ObjectArrayList<>(HudModule.ALL.size());
+    private final EnumMap<HudModule, WeaponPlatformToggleRow> headings = new EnumMap<>(HudModule.class);
+    private final EnumMap<HudModule, EnumMap<HudField, WeaponPlatformToggleRow>> options = new EnumMap<>(HudModule.class);
     private PlatformHudDisplay displayed = PlatformHudDisplay.DEFAULT;
     private PlatformUnlocks unlocks = PlatformUnlocks.NONE;
 
@@ -43,17 +43,18 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
             UIElement group = new UIElement();
             group.addClass("platform-hud-module-group");
             WeaponPlatformToggleRow heading = createHeading(module);
+            headings.put(module, heading);
             group.addChild(heading);
             UIElement options = new UIElement();
             options.addClass("platform-hud-module-options");
             Frame.OPTION.addTo(options);
-            var fieldRows = new ObjectArrayList<FieldToggle>(module.options.size());
+            var fieldRows = new EnumMap<HudField, WeaponPlatformToggleRow>(HudField.class);
             for (var field : module.options) {
                 WeaponPlatformToggleRow row = createRow(module, field);
-                fieldRows.add(new FieldToggle(field, row));
+                fieldRows.put(field, row);
                 options.addChild(row);
             }
-            modules.add(new ModuleToggle(module, heading, fieldRows));
+            this.options.put(module, fieldRows);
             group.addChild(options);
             content.addChild(group);
         }
@@ -88,23 +89,22 @@ public final class TacticalHudConfigurationPanel extends WeaponPlatformScrollVie
         var snapshot = PlatformClientState.snapshot;
         displayed = snapshot.systems().hud();
         unlocks = snapshot.unlocks();
-        for (var group : modules) {
-            boolean available = group.module.available(unlocks);
-            group.heading.setActive(available);
-            group.heading.toggle.setOn(available && displayed.visible(group.module), false);
-            if (group.module == HudModule.TARGETS) {
-                group.heading.label.setValue(Component.translatable(available ? group.module.translationKey :
+        for (var module : HudModule.ALL) {
+            boolean available = module.available(unlocks);
+            var heading = headings.get(module);
+            heading.setActive(available);
+            heading.toggle.setOn(available && displayed.visible(module), false);
+            if (module == HudModule.TARGETS) {
+                heading.label.setValue(Component.translatable(available ? module.translationKey :
                         "hud.data_energistics.weapon_platform.module.targets_locked"));
             }
-            int flags = displayed.fields().getInt(group.module.ordinal());
-            for (var entry : group.fields) {
-                entry.row.setActive(available);
-                entry.row.toggle.setOn(available && (flags & entry.field.flag) != 0, false);
+            int flags = displayed.fields().getInt(module.ordinal());
+            var rows = options.get(module);
+            for (var field : module.options) {
+                var row = rows.get(field);
+                row.setActive(available);
+                row.toggle.setOn(available && (flags & field.flag) != 0, false);
             }
         }
     }
-
-    private record ModuleToggle(HudModule module, WeaponPlatformToggleRow heading, ObjectList<FieldToggle> fields) {}
-
-    private record FieldToggle(HudField field, WeaponPlatformToggleRow row) {}
 }

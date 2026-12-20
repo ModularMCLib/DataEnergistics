@@ -1,21 +1,25 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.model;
 
+import com.fish_dan_.data_energistics.Data_Energistics;
+
 import net.minecraft.util.StringRepresentable;
 
 import com.mojang.serialization.Codec;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+
+import java.util.Locale;
 
 /** Stable saved names for the platform's selectable thermal display. */
-@RequiredArgsConstructor
 public enum ThermalPalette implements StringRepresentable {
 
-    WHITE_HOT("white_hot"),
-    FALSE_COLOR("false_color"),
-    OVERLAY("overlay");
+    WHITE_HOT,
+    FALSE_COLOR,
+    OVERLAY;
 
-    public static final Codec<ThermalPalette> CODEC = StringRepresentable.fromEnum(ThermalPalette::values);
-
+    public static final ObjectList<ThermalPalette> ALL = ObjectList.of(values());
+    public static final Codec<ThermalPalette> CODEC = StringRepresentable.fromValues(ThermalPalette::values);
     @Getter
-    private final String serializedName;
+    private final String serializedName = name().toLowerCase(Locale.ROOT);
+    public final String translationKey = Data_Energistics.id("weapon_platform.thermal_palette").toLanguageKey("gui", serializedName);
 }

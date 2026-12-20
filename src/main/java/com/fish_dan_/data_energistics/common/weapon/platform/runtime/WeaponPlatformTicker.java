@@ -5,9 +5,6 @@ import com.fish_dan_.data_energistics.common.data.DEAttachments;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.common.weapon.platform.protocol.PlatformSnapshot;
-import com.fish_dan_.data_energistics.common.weapon.platform.protocol.ShieldVisualSnapshot;
-
-import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -37,7 +34,8 @@ public final class WeaponPlatformTicker {
             return null;
         }
         PlatformRuntime current = PLAYERS.get(player.getUUID());
-        if (current == null || current.player != player || current.platform != platform || current.level != player.serverLevel()) {
+        if (current == null || current.player != player || current.platform != platform ||
+                current.level != player.serverLevel()) {
             if (current != null) current.close();
             current = new PlatformRuntime(player, platform);
             PLAYERS.put(player.getUUID(), current);
@@ -53,7 +51,8 @@ public final class WeaponPlatformTicker {
         if (runtime == null) {
             if (player.hasData(DEAttachments.PLATFORM_MOTION)) {
                 var motion = player.getData(DEAttachments.PLATFORM_MOTION);
-                if (motion.detached && motion.noclip && player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) {
+                if (motion.detached && motion.noclip &&
+                        player.level().noCollision(player, player.getBoundingBox().deflate(0.01))) {
                     motion.noclip = false;
                     motion.detached = false;
                     player.noPhysics = player.isSpectator();
@@ -68,13 +67,13 @@ public final class WeaponPlatformTicker {
         try {
             if (!runtime.failed) {
                 runtime.tick();
-                runtime.radar.tick(runtime);
                 runtime.oreSurvey.tick(runtime);
             }
         } catch (RuntimeException failure) {
             runtime.failed = true;
             runtime.close();
-            Data_Energistics.LOGGER.error("Weapon platform paused for player {} in {}", player.getUUID(), player.level().dimension().location(), failure);
+            Data_Energistics.LOGGER.error("Weapon platform paused for player {} in {}", player.getUUID(),
+                    player.level().dimension().location(), failure);
         }
         if (player.tickCount % 5 == 0) {
             try {
@@ -82,7 +81,9 @@ public final class WeaponPlatformTicker {
                 PlatformRpc.shield(player);
                 runtime.snapshotSyncFailed = false;
             } catch (RuntimeException failure) {
-                if (!runtime.snapshotSyncFailed) Data_Energistics.LOGGER.error("Weapon platform snapshot synchronization failed for player {} in {}", player.getUUID(), player.level().dimension().location(), failure);
+                if (!runtime.snapshotSyncFailed)
+                    Data_Energistics.LOGGER.error("Weapon platform snapshot synchronization failed for player {} in {}",
+                            player.getUUID(), player.level().dimension().location(), failure);
                 runtime.snapshotSyncFailed = true;
             }
         }
@@ -91,7 +92,7 @@ public final class WeaponPlatformTicker {
     @SubscribeEvent
     public static void tracking(PlayerEvent.StartTracking event) {
         if (event.getEntity() instanceof ServerPlayer observer && event.getTarget() instanceof ServerPlayer target)
-            RPCPacketDistributor.rpcToPlayer(observer, PlatformRpc.SHIELD_VISUAL, ShieldVisualSnapshot.capture(target));
+            PlatformRpc.shield(observer, target);
     }
 
     @SubscribeEvent

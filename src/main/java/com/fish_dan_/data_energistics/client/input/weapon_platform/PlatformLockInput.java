@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.input.weapon_platform;
 
 import com.fish_dan_.data_energistics.client.weapon.platform.PlatformClientState;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.GunLockAction;
 import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMapping;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
@@ -15,7 +16,7 @@ public final class PlatformLockInput {
 
     private static final int HOLD_TICKS = 4;
     private static int heldTicks;
-    private static boolean removing;
+    private static GunLockAction sweep = GunLockAction.STOP;
 
     private PlatformLockInput() {}
 
@@ -24,9 +25,13 @@ public final class PlatformLockInput {
             if (available(minecraft)) heldTicks = 1;
             return;
         }
-        boolean connected = minecraft.player != null && minecraft.getConnection() != null;
-        if (connected && heldTicks >= HOLD_TICKS) request(PlatformRpc.LOCK_SWEEP_END);
-        else if (heldTicks > 0 && available(minecraft)) request(PlatformRpc.LOCK_TOGGLE);
+        if (sweep == GunLockAction.STOP && heldTicks > 0 && available(minecraft)) request(GunLockAction.TOGGLE);
+        release(minecraft);
+    }
+
+    private static void release(Minecraft minecraft) {
+        if (sweep != GunLockAction.STOP && minecraft.getConnection() != null) request(GunLockAction.STOP);
+        sweep = GunLockAction.STOP;
         heldTicks = 0;
     }
 
@@ -36,19 +41,21 @@ public final class PlatformLockInput {
     }
 
     public static void tick(Minecraft minecraft) {
+        if (heldTicks == 0) return;
         if (!available(minecraft)) {
-            if (minecraft.getConnection() != null && heldTicks >= HOLD_TICKS) request(PlatformRpc.LOCK_SWEEP_END);
-            heldTicks = 0;
+            release(minecraft);
             return;
         }
         if (!SyncedKeyMappings.TARGET_LOCK.isKeyDown()) return;
-        if (heldTicks > 0 && heldTicks < HOLD_TICKS && ++heldTicks == HOLD_TICKS || heldTicks >= HOLD_TICKS && removing != Screen.hasControlDown()) {
-            removing = Screen.hasControlDown();
-            request(removing ? PlatformRpc.LOCK_SWEEP_REMOVE : PlatformRpc.LOCK_SWEEP_START);
+        if (sweep == GunLockAction.STOP && ++heldTicks < HOLD_TICKS) return;
+        var action = Screen.hasControlDown() ? GunLockAction.REMOVE : GunLockAction.ADD;
+        if (action != sweep) {
+            sweep = action;
+            request(action);
         }
     }
 
-    private static void request(int action) {
-        RPCPacketDistributor.rpcToServer(PlatformRpc.REQUEST, PlatformRpc.LOCK, 0, action);
+    private static void request(GunLockAction action) {
+        RPCPacketDistributor.rpcToServer(PlatformRpc.LOCK, action);
     }
 }

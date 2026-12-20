@@ -9,7 +9,7 @@ import com.fish_dan_.data_energistics.common.data.DEMobEffects;
 import com.fish_dan_.data_energistics.common.research.item.ItemResearchUpgrades;
 import com.fish_dan_.data_energistics.common.weapon.platform.ability.PlatformMotion;
 import com.fish_dan_.data_energistics.common.weapon.platform.equipment.EquippedWeaponPlatform;
-import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformChipUpgrades;
+import com.fish_dan_.data_energistics.common.weapon.platform.model.PlatformUnlocks.Feature;
 import com.fish_dan_.data_energistics.common.weapon.platform.storage.WeaponPlatformInventory;
 import com.fish_dan_.data_energistics.common.world.reboot.RebootCooldownSavedData;
 
@@ -37,7 +37,7 @@ public final class RadixReboot {
     private static boolean researched(ServerPlayer player) {
         ItemStack platform = EquippedWeaponPlatform.find(player);
         return !platform.isEmpty() && ItemResearchUpgrades.of(new WeaponPlatformInventory(platform).getStackInSlot(WeaponPlatformInventory.CHIP_SLOT))
-                .ids().contains(PlatformChipUpgrades.REBOOT);
+                .ids().contains(Feature.RADIX_REBOOT.research);
     }
 
     /** Starts a researched twenty-second anchor without consuming the shared cooldown before it resolves. */

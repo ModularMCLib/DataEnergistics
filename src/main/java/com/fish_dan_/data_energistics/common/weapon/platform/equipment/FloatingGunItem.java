@@ -17,6 +17,6 @@ public final class FloatingGunItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("gun_form.data_energistics." + GunForm.of(stack).id));
+        lines.add(Component.translatable(GunForm.of(stack).translationKey));
     }
 }

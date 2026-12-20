@@ -48,15 +48,19 @@ public final class PlatformShieldHudLayer implements ModularHudLayer {
     public @Nullable ModularUI getModularUI() {
         Minecraft client = Minecraft.getInstance();
         var snapshot = PlatformClientState.snapshot;
-        if (client.player == null || client.options.hideGui || client.gameMode == null || !client.gameMode.canHurtPlayer() || !snapshot.present() || !snapshot.systems().shield().active()) return null;
+        if (client.player == null || client.options.hideGui || client.gameMode == null || !client.gameMode.canHurtPlayer() ||
+                !snapshot.present() || !snapshot.systems().shield().active())
+            return null;
         if (ui == null || owner != client.player) {
             if (ui != null) ui.onRemoved();
             owner = client.player;
             ui = ModularUI.of(UI.of(root, ObjectList.of(DEStylesheets.WEAPON_PLATFORM.get()), viewport -> viewport), owner);
         }
         var size = getScreenSize();
-        bar.layout(style -> style.positionType(TaffyPosition.ABSOLUTE).left(size.width / 2f + 11).top(size.height - client.gui.rightHeight + 2));
-        int filled = (int) Math.round(80d * snapshot.systems().shield().charge() / snapshot.systems().shieldUpgrades().capacity());
+        bar.layout(style -> style.positionType(TaffyPosition.ABSOLUTE).left(size.width / 2f + 11)
+                .top(size.height - client.gui.rightHeight + 2));
+        int filled = (int) Math
+                .round(80d * snapshot.systems().shield().charge() / snapshot.systems().shieldUpgrades().capacity());
         reveal.layout(style -> style.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(filled).height(6));
         client.gui.rightHeight += 8;
         return ui;

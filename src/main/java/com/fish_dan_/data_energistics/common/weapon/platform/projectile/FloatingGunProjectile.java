@@ -3,6 +3,7 @@ package com.fish_dan_.data_energistics.common.weapon.platform.projectile;
 import com.fish_dan_.data_energistics.common.data.DEEntities;
 import com.fish_dan_.data_energistics.common.entity.projectile.cannon.WeaponDamage;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GrenadeTrajectory;
+import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunFiringSolution;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunImpactEffects;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunRayTrace;
 import com.fish_dan_.data_energistics.common.weapon.platform.combat.GunTargeting;
@@ -57,26 +58,24 @@ public final class FloatingGunProjectile extends Projectile {
         setNoGravity(true);
     }
 
-    public FloatingGunProjectile(ServerLevel level, GunTargeting targeting, Vec3 origin, LivingEntity target, GunForm form, GunAmmunition ammunition) {
+    public FloatingGunProjectile(ServerLevel level, GunTargeting targeting, LivingEntity target, GunFiringSolution solution, GunAmmunition ammunition) {
         this(DEEntities.FLOATING_GUN_PROJECTILE.get(), level);
         setOwner(targeting.owner());
-        setPos(origin);
+        setPos(solution.origin());
         targetId = target.getUUID();
         protectFriendlies = targeting.protectFriendlies();
-        entityData.set(FORM, form.ordinal());
+        entityData.set(FORM, solution.form().ordinal());
         entityData.set(AMMUNITION, ammunition.ordinal());
-        remaining = form == GunForm.PLASMA ? 100 : form == GunForm.SNIPER ? 3 : 200;
-        Vec3 delta = target.getBoundingBox().getCenter().subtract(origin);
-        if (form == GunForm.GRENADE) setDeltaMovement(GrenadeTrajectory.aimed(origin, target.getBoundingBox().getCenter()).velocity());
-        else setDeltaMovement(delta.normalize().scale(form == GunForm.MEDICAL ? 1.4 : form == GunForm.NORMAL ? 3 : 0.7));
+        remaining = GunFiringSolution.lifetime(solution.form());
+        setDeltaMovement(solution.velocity());
     }
 
     public GunForm form() {
-        return GunForm.values()[entityData.get(FORM)];
+        return GunForm.ALL.get(entityData.get(FORM));
     }
 
     public GunAmmunition ammunition() {
-        return GunAmmunition.values()[entityData.get(AMMUNITION)];
+        return GunAmmunition.ALL.get(entityData.get(AMMUNITION));
     }
 
     public Vec3 beam() {
@@ -118,7 +117,8 @@ public final class FloatingGunProjectile extends Projectile {
     @Override
     public void tick() {
         super.tick();
-        if (form() == GunForm.SNIPER) {
+        GunForm form = form();
+        if (form == GunForm.SNIPER) {
             if (!level().isClientSide && --remaining <= 0) discard();
             return;
         }
@@ -131,9 +131,8 @@ public final class FloatingGunProjectile extends Projectile {
             discard();
             return;
         }
-        GunForm form = form();
-        GunTargeting targeting = new GunTargeting(owner, protectFriendlies);
         if (anchored) return;
+        GunTargeting targeting = new GunTargeting(owner, protectFriendlies);
         Vec3 from = position();
         Player support = null;
         if (form == GunForm.MEDICAL) {
@@ -143,7 +142,7 @@ public final class FloatingGunProjectile extends Projectile {
                 return;
             }
             support = player;
-            setDeltaMovement(target.getBoundingBox().getCenter().subtract(from).normalize().scale(1.4));
+            setDeltaMovement(target.getBoundingBox().getCenter().subtract(from).normalize().scale(GunFiringSolution.MEDICAL_SPEED));
         }
         Vec3 to = from.add(getDeltaMovement());
         var block = GunRayTrace.clip(level, this, from, to);
@@ -156,6 +155,7 @@ public final class FloatingGunProjectile extends Projectile {
                 return;
             }
         } else {
+            GunAmmunition ammunition = ammunition();
             for (GunRayTrace.Hit hit : GunRayTrace.collect(level, this, from, to, 0.15,
                     target -> !pierced.contains(target.getUUID()) && targeting.canAttack(target))) {
                 setPos(hit.position());
@@ -164,8 +164,8 @@ public final class FloatingGunProjectile extends Projectile {
                     return;
                 }
                 pierced.add(hit.target().getUUID());
-                GunImpactEffects.hit(targeting, hit.target(), form, ammunition(), form == GunForm.PLASMA ? 50 : form.energy);
-                if (ammunition() != GunAmmunition.BINARY) {
+                GunImpactEffects.hit(targeting, hit.target(), form, ammunition, form == GunForm.PLASMA ? 50 : form.energy);
+                if (ammunition != GunAmmunition.BINARY) {
                     if (form == GunForm.PLASMA) {
                         anchored = true;
                         setDeltaMovement(Vec3.ZERO);
@@ -218,7 +218,7 @@ public final class FloatingGunProjectile extends Projectile {
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.put("Payload", GunProjectileState.CODEC.encodeStart(NbtOps.INSTANCE,
-                new GunProjectileState(form().ordinal(), ammunition().ordinal(), protectFriendlies, anchored, remaining, Optional.ofNullable(targetId), pierced, beam())).getOrThrow());
+                new GunProjectileState(form(), ammunition(), protectFriendlies, anchored, remaining, Optional.ofNullable(targetId), pierced, beam())).getOrThrow());
     }
 
     @Override
@@ -227,8 +227,8 @@ public final class FloatingGunProjectile extends Projectile {
         entityData.set(OWNER, OWNER_CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow());
         var state = GunProjectileState.CODEC.parse(NbtOps.INSTANCE, tag.get("Payload")).getOrThrow();
         remaining = state.remaining();
-        entityData.set(FORM, state.form());
-        entityData.set(AMMUNITION, state.ammunition());
+        entityData.set(FORM, state.form().ordinal());
+        entityData.set(AMMUNITION, state.ammunition().ordinal());
         protectFriendlies = state.protect();
         anchored = state.anchored();
         targetId = state.target().orElse(null);

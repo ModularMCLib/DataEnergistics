@@ -23,7 +23,7 @@ public final class ClientKeyActions {
 
     public static void register() {
         SyncedKeyMappings.TACTICAL_HUD.registerClientListener((client, key, down) -> {
-            if (down && PlatformClientState.snapshot.hud()) client.setScreen(new TacticalHudInteractionScreen());
+            if (down) TacticalHudInteractionScreen.open(client, false);
         }).registerScreenListener((screen, key, x, y) -> {
             if (!(screen instanceof TacticalHudInteractionScreen)) return false;
             screen.onClose();

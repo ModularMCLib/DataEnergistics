@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.common.weapon.platform.ui;
 
-import com.fish_dan_.data_energistics.common.weapon.platform.network.PlatformRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.ProspectingSettingsRpc;
+import com.fish_dan_.data_energistics.common.weapon.platform.network.ProspectingSettingsRpc.Edit;
 import com.fish_dan_.data_energistics.common.weapon.platform.prospecting.ProspectingFilters;
 
 import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
@@ -40,12 +41,12 @@ final class ProspectingFilterRow extends UIElement {
         icon.style(style -> style.backgroundTexture(new ItemStackTexture(stack)));
         block.addChild(icon);
         block.setOnClick(event -> {
-            if (!player.level().isClientSide || !(player.containerMenu.getCarried().getItem() instanceof BlockItem item)) return;
-            RPCPacketDistributor.rpcToServer(PlatformRpc.ORE_FILTER, index, 2, BuiltInRegistries.BLOCK.getKey(item.getBlock()).toString());
+            if (!(player.containerMenu.getCarried().getItem() instanceof BlockItem item)) return;
+            RPCPacketDistributor.rpcToServer(ProspectingSettingsRpc.FILTER, index, Edit.BLOCK, BuiltInRegistries.BLOCK.getKey(item.getBlock()).toString());
         });
         block.addEventListener(UIEvents.MOUSE_DOWN, event -> {
-            if (event.button == 1 && block.isActive() && player.level().isClientSide) {
-                RPCPacketDistributor.rpcToServer(PlatformRpc.ORE_FILTER, index, 2, "");
+            if (event.button == 1 && block.isActive()) {
+                RPCPacketDistributor.rpcToServer(ProspectingSettingsRpc.FILTER, index, Edit.BLOCK, "");
                 event.stopPropagation();
             }
         });
@@ -57,15 +58,13 @@ final class ProspectingFilterRow extends UIElement {
             if (!tag.isActive() || event.keyCode != GLFW.GLFW_KEY_ENTER && event.keyCode != GLFW.GLFW_KEY_KP_ENTER) return;
             String value = tag.getValue().strip();
             if (value.startsWith("#")) value = value.substring(1);
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.ORE_FILTER, index, 3, value);
+            RPCPacketDistributor.rpcToServer(ProspectingSettingsRpc.FILTER, index, Edit.TAG, value);
             event.stopPropagation();
         });
         remove.setText(Component.literal("×"));
         remove.addClasses("platform-action", "platform-prospecting-remove");
         remove.style(style -> style.tooltips(Component.translatable("gui.data_energistics.weapon_platform.prospecting_remove")));
-        remove.setOnClick(event -> {
-            if (player.level().isClientSide) RPCPacketDistributor.rpcToServer(PlatformRpc.ORE_FILTER, index, 1, "");
-        });
+        remove.setOnClick(event -> RPCPacketDistributor.rpcToServer(ProspectingSettingsRpc.FILTER, index, Edit.REMOVE, ""));
         addChildren(block, tag, remove);
     }
 

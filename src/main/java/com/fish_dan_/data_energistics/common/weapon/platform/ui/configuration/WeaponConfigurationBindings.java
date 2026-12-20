@@ -4,28 +4,29 @@ import com.fish_dan_.data_energistics.common.data.DEItems;
 
 import net.minecraft.world.item.Item;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 
 import java.util.function.Function;
-import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /** Binds item types to independent configuration components; unbound items receive the default component. */
 public final class WeaponConfigurationBindings {
 
-    private static final Object2ObjectOpenHashMap<Item, Function<IntConsumer, WeaponConfigurationPanel>> BINDINGS = new Object2ObjectOpenHashMap<>();
+    private static final Reference2ObjectOpenHashMap<Item, Function<IntSupplier, WeaponConfigurationPanel>> BINDINGS = new Reference2ObjectOpenHashMap<>();
+
     static {
-        BINDINGS.put(DEItems.DIGITAL_FLOATING_GUN.get(), FloatingGunConfigurationPanel::new);
+        BINDINGS.defaultReturnValue(slot -> new WeaponConfigurationPanel());
+        register(DEItems.DIGITAL_FLOATING_GUN.get(), FloatingGunConfigurationPanel::new);
     }
 
     private WeaponConfigurationBindings() {}
 
-    /** Registers a component before menus are constructed. Factories create a fresh tree for each menu side. */
-    public static void register(Item item, Function<IntConsumer, WeaponConfigurationPanel> factory) {
-        if (BINDINGS.putIfAbsent(item, factory) != null) throw new IllegalArgumentException("Weapon configuration is already bound: " + item);
+    /** Bind a client panel during setup. Read its selected slot on interaction since the menu reuses the panel. */
+    public static void register(Item item, Function<IntSupplier, WeaponConfigurationPanel> factory) {
+        BINDINGS.put(item, factory);
     }
 
-    public static WeaponConfigurationPanel create(Item item, IntConsumer ammunitionSelection) {
-        var factory = BINDINGS.get(item);
-        return factory == null ? new WeaponConfigurationPanel() : factory.apply(ammunitionSelection);
+    public static WeaponConfigurationPanel create(Item item, IntSupplier slot) {
+        return BINDINGS.get(item).apply(slot);
     }
 }

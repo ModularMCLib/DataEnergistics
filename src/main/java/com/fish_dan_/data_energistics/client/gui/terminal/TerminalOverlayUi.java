@@ -34,7 +34,7 @@ import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.SortDirection;
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.SortMode;
 import com.fish_dan_.data_energistics.config.client.terminal.TerminalPreferences.UploadPanel;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -537,7 +537,7 @@ public final class TerminalOverlayUi {
                 CompoundTag context = work.getCompound("context");
                 String type = context.getString("type");
                 Component recipeType = type.isEmpty() ? text("context_none") :
-                        PatternProviderRecipeTypeNames.resolveDisplayName(ResourceLocation.parse(type));
+                        RecipeViewer.displayName(ResourceLocation.parse(type));
                 Component transfer = text("transfer_details", recipeType,
                         context.getString("recipe").isEmpty() ? "—" : context.getString("recipe"));
                 var tooltip = TerminalTooltipLines.split(ObjectList.of(text("transfer_info"),

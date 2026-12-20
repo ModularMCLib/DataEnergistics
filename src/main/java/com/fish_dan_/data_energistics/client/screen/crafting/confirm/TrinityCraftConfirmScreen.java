@@ -2,7 +2,6 @@ package com.fish_dan_.data_energistics.client.screen.crafting.confirm;
 
 import com.fish_dan_.data_energistics.api.gui.DEUiResources.Template;
 import com.fish_dan_.data_energistics.client.crafting.confirm.presentation.TrinityCraftConfirmPresentationState;
-import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
 import com.fish_dan_.data_energistics.common.crafting.display.CraftingDisplayAmount;
 import com.fish_dan_.data_energistics.common.crafting.trinity.planning.CraftingQuantityMode;
@@ -10,6 +9,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.
 import com.fish_dan_.data_energistics.common.menu.crafting.TrinityCraftConfirmMenuState;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleSummary;
 import com.fish_dan_.data_energistics.common.menu.crafting.tree.session.CraftingPlanSessionTransfer;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -153,7 +153,7 @@ public final class TrinityCraftConfirmScreen extends AbstractContainerScreen<Cra
         }
         for (CraftingPlanSummaryEntry entry : plan.getEntries()) {
             if (entry.getMissingAmount() > 0L) {
-                CraftingPlanIngredientViewers.favorite(new GenericStack(entry.getWhat(), 1L));
+                RecipeViewer.favorite(new GenericStack(entry.getWhat(), 1L));
             }
         }
     }

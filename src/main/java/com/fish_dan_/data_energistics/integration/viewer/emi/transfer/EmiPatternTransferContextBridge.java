@@ -6,7 +6,6 @@ import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodin
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.DataChargePressEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.DataRipperReassemblerEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternEncodingViewerContext;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderViewerWorkstations;
 
 import appeng.menu.me.items.PatternEncodingTermMenu;
 
@@ -24,18 +23,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class EmiPatternTransferContextBridge {
 
-    private static final ResourceLocation WORKSTATION_SOURCE_ID = Data_Energistics.id(
-            "emi_recipe_type_workstations");
     private static final ThreadLocal<ObjectArrayList<Frame>> FRAMES = ThreadLocal.withInitial(ObjectArrayList::new);
 
     private EmiPatternTransferContextBridge() {}
-
-    /**
-     * Registers the workstation lookup owned by EMI's current recipe registry.
-     */
-    public static void registerWorkstationSource(PatternProviderViewerWorkstations.Source source) {
-        PatternProviderViewerWorkstations.register(WORKSTATION_SOURCE_ID, source);
-    }
 
     /**
      * Resolves a canonical context directly from the recipe's EMI category ID.

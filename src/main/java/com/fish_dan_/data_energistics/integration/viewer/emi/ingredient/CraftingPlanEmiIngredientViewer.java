@@ -20,11 +20,6 @@ import java.util.function.Supplier;
 public final class CraftingPlanEmiIngredientViewer implements CraftingPlanIngredientViewer {
 
     @Override
-    public int priority() {
-        return 20;
-    }
-
-    @Override
     public boolean available() {
         return MOD.isEMILoaded() && EmiReloadManager.isLoaded();
     }

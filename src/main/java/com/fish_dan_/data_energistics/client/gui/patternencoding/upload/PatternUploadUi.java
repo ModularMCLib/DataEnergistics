@@ -10,7 +10,7 @@ import com.fish_dan_.data_energistics.common.crafting.pattern.EncodedPatternReci
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreviewMenu.SyncedPatternProvider;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreviewMenu.SyncedPatternProviderLeaf;
 import com.fish_dan_.data_energistics.common.menu.patternencoding.PatternEncodingPreviewMenu.SyncedPatternProviderList;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -182,7 +182,7 @@ public final class PatternUploadUi {
         rebuildPending = false;
         rows.clear();
         var ordered = PatternProviderDisplayOrder.order(providers, search.getValue(), searchContext,
-                id -> BuiltInRegistries.ITEM.get(id).getDescription().getString(), PatternProviderRecipeTypeNames::resolve);
+                id -> BuiltInRegistries.ITEM.get(id).getDescription().getString(), RecipeViewer::names);
         for (SyncedPatternProvider group : ordered) {
             rows.add(new ProviderRow(group, -1));
             if (expandedGroup == group.id()) {

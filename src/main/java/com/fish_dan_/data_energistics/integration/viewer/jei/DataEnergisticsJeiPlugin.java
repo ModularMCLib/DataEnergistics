@@ -2,7 +2,6 @@ package com.fish_dan_.data_energistics.integration.viewer.jei;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.Data_Energistics.MOD;
-import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.screen.crafting.CraftingPlanTreeScreen;
 import com.fish_dan_.data_energistics.client.screen.crafting.confirm.TrinityCraftConfirmScreen;
 import com.fish_dan_.data_energistics.client.screen.machine.DataRipperReassemblerScreen;
@@ -30,11 +29,11 @@ import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.TrinityMulti
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.WorldInteractionJeiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.jei.recipe.condenser.CondenserOutputRecipeCategory;
 import com.fish_dan_.data_energistics.integration.viewer.jei.transfer.Ae2JeiTransferRegistration;
-import com.fish_dan_.data_energistics.integration.viewer.jei.transfer.JeiPatternTransferContextBridge;
 import com.fish_dan_.data_energistics.integration.viewer.jei.transfer.MultiblockPatternJeiTransferHandler;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ui.OrderPackageJeiGhostIngredientHandler;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ui.PlayerTerminalJeiGhostHandler;
 import com.fish_dan_.data_energistics.integration.viewer.jei.ui.PlayerTerminalJeiGuiHandler;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.integration.viewer.xei.XeiLayoutRefreshQueue;
 import com.fish_dan_.data_energistics.integration.viewer.xei.multiblock.MultiblockXeiComposition;
 import com.fish_dan_.data_energistics.integration.viewer.xei.multiblock.MultiblockXeiRecipe;
@@ -43,7 +42,6 @@ import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.DataRipperRe
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.PoweredRepairRecipeFilter;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.UniversalTerminalCombineRecipeView;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.condenser.CondenserOutputRecipeView;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
 
 import appeng.core.definitions.AEBlocks;
 import appeng.menu.me.items.PatternEncodingTermMenu;
@@ -98,7 +96,6 @@ public final class DataEnergisticsJeiPlugin implements IModPlugin {
     private static final RecipeType<RecipeHolder<ChargerRecipe>> AE2_CHARGER_RECIPE_TYPE = RecipeType.createRecipeHolderType(AE2_CHARGER_RECIPE_ID);
     private static final RecipeType<RecipeHolder<Recipe<?>>> EAE_CRYSTAL_ASSEMBLER_RECIPE_TYPE = RecipeType.createRecipeHolderType(
             EAE_CRYSTAL_ASSEMBLER_RECIPE_ID);
-    private static final ResourceLocation RECIPE_TYPE_NAME_SOURCE_ID = Data_Energistics.id("jei_recipe_type_names");
     private static final Object MULTIBLOCK_REFRESH_KEY = new Object();
     @Nullable
     private IJeiRuntime jeiRuntime;
@@ -332,11 +329,8 @@ public final class DataEnergisticsJeiPlugin implements IModPlugin {
         if (!MOD.isJEILoaded()) return;
 
         this.jeiRuntime = jeiRuntime;
-        CraftingPlanIngredientViewers.register("jei", new CraftingPlanJeiIngredientViewer(() -> this.jeiRuntime));
-        PatternProviderRecipeTypeNames.register(
-                RECIPE_TYPE_NAME_SOURCE_ID,
-                recipeTypeId -> resolveRecipeTypeName(jeiRuntime.getRecipeManager(), recipeTypeId));
-        JeiPatternTransferContextBridge.registerWorkstationSource(
+        RecipeViewer.JEI.register(new CraftingPlanJeiIngredientViewer(() -> this.jeiRuntime),
+                recipeTypeId -> resolveRecipeTypeName(jeiRuntime.getRecipeManager(), recipeTypeId),
                 recipeTypeId -> resolveRecipeTypeWorkstations(jeiRuntime.getRecipeManager(), recipeTypeId));
         hidePoweredRepairRecipes();
     }
@@ -346,8 +340,7 @@ public final class DataEnergisticsJeiPlugin implements IModPlugin {
         if (!MOD.isJEILoaded()) return;
 
         XeiLayoutRefreshQueue.cancel(MULTIBLOCK_REFRESH_KEY);
-        PatternProviderRecipeTypeNames.unregister(RECIPE_TYPE_NAME_SOURCE_ID);
-        JeiPatternTransferContextBridge.unregisterWorkstationSource();
+        RecipeViewer.JEI.unregister();
         this.jeiRuntime = null;
         this.multiblockRefreshInProgress = false;
         releaseTrinityMultiblockCategory();

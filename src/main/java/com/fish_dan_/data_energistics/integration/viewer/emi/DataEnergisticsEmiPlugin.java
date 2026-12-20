@@ -1,7 +1,6 @@
 package com.fish_dan_.data_energistics.integration.viewer.emi;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.screen.crafting.CraftingPlanTreeScreen;
 import com.fish_dan_.data_energistics.client.screen.crafting.confirm.TrinityCraftConfirmScreen;
 import com.fish_dan_.data_energistics.client.screen.machine.OrderPackageScreen;
@@ -28,17 +27,16 @@ import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.TimeShiftEmi
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.TrinityMultiblockEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.emi.recipe.condenser.CondenserOutputEmiRecipe;
 import com.fish_dan_.data_energistics.integration.viewer.emi.transfer.EmiMultiblockPatternTransferHandler;
-import com.fish_dan_.data_energistics.integration.viewer.emi.transfer.EmiPatternTransferContextBridge;
 import com.fish_dan_.data_energistics.integration.viewer.emi.ui.OrderPackageEmiDragDropHandler;
 import com.fish_dan_.data_energistics.integration.viewer.emi.ui.PlayerTerminalEmiDragHandler;
 import com.fish_dan_.data_energistics.integration.viewer.emi.ui.PlayerTerminalEmiExclusionArea;
 import com.fish_dan_.data_energistics.integration.viewer.emi.ui.UniversalTerminalEmiExclusionArea;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.integration.viewer.xei.ingredient.DataResourceKey;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.DataChargePressRecipeView;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.DataRipperReassemblerRecipeView;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.PoweredRepairRecipeFilter;
 import com.fish_dan_.data_energistics.integration.viewer.xei.recipe.UniversalTerminalCombineRecipeView;
-import com.fish_dan_.data_energistics.integration.viewer.xei.transfer.PatternProviderRecipeTypeNames;
 
 import appeng.api.integrations.emi.EmiStackConverters;
 import appeng.integration.modules.emi.EmiEncodePatternHandler;
@@ -80,7 +78,6 @@ public final class DataEnergisticsEmiPlugin implements EmiPlugin {
     private static final ResourceLocation AE2_CONDENSER_CATEGORY_ID = Data_Energistics.id("ae2:condenser");
     private static final ResourceLocation EAE_CRYSTAL_ASSEMBLER_CATEGORY_ID = Data_Energistics.id("extendedae:assembler");
     private static final ResourceLocation AAE_REACTION_CHAMBER_CATEGORY_ID = Data_Energistics.id("advanced_ae:reaction");
-    private static final ResourceLocation RECIPE_TYPE_NAME_SOURCE_ID = Data_Energistics.id("emi_recipe_type_names");
 
     @Override
     public void initialize(EmiInitRegistry registry) {
@@ -90,10 +87,8 @@ public final class DataEnergisticsEmiPlugin implements EmiPlugin {
 
     @Override
     public void register(EmiRegistry registry) {
-        PatternProviderRecipeTypeNames.register(RECIPE_TYPE_NAME_SOURCE_ID,
-                DataEnergisticsEmiPlugin::resolveRecipeTypeName);
-        EmiPatternTransferContextBridge.registerWorkstationSource(
-                DataEnergisticsEmiPlugin::resolveRecipeTypeWorkstations);
+        RecipeViewer.EMI.register(new CraftingPlanEmiIngredientViewer(),
+                DataEnergisticsEmiPlugin::resolveRecipeTypeName, DataEnergisticsEmiPlugin::resolveRecipeTypeWorkstations);
         registry.addEmiStack(new DataResourceEmiStack(DataResourceKey.DATA, 1L));
         registry.addEmiStack(new DataResourceEmiStack(DataResourceKey.DATA_FLOW, 1L));
         registry.addEmiStack(new DataResourceEmiStack(DataResourceKey.ECHO, 1L));
@@ -101,7 +96,6 @@ public final class DataEnergisticsEmiPlugin implements EmiPlugin {
         registry.addEmiStack(new DataResourceEmiStack(DataResourceKey.BLOOD, 1L));
         registry.addEmiStack(new DataResourceEmiStack(DataResourceKey.EXPERIENCE, 1L));
         registry.addGenericStackProvider(new PatternEncodingGenericStackEmiProvider());
-        CraftingPlanIngredientViewers.register("emi", new CraftingPlanEmiIngredientViewer());
         registry.addScreenBoundsProvider(CraftingPlanTreeScreen.class, screen -> {
             var panel = screen.panelBounds();
             return new Bounds(panel.getX(), panel.getY(), panel.getWidth(), panel.getHeight());

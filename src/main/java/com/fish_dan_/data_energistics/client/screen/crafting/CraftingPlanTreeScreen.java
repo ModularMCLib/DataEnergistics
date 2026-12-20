@@ -9,7 +9,6 @@ import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGr
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphPalette;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRenderer;
 import com.fish_dan_.data_energistics.client.crafting.tree.tooltip.CraftingPlanNodeTooltip;
-import com.fish_dan_.data_energistics.client.crafting.tree.viewer.CraftingPlanIngredientViewers;
 import com.fish_dan_.data_energistics.client.gui.DataEnergisticsModularTexture;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout;
@@ -25,6 +24,7 @@ import com.fish_dan_.data_energistics.common.menu.crafting.tree.CraftingPlanTree
 import com.fish_dan_.data_energistics.common.network.packets.crafting.tree.action.CraftingPlanTreeActionPayload.Action;
 import com.fish_dan_.data_energistics.config.client.ClientConfigurations;
 import com.fish_dan_.data_energistics.config.client.crafting.CraftingPlanTreePreferences;
+import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
 import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
@@ -157,7 +157,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.canvas = new CraftingPlanGraphCanvas();
         place(this.canvas, 6, 77, this.imageWidth - 12, this.imageHeight - 151);
         ui.rootElement.addChildAt(this.canvas, 0);
-        CraftingPlanIngredientViewers.bind(this.canvas.surface(), this::hoveredIngredient);
+        RecipeViewer.bind(this.canvas.surface(), this::hoveredIngredient);
         bindButtons();
         this.modularUI = new ModularUI(ui, this.menu.getPlayer());
         this.modularUI.shouldCloseOnEsc(false).shouldCloseOnKeyInventory(false);
@@ -438,7 +438,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
                     return true;
                 }
                 if (this.canvas.iconBounds(node).contains((int) mouseX, (int) mouseY)) {
-                    if (!CraftingPlanIngredientViewers.show(new GenericStack(CraftingPlanGraphRenderer.key(node), 1), button == 0)) feedback(text("viewer_unavailable"));
+                    if (!RecipeViewer.show(new GenericStack(CraftingPlanGraphRenderer.key(node), 1), button == 0)) feedback(text("viewer_unavailable"));
                 }
                 return true;
             }

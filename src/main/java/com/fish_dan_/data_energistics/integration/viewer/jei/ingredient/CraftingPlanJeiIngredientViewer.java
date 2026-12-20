@@ -30,11 +30,6 @@ public final class CraftingPlanJeiIngredientViewer implements CraftingPlanIngred
     }
 
     @Override
-    public int priority() {
-        return 10;
-    }
-
-    @Override
     public boolean available() {
         return this.runtime.get() != null;
     }

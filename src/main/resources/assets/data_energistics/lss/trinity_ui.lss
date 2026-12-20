@@ -1175,6 +1175,10 @@ button.__disabled__ .__button_text__ {
 .trinity-status-heading { left: 6px; width: 153px; font-size: 7; text-color: #FF2F2E43; }
 .trinity-status-label { left: 6px; width: 60px; }
 .trinity-status-value { left: 66px; width: 93px; text-color: #FF246082; text-wrap: hover_roll; }
+.trinity-status-value.trinity-success { text-color: #FF207A35; }
+.trinity-status-value.trinity-warning { text-color: #FF9A5A00; }
+.trinity-status-value.trinity-error { text-color: #FFA12424; }
+.trinity-status-value.trinity-busy { text-color: #FF8A6300; }
 
 #trinity_data_core_status_overview_online_label { top: 3px; width: 28px; }
 #trinity_data_core_status_overview_online_value { top: 3px; left: 34px; width: 38px; }
@@ -1244,7 +1248,7 @@ button.__disabled__ .__button_text__ {
 
 /* Storage */
 .trinity-storage-entries { position: absolute; left: 3px; top: 4px; width: 112px; height: 144px; overflow: hidden; background: empty; }
-.trinity-storage-entry { position: absolute; left: 0px; width: 112px; }
+.trinity-storage-entry { position: absolute; left: 0px; }
 .trinity-storage-capacity { position: absolute; left: 140px; top: 8px; width: 20px; height: 135px; }
 
 /* Native drive and pattern slots */

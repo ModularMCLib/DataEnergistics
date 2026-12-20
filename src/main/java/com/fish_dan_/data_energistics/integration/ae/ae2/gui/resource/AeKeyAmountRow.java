@@ -3,9 +3,6 @@ package com.fish_dan_.data_energistics.integration.ae.ae2.gui.resource;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
-import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
-import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -20,8 +17,6 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-import dev.vfyjxf.taffy.style.AlignItems;
-import dev.vfyjxf.taffy.style.FlexDirection;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
@@ -50,22 +45,13 @@ public final class AeKeyAmountRow extends UIElement {
 
     /** Creates an empty, hidden row which becomes visible when an entry is supplied. */
     public AeKeyAmountRow() {
-        setOverflowVisible(false);
-        layout(layout -> layout.widthPercent(100).height(HEIGHT).minHeight(HEIGHT).paddingAll(PADDING)
-                .gapAll(GAP).flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).flexShrink(0));
+        addClass("ae-key-amount-row");
 
         KeyIcon icon = new KeyIcon();
         icon.setAllowHitTest(false);
-        icon.layout(layout -> layout.width(ICON_SIZE).height(ICON_SIZE).flexShrink(0));
-
-        configureText(name);
-        name.layout(layout -> layout.flex(1).minWidth(0).heightPercent(100));
-        name.textStyle(style -> style.textColor(0xFF404052).textShadow(false).textWrap(TextWrap.HOVER_ROLL));
-
-        configureText(amount);
-        amount.layout(layout -> layout.heightPercent(100).flexShrink(0));
-        amount.textStyle(style -> style.adaptiveWidth(true).textColor(0xFFFFFFFF).textShadow(true)
-                .textAlignHorizontal(Horizontal.RIGHT).textWrap(TextWrap.NONE));
+        icon.addClass("ae-key-amount-icon");
+        configureText(name, "ae-key-amount-name");
+        configureText(amount, "ae-key-amount-value");
 
         addChildren(icon, name, amount);
         addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
@@ -76,12 +62,10 @@ public final class AeKeyAmountRow extends UIElement {
         setVisible(false);
     }
 
-    private static void configureText(Label label) {
+    private static void configureText(Label label, String style) {
         label.setText(Component.empty());
         label.setAllowHitTest(false);
-        label.setOverflowVisible(false);
-        label.textStyle(style -> style.adaptiveWidth(false).adaptiveHeight(false).fontSize(6)
-                .textAlignHorizontal(Horizontal.LEFT).textAlignVertical(Vertical.CENTER));
+        label.addClass(style);
     }
 
     /** Adjusts both text columns without changing the icon size or row height. */

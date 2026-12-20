@@ -5,8 +5,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Scroller;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.inventory.InventorySlots;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
-
 import java.util.List;
 
 /**
@@ -26,9 +24,6 @@ final class TrinityPatternCoreNbtLayout {
     static final String CLOSE_ID = ROOT_ID + "_close";
 
     private static final int AUTHORED_CHILD_COUNT = 3;
-    private static final int SLOT_SIZE = 18;
-    private static final int PLAYER_INVENTORY_WIDTH = 9 * SLOT_SIZE;
-    private static final int PLAYER_INVENTORY_HEIGHT = 4 * SLOT_SIZE + 5;
 
     private TrinityPatternCoreNbtLayout() {}
 
@@ -66,12 +61,7 @@ final class TrinityPatternCoreNbtLayout {
         host.clearAllChildren();
         InventorySlots inventory = new InventorySlots();
         inventory.setId(PLAYER_INVENTORY_ID + "_slots");
-        inventory.layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(0)
-                .top(0)
-                .width(PLAYER_INVENTORY_WIDTH)
-                .height(PLAYER_INVENTORY_HEIGHT));
+        inventory.addClass("trinity-pattern-inventory");
         host.addChild(inventory);
         return inventory;
     }

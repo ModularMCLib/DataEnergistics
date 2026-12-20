@@ -6,8 +6,6 @@ import com.fish_dan_.data_energistics.common.trinity.host.TrinityPatternSlotActi
 
 import com.lowdragmc.lowdraglib2.gui.ColorPattern;
 import com.lowdragmc.lowdraglib2.gui.slot.LocalSlot;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableUIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -25,14 +23,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
@@ -41,17 +38,6 @@ import java.util.function.IntConsumer;
 final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatternCatalogView> {
 
     private static final int SLOT_SIZE = 18;
-    private static final int VIEW_TOP = 6;
-    private static final int VIEW_HEIGHT = TrinityPatternCatalogView.ROW_COUNT * SLOT_SIZE;
-    private static final int SCROLL_TRACK_HEIGHT = 150;
-    private static final int SCROLL_THUMB_HEIGHT = 15;
-    private static final float SEARCH_FONT_SIZE = 8F;
-    private static final IGuiTexture PATTERN_ROW_BACKGROUND = SpriteTexture.of("data_energistics:textures/guis/model/model.png");
-    private static final IGuiTexture OCCUPIED_PATTERN_SLOT_OVERLAY = SpriteTexture.of(
-            "data_energistics:textures/guis/inventory_slot.png");
-    private static final IGuiTexture SEARCH_INPUT_ICON = SpriteTexture.of("data_energistics:textures/guis/model/input.png");
-    private static final IGuiTexture SEARCH_OUTPUT_ICON = SpriteTexture.of("data_energistics:textures/guis/model/output.png");
-    private static final IGuiTexture SEARCH_INPUT_OUTPUT_ICON = SpriteTexture.of("data_energistics:textures/guis/model/input_and_output.png");
     private static final Component SEARCH_PLACEHOLDER = Component.translatable(
             "screen.data_energistics.trinity_data_core.pattern.search_hint")
             .withStyle(style -> style.withColor(ColorPattern.WHITE.color));
@@ -62,9 +48,9 @@ final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatter
     private final TrinityPatternSlotActionSender slotActionSender;
     private final TrinityPatternQuickMoveSender quickMoveSender;
     private final TrinityAggregatePatternSearchIndex searchIndex;
-    private final List<LocalSlot> localSlots = new ObjectArrayList<>(TrinityPatternCatalogView.PAGE_SIZE);
+    private final ObjectList<ItemSlot> displaySlots = new ObjectArrayList<>(TrinityPatternCatalogView.PAGE_SIZE);
     private final int[] displayedGlobalSlots = new int[TrinityPatternCatalogView.PAGE_SIZE];
-    private final List<SearchHit> searchHits = new ObjectArrayList<>();
+    private final ObjectList<SearchHit> searchHits = new ObjectArrayList<>();
     private final IntLinkedOpenHashSet quickMoveSweepSlots = new IntLinkedOpenHashSet();
 
     private final TrinityPatternViewport viewport = new TrinityPatternViewport();
@@ -95,45 +81,24 @@ final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatter
         this.searchIndex = new TrinityAggregatePatternSearchIndex(level);
         Arrays.fill(this.displayedGlobalSlots, -1);
         setId(id);
-        setOverflowVisible(false);
-        layout(layout -> layout
-                .positionType(TaffyPosition.ABSOLUTE)
-                .left(4)
-                .top(VIEW_TOP)
-                .width(TrinityPatternCatalogView.COLUMN_COUNT * SLOT_SIZE)
-                .height(VIEW_HEIGHT));
+        addClass("trinity-pattern-grid");
         for (int row = 0; row < TrinityPatternCatalogView.ROW_COUNT; row++) {
             UIElement background = new UIElement();
             background.setId(id + "_row_" + row);
             background.setAllowHitTest(false);
-            background.style(style -> style.backgroundTexture(PATTERN_ROW_BACKGROUND));
+            background.addClass("trinity-pattern-row");
             int top = row * SLOT_SIZE;
-            background.layout(rowLayout -> rowLayout
-                    .positionType(TaffyPosition.ABSOLUTE)
-                    .left(0)
-                    .top(top)
-                    .width(TrinityPatternCatalogView.COLUMN_COUNT * SLOT_SIZE)
-                    .height(SLOT_SIZE));
+            background.layout(layout -> layout.top(top));
             addChild(background);
         }
         for (int index = 0; index < TrinityPatternCatalogView.PAGE_SIZE; index++) {
-            LocalSlot localSlot = new LocalSlot();
-            ItemSlot itemSlot = new PatternDisplaySlot(localSlot, index);
+            ItemSlot itemSlot = new PatternDisplaySlot(new LocalSlot(), index);
             itemSlot.setId(id + "_" + index);
-            itemSlot.getStyle().backgroundTexture(IGuiTexture.EMPTY);
-            itemSlot.slotStyle(style -> style
-                    .slotOverlay(IGuiTexture.dynamic(() -> localSlot.getItem().isEmpty() ?
-                            IGuiTexture.EMPTY : OCCUPIED_PATTERN_SLOT_OVERLAY))
-                    .showSlotOverlayOnlyEmpty(false));
+            itemSlot.addClass("trinity-pattern-slot");
             int column = index % TrinityPatternCatalogView.COLUMN_COUNT;
             int row = index / TrinityPatternCatalogView.COLUMN_COUNT;
-            itemSlot.layout(slotLayout -> slotLayout
-                    .positionType(TaffyPosition.ABSOLUTE)
-                    .left(column * SLOT_SIZE)
-                    .top(row * SLOT_SIZE)
-                    .width(SLOT_SIZE)
-                    .height(SLOT_SIZE));
-            this.localSlots.add(localSlot);
+            itemSlot.layout(layout -> layout.left(column * SLOT_SIZE).top(row * SLOT_SIZE));
+            this.displaySlots.add(itemSlot);
             addChild(itemSlot);
         }
         addEventListener(UIEvents.TICK, event -> refreshLanguage());
@@ -145,20 +110,11 @@ final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatter
     void bindControls(Scroller.Vertical scrollbar, TextField search, Button searchModeButton) {
         this.scrollbar = scrollbar;
         this.searchModeButton = searchModeButton;
-        // home.png's rail spans y=2..152, beyond the inset pattern rows; hidden arrows must not reserve space.
-        scrollbar.headButton.setDisplay(false);
-        scrollbar.tailButton.setDisplay(false);
-        scrollbar.layout(layout -> layout.top(2).height(SCROLL_TRACK_HEIGHT).gapRow(0));
-        scrollbar.scrollContainer.layout(layout -> layout.heightPercent(100));
-        // Match LDLib2's travel calculation to the fixed authored thumb, regardless of catalog or search size.
-        scrollbar.scrollBar.layout(layout -> layout.maxHeight(SCROLL_THUMB_HEIGHT));
-        scrollbar.setScrollBarSize(100.0F * SCROLL_THUMB_HEIGHT / SCROLL_TRACK_HEIGHT);
         scrollbar.setRange(0.0F, 1.0F);
         scrollbar.setOnValueChanged(this::setNormalizedPosition);
         scrollbar.addEventListener(UIEvents.MOUSE_WHEEL, this::onMouseWheel, true);
         scrollbar.scrollBar.addEventListener(UIEvents.DRAG_END,
                 event -> updateScrollbar(firstDisplayedSlot(), displayedEntryCount()));
-        search.textFieldStyle(style -> style.fontSize(SEARCH_FONT_SIZE));
         search.setTextResponder(this::setQuery);
         updateSearchPlaceholder(search, false);
         search.addEventListener(UIEvents.FOCUS, event -> updateSearchPlaceholder(search, true));
@@ -215,7 +171,7 @@ final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatter
 
     @Override
     protected void onRemoved() {
-        for (var dataSource : List.copyOf(getBoundDataSources())) {
+        for (var dataSource : new ObjectArrayList<>(getBoundDataSources())) {
             unbindDataSource(dataSource);
         }
         super.onRemoved();
@@ -266,18 +222,12 @@ final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatter
         if (this.searchModeButton == null) {
             return;
         }
-        Component tooltip = Component.translatable(switch (this.searchMode) {
-            case INPUT -> "button.data_energistics.trinity_data_core.pattern.search_mode.input";
-            case OUTPUT -> "button.data_energistics.trinity_data_core.pattern.search_mode.output";
-            case INPUT_OUTPUT -> "button.data_energistics.trinity_data_core.pattern.search_mode.input_output";
+        this.searchModeButton.removeClasses("trinity-search-input", "trinity-search-output", "trinity-search-both");
+        this.searchModeButton.addClass(switch (this.searchMode) {
+            case INPUT -> "trinity-search-input";
+            case OUTPUT -> "trinity-search-output";
+            case INPUT_OUTPUT -> "trinity-search-both";
         });
-        IGuiTexture icon = switch (this.searchMode) {
-            case INPUT -> SEARCH_INPUT_ICON;
-            case OUTPUT -> SEARCH_OUTPUT_ICON;
-            case INPUT_OUTPUT -> SEARCH_INPUT_OUTPUT_ICON;
-        };
-        this.searchModeButton.text.style(style -> style.backgroundTexture(icon).tooltips(tooltip));
-        this.searchModeButton.style(style -> style.tooltips(tooltip));
     }
 
     private void refreshLanguage() {
@@ -372,8 +322,12 @@ final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatter
 
     private void setDisplayedSlot(int index, int globalSlot, ItemStack pattern) {
         this.displayedGlobalSlots[index] = globalSlot;
-        LocalSlot slot = this.localSlots.get(index);
-        if (!ItemStack.matches(slot.getItem(), pattern)) slot.set(pattern.copy());
+        ItemSlot display = this.displaySlots.get(index);
+        var slot = display.getSlot();
+        if (ItemStack.matches(slot.getItem(), pattern)) return;
+        slot.set(pattern.copy());
+        if (pattern.isEmpty()) display.removeClass("trinity-pattern-occupied");
+        else display.addClass("trinity-pattern-occupied");
     }
 
     private void clearDisplayedSlots() {
@@ -491,7 +445,7 @@ final class TrinityAggregatePatternSlots extends BindableUIElement<TrinityPatter
 
     private boolean addQuickMoveSweepSlot(int viewIndex) {
         int globalSlot = this.displayedGlobalSlots[viewIndex];
-        if (globalSlot < 0 || this.localSlots.get(viewIndex).getItem().isEmpty()) {
+        if (globalSlot < 0 || this.displaySlots.get(viewIndex).getSlot().getItem().isEmpty()) {
             return false;
         }
         return this.quickMoveSweepSlots.add(globalSlot);

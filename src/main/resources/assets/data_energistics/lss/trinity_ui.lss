@@ -850,7 +850,6 @@ button.__disabled__ .__button_text__ {
     top: 3px;
     width: 10px;
     height: 10px;
-    tooltips: button.data_energistics.trinity_data_core.pattern.search_mode.input_output;
 }
 
 .trinity-pattern-mode-icon { position: absolute; top: 1px; height: 8px; min-width: 8px; }
@@ -1234,3 +1233,50 @@ button.__disabled__ .__button_text__ {
 .trinity-storage-entries { position: absolute; left: 3px; top: 4px; width: 112px; height: 144px; overflow: hidden; background: empty; }
 .trinity-storage-entry { position: absolute; left: 0px; width: 112px; }
 .trinity-storage-capacity { position: absolute; left: 140px; top: 8px; width: 20px; height: 135px; }
+
+/* Native drive and pattern slots */
+.trinity-core-drive-scroll .__scroller_head_button__,
+.trinity-core-drive-scroll .__scroller_tail_button__,
+.trinity-pattern-scroll .__scroller_head_button__,
+.trinity-pattern-scroll .__scroller_tail_button__,
+.trinity-pattern-core-scroll .__scroller_head_button__,
+.trinity-pattern-core-scroll .__scroller_tail_button__ { display: none; }
+
+#trinity_data_core_infinite_drive_content { position: absolute; left: 167px; top: 5px; width: 72px; height: 72px; overflow: hidden; }
+#trinity_data_core_infinite_drive_content_rows { position: absolute; left: 0px; top: 0px; width: 72px; height: 360px; overflow: hidden; }
+
+.trinity-drive-slot,
+.trinity-pattern-slot { position: absolute; width: 18px; height: 18px; background: empty; }
+
+.trinity-drive-column-0 { left: 0px; background: sprite(data_energistics:textures/guis/trinity_data_core/drive_slot_0.png); }
+.trinity-drive-column-1 { left: 18px; background: sprite(data_energistics:textures/guis/trinity_data_core/drive_slot_1.png); }
+.trinity-drive-column-2 { left: 36px; background: sprite(data_energistics:textures/guis/trinity_data_core/drive_slot_2.png); }
+.trinity-drive-column-3 { left: 54px; background: sprite(data_energistics:textures/guis/trinity_data_core/drive_slot_3.png); }
+
+.trinity-pattern-grid { position: absolute; left: 4px; top: 6px; width: 162px; height: 144px; overflow: hidden; }
+.trinity-pattern-rows { position: absolute; left: 0px; top: 0px; width: 162px; }
+.trinity-pattern-inventory { position: absolute; left: 0px; top: 0px; width: 162px; height: 77px; }
+.trinity-pattern-row {
+    position: absolute;
+    left: 0px;
+    width: 162px;
+    height: 18px;
+    background: sprite(data_energistics:textures/guis/model/model.png);
+}
+
+.trinity-pattern-occupied {
+    slot-overlay: sprite(data_energistics:textures/guis/inventory_slot.png);
+    show-slot-overlay-only-empty: false;
+}
+
+.trinity-search-input,
+.trinity-search-input .trinity-pattern-mode-icon { tooltips: button.data_energistics.trinity_data_core.pattern.search_mode.input; }
+.trinity-search-input .trinity-pattern-mode-icon { background: sprite(data_energistics:textures/guis/model/input.png); }
+
+.trinity-search-output,
+.trinity-search-output .trinity-pattern-mode-icon { tooltips: button.data_energistics.trinity_data_core.pattern.search_mode.output; }
+.trinity-search-output .trinity-pattern-mode-icon { background: sprite(data_energistics:textures/guis/model/output.png); }
+
+.trinity-search-both,
+.trinity-search-both .trinity-pattern-mode-icon { tooltips: button.data_energistics.trinity_data_core.pattern.search_mode.input_output; }
+.trinity-search-both .trinity-pattern-mode-icon { background: sprite(data_energistics:textures/guis/model/input_and_output.png); }

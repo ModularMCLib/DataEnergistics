@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGr
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -32,12 +33,7 @@ public final class CardStyle {
 
     public record IconBox(double x, double y, int side) {}
 
-    public record GoalOutput(Slot port, Bounds well, IconBox icon, double amountX, double amountY, double amountWidth) {
-
-        public float amountScale(int textWidth) {
-            return (float) Math.min(1.48, amountWidth / textWidth);
-        }
-    }
+    public record GoalOutput(Slot port, Bounds well, IconBox icon, double textX, double textWidth) {}
 
     /** Draws the same rectangular decoration on the render thread or into one SVG export. */
     @FunctionalInterface
@@ -79,12 +75,12 @@ public final class CardStyle {
         if (goal == null) return null;
         double x = node.x() + 140, y = node.y() + GraphScene.HEADER + 4;
         double width = node.width() - 147, height = node.height() - GraphScene.HEADER - VALUE_BAND - 8;
-        if (height < 18) return null;
+        if (height < 28) return null;
         int side = Math.min(32, (int) height - 2);
         double center = y + height / 2;
-        double amountX = x + side + 18;
+        double textX = x + side + 15;
         return new GoalOutput(goal, new Bounds(x, y, width, height), new IconBox(x + 8, center - side / 2.0, side),
-                amountX, center - 7, x + width - 7 - amountX);
+                textX, x + width - 7 - textX);
     }
 
     public static IconBox portIcon(Card card, Slot port) {
@@ -137,22 +133,45 @@ public final class CardStyle {
         return c.subtitle() + (c.cycle() >= 0 ? "   ↻ " + c.cycle() : "");
     }
 
-    public record SourceText(double nameX, double nameY, double nameWidth, float nameScale,
-                             double amountX, double amountY, double amountWidth, float amountScale) {}
+    public record TextRow(double nameX, double nameY, double nameWidth, float nameScale,
+                          double amountX, double amountY, double amountWidth, float amountScale) {}
 
-    /** Measure both strings at their normal scale before deciding whether the amount needs its own row. */
-    public static SourceText sourceText(Card card, boolean macro, int nameWidth, int amountWidth) {
+    public static TextRow sourceText(Card card, boolean macro, int nameWidth, int amountWidth) {
         float nameScale = macro ? 1.25F : 1.03F;
         float amountScale = macro ? 1.3F : 1.12F;
         double left = card.x() + (macro ? 40 : 32);
-        double right = card.x() + card.w() - 7;
-        double width = right - left;
+        double center = card.y() + (card.h() - (macro ? 12 : 10)) / 2;
+        return textRow(left, card.x() + card.w() - 7 - left, center, card.y() + 6, card.y() + 20,
+                nameScale, amountScale, nameWidth, amountWidth);
+    }
+
+    public static TextRow portText(Card card, Slot port, boolean amounts) {
+        int amountWidth = amounts ? port.quantityWidth() : 0;
+        var goal = card.goal();
+        if (goal != null && goal.port() == port) {
+            double center = goal.well().y() + goal.well().height() / 2;
+            return textRow(goal.textX(), goal.textWidth(), center - 6, center - 12, center + .5,
+                    1.1F, 1.1F, port.labelWidth(), amountWidth);
+        }
+        return textRow(GraphScene.portTextX(card, port), GraphScene.portTextWidth(), port.y() - 5, port.y() - 11, port.y() + .5,
+                1.03F, 1.03F, port.labelWidth(), amountWidth);
+    }
+
+    private static TextRow textRow(double x, double width, double sameY, double nameY, double amountY,
+                                   float nameScale, float amountScale, int nameWidth, int amountWidth) {
         double amount = Math.min(width, amountWidth * (double) amountScale);
         double space = amountWidth > 0 ? width - amount - 6 : width;
         boolean wrap = amountWidth > 0 && nameWidth * (double) nameScale > space;
-        double center = card.y() + (card.h() - (macro ? 12 : 10)) / 2;
-        return new SourceText(left, wrap ? card.y() + 6 : center, wrap ? width : space, nameScale,
-                right - amount, wrap ? card.y() + 20 : center, amount, amountScale);
+        float fittedAmountScale = amountWidth == 0 ? amountScale : (float) (amount / amountWidth);
+        return new TextRow(x, wrap ? nameY : sameY, wrap ? width : space, nameScale,
+                x + width - amount, wrap ? amountY : sameY, amount, fittedAmountScale);
+    }
+
+    public static String fitText(Font font, String value, int width, double max, float scale) {
+        int budget = (int) Math.max(0, max / scale);
+        if (width <= budget) return value;
+        int ellipsis = font.width("…");
+        return budget >= ellipsis ? font.plainSubstrByWidth(value, budget - ellipsis) + "…" : "";
     }
 
     public static int amountColor(Card c) {
@@ -161,11 +180,6 @@ public final class CardStyle {
 
     public static int portAmountColor(Slot p) {
         return p.diagnosticOnly() ? GraphColors.DIAGNOSTIC : p.returned() ? GraphColors.RETURN_PORT : p.produced() ? GraphColors.OUTPUT : GraphColors.ACCENT;
-    }
-
-    public static String portName(Slot p) {
-        if (p.primary() && p.produced()) return "★ " + Component.translatable("gui.data_energistics.plan_tree.card_primary").getString();
-        return (p.primary() ? "★ " : "") + p.label();
     }
 
     public static String sideLabel(Card c, boolean input) {

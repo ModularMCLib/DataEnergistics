@@ -104,10 +104,7 @@ public final class GraphRenderer {
                 int amountWidth = amounts ? font.width(c.amount()) : 0;
                 var row = CardStyle.sourceText(c, macro, nameWidth, amountWidth);
                 text(graphics, c.label(), row.nameX(), row.nameY(), row.nameWidth(), row.nameScale(), GraphColors.TEXT, nameWidth);
-                if (amountWidth > 0) {
-                    float scale = (float) Math.min(row.amountScale(), row.amountWidth() / amountWidth);
-                    drawText(graphics, c.amount(), row.amountX(), row.amountY(), scale, CardStyle.amountColor(c));
-                }
+                if (amountWidth > 0) drawText(graphics, c.amount(), row.amountX(), row.amountY(), row.amountScale(), CardStyle.amountColor(c));
             } else if (macro) {
                 double cx = c.x() + c.w() / 2, cy = c.y() + c.h() / 2, s = main.side();
                 centered(graphics, c.label(), cx, cy + s / 2 - 3, c.w() - 10, 1.7F, GraphColors.TEXT);
@@ -123,20 +120,13 @@ public final class GraphRenderer {
                 }
                 if (amounts) quantity(graphics, CardStyle.footerAmount(c), CardStyle.footerAmountX(c), CardStyle.valueY(c), CardStyle.footerAmountWidth(c), 1.08F, CardStyle.amountColor(c));
                 text(graphics, CardStyle.footerMeta(c), amounts ? CardStyle.footerMetaX(c) : c.x() + 9, CardStyle.valueY(c) + 1, amounts ? CardStyle.footerMetaWidth(c) : c.w() - 18, .90F, c.cycle() >= 0 ? GraphColors.LOOP : GraphColors.MUTED_TEXT);
-                var goal = c.goal();
                 for (var port : c.ports()) {
                     var box = CardStyle.portIcon(c, port);
                     icon(graphics, port.key(), box.x(), box.y(), box.side());
-                    if (goal != null && goal.port() == port) {
-                        if (amounts) {
-                            int width = Minecraft.getInstance().font.width(port.quantity());
-                            drawText(graphics, port.quantity(), goal.amountX(), goal.amountY(), goal.amountScale(width), CardStyle.portAmountColor(port));
-                        }
-                        continue;
-                    }
-                    double tx = GraphScene.portTextX(c, port), tw = GraphScene.portTextWidth();
-                    if (detail) text(graphics, CardStyle.portName(port), tx, port.y() - 10, tw, .98F, GraphColors.TEXT);
-                    if (amounts) quantity(graphics, port.quantity(), tx, detail ? port.y() + 2 : port.y() - 5, tw, 1.10F, CardStyle.portAmountColor(port));
+                    var row = CardStyle.portText(c, port, amounts);
+                    text(graphics, port.label(), row.nameX(), row.nameY(), row.nameWidth(), row.nameScale(), GraphColors.TEXT, port.labelWidth());
+                    if (amounts)
+                        drawText(graphics, port.quantity(), row.amountX(), row.amountY(), row.amountScale(), CardStyle.portAmountColor(port));
                 }
             }
         }
@@ -195,10 +185,7 @@ public final class GraphRenderer {
     }
 
     private static void text(GuiGraphics g, String t, double x, double y, double max, float scale, int color, int width) {
-        var f = Minecraft.getInstance().font;
-        int budget = (int) Math.max(0, max / scale);
-        String value = width <= budget ? t : budget >= f.width("…") ? f.plainSubstrByWidth(t, budget - f.width("…")) + "…" : "";
-        drawText(g, value, x, y, scale, color);
+        drawText(g, CardStyle.fitText(Minecraft.getInstance().font, t, width, max, scale), x, y, scale, color);
     }
 
     private static void drawText(GuiGraphics g, String value, double x, double y, float scale, int color) {

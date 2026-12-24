@@ -70,7 +70,8 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         }
     }
 
-    public record Slot(Port source, AEKey key, String label, String quantity, boolean returned, boolean produced, boolean consumed, boolean diagnosticOnly, boolean primary, IconBox icon, int color) {
+    public record Slot(Port source, AEKey key, String label, int labelWidth, String quantity, int quantityWidth,
+                       boolean returned, boolean produced, boolean consumed, boolean diagnosticOnly, boolean primary, IconBox icon, int color) {
 
         public int processId() {
             return source.processId();
@@ -186,6 +187,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
     }
 
     public static GraphScene build(CraftingPlanGraph graph, PlanLayout layout) {
+        var font = Minecraft.getInstance().font;
         var byId = new Int2ObjectOpenHashMap<PlacedNode>(layout.nodes().size());
         for (var n : layout.nodes()) byId.put(n.id(), n);
         var original = new Int2ObjectOpenHashMap<CraftingPlanGraph.Edge>(graph.edges().size());
@@ -226,7 +228,11 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             double ix = p.input() ? n.x() + 9 : n.x() + n.width() - 25;
             boolean primary = produced && !p.input() && n.viewNode().sourceNode() instanceof Process process && process.primaryOutput().equals(m.key());
             var icon = new IconBox(ix, p.point().y() - ICON / 2.0, ICON);
-            slotsByNode.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(new Slot(p, m.key(), m.key().getDisplayName().getString(), amount, returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, icon, color));
+            String label = m.key().getDisplayName().getString();
+            if (primary && p.materialId() != graph.rootId()) label = "★ " + label;
+            slotsByNode.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(
+                    new Slot(p, m.key(), label, font.width(label), amount, font.width(amount),
+                            returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, icon, color));
         }
         var cycles = new Int2IntOpenHashMap();
         cycles.defaultReturnValue(-1);
@@ -268,7 +274,6 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             if (!r.loopBack()) forwardRoutesByPort.addTo(r.fromPortId(), 1);
         }
         ObjectList<Label> labels = new ObjectArrayList<>(layout.labels().size());
-        var font = Minecraft.getInstance().font;
         for (var label : layout.labels()) {
             var r = routes.get(label.routeId());
             ObjectList<CraftingPlanGraph.Edge> candidates = new ObjectArrayList<>();

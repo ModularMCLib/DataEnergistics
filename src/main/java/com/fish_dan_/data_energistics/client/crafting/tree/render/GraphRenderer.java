@@ -131,25 +131,39 @@ public final class GraphRenderer {
         }
     }
 
-    private static void drawWire(GraphStrokes s, Wire w, double width, int color, @Nullable Bounds viewport) {
+    private static void drawWire(GraphStrokes strokes, Wire wire, double width, int color, @Nullable Bounds viewport) {
+        var points = wire.points();
+        boolean dashed = wire.dashed();
+        double dash = wire.diagnostic() ? 3 : 8, period = dash * 1.75;
         double distance = 0;
-        for (int i = 1; i < w.points().size(); i++) {
-            Point a = w.points().get(i - 1), b = w.points().get(i);
-            double len = Math.hypot(b.x() - a.x(), b.y() - a.y());
-            if (len <= 0) continue;
-            if (visible(viewport, Math.min(a.x(), b.x()) - width, Math.min(a.y(), b.y()) - width, Math.abs(a.x() - b.x()) + 2 * width, Math.abs(a.y() - b.y()) + 2 * width)) {
-                if (!w.dashed()) s.line(a.x(), a.y(), b.x(), b.y(), width, color);
-                else {
-                    double dash = w.diagnostic() ? 3 : 8, period = dash * 1.75;
-                    for (double done = 0; done < len;) {
-                        double phase = (distance + done) % period, part = Math.min(len - done, phase < dash ? dash - phase : period - phase);
-                        if (part < 1e-6) part = Math.min(len - done, 1e-4);
-                        if (phase < dash) s.line(a.x() + (b.x() - a.x()) * done / len, a.y() + (b.y() - a.y()) * done / len, a.x() + (b.x() - a.x()) * (done + part) / len, a.y() + (b.y() - a.y()) * (done + part) / len, width, color);
+        for (int i = 1; i < points.size(); i++) {
+            Point a = points.get(i - 1), b = points.get(i);
+            double dx = b.x() - a.x(), dy = b.y() - a.y();
+            double length = Math.abs(dx) + Math.abs(dy);
+            if (length == 0) continue;
+            if (visible(viewport, Math.min(a.x(), b.x()) - width, Math.min(a.y(), b.y()) - width, Math.abs(dx) + 2 * width, Math.abs(dy) + 2 * width)) {
+                double stepX = dx / length, stepY = dy / length;
+                Point next = i + 1 < points.size() ? points.get(i + 1) : b;
+                boolean turn = dx == 0 ? b.x() != next.x() : b.y() != next.y();
+                // Each strip has a flat end. Extend the incoming strip over the outside corner at a turn.
+                double join = turn ? width / 2 : 0;
+                if (!dashed) {
+                    strokes.line(a.x(), a.y(), b.x() + stepX * join, b.y() + stepY * join, width, color);
+                } else {
+                    for (double done = 0; done < length;) {
+                        double phase = (distance + done) % period;
+                        double part = Math.min(length - done, phase < dash ? dash - phase : period - phase);
+                        if (part < 1e-6) part = Math.min(length - done, 1e-4);
+                        if (phase < dash) {
+                            double end = done + part;
+                            if (end >= length && (distance + length) % period < dash) end += join;
+                            strokes.line(a.x() + stepX * done, a.y() + stepY * done, a.x() + stepX * end, a.y() + stepY * end, width, color);
+                        }
                         done += part;
                     }
                 }
             }
-            distance += len;
+            distance += length;
         }
     }
 

@@ -20,9 +20,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2FloatMap;
-import it.unimi.dsi.fastutil.longs.Long2FloatMaps;
-import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -134,8 +132,29 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         return Component.translatable("gui.data_energistics.plan_tree." + key, args).getString();
     }
 
-    private static float clearance(Route route) {
-        return route.multiSourceTarget() ? (route.multiSourceCount() >= 3 ? 6.5f : 9.0f) : WireGeometry.terminalArrowClearancePx;
+    private static ObjectList<Point> wirePoints(ObjectList<Point> route) {
+        ObjectArrayList<Point> adjusted = null;
+        for (int i = 1; i < route.size(); i++) {
+            Point from = route.get(i - 1), to = route.get(i);
+            if (from.x() != to.x() && from.y() != to.y()) {
+                // Keep both port anchors exact when the layout leaves a slight offset along a straight run.
+                if (adjusted == null) {
+                    adjusted = new ObjectArrayList<>(route.size() + 2);
+                    adjusted.addAll(route.subList(0, i));
+                }
+                if (Math.abs(to.x() - from.x()) >= Math.abs(to.y() - from.y())) {
+                    double x = (from.x() + to.x()) * .5;
+                    adjusted.add(new Point(x, from.y()));
+                    adjusted.add(new Point(x, to.y()));
+                } else {
+                    double y = (from.y() + to.y()) * .5;
+                    adjusted.add(new Point(from.x(), y));
+                    adjusted.add(new Point(to.x(), y));
+                }
+            }
+            if (adjusted != null) adjusted.add(to);
+        }
+        return adjusted == null ? route : FastUtilCollections.immutableList(adjusted);
     }
 
     public static GraphScene build(CraftingPlanGraph graph, PlanLayout layout) {
@@ -207,39 +226,16 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             cards.add(card);
             map.put(n.id(), card);
         }
-        // Exact original shared net chamfer rules from FactoryEdgeRenderer.geometryFor. Use actual net ID,
-        // not AEKey hash, so two independent producers of the same material cannot accidentally fuse.
-        Object2ObjectMap<String, ObjectList<Route>> nets = new Object2ObjectLinkedOpenHashMap<>();
-        float[][] raw = new float[routes.size()][];
-        var capsByNet = new Object2ObjectOpenHashMap<String, Long2FloatMap>();
-        for (var t : layout.junctions()) capsByNet.computeIfAbsent(t.fromPortId(), k -> new Long2FloatOpenHashMap()).put(WireGeometry.vertexKey((float) t.point().x(), (float) t.point().y()), 0.0f);
-        for (var r : routes) {
-            raw[r.routeId()] = WireGeometry.simplifyOrthogonal(r.points());
-            if (!r.loopBack()) nets.computeIfAbsent(r.fromPortId(), unused -> new ObjectArrayList<>()).add(r);
-        }
-        for (var e : nets.object2ObjectEntrySet()) if (e.getValue().size() > 1) {
-            ObjectList<float[]> paths = new ObjectArrayList<>(e.getValue().size());
-            float[] clear = new float[e.getValue().size()];
-            for (int i = 0; i < clear.length; i++) {
-                var r = e.getValue().get(i);
-                paths.add(raw[r.routeId()]);
-                clear[i] = clearance(r);
-            }
-            var caps = WireGeometry.computeNetVertexCaps(paths, clear, WireGeometry.terminalArrowClearancePx, 5.4f);
-            var dst = capsByNet.computeIfAbsent(e.getKey(), k -> new Long2FloatOpenHashMap());
-            for (var cap : Long2FloatMaps.fastIterable(caps)) dst.mergeFloat(cap.getLongKey(), cap.getFloatValue(), Math::min);
-        }
-        ObjectList<Wire> wires = new ObjectArrayList<>(routes.size());
+        var forwardRoutesByPort = new Object2IntOpenHashMap<String>();
+        Object2ObjectMap<String, ObjectList<Wire>> runs = new Object2ObjectLinkedOpenHashMap<>();
         for (var r : routes) {
             boolean returned = false;
             for (int id : r.originalEdgeIds()) {
                 var e = original.get(id);
                 if (e != null && e.role() == Role.REMAINDER) returned = true;
             }
-            float[] pts = WireGeometry.chamferPolylineWithVertexCaps(raw[r.routeId()], r.loopBack() ? 6.5f : 7.5f, capsByNet.getOrDefault(r.fromPortId(), Long2FloatMaps.EMPTY_MAP), clearance(r));
-            var path = new ObjectArrayList<Point>(pts.length / 2);
-            for (int i = 0; i + 1 < pts.length; i += 2) path.add(new Point(pts[i], pts[i + 1]));
-            wires.add(new Wire(r, FastUtilCollections.immutableList(path), returned));
+            runs.computeIfAbsent(r.fromPortId(), unused -> new ObjectArrayList<>()).add(new Wire(r, wirePoints(r.points()), returned));
+            if (!r.loopBack()) forwardRoutesByPort.addTo(r.fromPortId(), 1);
         }
         ObjectList<Label> labels = new ObjectArrayList<>(layout.labels().size());
         for (var label : layout.labels()) {
@@ -247,7 +243,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             ObjectList<CraftingPlanGraph.Edge> candidates = new ObjectArrayList<>();
             var ids = r.originalEdgeIds();
             if (!r.materialFlow()) continue;
-            boolean shared = nets.getOrDefault(r.fromPortId(), ObjectList.of()).size() > 1;
+            boolean shared = forwardRoutesByPort.getInt(r.fromPortId()) > 1;
             // Upstream geometry weights are deliberately not quantities. At a shared trunk,
             // show only a single actual produced/returned amount; otherwise leave the port rows
             // and exact complete matrix as the authoritative quantity view.
@@ -272,9 +268,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
                 labels.add(new Label(r.routeId(), label.point(), prefix + e.amount().text(), 0xFF000000 | r.color(), label.trunkLabel()));
             }
         }
-        // Group once per layout. Rendering and SVG use the same source-port order and tee ownership.
-        Object2ObjectMap<String, ObjectList<Wire>> runs = new Object2ObjectLinkedOpenHashMap<>();
-        for (var wire : wires) runs.computeIfAbsent(wire.route().fromPortId(), unused -> new ObjectArrayList<>()).add(wire);
+        // Rendering and SVG use the same source-port order and tee ownership.
         Object2ObjectMap<String, ObjectList<Junction>> tees = new Object2ObjectOpenHashMap<>();
         for (var tee : layout.junctions()) tees.computeIfAbsent(tee.fromPortId(), unused -> new ObjectArrayList<>()).add(tee);
         var bundles = new ObjectArrayList<Net>(runs.size());

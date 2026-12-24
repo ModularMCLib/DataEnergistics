@@ -28,23 +28,28 @@ import com.fish_dan_.data_energistics.utils.FormattingUtils;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.utils.TextUtilities;
 
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.StackWithBounds;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.player.Inventory;
 
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -82,9 +87,13 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private @Nullable Framing pendingFraming;
     private boolean focusShortageAfterLayout;
     private @Nullable PlacedNode focusAfterLayout;
-    private @Nullable Component cpuTooltipValue;
+    private @Nullable Component shownCpu;
+    private long shownCpuBytes;
+    private int shownCoProcessors;
+    private float cpuWidth;
     private boolean exportingFull;
     private boolean exportingSvg;
+    private static final int CPU_PADDING = 4;
     private static final String[] MAIN = { "index", "missing", "target", "local", "fit", "more" };
     private static final int POPUP_ROW_HEIGHT = 14;
     private @Nullable RelationTable table;
@@ -139,7 +148,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     private void mountUi() {
         this.buttons.clear();
-        this.cpuTooltipValue = null;
+        this.shownCpu = null;
         UI ui = Xml.CRAFTING_PLAN_TREE.createUI();
         ui.rootElement.layout(layout -> layout.width(this.imageWidth).height(this.imageHeight));
         ui.rootElement.style(style -> style.backgroundTexture(PlanSkin.panel()));
@@ -149,7 +158,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         place(this.statusLabel, 7, this.imageHeight - 41, this.imageWidth - 14, 13);
         Label help = DEUiResources.require(ui.rootElement, "help", Label.class);
         help.setText(text("help"));
-        help.style(style -> style.tooltips(text("help"), text("graph_controls")));
+        help.style(style -> style.tooltips(text("graph_zoom"), text("graph_pan"), text("graph_expand"), text("graph_search")));
         place(help, 7, this.imageHeight - 54, this.imageWidth - 14, 12);
         help.setDisplay(this.panel.help());
         float step = Math.min(66F, (this.imageWidth - 10F) / MAIN.length);
@@ -158,12 +167,11 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             place(button(ui, MAIN[i]), bx, 20, step - 2, 17);
         }
         String[] footer = { "cancel", "replan", "cpu", "start" };
-        // Give CPU its full name on hover; the three irreversible/navigation actions never move under the graph.
-        float action = Math.min(74, (this.imageWidth - 18F) / 4F);
-        float cpuWidth = this.imageWidth - 18 - 3 * action;
+        float action = Math.min(74, (this.imageWidth - 18F) / 5F);
+        this.cpuWidth = this.imageWidth - 18 - 3 * action;
         float x = 6;
         for (String name : footer) {
-            float w = name.equals("cpu") ? cpuWidth : action;
+            float w = name.equals("cpu") ? this.cpuWidth : action;
             place(button(ui, name), x, this.imageHeight - 24, w, 18);
             x += w + 2;
         }
@@ -312,11 +320,19 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         Button button = DEUiResources.require(ui.rootElement, id, Button.class);
         var family = buttonFamily(id);
         button.setText(text(id));
-        if (!id.equals("more") && !id.equals("popup_back")) button.style(style -> style.tooltips(text(id + ".tooltip")));
+        switch (id) {
+            case "more", "popup_back", "cpu" -> {}
+            case "index" -> button.style(style -> style.tooltips(text("index.tooltip"), text("matrix_locate_tip"), text("graph_search")));
+            default -> button.style(style -> style.tooltips(text(id + ".tooltip")));
+        }
         if (family == PlanSkin.Family.MENU) {
             button.addClass("plan-tree-popup");
             button.layout(layout -> layout.paddingLeft(4).paddingRight(4));
             button.text.layout(layout -> layout.flexGrow(1));
+        } else if (family == PlanSkin.Family.CPU) {
+            button.layout(layout -> layout.paddingLeft(CPU_PADDING).paddingRight(CPU_PADDING));
+            button.text.layout(layout -> layout.flexGrow(1).marginHorizontal(0));
+            button.textStyle(style -> style.textWrap(TextWrap.HIDE));
         }
         PlanSkin.applyButton(button, family, false);
         this.buttons.put(id, button);
@@ -433,7 +449,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         }
         this.buttons.get("more").style(style -> {
             if (open) style.tooltips();
-            else style.tooltips(text("more.tooltip"), text("help"), text("graph_controls"));
+            else style.tooltips(text("more.tooltip"), text("graph_zoom"), text("graph_pan"), text("graph_expand"), text("graph_search"));
         });
         if (this.canvas != null) this.canvas.setActive(!open);
         if (this.table != null) this.table.setActive(!open);
@@ -620,20 +636,50 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.buttons.get("start").setActive(this.menu.startable);
         this.buttons.get("list").setActive(this.menu.resultReady && !this.menu.planning);
         this.buttons.get("replan").setActive(!this.menu.planning);
-        this.buttons.get("cpu").setActive(this.menu.resultReady && !this.menu.planning);
-        Component cpu = Component.translatable("gui.data_energistics.plan_tree.cpu_value", this.menu.cpuName,
-                FormattingUtils.format(this.menu.cpuBytes), this.menu.cpuCoProcessors);
-        this.buttons.get("cpu").setText(this.imageWidth >= 500 ? cpu : text("cpu_short"));
-        if (!cpu.equals(this.cpuTooltipValue)) {
-            this.buttons.get("cpu").style(s -> s.tooltips(cpu, text("cpu.tooltip")));
-            this.cpuTooltipValue = cpu;
-        }
+        updateCpu();
         this.buttons.get("index").setText(text(this.indexOpen ? "index_close" : "index"));
         this.buttons.get("missing").setText(text(this.missingOnly ? "missing_on" : "missing"));
         this.buttons.get("pref_missing").setText(Component.translatable("gui.data_energistics.plan_tree.pref_missing_value", text(this.preferences.missingOnly() ? "enabled" : "disabled")));
         this.buttons.get("pref_amounts").setText(Component.translatable("gui.data_energistics.plan_tree.pref_amounts_value", text(this.preferences.screenshotAmounts() ? "enabled" : "disabled")));
         this.buttons.get("pref_budget").setText(Component.translatable("gui.data_energistics.plan_tree.pref_budget_value", this.preferences.autoExpandBudget()));
         refreshButtonSkins();
+    }
+
+    private void updateCpu() {
+        Button button = this.buttons.get("cpu");
+        button.setActive(this.menu.resultReady && !this.menu.planning);
+        var name = this.menu.cpuName;
+        long bytes = this.menu.cpuBytes;
+        int coProcessors = this.menu.cpuCoProcessors;
+        if (name.equals(this.shownCpu) && bytes == this.shownCpuBytes && coProcessors == this.shownCoProcessors) return;
+        this.shownCpu = name;
+        this.shownCpuBytes = bytes;
+        this.shownCoProcessors = coProcessors;
+
+        var labelFont = button.text.getFont();
+        var textStyle = button.text.getTextStyle();
+        int width = Math.max(0, (int) ((this.cpuWidth - 2 * CPU_PADDING - 1) * labelFont.lineHeight / textStyle.fontSize()));
+        String nameText = name.getString();
+        Component heading = nameText.isBlank() ? text("cpu") : Component.translatable("gui.data_energistics.plan_tree.cpu_name", name);
+        Component caption = heading;
+        if (labelFont.width(TextUtilities.withFont(heading, textStyle.font())) > width) {
+            caption = nameText.isBlank() ? heading : name;
+            if (labelFont.width(TextUtilities.withFont(caption, textStyle.font())) > width) {
+                var fontStyle = Style.EMPTY.withFont(textStyle.font());
+                int budget = width - labelFont.width(Component.literal("…").setStyle(fontStyle));
+                caption = budget < 0 ? Component.empty() : Component.literal(labelFont.getSplitter().plainHeadByWidth(caption.getString(), budget, fontStyle) + "…");
+            }
+        }
+        button.setText(caption);
+        var lines = new ObjectArrayList<Component>(5);
+        lines.add(heading);
+        if (bytes > 0 || coProcessors > 0) {
+            lines.add(Component.translatable("gui.data_energistics.plan_tree.cpu_storage", FormattingUtils.format(bytes)).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.data_energistics.plan_tree.cpu_coprocessors", coProcessors).withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(text("cpu_next"));
+        lines.add(text("cpu_previous"));
+        button.style(style -> style.tooltips(lines.toArray(Component[]::new)));
     }
 
     @Override

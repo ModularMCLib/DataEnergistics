@@ -104,7 +104,7 @@ public final class PlanSkin {
                 .pressedTexture(buttonTexture(family, state.active() ? "pressed" : "disabled")));
         boolean menu = family == Family.MENU;
         button.textStyle(s -> s.fontSize(menu ? 8 : 7).textShadow(false).textColor(state.active() ? GraphColors.TEXT : DISABLED_TEXT)
-                .adaptiveWidth(!menu)
+                .adaptiveWidth(!menu && family != Family.CPU)
                 .textAlignHorizontal(menu ? Horizontal.LEFT : Horizontal.CENTER)
                 .textAlignVertical(Vertical.CENTER));
     }

@@ -11,6 +11,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -27,7 +28,17 @@ public final class PlanSkin {
     // A fully dark terminal rail obscures the reference algorithm's origin-color lines.
     public static final int CANVAS = LIGHT;
     public static final int TABLE_ROW = LIGHT, TABLE_ALT = 0xFFD7D8E1;
+    public static final Plate LABEL_PLATE = new Plate(
+            Data_Energistics.id("textures/guis/states/top_surface/slot/group/standalone.png"), 23, 30, 2, 4, .5F);
     private static final String BUTTON = "states/top_surface/button/";
+
+    /** The doll gallery card's sprite and slice dimensions, scaled to fit a graph label. */
+    public record Plate(ResourceLocation texture, int width, int height, int rim, int bottom, float scale) {
+
+        SpriteTexture sprite() {
+            return SpriteTexture.of(texture).setSprite(0, 0, width, height).setBorder(rim, rim, rim, bottom);
+        }
+    }
 
     public enum Family {
         TOOLBAR,

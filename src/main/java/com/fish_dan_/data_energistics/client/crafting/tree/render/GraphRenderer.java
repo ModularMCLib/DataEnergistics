@@ -23,8 +23,10 @@ import org.jspecify.annotations.Nullable;
 public final class GraphRenderer {
 
     private static final SpriteTexture SLOT = PlanSkin.entry().setBorder(1);
+    private static final SpriteTexture LABEL_PLATE = PlanSkin.LABEL_PLATE.sprite();
     private final GraphScene scene;
     private final ObjectArrayList<Card> visible = new ObjectArrayList<>();
+    private final ObjectArrayList<Label> visibleLabels = new ObjectArrayList<>();
 
     public GraphRenderer(GraphScene scene) {
         this.scene = scene;
@@ -36,6 +38,12 @@ public final class GraphRenderer {
         for (Card card : scene.cards()) if (CardStyle.visible(viewport, card)) visible.add(card);
         boolean macro = GraphScene.macro(zoom, visible.size());
         boolean detail = GraphScene.detail(zoom, visible.size()) || (!macro && pixelScale * 26 >= 20 && visible.size() <= 120);
+        visibleLabels.clear();
+        if (!macro && amounts) for (var label : scene.labels()) {
+            if ((label.trunk() || detail || active.contains(label.routeId())) &&
+                    visible(viewport, label.x(), label.y(), label.width(), Label.HEIGHT))
+                visibleLabels.add(label);
+        }
         GraphStrokes strokes = new GraphStrokes(graphics, pixelScale, viewport);
         CardStyle.Paint<RuntimeException> paint = (x, y, w, h, color) -> strokes.fill(x, y, x + w, y + h, color);
         // Draw each output port as a single net.
@@ -66,11 +74,19 @@ public final class GraphRenderer {
                 strokes.fill(x - 1.05, y - 1.05, x + 1.05, y + 1.05, 0xFF000000 | t.color());
             }
         }
-        if (!macro && amounts) for (var label : scene.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
-            if (visible(viewport, label.x(), label.y(), label.width(), GraphScene.Label.HEIGHT))
-                label.paint(paint);
-        }
         strokes.flush();
+        if (!visibleLabels.isEmpty()) {
+            float scale = PlanSkin.LABEL_PLATE.scale();
+            graphics.pose().pushPose();
+            graphics.pose().scale(scale, scale, 1);
+            for (var label : visibleLabels) {
+                LABEL_PLATE.draw(graphics, 0, 0, (float) (label.x() / scale), (float) (label.y() / scale),
+                        (float) (label.width() / scale), Label.HEIGHT / scale, 0);
+            }
+            graphics.pose().popPose();
+            graphics.flush();
+            for (var label : visibleLabels) label.paintAccent(paint);
+        }
         for (Card c : visible) {
             CardStyle.chrome(c, macro, c.id() == selected, highlight.contains(c.id()), paint);
             if (!macro && !c.source() && CardStyle.showBridge(c)) {
@@ -90,10 +106,7 @@ public final class GraphRenderer {
             }
         }
         graphics.flush();
-        if (!macro && amounts) for (var label : scene.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
-            if (visible(viewport, label.x(), label.y(), label.width(), GraphScene.Label.HEIGHT))
-                drawText(graphics, label.amount(), label.x() + 4, label.y() + 1, label.scale(), GraphColors.TEXT);
-        }
+        for (var label : visibleLabels) drawText(graphics, label.amount(), label.x() + 4, label.y() + 1, label.scale(), GraphColors.TEXT);
         for (Card c : visible) {
             graphics.flush();
             var main = CardStyle.mainIcon(c, macro);

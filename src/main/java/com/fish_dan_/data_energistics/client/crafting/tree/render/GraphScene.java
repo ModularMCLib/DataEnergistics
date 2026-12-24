@@ -145,9 +145,8 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             return point.y() - HEIGHT / 2.0;
         }
 
-        public <X extends Exception> void paint(CardStyle.Paint<X> paint) throws X {
-            paint.fill(x(), y(), width(), HEIGHT, PlanSkin.PANEL);
-            paint.fill(x(), y() + 2, 2, HEIGHT - 4, color);
+        public <X extends Exception> void paintAccent(CardStyle.Paint<X> paint) throws X {
+            paint.fill(x() + 1, y() + 2, 2, HEIGHT - 4, color);
         }
     }
 

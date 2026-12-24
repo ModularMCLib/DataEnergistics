@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.client.crafting.tree.render.CardStyle;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CardStyle.IconBox;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphColors;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene.Label;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene.Slot;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.PlanSkin;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Bounds;
@@ -14,6 +15,8 @@ import appeng.api.stacks.AEKey;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.PngInfo;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -21,23 +24,27 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Writer;
+import java.util.Base64;
 import java.util.function.ToIntFunction;
 
 /** Snapshots client font measurements once; all geometry and XML streaming thereafter run on the IO worker. */
 final class SvgWriter {
 
+    private static final int MAX_PLATE_PNG_BYTES = 1024 * 1024;
     private final PlanLayout layout;
     private final GraphScene scene;
     private final Object2IntMap<AEKey> iconIds = new Object2IntOpenHashMap<>();
     private final Object2IntMap<String> textWidths = new Object2IntOpenHashMap<>();
     private final Reference2ObjectMap<Slot, String> clippedLabels = new Reference2ObjectOpenHashMap<>();
     private final boolean showAmounts;
+    private final @Nullable Resource labelPlate;
     private final ObjectList<AEKey> keys = new ObjectArrayList<>();
 
-    public SvgWriter(CraftingPlanGraph graph, PlanLayout layout, boolean showAmounts) {
+    public SvgWriter(CraftingPlanGraph graph, PlanLayout layout, boolean showAmounts) throws IOException {
         Bounds bounds = layout.bounds();
         if (!Double.isFinite(bounds.x()) || !Double.isFinite(bounds.y()) || !Double.isFinite(bounds.width()) || !Double.isFinite(bounds.height()) || bounds.width() <= 0 || bounds.height() <= 0) {
             throw new IllegalArgumentException("The crafting graph must have finite, positive export bounds");
@@ -45,7 +52,10 @@ final class SvgWriter {
         this.layout = layout;
         this.showAmounts = showAmounts;
         this.scene = GraphScene.build(graph, layout);
-        var font = Minecraft.getInstance().font;
+        var client = Minecraft.getInstance();
+        this.labelPlate = showAmounts && !scene.labels().isEmpty() ?
+                client.getResourceManager().getResourceOrThrow(PlanSkin.LABEL_PLATE.texture()) : null;
+        var font = client.font;
         ToIntFunction<String> measure = font::width;
         ToIntFunction<AEKey> registerIcon = key -> {
             this.keys.add(key);
@@ -81,6 +91,7 @@ final class SvgWriter {
         output.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         output.write("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"" + bounds.width() + "\" height=\"" + bounds.height() + "\" viewBox=\"" + bounds.x() + " " + bounds.y() + " " + bounds.width() + " " + bounds.height() + "\">\n");
         output.write("<desc>Crafting plan: vector nodes, connections and text; embedded native AEKey raster icons.</desc>\n<defs>\n");
+        if (this.labelPlate != null) defineLabelPlate(output, this.labelPlate);
     }
 
     public void finish(Writer out) throws IOException {
@@ -121,7 +132,8 @@ final class SvgWriter {
             for (var t : net.tees()) out.write("<rect data-cirrus-tee=\"" + escape(t.fromPortId()) + "\" x=\"" + (t.point().x() - 1.05) + "\" y=\"" + (t.point().y() - 1.05) + "\" width=\"2.1\" height=\"2.1\" fill=\"" + color(t.color()) + "\"><title>CalculatorCirrus shared material branch</title></rect>\n");
         }
         if (showAmounts) for (var label : scene.labels()) {
-            label.paint(paint);
+            writeLabelPlate(out, label);
+            label.paintAccent(paint);
             fittedText(out, label.amount(), label.x() + 4, label.y() + 1, label.width() - 7, label.scale(), GraphColors.TEXT);
         }
         for (var c : scene.cards()) {
@@ -163,6 +175,44 @@ final class SvgWriter {
             out.write("</g>\n");
         }
         out.write("</g>\n</svg>\n");
+    }
+
+    private static void defineLabelPlate(Writer out, Resource resource) throws IOException {
+        byte[] png;
+        try (var stream = resource.open()) {
+            png = stream.readNBytes(MAX_PLATE_PNG_BYTES + 1);
+        }
+        if (png.length > MAX_PLATE_PNG_BYTES) throw new IOException("Crafting graph label texture exceeds the 1 MiB SVG texture budget");
+        var image = PngInfo.fromBytes(png);
+        var plate = PlanSkin.LABEL_PLATE;
+        if (image.width() < plate.width() || image.height() < plate.height()) throw new IOException("Crafting graph label texture is smaller than the doll card sprite");
+        out.write("<image id=\"label-plate-image\" width=\"" + image.width() + "\" height=\"" + image.height() +
+                "\" image-rendering=\"pixelated\" xlink:href=\"data:image/png;base64," + Base64.getEncoder().encodeToString(png) + "\"/>\n");
+        int[] x = { 0, plate.rim(), plate.width() - plate.rim(), plate.width() };
+        int[] y = { 0, plate.rim(), plate.height() - plate.bottom(), plate.height() };
+        for (int row = 0; row < 3; row++) for (int column = 0; column < 3; column++) {
+            out.write("<symbol id=\"label-plate-" + (3 * row + column) + "\" viewBox=\"" + x[column] + " " + y[row] + " " +
+                    (x[column + 1] - x[column]) + " " + (y[row + 1] - y[row]) +
+                    "\" preserveAspectRatio=\"none\" overflow=\"hidden\"><use xlink:href=\"#label-plate-image\"/></symbol>\n");
+        }
+    }
+
+    private static void writeLabelPlate(Writer out, Label label) throws IOException {
+        var plate = PlanSkin.LABEL_PLATE;
+        double rim = plate.rim() * plate.scale(), bottom = plate.bottom() * plate.scale();
+        double width = label.width();
+        double y = label.y();
+        for (int row = 0; row < 3; row++) {
+            double height = row == 0 ? rim : row == 1 ? Label.HEIGHT - rim - bottom : bottom;
+            double x = label.x();
+            for (int column = 0; column < 3; column++) {
+                double part = column == 1 ? width - 2 * rim : rim;
+                out.write("<use xlink:href=\"#label-plate-" + (3 * row + column) + "\" x=\"" + x + "\" y=\"" + y +
+                        "\" width=\"" + part + "\" height=\"" + height + "\"/>\n");
+                x += part;
+            }
+            y += height;
+        }
     }
 
     private void icon(Writer out, AEKey key, IconBox box) throws IOException {

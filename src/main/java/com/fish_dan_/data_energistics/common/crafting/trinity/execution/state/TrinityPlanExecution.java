@@ -1527,7 +1527,15 @@ public final class TrinityPlanExecution {
         this.retryQueue.clear();
         for (StageState stage : this.stages.values()) {
             stage.leased = false;
+            stage.pendingDependencies = 0;
             for (int dependency : stage.dependencies) {
+                if (requireStage(dependency).completed) continue;
+                if (!stage.cycle) {
+                    // A streaming consumer can take the last seed between waves, even while the
+                    // provider is busy. Keep the planner's ordering only for shared cycle inputs.
+                    if (this.streamingDag && !sharesCycleSeed(stage, dependency)) continue;
+                    stage.pendingDependencies++;
+                }
                 this.dependents.computeIfAbsent(dependency, ignored -> new IntLinkedOpenHashSet()).add(stage.index);
             }
             ObjectLinkedOpenHashSet<AEKey> indexedKeys = new ObjectLinkedOpenHashSet<>(stage.inputKeys);
@@ -1687,13 +1695,20 @@ public final class TrinityPlanExecution {
         enqueueIfEligible(requireStage(repeat.stageOrder.getFirst()));
     }
 
+    private boolean sharesCycleSeed(StageState stage, int dependency) {
+        RepeatState repeat = this.repeatByStage.get(dependency);
+        return repeat != null && ExecutionFootprint.intersects(stage.requiredAtStart.keySet(), repeat.minimumSeed.keySet());
+    }
+
     private void enqueueDependents(int stageIndex) {
         IntSet affected = this.dependents.get(stageIndex);
         if (affected == null) {
             return;
         }
         for (int dependent : affected) {
-            enqueueIfEligible(requireStage(dependent));
+            StageState stage = requireStage(dependent);
+            if (!stage.cycle) stage.pendingDependencies--;
+            enqueueIfEligible(stage);
         }
     }
 
@@ -1708,20 +1723,18 @@ public final class TrinityPlanExecution {
             return false;
         }
         if (!stage.cycle) {
-            return this.streamingDag || dependenciesComplete(stage, null);
+            return stage.pendingDependencies == 0;
         }
         RepeatState repeat = requireRepeat(stage.index);
         return repeat.remainingRepetitions.signum() > 0 && repeat.stageOrder.getInt(repeat.cursor) == stage.index &&
                 dependenciesComplete(stage, repeat);
     }
 
-    private boolean dependenciesComplete(StageState stage, @Nullable RepeatState repeat) {
+    private boolean dependenciesComplete(StageState stage, RepeatState repeat) {
         for (int dependency : stage.dependencies) {
-            if (repeat != null) {
-                int dependencyPosition = repeat.stageOrder.indexOf(dependency);
-                if (dependencyPosition >= 0 && dependencyPosition < repeat.cursor) {
-                    continue;
-                }
+            int dependencyPosition = repeat.stageOrder.indexOf(dependency);
+            if (dependencyPosition >= 0 && dependencyPosition < repeat.cursor) {
+                continue;
             }
             if (!requireStage(dependency).completed) {
                 return false;
@@ -2062,6 +2075,7 @@ public final class TrinityPlanExecution {
         private final Object2ObjectLinkedOpenHashMap<AEKey, BigInteger> netChange;
         private final ObjectLinkedOpenHashSet<AEKey> inputKeys = new ObjectLinkedOpenHashSet<>();
         private final ObjectLinkedOpenHashSet<AEKey> waitingKeys = new ObjectLinkedOpenHashSet<>();
+        private int pendingDependencies;
         private int currentFiring;
         private boolean completed;
         private WaitKind waitKind = WaitKind.NONE;

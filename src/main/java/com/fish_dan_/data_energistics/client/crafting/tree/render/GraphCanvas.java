@@ -135,7 +135,8 @@ public final class GraphCanvas extends GraphView {
             if (b.contains((int) mouseX, (int) mouseY)) return new IconHit(card.key(), b, null);
         }
         if (!macro && !card.source()) for (var p : card.ports()) {
-            var b = rectAt(p.iconX(), p.iconY(), 16);
+            var icon = CardStyle.portIcon(card, p);
+            var b = rectAt(icon.x(), icon.y(), icon.side());
             if (b.contains((int) mouseX, (int) mouseY)) return new IconHit(p.key(), b, p.source());
         }
         return null;

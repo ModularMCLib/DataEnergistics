@@ -1,5 +1,7 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.render;
 
+import com.fish_dan_.data_energistics.client.crafting.tree.render.CardStyle.GoalOutput;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.CardStyle.IconBox;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.*;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Junction;
@@ -14,6 +16,7 @@ import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import appeng.api.stacks.AEKey;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
@@ -26,6 +29,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
+import org.jspecify.annotations.Nullable;
 
 /** Shared card and wire data for rendering, hit testing and export. */
 public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2ObjectMap<Card> cardById, ObjectList<Label> labels) {
@@ -66,7 +70,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         }
     }
 
-    public record Slot(Port source, AEKey key, String label, String quantity, boolean returned, boolean produced, boolean consumed, boolean diagnosticOnly, boolean primary, double iconX, double iconY, int color) {
+    public record Slot(Port source, AEKey key, String label, String quantity, boolean returned, boolean produced, boolean consumed, boolean diagnosticOnly, boolean primary, IconBox icon, int color) {
 
         public int processId() {
             return source.processId();
@@ -89,7 +93,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         }
     }
 
-    public record Card(PlacedNode node, AEKey key, String label, String amount, String subtitle, boolean source, boolean missing, boolean stored, int cycle, ObjectList<Slot> ports) {
+    public record Card(PlacedNode node, AEKey key, String label, String amount, String subtitle, boolean source, boolean missing, boolean stored, int cycle, ObjectList<Slot> ports, @Nullable GoalOutput goal) {
 
         public double x() {
             return node.x();
@@ -120,7 +124,31 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         }
     }
 
-    public record Label(int routeId, Point point, String amount, int color, boolean trunk) {}
+    public record Label(int routeId, Point point, String amount, int color, boolean trunk, int textWidth) {
+
+        public static final int HEIGHT = 10;
+
+        public float scale() {
+            return Math.min(.9F, 39F / textWidth);
+        }
+
+        public double width() {
+            return Math.max(11, textWidth * scale() + 7);
+        }
+
+        public double x() {
+            return point.x() - width() / 2;
+        }
+
+        public double y() {
+            return point.y() - HEIGHT / 2.0;
+        }
+
+        public <X extends Exception> void paint(CardStyle.Paint<X> paint) throws X {
+            paint.fill(x(), y(), width(), HEIGHT, PlanSkin.PANEL);
+            paint.fill(x(), y() + 2, 2, HEIGHT - 4, color);
+        }
+    }
 
     public record Net(ObjectList<Wire> wires, ObjectList<Junction> tees) {}
 
@@ -197,7 +225,8 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             }
             double ix = p.input() ? n.x() + 9 : n.x() + n.width() - 25;
             boolean primary = produced && !p.input() && n.viewNode().sourceNode() instanceof Process process && process.primaryOutput().equals(m.key());
-            slotsByNode.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(new Slot(p, m.key(), m.key().getDisplayName().getString(), amount, returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, ix, p.point().y() - 8, color));
+            var icon = new IconBox(ix, p.point().y() - ICON / 2.0, ICON);
+            slotsByNode.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(new Slot(p, m.key(), m.key().getDisplayName().getString(), amount, returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, icon, color));
         }
         var cycles = new Int2IntOpenHashMap();
         cycles.defaultReturnValue(-1);
@@ -221,8 +250,9 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
                 if (!source) subtitle = text("reference_pool") + (stored ? " · " + text("reference_stock", m.stored().text()) : "");
                 else if (stored && !missing) name = name + " · " + text("reference_stock_short");
             }
-            var ports = slotsByNode.getOrDefault(n.id(), ObjectList.of());
-            Card card = new Card(n, key, name, amount, subtitle, source, missing, stored, cycles.get(n.id()), FastUtilCollections.immutableList(ports));
+            var ports = FastUtilCollections.immutableList(slotsByNode.getOrDefault(n.id(), ObjectList.of()));
+            var goal = CardStyle.goalOutput(n, ports, graph.rootId());
+            Card card = new Card(n, key, name, amount, subtitle, source, missing, stored, cycles.get(n.id()), ports, goal);
             cards.add(card);
             map.put(n.id(), card);
         }
@@ -238,6 +268,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             if (!r.loopBack()) forwardRoutesByPort.addTo(r.fromPortId(), 1);
         }
         ObjectList<Label> labels = new ObjectArrayList<>(layout.labels().size());
+        var font = Minecraft.getInstance().font;
         for (var label : layout.labels()) {
             var r = routes.get(label.routeId());
             ObjectList<CraftingPlanGraph.Edge> candidates = new ObjectArrayList<>();
@@ -265,7 +296,8 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             if (candidates.size() == 1) {
                 var e = candidates.getFirst();
                 String prefix = e.role() == Role.REMAINDER ? "↩ " : e.role() == Role.OUTPUT ? "+ " : "";
-                labels.add(new Label(r.routeId(), label.point(), prefix + e.amount().text(), 0xFF000000 | r.color(), label.trunkLabel()));
+                String amount = prefix + e.amount().text();
+                labels.add(new Label(r.routeId(), label.point(), amount, 0xFF000000 | r.color(), label.trunkLabel(), font.width(amount)));
             }
         }
         // Rendering and SVG use the same source-port order and tee ownership.

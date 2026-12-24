@@ -1,6 +1,7 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.export;
 
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CardStyle;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.CardStyle.IconBox;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphColors;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.PlanSkin;
@@ -55,6 +56,7 @@ final class SvgWriter {
                 textWidths.computeIfAbsent(port.quantity(), measure);
             }
         }
+        if (showAmounts) for (var label : this.scene.labels()) textWidths.putIfAbsent(label.amount(), label.textWidth());
     }
 
     public ObjectList<AEKey> keys() {
@@ -69,6 +71,7 @@ final class SvgWriter {
     }
 
     public void finish(Writer out) throws IOException {
+        CardStyle.Paint<IOException> paint = (x, y, w, h, color) -> rect(out, x, y, w, h, color);
         out.write("</defs>\n");
         out.write("<g data-layout=\"calculator-cirrus-factory-port-layout\">\n");
         for (var net : scene.nets()) {
@@ -105,19 +108,18 @@ final class SvgWriter {
             for (var t : net.tees()) out.write("<rect data-cirrus-tee=\"" + escape(t.fromPortId()) + "\" x=\"" + (t.point().x() - 1.05) + "\" y=\"" + (t.point().y() - 1.05) + "\" width=\"2.1\" height=\"2.1\" fill=\"" + color(t.color()) + "\"><title>CalculatorCirrus shared material branch</title></rect>\n");
         }
         if (showAmounts) for (var label : scene.labels()) {
-            double x = label.point().x(), y = label.point().y(), w = Math.min(46, Math.max(12, label.amount().codePointCount(0, label.amount().length()) * 4.1 + 6));
-            skinBevel(out, x - w / 2, y - 5, w, 10, PlanSkin.LIGHT, PlanSkin.LOW, false);
-            text(out, label.amount(), x - w / 2 + 3, y - 4, w - 6, .8, label.color());
+            label.paint(paint);
+            amount(out, label.amount(), label.x() + 4, label.y() + 1, label.width() - 7, label.scale(), GraphColors.TEXT);
         }
         for (var c : scene.cards()) {
             out.write("<g data-cirrus-card=\"" + c.id() + "\"><title>" + escape(c.label()) + "</title>\n");
-            CardStyle.chrome(c, false, false, false, (x, y, w, h, col) -> rect(out, x, y, w, h, col));
+            CardStyle.chrome(c, false, false, false, paint);
             if (!c.source() && CardStyle.showBridge(c)) {
                 double cy = CardStyle.bridgeY(c);
                 out.write("<path d=\"M " + (c.x() + c.w() / 2 - 7) + " " + cy + " h 14 m -5 -3 l 5 3 -5 3\" stroke=\"" + color(GraphColors.MUTED_TEXT) + "\" stroke-width=\"1.3\" fill=\"none\"/>\n");
             }
             var main = CardStyle.mainIcon(c, false);
-            if (main != null) icon(out, c.key(), main.x(), main.y());
+            if (main != null) icon(out, c.key(), main);
             if (c.source()) {
                 var row = CardStyle.sourceText(c, false, textWidths.getInt(c.label()), showAmounts ? textWidths.getInt(c.amount()) : 0);
                 text(out, c.label(), row.nameX(), row.nameY(), row.nameWidth(), row.nameScale(), GraphColors.TEXT);
@@ -134,13 +136,19 @@ final class SvgWriter {
                 if (showAmounts) amount(out, CardStyle.footerAmount(c), CardStyle.footerAmountX(c), CardStyle.valueY(c), CardStyle.footerAmountWidth(c), 1.08, CardStyle.amountColor(c));
                 text(out, CardStyle.footerMeta(c), showAmounts ? CardStyle.footerMetaX(c) : c.x() + 9, CardStyle.valueY(c) + 1, showAmounts ? CardStyle.footerMetaWidth(c) : c.w() - 18, .90, c.cycle() >= 0 ? GraphColors.LOOP : GraphColors.MUTED_TEXT);
             }
+            var goal = c.goal();
             for (var p : c.ports()) {
                 out.write("<g data-cirrus-port=\"" + p.processId() + ":" + p.source().materialId() + ":" + p.input() + ":" + p.source().row() + "\" data-cirrus-original=\"" + escape(p.source().originalEdgeIds().toString()) + "\"><title>" + escape(p.label() + " " + p.quantity()) + "</title>\n");
                 if (!c.source()) {
-                    icon(out, p.key(), p.iconX(), p.iconY());
-                    double px = GraphScene.portTextX(c, p), tw = GraphScene.portTextWidth();
-                    text(out, CardStyle.portName(p), px, p.y() - 10, tw, .98, GraphColors.TEXT);
-                    if (showAmounts) amount(out, p.quantity(), px, p.y() + 2, tw, 1.1, CardStyle.portAmountColor(p));
+                    icon(out, p.key(), CardStyle.portIcon(c, p));
+                    if (goal != null && goal.port() == p) {
+                        if (showAmounts) amount(out, p.quantity(), goal.amountX(), goal.amountY(), goal.amountWidth(),
+                                goal.amountScale(textWidths.getInt(p.quantity())), CardStyle.portAmountColor(p));
+                    } else {
+                        double px = GraphScene.portTextX(c, p), tw = GraphScene.portTextWidth();
+                        text(out, CardStyle.portName(p), px, p.y() - 10, tw, .98, GraphColors.TEXT);
+                        if (showAmounts) amount(out, p.quantity(), px, p.y() + 2, tw, 1.1, CardStyle.portAmountColor(p));
+                    }
                 }
                 out.write("</g>\n");
             }
@@ -149,23 +157,15 @@ final class SvgWriter {
         out.write("</g>\n</svg>\n");
     }
 
-    private void icon(Writer out, AEKey key, double x, double y) throws IOException {
-        rect(out, x - 1, y - 1, 18, 18, PlanSkin.PANEL);
-        rect(out, x, y, 16, 16, PlanSkin.RAISED);
-        rect(out, x, y, 16, 1, PlanSkin.RAIL);
-        out.write("<use xlink:href=\"#icon-" + this.iconIds.getInt(key) + "\" x=\"" + x + "\" y=\"" + y + "\"/>\n");
-    }
-
-    /** SVG preserves the vector edges and exact colors of the native DE panel lip. */
-    private static void skinBevel(Writer out, double x, double y, double w, double h, int fill, int border, boolean inset) throws IOException {
-        rect(out, x, y, w, h, border);
-        rect(out, x + 1, y + 1, w - 2, h - 2, fill);
-        if (w < 4 || h < 4) return;
-        int upper = inset ? PlanSkin.SHADOW : PlanSkin.RIM, lower = inset ? PlanSkin.RIM : PlanSkin.LOW;
-        rect(out, x + 1, y + 1, w - 2, 1, upper);
-        rect(out, x + 1, y + 2, 1, h - 4, upper);
-        rect(out, x + 1, y + h - 2, w - 2, 1, lower);
-        rect(out, x + w - 2, y + 2, 1, h - 4, lower);
+    private void icon(Writer out, AEKey key, IconBox box) throws IOException {
+        double x = box.x(), y = box.y();
+        int side = box.side();
+        rect(out, x - 1, y - 1, side + 2, side + 2, PlanSkin.PANEL);
+        rect(out, x, y, side, side, PlanSkin.RAISED);
+        rect(out, x, y, side, 1, PlanSkin.RAIL);
+        String position = side == 16 ? "x=\"" + x + "\" y=\"" + y + "\"" :
+                "transform=\"translate(" + x + " " + y + ") scale(" + (side / 16.0) + ")\"";
+        out.write("<use xlink:href=\"#icon-" + this.iconIds.getInt(key) + "\" " + position + "/>\n");
     }
 
     private void amount(Writer out, String value, double x, double y, double width, double scale, int argb) throws IOException {

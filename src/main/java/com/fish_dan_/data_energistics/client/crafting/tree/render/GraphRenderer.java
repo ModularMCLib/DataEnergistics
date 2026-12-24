@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GraphRenderer {
 
-    private static final SpriteTexture SLOT = PlanSkin.entry();
+    private static final SpriteTexture SLOT = PlanSkin.entry().setBorder(1);
     private final GraphScene scene;
     private final ObjectArrayList<Card> visible = new ObjectArrayList<>();
 
@@ -37,6 +37,7 @@ public final class GraphRenderer {
         boolean macro = GraphScene.macro(zoom, visible.size());
         boolean detail = GraphScene.detail(zoom, visible.size()) || (!macro && pixelScale * 26 >= 20 && visible.size() <= 120);
         GraphStrokes strokes = new GraphStrokes(graphics, pixelScale, viewport);
+        CardStyle.Paint<RuntimeException> paint = (x, y, w, h, color) -> strokes.fill(x, y, x + w, y + h, color);
         // Draw each output port as a single net.
         for (var net : scene.nets()) {
             for (var w : net.wires()) drawWire(strokes, w, w.width(active.contains(w.route().routeId()), macro) + 2, GraphColors.CANVAS, viewport);
@@ -66,14 +67,12 @@ public final class GraphRenderer {
             }
         }
         if (!macro && amounts) for (var label : scene.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
-            double x = label.point().x(), y = label.point().y();
-            if (!visible(viewport, x - 23, y - 5, 46, 10)) continue;
-            double w = Math.min(46, Math.max(12, Minecraft.getInstance().font.width(label.amount()) * .80 + 6));
-            bevel(strokes, x - w / 2, y - 5, w, 10, PlanSkin.LIGHT, PlanSkin.LOW, false);
+            if (visible(viewport, label.x(), label.y(), label.width(), GraphScene.Label.HEIGHT))
+                label.paint(paint);
         }
         strokes.flush();
         for (Card c : visible) {
-            CardStyle.chrome(c, macro, c.id() == selected, highlight.contains(c.id()), (x, y, w, h, color) -> strokes.fill(x, y, x + w, y + h, color));
+            CardStyle.chrome(c, macro, c.id() == selected, highlight.contains(c.id()), paint);
             if (!macro && !c.source() && CardStyle.showBridge(c)) {
                 double cx = c.x() + c.w() / 2, cy = CardStyle.bridgeY(c);
                 // Neutral bridge only when this actual recipe has visible productive I/O.
@@ -85,12 +84,15 @@ public final class GraphRenderer {
         for (Card c : visible) {
             var main = CardStyle.mainIcon(c, macro);
             if (main != null && (c.source() || !macro)) slot(graphics, main.x(), main.y(), main.side());
-            if (!macro && !c.source()) for (var port : c.ports()) slot(graphics, port.iconX(), port.iconY(), 16);
+            if (!macro && !c.source()) for (var port : c.ports()) {
+                var icon = CardStyle.portIcon(c, port);
+                slot(graphics, icon.x(), icon.y(), icon.side());
+            }
         }
         graphics.flush();
         if (!macro && amounts) for (var label : scene.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
-            double x = label.point().x(), y = label.point().y();
-            if (visible(viewport, x - 23, y - 5, 46, 10)) centered(graphics, label.amount(), x, y - 4, 40, .8F, label.color());
+            if (visible(viewport, label.x(), label.y(), label.width(), GraphScene.Label.HEIGHT))
+                drawText(graphics, label.amount(), label.x() + 4, label.y() + 1, label.scale(), GraphColors.TEXT);
         }
         for (Card c : visible) {
             graphics.flush();
@@ -121,8 +123,17 @@ public final class GraphRenderer {
                 }
                 if (amounts) quantity(graphics, CardStyle.footerAmount(c), CardStyle.footerAmountX(c), CardStyle.valueY(c), CardStyle.footerAmountWidth(c), 1.08F, CardStyle.amountColor(c));
                 text(graphics, CardStyle.footerMeta(c), amounts ? CardStyle.footerMetaX(c) : c.x() + 9, CardStyle.valueY(c) + 1, amounts ? CardStyle.footerMetaWidth(c) : c.w() - 18, .90F, c.cycle() >= 0 ? GraphColors.LOOP : GraphColors.MUTED_TEXT);
+                var goal = c.goal();
                 for (var port : c.ports()) {
-                    icon(graphics, port.key(), port.iconX(), port.iconY(), 16);
+                    var box = CardStyle.portIcon(c, port);
+                    icon(graphics, port.key(), box.x(), box.y(), box.side());
+                    if (goal != null && goal.port() == port) {
+                        if (amounts) {
+                            int width = Minecraft.getInstance().font.width(port.quantity());
+                            drawText(graphics, port.quantity(), goal.amountX(), goal.amountY(), goal.amountScale(width), CardStyle.portAmountColor(port));
+                        }
+                        continue;
+                    }
                     double tx = GraphScene.portTextX(c, port), tw = GraphScene.portTextWidth();
                     if (detail) text(graphics, CardStyle.portName(port), tx, port.y() - 10, tw, .98F, GraphColors.TEXT);
                     if (amounts) quantity(graphics, port.quantity(), tx, detail ? port.y() + 2 : port.y() - 5, tw, 1.10F, CardStyle.portAmountColor(port));
@@ -169,18 +180,6 @@ public final class GraphRenderer {
 
     private static void slot(GuiGraphics g, double x, double y, int side) {
         SLOT.draw(g, 0, 0, (float) (x - 1), (float) (y - 1), side + 2, side + 2, 0);
-    }
-
-    private static void bevel(GraphStrokes s, double x, double y, double w, double h, int fill, int border, boolean inset) {
-        if (w < 2 || h < 2) return;
-        s.fill(x, y, x + w, y + h, border);
-        s.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
-        if (w < 4 || h < 4) return;
-        int upper = inset ? PlanSkin.SHADOW : PlanSkin.RIM, lower = inset ? PlanSkin.RIM : PlanSkin.LOW;
-        s.fill(x + 1, y + 1, x + w - 1, y + 2, upper);
-        s.fill(x + 1, y + 2, x + 2, y + h - 2, upper);
-        s.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, lower);
-        s.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, lower);
     }
 
     private static void icon(GuiGraphics g, AEKey key, double x, double y, double size) {

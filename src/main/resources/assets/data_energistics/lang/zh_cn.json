@@ -638,6 +638,7 @@
 	"gui.data_energistics.plan_tree.export_svg_visible.tooltip": "保留过滤与折叠，矢量节点、文字和连线；AEKey 图标为内嵌纹理。",
 	"gui.data_energistics.plan_tree.export_visible": "PNG · 当前可见图",
 	"gui.data_energistics.plan_tree.export_visible.tooltip": "保留当前过滤与折叠，按 1:1 像素导出透明 PNG，忽略屏幕缩放。",
+	"gui.data_energistics.plan_tree.final_output": "最终产物",
 	"gui.data_energistics.plan_tree.fit": "适应全图",
 	"gui.data_energistics.plan_tree.fit.tooltip": "居中并适应当前所有可见节点。",
 	"gui.data_energistics.plan_tree.fold_help": "Shift+左/右键：展开/收起 · 加 Ctrl：递归操作",

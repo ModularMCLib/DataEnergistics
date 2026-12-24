@@ -3,10 +3,12 @@ package com.fish_dan_.data_energistics.client.crafting.tree.render;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene.Card;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene.Slot;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Bounds;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
 
 import net.minecraft.network.chat.Component;
 
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
@@ -30,7 +32,14 @@ public final class CardStyle {
 
     public record IconBox(double x, double y, int side) {}
 
-    /** Draws the same card surface on the render thread or into one SVG export. */
+    public record GoalOutput(Slot port, Bounds well, IconBox icon, double amountX, double amountY, double amountWidth) {
+
+        public float amountScale(int textWidth) {
+            return (float) Math.min(1.48, amountWidth / textWidth);
+        }
+    }
+
+    /** Draws the same rectangular decoration on the render thread or into one SVG export. */
     @FunctionalInterface
     public interface Paint<X extends Exception> {
 
@@ -58,6 +67,29 @@ public final class CardStyle {
             return new IconBox(c.x() + c.w() / 2 - side / 2.0, c.y() + c.h() / 2 - side / 2.0 - 9, side);
         }
         return headerIcon(c) ? new IconBox(c.iconX(), c.iconY(), 16) : null;
+    }
+
+    static @Nullable GoalOutput goalOutput(PlacedNode node, ObjectList<Slot> ports, int rootId) {
+        Slot goal = null;
+        for (Slot port : ports) {
+            if (port.input()) continue;
+            if (goal != null || !port.primary() || port.source().materialId() != rootId) return null;
+            goal = port;
+        }
+        if (goal == null) return null;
+        double x = node.x() + 140, y = node.y() + GraphScene.HEADER + 4;
+        double width = node.width() - 147, height = node.height() - GraphScene.HEADER - VALUE_BAND - 8;
+        if (height < 18) return null;
+        int side = Math.min(32, (int) height - 2);
+        double center = y + height / 2;
+        double amountX = x + side + 18;
+        return new GoalOutput(goal, new Bounds(x, y, width, height), new IconBox(x + 8, center - side / 2.0, side),
+                amountX, center - 7, x + width - 7 - amountX);
+    }
+
+    public static IconBox portIcon(Card card, Slot port) {
+        var goal = card.goal();
+        return goal != null && goal.port() == port ? goal.icon() : port.icon();
     }
 
     public static double titleX(Card c) {
@@ -137,6 +169,7 @@ public final class CardStyle {
     }
 
     public static String sideLabel(Card c, boolean input) {
+        if (!input && c.goal() != null) return Component.translatable("gui.data_energistics.plan_tree.final_output").getString();
         if (!(c.node().viewNode().sourceNode() instanceof Process))
             return Component.translatable("gui.data_energistics.plan_tree.card_" + (input ? "pool_in" : "pool_out")).getString();
         return Component.translatable("gui.data_energistics.plan_tree.role." + (input ? "input" : "output")).getString();
@@ -197,19 +230,20 @@ public final class CardStyle {
                 rect(g, x + w / 2 - .5, cy + 7, 1, bottom - cy - 7, ROW_SEAM);
             } else rect(g, x + w / 2 - .5, top, 1, bottom - top, ROW_SEAM);
         }
+        var goal = c.goal();
+        if (goal != null) {
+            var well = goal.well();
+            inset(g, well.x(), well.y(), well.width(), well.height(), PlanSkin.PANEL);
+        }
         for (boolean input : new boolean[] { true, false }) {
             var ports = c.ports().stream().filter(p -> p.input() == input).sorted(Comparator.comparingDouble(Slot::y)).toList();
             // Group only the real icon lane, not the whole label column. The lip remains continuous
             // across adjacent ports; an actual native inter-cluster gap stays open.
-            for (int i = 0; i < ports.size();) {
+            for (int i = 0; i < ports.size() && (input || goal == null);) {
                 int j = i;
                 while (j + 1 < ports.size() && ports.get(j + 1).y() - ports.get(j).y() <= GraphScene.ROW + .1) j++;
-                double px = ports.get(i).iconX() - 3, py = ports.get(i).y() - 11, ph = ports.get(j).y() + 11 - py;
-                rect(g, px, py, 22, ph, SLOT_RAIL);
-                rect(g, px, py, 22, 1, PlanSkin.SHADOW);
-                rect(g, px, py + 1, 1, ph - 2, PlanSkin.SHADOW);
-                rect(g, px, py + ph - 1, 22, 1, PlanSkin.RIM);
-                rect(g, px + 21, py + 1, 1, ph - 2, PlanSkin.RIM);
+                double px = ports.get(i).icon().x() - 3, py = ports.get(i).y() - 11, ph = ports.get(j).y() + 11 - py;
+                inset(g, px, py, 22, ph, SLOT_RAIL);
                 i = j + 1;
             }
             for (int i = 0; i < ports.size(); i++) {
@@ -236,6 +270,14 @@ public final class CardStyle {
         rect(g, x, y + 1, 1, h - 2, color);
         rect(g, x + w - 1, y + 1, 1, h - 2, color);
         rect(g, x, y + h - 1, w, 1, color);
+    }
+
+    private static <X extends Exception> void inset(Paint<X> g, double x, double y, double w, double h, int face) throws X {
+        rect(g, x, y, w, h, face);
+        rect(g, x, y, w, 1, PlanSkin.SHADOW);
+        rect(g, x, y + 1, 1, h - 2, PlanSkin.SHADOW);
+        rect(g, x, y + h - 1, w, 1, PlanSkin.RIM);
+        rect(g, x + w - 1, y + 1, 1, h - 2, PlanSkin.RIM);
     }
 
     private static <X extends Exception> void plate(Paint<X> g, double x, double y, double w, double h, int face, int border) throws X {

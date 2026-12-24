@@ -638,6 +638,7 @@
 	"gui.data_energistics.plan_tree.export_svg_visible.tooltip": "Preserves filters and folds with vector nodes, text and routes; AEKey icons are embedded textures.",
 	"gui.data_energistics.plan_tree.export_visible": "PNG · Visible graph",
 	"gui.data_energistics.plan_tree.export_visible.tooltip": "Preserves filters and folds in a transparent 1:1 PNG, independent of screen zoom.",
+	"gui.data_energistics.plan_tree.final_output": "Final output",
 	"gui.data_energistics.plan_tree.fit": "Fit graph",
 	"gui.data_energistics.plan_tree.fit.tooltip": "Center and fit every currently visible node.",
 	"gui.data_energistics.plan_tree.fold_help": "Shift+left/right: expand/collapse · Ctrl+Shift: recursive",

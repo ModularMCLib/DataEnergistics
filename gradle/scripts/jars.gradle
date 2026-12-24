@@ -20,6 +20,10 @@ sourcesJar {
         sourceSets.main.allSource.contains it.file
     }
     from delombok
+    // Use the packaged copies so the main source exclusion does not drop bundled licenses.
+    from(tasks.named('processResources')) {
+        include 'META-INF/licenses/**'
+    }
 }
 
 base {

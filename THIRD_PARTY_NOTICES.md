@@ -1,6 +1,14 @@
 # Third-party notices
 
-DataEnergistics distributes the following third-party libraries inside its mod artifact.
+DataEnergistics includes the following third-party code and libraries.
+
+## CalculatorCirrus
+
+- Upstream source: [Vfyjxf/CalculatorCirrus at c9ae9cf0](https://github.com/Vfyjxf/CalculatorCirrus/tree/c9ae9cf0b20008432c1a0c1fd93fd9f088287f96)
+- Copyright (c) 2024 vfyjxf
+- License: MIT. The [full license](src/main/resources/META-INF/licenses/CalculatorCirrus-MIT.txt) is included in the mod and source archives at `META-INF/licenses/CalculatorCirrus-MIT.txt`.
+- The crafting graph uses the port layout, anchors, view options, byproduct policy, origin colors and palette from CalculatorCirrus. The port removes the host-specific PlanDag and minimap conversions and adapts the resource types and color tokens to DataEnergistics.
+- `CirrusWireGeometry` uses the vertex caps and chamfers from `DagHitTester` and the orthogonal simplification from `FactoryEdgeRenderer`. The plan projection, quantities, controls and AEKey rendering use DataEnergistics data and assets.
 
 ## conditional-mixin 0.6.5
 

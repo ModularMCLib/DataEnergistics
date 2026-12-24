@@ -10,7 +10,7 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 /** Screen-pixel edge coverage without widening dense world-space route lanes. Render-thread scoped. */
-final class CraftingPlanGraphStrokes {
+final class GraphStrokes {
 
     private static final int QUADS_PER_BATCH = 2048;
     private final GuiGraphics graphics;
@@ -20,14 +20,14 @@ final class CraftingPlanGraphStrokes {
     private @Nullable VertexConsumer vertices;
     private int quads;
 
-    CraftingPlanGraphStrokes(GuiGraphics graphics, float pixelScale, @Nullable Bounds viewport) {
+    public GraphStrokes(GuiGraphics graphics, float pixelScale, @Nullable Bounds viewport) {
         this.graphics = graphics;
         this.pose = graphics.pose().last().pose();
         this.feather = 0.5 / pixelScale;
         this.viewport = viewport;
     }
 
-    void line(double ax, double ay, double bx, double by, double width, int color) {
+    public void line(double ax, double ay, double bx, double by, double width, int color) {
         double dx = bx - ax;
         double dy = by - ay;
         double length = Math.hypot(dx, dy);
@@ -76,7 +76,7 @@ final class CraftingPlanGraphStrokes {
         strip(ax, ay, bx, by, nx, ny, inner, outer, covered, transparent);
     }
 
-    void arrow(double fromX, double fromY, double tipX, double tipY, double size, double width, int color) {
+    public void arrow(double fromX, double fromY, double tipX, double tipY, double size, double width, int color) {
         double length = Math.hypot(tipX - fromX, tipY - fromY);
         if (length == 0) return;
         double dx = (tipX - fromX) / length;
@@ -88,7 +88,7 @@ final class CraftingPlanGraphStrokes {
         line(x - dy * depth * 0.55, y + dx * depth * 0.55, tipX, tipY, width, color);
     }
 
-    void fill(double left, double top, double right, double bottom, int color) {
+    public void fill(double left, double top, double right, double bottom, int color) {
         VertexConsumer buffer = nextQuad();
         buffer.addVertex(this.pose, (float) left, (float) top, 0).setColor(color);
         buffer.addVertex(this.pose, (float) left, (float) bottom, 0).setColor(color);
@@ -112,7 +112,7 @@ final class CraftingPlanGraphStrokes {
         return this.vertices;
     }
 
-    void flush() {
+    public void flush() {
         this.graphics.bufferSource().endBatch(RenderType.gui());
         this.vertices = null;
         this.quads = 0;

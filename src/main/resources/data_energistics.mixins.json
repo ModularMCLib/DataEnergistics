@@ -104,7 +104,6 @@
 		"normal.com.extendedae_plus.content.cutter.SuperCircuitCutterBlockEntityMixin",
 		"normal.com.extendedae_plus.util.uploadPattern.ProviderUploadUtilMixin",
 		"normal.com.fish_dan_.data_energistics.common.blockentity.digitalsupply.DigitalSupplyInterfaceBlockEntityMixin",
-		"normal.com.fish_dan_.data_energistics.common.menu.crafting.projection.TrinityCraftingPlanSummaryProjectionMixin",
 		"normal.com.glodblock.github.extendedae.common.inventory.InfinityCellInventoryMixin",
 		"normal.com.glodblock.github.extendedae.common.me.InscriberThreadMixin",
 		"normal.com.glodblock.github.extendedae.common.parts.PartExPatternProviderMixin",

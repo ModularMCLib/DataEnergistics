@@ -2,16 +2,17 @@
     padding-all: 0px;
 }
 .plan-tree-root button .__button_text__ {
-    font-size: 6.5;
+    font-size: 7;
     text-shadow: false;
     text-color: #FF343548;
     horizontal-align: center;
     vertical-align: center;
 }
 .plan-tree-title {
-    font-size: 8;
+    font-size: 9;
     text-color: #FF343548;
     text-shadow: false;
+    text-wrap: hide;
     adaptive-width: false;
     adaptive-height: false;
 }
@@ -19,16 +20,23 @@
     font-size: 6.5;
     text-color: #FF404052;
     text-shadow: false;
+    text-wrap: hide;
     adaptive-width: false;
     adaptive-height: false;
 }
 .plan-tree-help {
-    font-size: 5.5;
+    font-size: 6.5;
     text-color: #FF555568;
     text-shadow: false;
+    text-wrap: hide;
     adaptive-width: false;
     adaptive-height: false;
 }
 .plan-tree-popup {
     z-index: 500;
 }
+
+/* Like native Trinity/doll controls: selected/disabled skins are applied by the
+ * Java state binder because LDLib2 draws the base texture when disabled. */
+.plan-tree-root button.__disabled__ .__button_text__ { text-color: #FFE6E7F0; text-shadow: false; }
+.plan-tree-popup-panel { z-index: 499; }

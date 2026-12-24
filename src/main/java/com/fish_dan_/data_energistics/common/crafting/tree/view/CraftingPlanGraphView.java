@@ -43,6 +43,14 @@ public final class CraftingPlanGraphView {
     private final int root;
 
     public CraftingPlanGraphView(CraftingPlanGraph graph) {
+        this(graph, true);
+    }
+
+    /**
+     * Factory mode exposes the actual stage and every material port instead of embedding a
+     * process in a material card. Visibility/folding still follows the same authoritative graph.
+     */
+    public CraftingPlanGraphView(CraftingPlanGraph graph, boolean embedSimpleProcesses) {
         this.graph = graph;
         graph.nodes().forEach(node -> sourceNodes.put(node.id(), node));
         Int2ObjectMap<ObjectList<Edge>> incomingEdges = new Int2ObjectOpenHashMap<>();
@@ -59,7 +67,7 @@ public final class CraftingPlanGraphView {
         }
         GraphComponents sourceComponents = GraphComponents.find(graph, sourceNodes.keySet(), sourceOutgoing);
         for (Node node : sourceNodes.values()) {
-            if (!(node instanceof Process process) || !process.cycleIds().isEmpty() || sourceComponents.cyclicComponents().contains(sourceComponents.componentByNode().get(node.id()))) {
+            if (!embedSimpleProcesses || !(node instanceof Process process) || !process.cycleIds().isEmpty() || sourceComponents.cyclicComponents().contains(sourceComponents.componentByNode().get(node.id()))) {
                 continue;
             }
             ObjectList<Edge> parents = incomingEdges.getOrDefault(node.id(), ObjectList.of());
@@ -284,12 +292,10 @@ public final class CraftingPlanGraphView {
         }
         ObjectList<ViewEdge> visibleEdges = edges.stream().filter(edge -> visible.contains(edge.source()) && visible.contains(edge.target()) && (edge.cyclic() || !collapsedComponents.contains(components.componentByNode().get(edge.source()))))
                 .collect(ObjectArrayList.toList());
-        ObjectList<ObjectList<Integer>> visibleComponents = new ObjectArrayList<>();
+        ObjectList<IntList> visibleComponents = new ObjectArrayList<>();
         for (IntList group : components.members()) {
             if (!visible.contains(group.getInt(0))) continue;
-            ObjectArrayList<Integer> boxed = new ObjectArrayList<>(group.size());
-            for (int member : group) boxed.add(member);
-            visibleComponents.add(boxed);
+            visibleComponents.add(group);
         }
         return new ViewGraph(graph, root, nodes, visibleEdges, visibleComponents);
     }
@@ -372,12 +378,14 @@ public final class CraftingPlanGraphView {
     }
 
     public record ViewGraph(CraftingPlanGraph source, int rootId, ObjectList<ViewNode> nodes,
-                            ObjectList<ViewEdge> edges, ObjectList<ObjectList<Integer>> components) {
+                            ObjectList<ViewEdge> edges, ObjectList<IntList> components) {
 
         public ViewGraph {
             nodes = FastUtilCollections.immutableList(nodes);
             edges = FastUtilCollections.immutableList(edges);
-            components = components.stream().map(FastUtilCollections::immutableList).collect(ObjectArrayList.toList());
+            ObjectList<IntList> groups = new ObjectArrayList<>(components.size());
+            for (IntList group : components) groups.add(IntList.of(group.toIntArray()));
+            components = FastUtilCollections.immutableList(groups);
         }
     }
 

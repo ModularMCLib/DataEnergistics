@@ -31,7 +31,7 @@ import java.util.SequencedMap;
 import java.util.function.ObjIntConsumer;
 
 /** Reusable render-thread transparent target, with IO-thread pixel conversion before PNG encoding. */
-final class CraftingPlanGraphCapture implements AutoCloseable {
+final class GraphCapture implements AutoCloseable {
 
     private final RenderState previous;
     private final RenderTarget target = new CaptureTarget();
@@ -39,10 +39,10 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
     private final SequencedMap<RenderType, ByteBufferBuilder> glintBuffers = new Object2ObjectLinkedOpenHashMap<>(5);
 
     /** Keep raw GL state changes and readback together, outside any enclosing ModularUI draw batch. */
-    static ObjectArrayList<NativeImage> captureBatch(int width, int height, int count, ObjIntConsumer<CraftingPlanGraphCapture> draw) {
+    public static ObjectArrayList<NativeImage> captureBatch(int width, int height, int count, ObjIntConsumer<GraphCapture> draw) {
         var images = new ObjectArrayList<NativeImage>(count);
         UIBatching.drawImmediately(() -> {
-            try (var capture = new CraftingPlanGraphCapture(width, height)) {
+            try (var capture = new GraphCapture(width, height)) {
                 for (int index = 0; index < count; index++) {
                     draw.accept(capture, index);
                     images.add(capture.download());
@@ -55,7 +55,7 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
         return images;
     }
 
-    private CraftingPlanGraphCapture(int width, int height) {
+    private GraphCapture(int width, int height) {
         this.previous = new RenderState();
         this.vertexMemory = new ByteBufferBuilder(786432);
         try {
@@ -82,7 +82,7 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
     }
 
     /** Clears the previous capture and starts a fresh GUI pose; callers must flush before downloading. */
-    GuiGraphics begin(Minecraft client, double scale, double x, double y) {
+    public GuiGraphics begin(Minecraft client, double scale, double x, double y) {
         RenderSystem.disableScissor();
         GL11.glDisable(GL11.GL_STENCIL_TEST);
         RenderSystem.colorMask(true, true, true, true);
@@ -125,7 +125,7 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
      * The IO worker must own this RGBA image exclusively and call exactly once before encoding.
      * NativeImage's RGBA pixel API packs Java ints as ABGR, not ARGB.
      */
-    static void unpremultiplyAlpha(NativeImage image) {
+    public static void unpremultiplyAlpha(NativeImage image) {
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
                 int pixel = image.getPixelRGBA(x, y);
@@ -134,14 +134,21 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
         }
     }
 
-    /** Converts one tile row directly into the encoder's reusable RGBA buffer, without a second image copy. */
-    static void copyStraightRgbaRow(NativeImage image, int x, int y, int width, byte[] destination) {
+    /** Filter premultiplied samples before converting to straight RGBA so transparent edges retain their color. */
+    public static void resolve2xRow(NativeImage image, int x, int y, int width, byte[] destination) {
+        int top = y * 2;
         for (int pixelIndex = 0, offset = 0; pixelIndex < width; pixelIndex++, offset += 4) {
-            int pixel = straightAlpha(image.getPixelRGBA(x + pixelIndex, y));
-            destination[offset] = (byte) ABGR32.red(pixel);
-            destination[offset + 1] = (byte) ABGR32.green(pixel);
-            destination[offset + 2] = (byte) ABGR32.blue(pixel);
-            destination[offset + 3] = (byte) ABGR32.alpha(pixel);
+            int left = (x + pixelIndex) * 2;
+            int a = image.getPixelRGBA(left, top);
+            int b = image.getPixelRGBA(left + 1, top);
+            int c = image.getPixelRGBA(left, top + 1);
+            int d = image.getPixelRGBA(left + 1, top + 1);
+            int alpha = ABGR32.alpha(a) + ABGR32.alpha(b) + ABGR32.alpha(c) + ABGR32.alpha(d);
+            int opacity = (alpha + 2) / 4;
+            destination[offset] = opacity == 0 ? 0 : (byte) unpremultiplyChannel(ABGR32.red(a) + ABGR32.red(b) + ABGR32.red(c) + ABGR32.red(d), alpha);
+            destination[offset + 1] = opacity == 0 ? 0 : (byte) unpremultiplyChannel(ABGR32.green(a) + ABGR32.green(b) + ABGR32.green(c) + ABGR32.green(d), alpha);
+            destination[offset + 2] = opacity == 0 ? 0 : (byte) unpremultiplyChannel(ABGR32.blue(a) + ABGR32.blue(b) + ABGR32.blue(c) + ABGR32.blue(d), alpha);
+            destination[offset + 3] = (byte) opacity;
         }
     }
 

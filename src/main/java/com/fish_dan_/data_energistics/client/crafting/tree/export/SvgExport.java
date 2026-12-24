@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.export;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Layout;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 
 import appeng.api.client.AEKeyRendering;
@@ -24,18 +24,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.List;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 /** Vector layout export, with native item/fluid/custom-key icons embedded as transparent PNG textures. */
-public final class CraftingPlanGraphSvgExport {
+public final class SvgExport {
 
     private static final int ICON_SIZE = 64;
     private static final int ICON_BATCH_SIZE = 32;
     private static final long MAX_ICON_PNG_BYTES = 32L * 1024 * 1024;
 
-    private CraftingPlanGraphSvgExport() {}
+    private SvgExport() {}
 
     /**
      * Exports the exact supplied layout with no viewport clipping, geometric downscaling or selection highlights.
@@ -43,18 +42,18 @@ public final class CraftingPlanGraphSvgExport {
      * while PNG encoding, SVG serialization and filesystem operations run on the IO pool. Feedback returns to the
      * client thread. Graph/layout may be retained until completion; custom AEKey rendering failures fail the export.
      */
-    public static void export(CraftingPlanGraph graph, Layout layout, boolean showAmounts, Consumer<Component> feedback) {
+    public static void export(CraftingPlanGraph graph, PlanLayout layout, boolean showAmounts, Consumer<Component> feedback) {
         RenderSystem.assertOnRenderThread();
         Minecraft client = Minecraft.getInstance();
         try {
-            CraftingPlanGraphSvgWriter document = new CraftingPlanGraphSvgWriter(graph, layout, showAmounts);
+            SvgWriter document = new SvgWriter(graph, layout, showAmounts);
             Util.ioPool().execute(() -> save(client, document, feedback));
         } catch (Exception failure) {
             reportFailure(client, feedback, failure);
         }
     }
 
-    private static void save(Minecraft client, CraftingPlanGraphSvgWriter document, Consumer<Component> feedback) {
+    private static void save(Minecraft client, SvgWriter document, Consumer<Component> feedback) {
         Path destination = null;
         try {
             Path screenshots = client.gameDirectory.toPath().resolve("screenshots");
@@ -63,7 +62,7 @@ public final class CraftingPlanGraphSvgExport {
                     "DataEnergistics_CraftingPlan_" + Util.getFilenameFormattedDateTime() + "_", ".svg");
             try (BufferedWriter output = Files.newBufferedWriter(destination, StandardCharsets.UTF_8)) {
                 document.begin(output);
-                List<AEKey> keys = document.keys();
+                ObjectList<AEKey> keys = document.keys();
                 long encodedBytes = 0;
                 for (int first = 0; first < keys.size(); first += ICON_BATCH_SIZE) {
                     int start = first;
@@ -72,7 +71,7 @@ public final class CraftingPlanGraphSvgExport {
                     try (IconBatch batch = client.submit(() -> capture(client, keys, start, end)).join()) {
                         for (int index = 0; index < batch.images().size(); index++) {
                             NativeImage image = batch.images().get(index);
-                            CraftingPlanGraphCapture.unpremultiplyAlpha(image);
+                            GraphCapture.unpremultiplyAlpha(image);
                             byte[] png = image.asByteArray();
                             encodedBytes += png.length;
                             if (encodedBytes > MAX_ICON_PNG_BYTES) {
@@ -103,8 +102,8 @@ public final class CraftingPlanGraphSvgExport {
         }
     }
 
-    private static IconBatch capture(Minecraft client, List<AEKey> keys, int start, int end) {
-        return new IconBatch(CraftingPlanGraphCapture.captureBatch(ICON_SIZE, ICON_SIZE, end - start, (capture, index) -> {
+    private static IconBatch capture(Minecraft client, ObjectList<AEKey> keys, int start, int end) {
+        return new IconBatch(GraphCapture.captureBatch(ICON_SIZE, ICON_SIZE, end - start, (capture, index) -> {
             GuiGraphics graphics = capture.begin(client, ICON_SIZE / 16D, 0, 0);
             AEKeyRendering.drawInGui(client, graphics, 0, 0, keys.get(start + index));
             graphics.flush();

@@ -148,6 +148,7 @@ public class Data_Energistics {
         JEI("jei"),
         EMI("emi"),
         AE2_JEI_INTEGRATION("ae2jeiintegration"),
+        AE2_CRAFTING_TREE("ae2ct"),
         AE2WTLIB("ae2wtlib"),
         CURIOS("curios"),
         XAERO_WORLD_MAP("xaeroworldmap", "xaerolib"),

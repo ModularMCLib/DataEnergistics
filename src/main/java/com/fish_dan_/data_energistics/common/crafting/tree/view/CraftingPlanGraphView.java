@@ -43,6 +43,14 @@ public final class CraftingPlanGraphView {
     private final int root;
 
     public CraftingPlanGraphView(CraftingPlanGraph graph) {
+        this(graph, true);
+    }
+
+    /**
+     * Factory mode exposes the actual stage and every material port instead of embedding a
+     * process in a material card. Visibility/folding still follows the same authoritative graph.
+     */
+    public CraftingPlanGraphView(CraftingPlanGraph graph, boolean embedSimpleProcesses) {
         this.graph = graph;
         graph.nodes().forEach(node -> sourceNodes.put(node.id(), node));
         Int2ObjectMap<ObjectList<Edge>> incomingEdges = new Int2ObjectOpenHashMap<>();
@@ -59,7 +67,7 @@ public final class CraftingPlanGraphView {
         }
         GraphComponents sourceComponents = GraphComponents.find(graph, sourceNodes.keySet(), sourceOutgoing);
         for (Node node : sourceNodes.values()) {
-            if (!(node instanceof Process process) || !process.cycleIds().isEmpty() || sourceComponents.cyclicComponents().contains(sourceComponents.componentByNode().get(node.id()))) {
+            if (!embedSimpleProcesses || !(node instanceof Process process) || !process.cycleIds().isEmpty() || sourceComponents.cyclicComponents().contains(sourceComponents.componentByNode().get(node.id()))) {
                 continue;
             }
             ObjectList<Edge> parents = incomingEdges.getOrDefault(node.id(), ObjectList.of());

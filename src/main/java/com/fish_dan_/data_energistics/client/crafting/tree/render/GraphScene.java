@@ -34,7 +34,7 @@ import org.jspecify.annotations.Nullable;
 /** Shared card and wire data for rendering, hit testing and export. */
 public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2ObjectMap<Card> cardById, ObjectList<Label> labels) {
 
-    public static final int HEADER = 38, ROW = 26;
+    public static final int HEADER = 38;
     private static final int CARD_WIDTH = 256, ICON = 16;
 
     public record Wire(Route route, ObjectList<Point> points, boolean returned) {

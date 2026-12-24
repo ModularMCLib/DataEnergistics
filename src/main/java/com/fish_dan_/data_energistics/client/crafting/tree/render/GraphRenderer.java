@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GraphRenderer {
 
-    private static final SpriteTexture SLOT = PlanSkin.entry().setBorder(1);
     private static final SpriteTexture LABEL_PLATE = PlanSkin.LABEL_PLATE.sprite();
     private final GraphScene scene;
     private final ObjectArrayList<Card> visible = new ObjectArrayList<>();
@@ -97,14 +96,6 @@ public final class GraphRenderer {
             }
         }
         strokes.flush();
-        for (Card c : visible) {
-            var main = CardStyle.mainIcon(c, macro);
-            if (main != null && (c.source() || !macro)) slot(graphics, main.x(), main.y(), main.side());
-            if (!macro && !c.source()) for (var port : c.ports()) {
-                var icon = CardStyle.portIcon(c, port);
-                slot(graphics, icon.x(), icon.y(), icon.side());
-            }
-        }
         graphics.flush();
         for (var label : visibleLabels) drawText(graphics, label.amount(), label.x() + 4, label.y() + 1, label.scale(), GraphColors.TEXT);
         for (Card c : visible) {
@@ -179,10 +170,6 @@ public final class GraphRenderer {
             }
             distance += length;
         }
-    }
-
-    private static void slot(GuiGraphics g, double x, double y, int side) {
-        SLOT.draw(g, 0, 0, (float) (x - 1), (float) (y - 1), side + 2, side + 2, 0);
     }
 
     private static void icon(GuiGraphics g, AEKey key, double x, double y, double size) {

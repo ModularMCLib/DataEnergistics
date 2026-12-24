@@ -12,8 +12,6 @@ import net.minecraft.network.chat.Component;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
-
 /**
  * Read-only presentation of native Factory cards. The same pixel geometry is shared by the
  * live renderer, hit test and vector export. No coordinates of the native graph are changed.
@@ -23,7 +21,6 @@ public final class CardStyle {
     private static final int VALUE_BAND = 20;
     private static final int RAIL_PLATE = 0xFFD9DAE3;
     private static final int ROW_SEAM = 0xFFC2C4D0;
-    private static final int SLOT_RAIL = 0xFFB9BDCE;
     private static final int VALUE_STRIP = 0xFFCFD1DB;
     private static final int MACRO_FACE = 0xFFCBCCD4;
     private static final int MATERIAL_FACE = 0xFFDBDDE5;
@@ -33,7 +30,7 @@ public final class CardStyle {
 
     public record IconBox(double x, double y, int side) {}
 
-    public record GoalOutput(Slot port, Bounds well, IconBox icon, double textX, double textWidth) {}
+    public record GoalOutput(Slot port, IconBox icon, double textX, double textWidth) {}
 
     /** Draws the same rectangular decoration on the render thread or into one SVG export. */
     @FunctionalInterface
@@ -73,14 +70,14 @@ public final class CardStyle {
             goal = port;
         }
         if (goal == null) return null;
-        double x = node.x() + 140, y = node.y() + GraphScene.HEADER + 4;
-        double width = node.width() - 147, height = node.height() - GraphScene.HEADER - VALUE_BAND - 8;
-        if (height < 28) return null;
-        int side = Math.min(32, (int) height - 2);
-        double center = y + height / 2;
-        double textX = x + side + 15;
-        return new GoalOutput(goal, new Bounds(x, y, width, height), new IconBox(x + 8, center - side / 2.0, side),
-                textX, x + width - 7 - textX);
+        double height = node.height() - GraphScene.HEADER - VALUE_BAND;
+        if (height < 36) return null;
+        int side = 24;
+        double x = node.x() + 142;
+        double center = node.y() + GraphScene.HEADER + height / 2;
+        double textX = x + side + 6;
+        return new GoalOutput(goal, new IconBox(x, center - side / 2.0, side), textX,
+                node.x() + node.width() - 9 - textX);
     }
 
     public static IconBox portIcon(Card card, Slot port) {
@@ -149,7 +146,7 @@ public final class CardStyle {
         int amountWidth = amounts ? port.quantityWidth() : 0;
         var goal = card.goal();
         if (goal != null && goal.port() == port) {
-            double center = goal.well().y() + goal.well().height() / 2;
+            double center = goal.icon().y() + goal.icon().side() / 2.0;
             return textRow(goal.textX(), goal.textWidth(), center - 6, center - 12, center + .5,
                     1.1F, 1.1F, port.labelWidth(), amountWidth);
         }
@@ -220,12 +217,7 @@ public final class CardStyle {
         } else if (related) {
             ring(g, x + 1, y + 1, w - 2, h - 2, 0xFF6995AB);
         }
-        if (c.source()) {
-            // A compact tag: the icon is the single physical recessed item slot, not a second card.
-            if (!macro) rect(g, x + 28, y + 5, 1, h - 10, ROW_SEAM);
-            return;
-        }
-        if (macro) return;
+        if (c.source() || macro) return;
         int title = c.cycle() >= 0 ? GraphColors.LOOP_HEADER : PlanSkin.PANEL;
         double header = GraphScene.HEADER;
         rect(g, x + 3, y + 3, w - 6, header - 4, title);
@@ -244,33 +236,10 @@ public final class CardStyle {
                 rect(g, x + w / 2 - .5, cy + 7, 1, bottom - cy - 7, ROW_SEAM);
             } else rect(g, x + w / 2 - .5, top, 1, bottom - top, ROW_SEAM);
         }
-        var goal = c.goal();
-        if (goal != null) {
-            var well = goal.well();
-            inset(g, well.x(), well.y(), well.width(), well.height(), PlanSkin.PANEL);
-        }
-        for (boolean input : new boolean[] { true, false }) {
-            var ports = c.ports().stream().filter(p -> p.input() == input).sorted(Comparator.comparingDouble(Slot::y)).toList();
-            // Group only the real icon lane, not the whole label column. The lip remains continuous
-            // across adjacent ports; an actual native inter-cluster gap stays open.
-            for (int i = 0; i < ports.size() && (input || goal == null);) {
-                int j = i;
-                while (j + 1 < ports.size() && ports.get(j + 1).y() - ports.get(j).y() <= GraphScene.ROW + .1) j++;
-                double px = ports.get(i).icon().x() - 3, py = ports.get(i).y() - 11, ph = ports.get(j).y() + 11 - py;
-                inset(g, px, py, 22, ph, SLOT_RAIL);
-                i = j + 1;
-            }
-            for (int i = 0; i < ports.size(); i++) {
-                var p = ports.get(i);
-                if (i + 1 < ports.size() && ports.get(i + 1).y() - p.y() <= GraphScene.ROW + .1) {
-                    double start = input ? c.x() + 30 : c.x() + 142;
-                    rect(g, start, p.y() + 13, 82, 1, ROW_SEAM);
-                }
-                if (p.connected()) {
-                    // Pin color matches native origin; it remains on the inside of the real anchor.
-                    double px = input ? x + 3 : x + w - 5;
-                    rect(g, px, p.y() - 4, 2, 8, p.color());
-                }
+        for (Slot port : c.ports()) {
+            if (port.connected()) {
+                double px = port.input() ? x + 3 : x + w - 5;
+                rect(g, px, port.y() - 4, 2, 8, port.color());
             }
         }
     }
@@ -284,14 +253,6 @@ public final class CardStyle {
         rect(g, x, y + 1, 1, h - 2, color);
         rect(g, x + w - 1, y + 1, 1, h - 2, color);
         rect(g, x, y + h - 1, w, 1, color);
-    }
-
-    private static <X extends Exception> void inset(Paint<X> g, double x, double y, double w, double h, int face) throws X {
-        rect(g, x, y, w, h, face);
-        rect(g, x, y, w, 1, PlanSkin.SHADOW);
-        rect(g, x, y + 1, 1, h - 2, PlanSkin.SHADOW);
-        rect(g, x, y + h - 1, w, 1, PlanSkin.RIM);
-        rect(g, x + w - 1, y + 1, 1, h - 2, PlanSkin.RIM);
     }
 
     private static <X extends Exception> void plate(Paint<X> g, double x, double y, double w, double h, int face, int border) throws X {

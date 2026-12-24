@@ -836,7 +836,7 @@ public final class FactoryPortLayout {
                     null,
                     null,
                     List.of());
-            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group, true)).ports.add(anchor);
+            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group)).ports.add(anchor);
         }
         for (FactoryPlan.CatalystRequirement cat : step.catalysts()) {
             if (cat.perMachine() <= 0L) {
@@ -869,7 +869,7 @@ public final class FactoryPortLayout {
                     null,
                     null,
                     List.of());
-            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group, true)).ports.add(anchor);
+            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group)).ports.add(anchor);
         }
         List<MutableCluster> list = new ObjectArrayList<>(byGroup.values());
         list.sort(Comparator.comparingInt((MutableCluster c) -> c.group.sortOrder()).thenComparing(c -> c.group.id().toString()));
@@ -930,7 +930,7 @@ public final class FactoryPortLayout {
                     policy,
                     null,
                     List.of());
-            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group, false)).ports.add(anchor);
+            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group)).ports.add(anchor);
         }
         for (MutableCluster c : byGroup.values()) {
             c.ports.sort(
@@ -2247,62 +2247,40 @@ public final class FactoryPortLayout {
 
     // region internal structs
 
-    private static final class RawLink {
-
-        final String fromNodeId;
-        final boolean fromSourceCard;
-        final String toNodeId;
-        final StackKey resource;
-        final boolean catalyst;
-        final boolean byproduct;
-        final double ratePerSecond;
-        final long catalystPerMachine;
-
-        RawLink(String fromNodeId, boolean fromSourceCard, String toNodeId, StackKey resource, boolean catalyst, boolean byproduct, double ratePerSecond, long catalystPerMachine) {
-            this.fromNodeId = fromNodeId;
-            this.fromSourceCard = fromSourceCard;
-            this.toNodeId = toNodeId;
-            this.resource = resource;
-            this.catalyst = catalyst;
-            this.byproduct = byproduct;
-            this.ratePerSecond = ratePerSecond;
-            this.catalystPerMachine = catalystPerMachine;
-        }
-    }
+    private record RawLink(String fromNodeId, boolean fromSourceCard, String toNodeId, StackKey resource,
+                           boolean catalyst, boolean byproduct, double ratePerSecond, long catalystPerMachine) {}
 
     private static final class MutableCluster {
 
-        final PortGroup group;
-        final boolean input;
-        final List<Ports.Anchor> ports = new ObjectArrayList<>();
+        private final PortGroup group;
+        private final List<Ports.Anchor> ports = new ObjectArrayList<>();
 
-        MutableCluster(PortGroup group, boolean input) {
+        private MutableCluster(PortGroup group) {
             this.group = group;
-            this.input = input;
         }
 
-        float height() {
+        private float height() {
             return clusterHeaderHeight + ports.size() * portRowHeight + clusterPadBottom;
         }
     }
 
     private static final class LayoutNode {
 
-        final String id;
-        final boolean isSource;
-        final boolean isDummy;
-        final FactoryPlan.@Nullable Step step;
-        final Ports.@Nullable Source source;
-        final List<MutableCluster> inClusters;
-        final List<MutableCluster> outClusters;
-        final Object2FloatMap<String> portRelY = new Object2FloatOpenHashMap<>(4);
-        final float width;
-        final float height;
-        final float ioHeight;
-        int layer;
-        int orderInLayer;
-        float x;
-        float y;
+        private final String id;
+        private final boolean isSource;
+        private final boolean isDummy;
+        private final FactoryPlan.@Nullable Step step;
+        private final Ports.@Nullable Source source;
+        private final List<MutableCluster> inClusters;
+        private final List<MutableCluster> outClusters;
+        private final Object2FloatMap<String> portRelY = new Object2FloatOpenHashMap<>(4);
+        private final float width;
+        private final float height;
+        private final float ioHeight;
+        private int layer;
+        private int orderInLayer;
+        private float x;
+        private float y;
 
         private LayoutNode(
                            String id,
@@ -2327,10 +2305,10 @@ public final class FactoryPortLayout {
             this.ioHeight = ioHeight;
         }
 
-        static LayoutNode machine(
-                                  FactoryPlan.Step step,
-                                  List<MutableCluster> inClusters,
-                                  List<MutableCluster> outClusters) {
+        private static LayoutNode machine(
+                                          FactoryPlan.Step step,
+                                          List<MutableCluster> inClusters,
+                                          List<MutableCluster> outClusters) {
             float inH = clustersHeight(inClusters);
             float outH = clustersHeight(outClusters);
             float ioH = Math.max(portRowHeight + 6.0f, Math.max(inH, outH) + ioPadTop + ioPadBottom);
@@ -2338,8 +2316,8 @@ public final class FactoryPortLayout {
             return new LayoutNode(step.stepId(), false, false, step, null, inClusters, outClusters, cardWidth, h, ioH);
         }
 
-        static LayoutNode source(Ports.Source model, PortGroup group, boolean connected) {
-            MutableCluster out = new MutableCluster(group, false);
+        private static LayoutNode source(Ports.Source model, PortGroup group, boolean connected) {
+            MutableCluster out = new MutableCluster(group);
             Ports.Anchor p = new Ports.Anchor(
                     Ports.portId(model.nodeId(), false, model.resource()),
                     model.nodeId(),
@@ -2369,7 +2347,7 @@ public final class FactoryPortLayout {
             return n;
         }
 
-        static LayoutNode dummy(String id, int layer) {
+        private static LayoutNode dummy(String id, int layer) {
             LayoutNode n = new LayoutNode(id, false, true, null, null, List.of(), List.of(), 4.0f, 4.0f, 0);
             n.layer = layer;
             n.portRelY.put(id + ":p", 2.0f);
@@ -2390,11 +2368,11 @@ public final class FactoryPortLayout {
             return sum;
         }
 
-        int kindRank() {
+        private int kindRank() {
             return isSource ? 0 : (isDummy ? 2 : 1);
         }
 
-        void recomputePortOffsets() {
+        private void recomputePortOffsets() {
             if (isSource || isDummy) {
                 return;
             }
@@ -2423,11 +2401,11 @@ public final class FactoryPortLayout {
             }
         }
 
-        float portRelY(String portId) {
+        private float portRelY(String portId) {
             return portRelY.getOrDefault(portId, height * 0.5f);
         }
 
-        NodePlacement freeze(Set<String> connectedPorts, Map<String, List<String>> originKeysByInputPort) {
+        private NodePlacement freeze(Set<String> connectedPorts, Map<String, List<String>> originKeysByInputPort) {
             Map<String, Ports.Anchor> portMap = new Object2ObjectLinkedOpenHashMap<>();
             List<Ports.Cluster> frozenIn = new ObjectArrayList<>(inClusters.size());
             float cy = headerHeight + ioPadTop;
@@ -2477,21 +2455,21 @@ public final class FactoryPortLayout {
 
     private static final class MutableEdge {
 
-        final String id;
-        final String fromNodeId;
-        final String fromPortId;
-        final String toNodeId;
-        final String toPortId;
-        final StackKey resource;
-        EdgeKind kind;
-        final boolean fromSourceCard;
-        boolean byproduct;
-        boolean loopBack;
-        double ratePerSecond;
-        long catalystPerMachine;
-        final List<SegmentHop> hops = new ObjectArrayList<>();
+        private final String id;
+        private final String fromNodeId;
+        private final String fromPortId;
+        private final String toNodeId;
+        private final String toPortId;
+        private final StackKey resource;
+        private EdgeKind kind;
+        private final boolean fromSourceCard;
+        private boolean byproduct;
+        private boolean loopBack;
+        private double ratePerSecond;
+        private long catalystPerMachine;
+        private final List<SegmentHop> hops = new ObjectArrayList<>();
 
-        MutableEdge(String id, String fromNodeId, String fromPortId, String toNodeId, String toPortId, StackKey resource, EdgeKind kind, boolean fromSourceCard, boolean byproduct, double ratePerSecond, long catalystPerMachine) {
+        private MutableEdge(String id, String fromNodeId, String fromPortId, String toNodeId, String toPortId, StackKey resource, EdgeKind kind, boolean fromSourceCard, boolean byproduct, double ratePerSecond, long catalystPerMachine) {
             this.id = id;
             this.fromNodeId = fromNodeId;
             this.fromPortId = fromPortId;
@@ -2506,37 +2484,20 @@ public final class FactoryPortLayout {
         }
     }
 
-    private static final class SegmentHop {
-
-        final MutableEdge edge;
-        final int gutter;
-        final String fromId;
-        final String fromPortId;
-        final String toId;
-        final String toPortId;
-
-        SegmentHop(MutableEdge edge, int gutter, String fromId, String fromPortId, String toId, String toPortId) {
-            this.edge = edge;
-            this.gutter = gutter;
-            this.fromId = fromId;
-            this.fromPortId = fromPortId;
-            this.toId = toId;
-            this.toPortId = toPortId;
-        }
-    }
+    private record SegmentHop(MutableEdge edge, int gutter, String fromId, String fromPortId, String toId, String toPortId) {}
 
     private static final class GutterNet {
 
-        final MutableEdge edge;
-        final List<SegmentHop> hops = new ObjectArrayList<>();
-        float minY;
-        float maxY;
-        float srcY;
-        boolean goingDown;
-        int laneIndex = -1;
-        float laneX;
+        private final MutableEdge edge;
+        private final List<SegmentHop> hops = new ObjectArrayList<>();
+        private float minY;
+        private float maxY;
+        private float srcY;
+        private boolean goingDown;
+        private int laneIndex = -1;
+        private float laneX;
 
-        GutterNet(MutableEdge edge) {
+        private GutterNet(MutableEdge edge) {
             this.edge = edge;
         }
     }
@@ -2545,13 +2506,13 @@ public final class FactoryPortLayout {
 
     private static final class PavBlock {
 
-        final int start;
-        int end;
-        double weightedSum;
-        double weightSum;
-        double topY;
+        private final int start;
+        private int end;
+        private double weightedSum;
+        private double weightSum;
+        private double topY;
 
-        PavBlock(int start, int end, double weightedSum, double weightSum) {
+        private PavBlock(int start, int end, double weightedSum, double weightSum) {
             this.start = start;
             this.end = end;
             this.weightedSum = weightedSum;

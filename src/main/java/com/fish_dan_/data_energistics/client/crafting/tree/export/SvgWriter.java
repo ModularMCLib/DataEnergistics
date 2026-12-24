@@ -32,7 +32,7 @@ final class SvgWriter {
     private final boolean showAmounts;
     private final ObjectList<AEKey> keys = new ObjectArrayList<>();
 
-    SvgWriter(CraftingPlanGraph graph, PlanLayout layout, boolean showAmounts) {
+    public SvgWriter(CraftingPlanGraph graph, PlanLayout layout, boolean showAmounts) {
         Bounds bounds = layout.bounds();
         if (!Double.isFinite(bounds.x()) || !Double.isFinite(bounds.y()) || !Double.isFinite(bounds.width()) || !Double.isFinite(bounds.height()) || bounds.width() <= 0 || bounds.height() <= 0) {
             throw new IllegalArgumentException("The crafting graph must have finite, positive export bounds");
@@ -56,18 +56,18 @@ final class SvgWriter {
         }
     }
 
-    ObjectList<AEKey> keys() {
+    public ObjectList<AEKey> keys() {
         return this.keys;
     }
 
-    void begin(Writer output) throws IOException {
+    public void begin(Writer output) throws IOException {
         Bounds bounds = this.layout.bounds();
         output.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         output.write("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"" + bounds.width() + "\" height=\"" + bounds.height() + "\" viewBox=\"" + bounds.x() + " " + bounds.y() + " " + bounds.width() + " " + bounds.height() + "\">\n");
         output.write("<desc>Crafting plan: vector nodes, connections and text; embedded native AEKey raster icons.</desc>\n<defs>\n");
     }
 
-    void finish(Writer out) throws IOException {
+    public void finish(Writer out) throws IOException {
         out.write("</defs>\n");
         out.write("<g data-layout=\"calculator-cirrus-factory-port-layout\">\n");
         for (var net : scene.nets()) {

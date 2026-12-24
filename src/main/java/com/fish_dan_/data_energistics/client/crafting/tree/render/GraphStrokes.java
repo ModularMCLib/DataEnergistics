@@ -20,14 +20,14 @@ final class GraphStrokes {
     private @Nullable VertexConsumer vertices;
     private int quads;
 
-    GraphStrokes(GuiGraphics graphics, float pixelScale, @Nullable Bounds viewport) {
+    public GraphStrokes(GuiGraphics graphics, float pixelScale, @Nullable Bounds viewport) {
         this.graphics = graphics;
         this.pose = graphics.pose().last().pose();
         this.feather = 0.5 / pixelScale;
         this.viewport = viewport;
     }
 
-    void line(double ax, double ay, double bx, double by, double width, int color) {
+    public void line(double ax, double ay, double bx, double by, double width, int color) {
         double dx = bx - ax;
         double dy = by - ay;
         double length = Math.hypot(dx, dy);
@@ -76,7 +76,7 @@ final class GraphStrokes {
         strip(ax, ay, bx, by, nx, ny, inner, outer, covered, transparent);
     }
 
-    void arrow(double fromX, double fromY, double tipX, double tipY, double size, double width, int color) {
+    public void arrow(double fromX, double fromY, double tipX, double tipY, double size, double width, int color) {
         double length = Math.hypot(tipX - fromX, tipY - fromY);
         if (length == 0) return;
         double dx = (tipX - fromX) / length;
@@ -88,28 +88,7 @@ final class GraphStrokes {
         line(x - dy * depth * 0.55, y + dx * depth * 0.55, tipX, tipY, width, color);
     }
 
-    /** Small antialiased round branch marker; ports and return diamonds retain their own shapes. */
-    void disc(double x, double y, double radius, int color) {
-        if (radius <= 0) return;
-        double inner = Math.max(0, radius - feather * .35), outer = radius + feather * .35;
-        int transparent = color & 0xFFFFFF;
-        for (int i = 0; i < 12; i++) {
-            double a = i * Math.PI / 6, b = (i + 1) * Math.PI / 6;
-            double ax = Math.cos(a), ay = Math.sin(a), bx = Math.cos(b), by = Math.sin(b);
-            VertexConsumer fill = nextQuad();
-            fill.addVertex(this.pose, (float) x, (float) y, 0).setColor(color);
-            fill.addVertex(this.pose, (float) (x + bx * inner), (float) (y + by * inner), 0).setColor(color);
-            fill.addVertex(this.pose, (float) (x + ax * inner), (float) (y + ay * inner), 0).setColor(color);
-            fill.addVertex(this.pose, (float) x, (float) y, 0).setColor(color);
-            VertexConsumer fringe = nextQuad();
-            fringe.addVertex(this.pose, (float) (x + ax * inner), (float) (y + ay * inner), 0).setColor(color);
-            fringe.addVertex(this.pose, (float) (x + bx * inner), (float) (y + by * inner), 0).setColor(color);
-            fringe.addVertex(this.pose, (float) (x + bx * outer), (float) (y + by * outer), 0).setColor(transparent);
-            fringe.addVertex(this.pose, (float) (x + ax * outer), (float) (y + ay * outer), 0).setColor(transparent);
-        }
-    }
-
-    void fill(double left, double top, double right, double bottom, int color) {
+    public void fill(double left, double top, double right, double bottom, int color) {
         VertexConsumer buffer = nextQuad();
         buffer.addVertex(this.pose, (float) left, (float) top, 0).setColor(color);
         buffer.addVertex(this.pose, (float) left, (float) bottom, 0).setColor(color);
@@ -133,7 +112,7 @@ final class GraphStrokes {
         return this.vertices;
     }
 
-    void flush() {
+    public void flush() {
         this.graphics.bufferSource().endBatch(RenderType.gui());
         this.vertices = null;
         this.quads = 0;

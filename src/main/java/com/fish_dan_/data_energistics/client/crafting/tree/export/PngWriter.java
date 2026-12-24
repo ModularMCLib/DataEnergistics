@@ -36,7 +36,7 @@ final class PngWriter implements AutoCloseable {
     private boolean closed;
 
     /** Starts a PNG with positive dimensions; neither construction nor close takes stream ownership. */
-    PngWriter(OutputStream output, int width, int height) throws IOException {
+    public PngWriter(OutputStream output, int width, int height) throws IOException {
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("PNG dimensions must be positive");
         }
@@ -58,7 +58,7 @@ final class PngWriter implements AutoCloseable {
      * left-to-right and top-to-bottom and must not cross a row. The array may be reused on return.
      * Invalid bounds leave the writer unchanged; an IO failure aborts it and is propagated.
      */
-    void writeRowSegment(byte[] rgba, int offset, int pixelCount) throws IOException {
+    public void writeRowSegment(byte[] rgba, int offset, int pixelCount) throws IOException {
         ensureOpen();
         if (completedRows == height) {
             throw new IllegalStateException("All PNG pixels have already been written");
@@ -89,7 +89,7 @@ final class PngWriter implements AutoCloseable {
      * Repeated calls after success do nothing. Incomplete input is rejected without ending the
      * image, allowing the caller to supply the missing pixels. Does not flush or close the output.
      */
-    void finish() throws IOException {
+    public void finish() throws IOException {
         ensureOpen();
         if (finished) {
             return;

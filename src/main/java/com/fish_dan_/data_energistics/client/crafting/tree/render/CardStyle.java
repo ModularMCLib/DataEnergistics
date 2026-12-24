@@ -17,14 +17,14 @@ import java.util.Comparator;
  */
 public final class CardStyle {
 
-    public static final int VALUE_BAND = 20;
-    public static final int RAIL_PLATE = 0xFFD9DAE3;
-    public static final int ROW_SEAM = 0xFFC2C4D0;
-    public static final int SLOT_RAIL = 0xFFB9BDCE;
-    public static final int VALUE_STRIP = 0xFFCFD1DB;
-    public static final int MACRO_FACE = 0xFFCBCCD4;
-    public static final int MATERIAL_FACE = 0xFFDBDDE5;
-    public static final int SHORTAGE_FACE = 0xFFEAD7DD;
+    private static final int VALUE_BAND = 20;
+    private static final int RAIL_PLATE = 0xFFD9DAE3;
+    private static final int ROW_SEAM = 0xFFC2C4D0;
+    private static final int SLOT_RAIL = 0xFFB9BDCE;
+    private static final int VALUE_STRIP = 0xFFCFD1DB;
+    private static final int MACRO_FACE = 0xFFCBCCD4;
+    private static final int MATERIAL_FACE = 0xFFDBDDE5;
+    private static final int SHORTAGE_FACE = 0xFFEAD7DD;
 
     private CardStyle() {}
 

@@ -39,7 +39,7 @@ final class GraphCapture implements AutoCloseable {
     private final SequencedMap<RenderType, ByteBufferBuilder> glintBuffers = new Object2ObjectLinkedOpenHashMap<>(5);
 
     /** Keep raw GL state changes and readback together, outside any enclosing ModularUI draw batch. */
-    static ObjectArrayList<NativeImage> captureBatch(int width, int height, int count, ObjIntConsumer<GraphCapture> draw) {
+    public static ObjectArrayList<NativeImage> captureBatch(int width, int height, int count, ObjIntConsumer<GraphCapture> draw) {
         var images = new ObjectArrayList<NativeImage>(count);
         UIBatching.drawImmediately(() -> {
             try (var capture = new GraphCapture(width, height)) {
@@ -82,7 +82,7 @@ final class GraphCapture implements AutoCloseable {
     }
 
     /** Clears the previous capture and starts a fresh GUI pose; callers must flush before downloading. */
-    GuiGraphics begin(Minecraft client, double scale, double x, double y) {
+    public GuiGraphics begin(Minecraft client, double scale, double x, double y) {
         RenderSystem.disableScissor();
         GL11.glDisable(GL11.GL_STENCIL_TEST);
         RenderSystem.colorMask(true, true, true, true);
@@ -125,7 +125,7 @@ final class GraphCapture implements AutoCloseable {
      * The IO worker must own this RGBA image exclusively and call exactly once before encoding.
      * NativeImage's RGBA pixel API packs Java ints as ABGR, not ARGB.
      */
-    static void unpremultiplyAlpha(NativeImage image) {
+    public static void unpremultiplyAlpha(NativeImage image) {
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
                 int pixel = image.getPixelRGBA(x, y);
@@ -135,7 +135,7 @@ final class GraphCapture implements AutoCloseable {
     }
 
     /** Filter premultiplied samples before converting to straight RGBA so transparent edges retain their color. */
-    static void resolve2xRow(NativeImage image, int x, int y, int width, byte[] destination) {
+    public static void resolve2xRow(NativeImage image, int x, int y, int width, byte[] destination) {
         int top = y * 2;
         for (int pixelIndex = 0, offset = 0; pixelIndex < width; pixelIndex++, offset += 4) {
             int left = (x + pixelIndex) * 2;

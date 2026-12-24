@@ -130,11 +130,19 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         public static final int HEIGHT = 10;
 
         public float scale() {
+            return scale(textWidth);
+        }
+
+        private static float scale(int textWidth) {
             return Math.min(.9F, 39F / textWidth);
         }
 
         public double width() {
-            return Math.max(11, textWidth * scale() + 7);
+            return width(textWidth);
+        }
+
+        private static double width(int textWidth) {
+            return Math.max(11, textWidth * scale(textWidth) + 7);
         }
 
         public double x() {
@@ -183,6 +191,58 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             if (adjusted != null) adjusted.add(to);
         }
         return adjusted == null ? route : FastUtilCollections.immutableList(adjusted);
+    }
+
+    private static @Nullable Point labelPoint(Wire wire, PlanLayout.EdgeLabel label, int textWidth, boolean shared, ObjectList<Junction> tees) {
+        var points = wire.points();
+        int last = points.size() - 1;
+        if (last < 1) return null;
+        double width = Label.width(textWidth);
+        if (shared && !wire.route().loopBack()) {
+            // Trunk amounts stay at the source. A branch amount belongs on the approach to its own input.
+            int end = label.trunkLabel() ? 1 : last;
+            return labelOnSegment(points.get(end - 1), points.get(end), label.trunkLabel() ? label.point() : null,
+                    width, end == last ? wire.terminal() + 2 : 2, tees, label.trunkLabel());
+        }
+        Point best = null;
+        double distance = Double.POSITIVE_INFINITY;
+        for (int end = 1; end <= last; end++) {
+            var point = labelOnSegment(points.get(end - 1), points.get(end), label.point(), width,
+                    end == last ? wire.terminal() + 2 : 2, ObjectList.of(), false);
+            if (point == null) continue;
+            double dx = point.x() - label.point().x(), dy = point.y() - label.point().y();
+            double squared = dx * dx + dy * dy;
+            if (squared < distance) {
+                best = point;
+                distance = squared;
+            }
+        }
+        return best;
+    }
+
+    private static @Nullable Point labelOnSegment(Point from, Point to, @Nullable Point preferred, double width, double endGap,
+                                                  ObjectList<Junction> tees, boolean trunk) {
+        boolean horizontal = from.y() == to.y();
+        double start = horizontal ? from.x() : from.y(), stop = horizontal ? to.x() : to.y();
+        double fixed = horizontal ? from.y() : from.x();
+        double direction = Math.signum(stop - start), length = Math.abs(stop - start);
+        double left = 0, right = length;
+        for (var tee : tees) {
+            var p = tee.point();
+            // Native tee coordinates are rounded to half pixels.
+            if (Math.abs((horizontal ? p.y() : p.x()) - fixed) > .25) continue;
+            double offset = ((horizontal ? p.x() : p.y()) - start) * direction;
+            if (offset < 0 || offset > length) continue;
+            if (trunk) right = Math.min(right, offset);
+            else left = Math.max(left, offset);
+        }
+        double radius = (horizontal ? width : Label.HEIGHT) / 2;
+        left += radius + 2;
+        right -= radius + endGap;
+        if (left > right) return null;
+        double offset = preferred == null ? (left + right) / 2 : ((horizontal ? preferred.x() : preferred.y()) - start) * direction;
+        double along = start + direction * Math.clamp(offset, left, right);
+        return horizontal ? new Point(along, fixed) : new Point(fixed, along);
     }
 
     public static GraphScene build(CraftingPlanGraph graph, PlanLayout layout) {
@@ -263,18 +323,24 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         }
         var forwardRoutesByPort = new Object2IntOpenHashMap<String>();
         Object2ObjectMap<String, ObjectList<Wire>> runs = new Object2ObjectLinkedOpenHashMap<>();
+        var wires = new ObjectArrayList<Wire>(routes.size());
         for (var r : routes) {
             boolean returned = false;
             for (int id : r.originalEdgeIds()) {
                 var e = original.get(id);
                 if (e != null && e.role() == Role.REMAINDER) returned = true;
             }
-            runs.computeIfAbsent(r.fromPortId(), unused -> new ObjectArrayList<>()).add(new Wire(r, wirePoints(r.points()), returned));
+            var wire = new Wire(r, wirePoints(r.points()), returned);
+            wires.add(wire);
+            runs.computeIfAbsent(r.fromPortId(), unused -> new ObjectArrayList<>()).add(wire);
             if (!r.loopBack()) forwardRoutesByPort.addTo(r.fromPortId(), 1);
         }
+        Object2ObjectMap<String, ObjectList<Junction>> tees = new Object2ObjectOpenHashMap<>();
+        for (var tee : layout.junctions()) tees.computeIfAbsent(tee.fromPortId(), unused -> new ObjectArrayList<>()).add(tee);
         ObjectList<Label> labels = new ObjectArrayList<>(layout.labels().size());
         for (var label : layout.labels()) {
-            var r = routes.get(label.routeId());
+            var wire = wires.get(label.routeId());
+            var r = wire.route();
             ObjectList<CraftingPlanGraph.Edge> candidates = new ObjectArrayList<>();
             var ids = r.originalEdgeIds();
             if (!r.materialFlow()) continue;
@@ -301,12 +367,12 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
                 var e = candidates.getFirst();
                 String prefix = e.role() == Role.REMAINDER ? "↩ " : e.role() == Role.OUTPUT ? "+ " : "";
                 String amount = prefix + e.amount().text();
-                labels.add(new Label(r.routeId(), label.point(), amount, 0xFF000000 | r.color(), label.trunkLabel(), font.width(amount)));
+                int width = font.width(amount);
+                var point = labelPoint(wire, label, width, shared, tees.getOrDefault(r.fromPortId(), ObjectList.of()));
+                if (point != null) labels.add(new Label(r.routeId(), point, amount, wire.color(), label.trunkLabel(), width));
             }
         }
         // Rendering and SVG use the same source-port order and tee ownership.
-        Object2ObjectMap<String, ObjectList<Junction>> tees = new Object2ObjectOpenHashMap<>();
-        for (var tee : layout.junctions()) tees.computeIfAbsent(tee.fromPortId(), unused -> new ObjectArrayList<>()).add(tee);
         var bundles = new ObjectArrayList<Net>(runs.size());
         for (var entry : runs.object2ObjectEntrySet()) {
             bundles.add(new Net(FastUtilCollections.immutableList(entry.getValue()), FastUtilCollections.immutableList(tees.getOrDefault(entry.getKey(), ObjectList.of()))));

@@ -49,7 +49,7 @@ import java.util.Set;
  *
  * <p>
  * All 4 LOD tiers share the exact same world coordinates {@code (x, y, width, height)} and
- * {@link FactoryPortAnchor.PortAnchor} offsets (zero relayout across zoom).
+ * {@link Ports.Anchor} offsets (zero relayout across zoom).
  */
 public final class FactoryPortLayout {
 
@@ -87,12 +87,12 @@ public final class FactoryPortLayout {
 
     private FactoryPortLayout() {}
 
-    /** Laid-out machine card or independent {@link FactoryPortAnchor.SourceCardModel}. */
+    /** Laid-out machine card or independent {@link Ports.Source}. */
     public record NodePlacement(
                                 String nodeId,
                                 boolean sourceCard,
-                                FactoryPlan.@Nullable FactoryStep step,
-                                FactoryPortAnchor.@Nullable SourceCardModel source,
+                                FactoryPlan.@Nullable Step step,
+                                Ports.@Nullable Source source,
                                 int layer,
                                 int orderInLayer,
                                 float x,
@@ -100,9 +100,9 @@ public final class FactoryPortLayout {
                                 float width,
                                 float height,
                                 float ioHeight,
-                                List<FactoryPortAnchor.ClusterBox> inputClusters,
-                                List<FactoryPortAnchor.ClusterBox> outputClusters,
-                                Map<String, FactoryPortAnchor.PortAnchor> portsById) {
+                                List<Ports.Cluster> inputClusters,
+                                List<Ports.Cluster> outputClusters,
+                                Map<String, Ports.Anchor> portsById) {
 
         public float maxX() {
             return x + width;
@@ -120,8 +120,8 @@ public final class FactoryPortLayout {
             return y + height * 0.5f;
         }
 
-        public FactoryPortAnchor.@Nullable PortAnchor singleSourcePort() {
-            for (FactoryPortAnchor.ClusterBox c : outputClusters) {
+        public Ports.@Nullable Anchor singleSourcePort() {
+            for (Ports.Cluster c : outputClusters) {
                 if (!c.ports().isEmpty()) {
                     return c.ports().get(0);
                 }
@@ -138,7 +138,7 @@ public final class FactoryPortLayout {
                              String toNodeId,
                              String toPortId,
                              StackKey resource,
-                             DagEdgeRoute.EdgeKind kind,
+                             EdgeKind kind,
                              boolean loopBack,
                              double ratePerSecond,
                              long catalystPerMachine,
@@ -181,12 +181,12 @@ public final class FactoryPortLayout {
         }
 
         // Index byproducts by (producerStepId, resource)
-        Map<String, FactoryPlan.FactoryByproduct> byproductMap = new Object2ObjectOpenHashMap<>();
-        for (FactoryPlan.FactoryByproduct bp : plan.byproducts()) {
+        Map<String, FactoryPlan.Byproduct> byproductMap = new Object2ObjectOpenHashMap<>();
+        for (FactoryPlan.Byproduct bp : plan.byproducts()) {
             byproductMap.put(bp.producerStepId() + "|" + bp.resource().canonicalKey(), bp);
         }
-        Map<String, FactoryPlan.FactoryStep> stepById = new Object2ObjectLinkedOpenHashMap<>();
-        for (FactoryPlan.FactoryStep s : plan.steps()) {
+        Map<String, FactoryPlan.Step> stepById = new Object2ObjectLinkedOpenHashMap<>();
+        for (FactoryPlan.Step s : plan.steps()) {
             stepById.put(s.stepId(), s);
         }
 
@@ -209,7 +209,7 @@ public final class FactoryPortLayout {
 
         // Build provisional raw links
         List<RawLink> rawLinks = new ObjectArrayList<>();
-        for (FactoryPlan.FactoryStep step : plan.steps()) {
+        for (FactoryPlan.Step step : plan.steps()) {
             for (var ie : step.incomingLinks().object2ObjectEntrySet()) {
                 StackKey res = ie.getKey();
                 for (FactoryPlan.FlowLink fl : ie.getValue()) {
@@ -286,7 +286,7 @@ public final class FactoryPortLayout {
         List<LayoutNode> machineNodes = new ObjectArrayList<>();
         List<LayoutNode> sourceNodes = new ObjectArrayList<>();
 
-        for (FactoryPlan.FactoryStep step : plan.steps()) {
+        for (FactoryPlan.Step step : plan.steps()) {
             List<MutableCluster> inClusters = buildInputClusters(step, incomingByPortKey);
             List<MutableCluster> outClusters = buildOutputClusters(step, plan, byproductMap, consumedOutputs);
             LayoutNode ln = LayoutNode.machine(step, inClusters, outClusters);
@@ -305,10 +305,10 @@ public final class FactoryPortLayout {
             FactoryPlan.SourceKind kind = sourceKinds.getOrDefault(sid, FactoryPlan.SourceKind.rawWorld);
             double rate = sourceRates.getOrDefault(sid, 0.0);
             long oneTime = sourceOneTime.getOrDefault(sid, 0L);
-            PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, false, kind == FactoryPlan.SourceKind.tool && rate <= 1e-12);
-            FactoryPortAnchor.PortShape shape = FactoryPortAnchor.shapeFor(grp, res, kind == FactoryPlan.SourceKind.tool && rate <= 1e-12);
-            FactoryPortAnchor.SourceCardModel model = new FactoryPortAnchor.SourceCardModel(sid, res, kind, rate, oneTime, cons.size(), shape);
-            LayoutNode sn = LayoutNode.source(model, grp, !cons.isEmpty());
+            PortGroup group = kind == FactoryPlan.SourceKind.tool && rate <= 1e-12 ? PortGroup.CATALYST : PortGroup.of(res);
+            Ports.PortShape shape = group.shape();
+            Ports.Source model = new Ports.Source(sid, res, kind, rate, oneTime, cons.size(), shape);
+            LayoutNode sn = LayoutNode.source(model, group, !cons.isEmpty());
             nodesById.put(sn.id, sn);
             sourceNodes.add(sn);
         }
@@ -322,7 +322,7 @@ public final class FactoryPortLayout {
             if (from == null || to == null) {
                 continue;
             }
-            String fromPortId = rl.fromSourceCard ? FactoryPortAnchor.portId(from.id, false, rl.resource) : findOrCreatePortId(from, false, rl.resource, false);
+            String fromPortId = rl.fromSourceCard ? Ports.portId(from.id, false, rl.resource) : findOrCreatePortId(from, false, rl.resource, false);
             String toPortId = findOrCreatePortId(to, true, rl.resource, rl.catalyst);
             if (fromPortId == null || toPortId == null) {
                 continue;
@@ -335,13 +335,13 @@ public final class FactoryPortLayout {
                 existing.byproduct = existing.byproduct && rl.byproduct;
                 continue;
             }
-            DagEdgeRoute.EdgeKind kind;
+            EdgeKind kind;
             if (rl.catalyst) {
-                kind = DagEdgeRoute.EdgeKind.catalyst;
+                kind = EdgeKind.catalyst;
             } else if (rl.fromSourceCard && sourceKinds.get(rl.fromNodeId) == FactoryPlan.SourceKind.autoLine) {
-                kind = DagEdgeRoute.EdgeKind.autoLine;
+                kind = EdgeKind.autoLine;
             } else {
-                kind = DagEdgeRoute.EdgeKind.material;
+                kind = EdgeKind.material;
             }
             MutableEdge me = new MutableEdge(
                     "e" + (edgeSeq++),
@@ -384,8 +384,8 @@ public final class FactoryPortLayout {
             LayoutNode v = nodesById.get(e.toNodeId);
             if (u == null || v == null || v.layer <= u.layer) {
                 e.loopBack = true;
-                if (e.kind == DagEdgeRoute.EdgeKind.material || e.kind == DagEdgeRoute.EdgeKind.cycleTransfer) {
-                    e.kind = DagEdgeRoute.EdgeKind.loopBack;
+                if (e.kind == EdgeKind.material || e.kind == EdgeKind.cycleTransfer) {
+                    e.kind = EdgeKind.loopBack;
                 }
                 continue;
             }
@@ -658,8 +658,8 @@ public final class FactoryPortLayout {
                 if (u == null || v == null) {
                     continue;
                 }
-                FactoryPortAnchor.PortAnchor pu = u.portsById().get(e.fromPortId);
-                FactoryPortAnchor.PortAnchor pv = v.portsById().get(e.toPortId);
+                Ports.Anchor pu = u.portsById().get(e.fromPortId);
+                Ports.Anchor pv = v.portsById().get(e.toPortId);
                 if (pu == null || pv == null) {
                     continue;
                 }
@@ -749,7 +749,7 @@ public final class FactoryPortLayout {
                             e.resource(),
                             displayRate,
                             e.catalystPerMachine(),
-                            e.kind() == DagEdgeRoute.EdgeKind.catalyst,
+                            e.kind() == EdgeKind.catalyst,
                             isTrunk,
                             e.loopBack(),
                             bottleneck,
@@ -801,7 +801,7 @@ public final class FactoryPortLayout {
     // region cluster building
 
     private static List<MutableCluster> buildInputClusters(
-                                                           FactoryPlan.FactoryStep step,
+                                                           FactoryPlan.Step step,
                                                            Map<String, List<RawLink>> incomingByPortKey) {
         Map<Namespace, MutableCluster> byGroup = new Object2ObjectLinkedOpenHashMap<>();
         for (var e : step.inputRatesPerSecond().object2DoubleEntrySet()) {
@@ -809,12 +809,12 @@ public final class FactoryPortLayout {
                 continue;
             }
             StackKey res = e.getKey();
-            PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, true, false);
-            FactoryPortAnchor.PortShape shape = FactoryPortAnchor.shapeFor(grp, res, false);
+            PortGroup group = PortGroup.of(res);
+            Ports.PortShape shape = group.shape();
             String pk = step.stepId() + "|" + res.canonicalKey() + "|false";
             List<RawLink> links = incomingByPortKey.getOrDefault(pk, List.of());
-            FactoryPortAnchor.PortAnchor anchor = new FactoryPortAnchor.PortAnchor(
-                    FactoryPortAnchor.portId(step.stepId(), true, res),
+            Ports.Anchor anchor = new Ports.Anchor(
+                    Ports.portId(step.stepId(), true, res),
                     step.stepId(),
                     res,
                     true,
@@ -824,8 +824,8 @@ public final class FactoryPortLayout {
                     1.0f,
                     e.getDoubleValue(),
                     0L,
-                    grp.id(),
-                    grp.sortOrder(),
+                    group.id(),
+                    group.sortOrder(),
                     shape,
                     0.0f,
                     0.0f,
@@ -836,18 +836,18 @@ public final class FactoryPortLayout {
                     null,
                     null,
                     List.of());
-            byGroup.computeIfAbsent(grp.id(), ignored -> new MutableCluster(grp, true)).ports.add(anchor);
+            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group, true)).ports.add(anchor);
         }
         for (FactoryPlan.CatalystRequirement cat : step.catalysts()) {
             if (cat.perMachine() <= 0L) {
                 continue;
             }
             StackKey res = cat.resource();
-            PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, true, true);
+            PortGroup group = PortGroup.CATALYST;
             String pk = step.stepId() + "|" + res.canonicalKey() + "|true";
             List<RawLink> links = incomingByPortKey.getOrDefault(pk, List.of());
-            FactoryPortAnchor.PortAnchor anchor = new FactoryPortAnchor.PortAnchor(
-                    FactoryPortAnchor.portId(step.stepId(), true, res) + ":cat",
+            Ports.Anchor anchor = new Ports.Anchor(
+                    Ports.portId(step.stepId(), true, res) + ":cat",
                     step.stepId(),
                     res,
                     true,
@@ -857,9 +857,9 @@ public final class FactoryPortLayout {
                     1.0f,
                     0.0,
                     cat.perMachine(),
-                    grp.id(),
-                    grp.sortOrder(),
-                    FactoryPortAnchor.PortShape.diamond,
+                    group.id(),
+                    group.sortOrder(),
+                    group.shape(),
                     0.0f,
                     0.0f,
                     !links.isEmpty(),
@@ -869,7 +869,7 @@ public final class FactoryPortLayout {
                     null,
                     null,
                     List.of());
-            byGroup.computeIfAbsent(grp.id(), ignored -> new MutableCluster(grp, true)).ports.add(anchor);
+            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group, true)).ports.add(anchor);
         }
         List<MutableCluster> list = new ObjectArrayList<>(byGroup.values());
         list.sort(Comparator.comparingInt((MutableCluster c) -> c.group.sortOrder()).thenComparing(c -> c.group.id().toString()));
@@ -877,9 +877,9 @@ public final class FactoryPortLayout {
     }
 
     private static List<MutableCluster> buildOutputClusters(
-                                                            FactoryPlan.FactoryStep step,
+                                                            FactoryPlan.Step step,
                                                             FactoryPlan plan,
-                                                            Map<String, FactoryPlan.FactoryByproduct> byproductMap,
+                                                            Map<String, FactoryPlan.Byproduct> byproductMap,
                                                             Set<String> consumedOutputs) {
         Map<Namespace, MutableCluster> byGroup = new Object2ObjectLinkedOpenHashMap<>();
         StackKey firstTarget = null;
@@ -898,17 +898,17 @@ public final class FactoryPortLayout {
                 continue;
             }
             StackKey res = e.getKey();
-            PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, false, false);
-            FactoryPortAnchor.PortShape shape = FactoryPortAnchor.shapeFor(grp, res, false);
-            FactoryPlan.FactoryByproduct bp = byproductMap.get(step.stepId() + "|" + res.canonicalKey());
+            PortGroup group = PortGroup.of(res);
+            Ports.PortShape shape = group.shape();
+            FactoryPlan.Byproduct bp = byproductMap.get(step.stepId() + "|" + res.canonicalKey());
             boolean isPrimary = res.equals(primary);
             boolean isTarget = plan.targetOutputRatesPerSecond().getOrDefault(res, 0.0) > 1e-12;
             boolean isByproduct = bp != null || (!isPrimary && step.outputRatesPerSecond().size() > 1);
             ByproductPolicy policy = bp != null ? bp.policy() : null;
             boolean inlineSink = isTarget || (bp != null && bp.ratePerSecond() > 1e-12);
             float chance = step.outputChances().getOrDefault(res, 1.0f);
-            FactoryPortAnchor.PortAnchor anchor = new FactoryPortAnchor.PortAnchor(
-                    FactoryPortAnchor.portId(step.stepId(), false, res),
+            Ports.Anchor anchor = new Ports.Anchor(
+                    Ports.portId(step.stepId(), false, res),
                     step.stepId(),
                     res,
                     false,
@@ -918,8 +918,8 @@ public final class FactoryPortLayout {
                     chance,
                     e.getDoubleValue(),
                     0L,
-                    grp.id(),
-                    grp.sortOrder(),
+                    group.id(),
+                    group.sortOrder(),
                     shape,
                     cardWidth,
                     0.0f,
@@ -930,12 +930,12 @@ public final class FactoryPortLayout {
                     policy,
                     null,
                     List.of());
-            byGroup.computeIfAbsent(grp.id(), ignored -> new MutableCluster(grp, false)).ports.add(anchor);
+            byGroup.computeIfAbsent(group.id(), ignored -> new MutableCluster(group, false)).ports.add(anchor);
         }
         for (MutableCluster c : byGroup.values()) {
             c.ports.sort(
                     Comparator
-                            .comparing((FactoryPortAnchor.PortAnchor p) -> !p.primaryOutput())
+                            .comparing((Ports.Anchor p) -> !p.primaryOutput())
                             .thenComparing(p -> !consumedOutputs.contains(step.stepId() + "|" + p.resource().canonicalKey()))
                             .thenComparing(p -> p.resource().canonicalKey()));
         }
@@ -945,16 +945,16 @@ public final class FactoryPortLayout {
     }
 
     private static @Nullable String findOrCreatePortId(LayoutNode node, boolean input, StackKey res, boolean catalyst) {
-        String id = FactoryPortAnchor.portId(node.id, input, res) + (catalyst ? ":cat" : "");
+        String id = Ports.portId(node.id, input, res) + (catalyst ? ":cat" : "");
         if (node.portRelY.containsKey(id)) {
             return id;
         }
         return null;
     }
 
-    private static @Nullable String findSingleProducer(List<FactoryPlan.FactoryStep> steps, StackKey res, String excludeId) {
+    private static @Nullable String findSingleProducer(List<FactoryPlan.Step> steps, StackKey res, String excludeId) {
         String found = null;
-        for (FactoryPlan.FactoryStep s : steps) {
+        for (FactoryPlan.Step s : steps) {
             if (s.stepId().equals(excludeId)) {
                 continue;
             }
@@ -987,8 +987,8 @@ public final class FactoryPortLayout {
             }
             if (e.fromNodeId.equals(e.toNodeId)) {
                 e.loopBack = true;
-                if (e.kind == DagEdgeRoute.EdgeKind.material) {
-                    e.kind = DagEdgeRoute.EdgeKind.loopBack;
+                if (e.kind == EdgeKind.material) {
+                    e.kind = EdgeKind.loopBack;
                 }
                 continue;
             }
@@ -1059,7 +1059,7 @@ public final class FactoryPortLayout {
         }
         // Tag cycleFeed / cycleTransfer / cycleOutput only for resources that actually participate in the SCC
         for (MutableEdge e : edges) {
-            if (e.loopBack || e.kind == DagEdgeRoute.EdgeKind.catalyst || e.kind == DagEdgeRoute.EdgeKind.autoLine) {
+            if (e.loopBack || e.kind == EdgeKind.catalyst || e.kind == EdgeKind.autoLine) {
                 continue;
             }
             int su = sccId.getInt(e.fromNodeId);
@@ -1067,18 +1067,18 @@ public final class FactoryPortLayout {
             int sizeU = sccSize.get(su);
             int sizeV = sccSize.get(sv);
             if (su >= 0 && su == sv && sizeU > 1) {
-                e.kind = DagEdgeRoute.EdgeKind.cycleTransfer;
+                e.kind = EdgeKind.cycleTransfer;
             } else if (sizeV > 1 && sizeU <= 1 && sccCycledResources.getOrDefault(sv, Set.of()).contains(e.resource)) {
-                e.kind = DagEdgeRoute.EdgeKind.cycleFeed;
+                e.kind = EdgeKind.cycleFeed;
             } else if (sizeU > 1 && sizeV <= 1 && sccCycledResources.getOrDefault(su, Set.of()).contains(e.resource)) {
-                e.kind = DagEdgeRoute.EdgeKind.cycleOutput;
+                e.kind = EdgeKind.cycleOutput;
             }
         }
         // Homogeneity invariant: forward branches leaving the same output port share a trunk and T-junction,
         // so they must never switch cable jacket/color mid-fork. Unify mixed forward kinds to material.
         Map<String, List<MutableEdge>> forwardByPort = new Object2ObjectOpenHashMap<>();
         for (MutableEdge e : edges) {
-            if (e.loopBack || e.kind == DagEdgeRoute.EdgeKind.catalyst || e.kind == DagEdgeRoute.EdgeKind.autoLine) {
+            if (e.loopBack || e.kind == EdgeKind.catalyst || e.kind == EdgeKind.autoLine) {
                 continue;
             }
             forwardByPort.computeIfAbsent(e.fromPortId, ignored -> new ObjectArrayList<>(2)).add(e);
@@ -1087,7 +1087,7 @@ public final class FactoryPortLayout {
             if (portEdges.size() < 2) {
                 continue;
             }
-            DagEdgeRoute.EdgeKind firstKind = portEdges.getFirst().kind;
+            EdgeKind firstKind = portEdges.getFirst().kind;
             boolean mixed = false;
             for (int i = 1; i < portEdges.size(); i++) {
                 if (portEdges.get(i).kind != firstKind) {
@@ -1097,7 +1097,7 @@ public final class FactoryPortLayout {
             }
             if (mixed) {
                 for (MutableEdge pe : portEdges) {
-                    pe.kind = DagEdgeRoute.EdgeKind.material;
+                    pe.kind = EdgeKind.material;
                 }
             }
         }
@@ -1232,8 +1232,8 @@ public final class FactoryPortLayout {
                 // and lets the remaining synthesis chain peel cleanly left-to-right.
                 if (targetNodeIds.contains(e.fromNodeId) && !targetNodeIds.contains(e.toNodeId)) {
                     e.loopBack = true;
-                    if (e.kind == DagEdgeRoute.EdgeKind.material) {
-                        e.kind = DagEdgeRoute.EdgeKind.loopBack;
+                    if (e.kind == EdgeKind.material) {
+                        e.kind = EdgeKind.loopBack;
                     }
                     continue;
                 }
@@ -1378,8 +1378,8 @@ public final class FactoryPortLayout {
             int pv = pos.getOrDefault(e.toNodeId, 0);
             if (pu >= pv) {
                 e.loopBack = true;
-                if (e.kind == DagEdgeRoute.EdgeKind.material) {
-                    e.kind = DagEdgeRoute.EdgeKind.loopBack;
+                if (e.kind == EdgeKind.material) {
+                    e.kind = EdgeKind.loopBack;
                 }
             }
         }
@@ -1444,8 +1444,8 @@ public final class FactoryPortLayout {
             int c = color.getOrDefault(e.toNodeId, 0);
             if (c == 1) {
                 e.loopBack = true;
-                if (e.kind == DagEdgeRoute.EdgeKind.material) {
-                    e.kind = DagEdgeRoute.EdgeKind.loopBack;
+                if (e.kind == EdgeKind.material) {
+                    e.kind = EdgeKind.loopBack;
                 }
             } else if (c == 0) {
                 breakCyclesDfs(e.toNodeId, adj, color);
@@ -1668,7 +1668,7 @@ public final class FactoryPortLayout {
                     continue;
                 }
                 var targetY = new Object2DoubleOpenHashMap<String>(c.ports.size());
-                for (FactoryPortAnchor.PortAnchor p : c.ports) {
+                for (Ports.Anchor p : c.ports) {
                     double sum = 0.0;
                     int cnt = 0;
                     for (SegmentHop h : inHops.getOrDefault(n.id, List.of())) {
@@ -1683,8 +1683,8 @@ public final class FactoryPortLayout {
                     targetY.put(p.portId(), cnt > 0 ? sum / cnt : n.y + p.relY());
                 }
                 c.ports.sort(
-                        Comparator.comparingDouble((FactoryPortAnchor.PortAnchor p) -> targetY.getOrDefault(p.portId(), 0.0))
-                                .thenComparing(FactoryPortAnchor.PortAnchor::portId));
+                        Comparator.comparingDouble((Ports.Anchor p) -> targetY.getOrDefault(p.portId(), 0.0))
+                                .thenComparing(Ports.Anchor::portId));
                 changed = true;
             }
             for (MutableCluster c : n.outClusters) {
@@ -1692,7 +1692,7 @@ public final class FactoryPortLayout {
                     continue;
                 }
                 var targetY = new Object2DoubleOpenHashMap<String>(c.ports.size());
-                for (FactoryPortAnchor.PortAnchor p : c.ports) {
+                for (Ports.Anchor p : c.ports) {
                     double sum = 0.0;
                     int cnt = 0;
                     for (SegmentHop h : outHops.getOrDefault(n.id, List.of())) {
@@ -1708,9 +1708,9 @@ public final class FactoryPortLayout {
                 }
                 c.ports.sort(
                         Comparator
-                                .comparing((FactoryPortAnchor.PortAnchor p) -> !p.primaryOutput())
+                                .comparing((Ports.Anchor p) -> !p.primaryOutput())
                                 .thenComparingDouble(p -> targetY.getOrDefault(p.portId(), 0.0))
-                                .thenComparing(FactoryPortAnchor.PortAnchor::portId));
+                                .thenComparing(Ports.Anchor::portId));
                 changed = true;
             }
             if (changed) {
@@ -2152,7 +2152,7 @@ public final class FactoryPortLayout {
             if (targetNode == null) {
                 continue;
             }
-            FactoryPortAnchor.PortAnchor pv = targetNode.portsById().get(entry.getKey());
+            Ports.Anchor pv = targetNode.portsById().get(entry.getKey());
             if (pv == null) {
                 continue;
             }
@@ -2272,11 +2272,11 @@ public final class FactoryPortLayout {
 
     private static final class MutableCluster {
 
-        final PresentationGroup group;
+        final PortGroup group;
         final boolean input;
-        final List<FactoryPortAnchor.PortAnchor> ports = new ObjectArrayList<>();
+        final List<Ports.Anchor> ports = new ObjectArrayList<>();
 
-        MutableCluster(PresentationGroup group, boolean input) {
+        MutableCluster(PortGroup group, boolean input) {
             this.group = group;
             this.input = input;
         }
@@ -2291,8 +2291,8 @@ public final class FactoryPortLayout {
         final String id;
         final boolean isSource;
         final boolean isDummy;
-        final FactoryPlan.@Nullable FactoryStep step;
-        final FactoryPortAnchor.@Nullable SourceCardModel source;
+        final FactoryPlan.@Nullable Step step;
+        final Ports.@Nullable Source source;
         final List<MutableCluster> inClusters;
         final List<MutableCluster> outClusters;
         final Object2FloatMap<String> portRelY = new Object2FloatOpenHashMap<>(4);
@@ -2308,8 +2308,8 @@ public final class FactoryPortLayout {
                            String id,
                            boolean isSource,
                            boolean isDummy,
-                           FactoryPlan.@Nullable FactoryStep step,
-                           FactoryPortAnchor.@Nullable SourceCardModel source,
+                           FactoryPlan.@Nullable Step step,
+                           Ports.@Nullable Source source,
                            List<MutableCluster> inClusters,
                            List<MutableCluster> outClusters,
                            float width,
@@ -2328,7 +2328,7 @@ public final class FactoryPortLayout {
         }
 
         static LayoutNode machine(
-                                  FactoryPlan.FactoryStep step,
+                                  FactoryPlan.Step step,
                                   List<MutableCluster> inClusters,
                                   List<MutableCluster> outClusters) {
             float inH = clustersHeight(inClusters);
@@ -2338,10 +2338,10 @@ public final class FactoryPortLayout {
             return new LayoutNode(step.stepId(), false, false, step, null, inClusters, outClusters, cardWidth, h, ioH);
         }
 
-        static LayoutNode source(FactoryPortAnchor.SourceCardModel model, PresentationGroup grp, boolean connected) {
-            MutableCluster out = new MutableCluster(grp, false);
-            FactoryPortAnchor.PortAnchor p = new FactoryPortAnchor.PortAnchor(
-                    FactoryPortAnchor.portId(model.nodeId(), false, model.resource()),
+        static LayoutNode source(Ports.Source model, PortGroup group, boolean connected) {
+            MutableCluster out = new MutableCluster(group, false);
+            Ports.Anchor p = new Ports.Anchor(
+                    Ports.portId(model.nodeId(), false, model.resource()),
                     model.nodeId(),
                     model.resource(),
                     false,
@@ -2351,8 +2351,8 @@ public final class FactoryPortLayout {
                     1.0f,
                     model.totalRatePerSecond(),
                     model.totalOneTimeCount(),
-                    grp.id(),
-                    grp.sortOrder(),
+                    group.id(),
+                    group.sortOrder(),
                     model.shape(),
                     sourceCardWidth,
                     sourceCardHeight * 0.5f,
@@ -2403,7 +2403,7 @@ public final class FactoryPortLayout {
             for (MutableCluster c : inClusters) {
                 float py = cy + clusterHeaderHeight + portRowHeight * 0.5f;
                 for (int i = 0; i < c.ports.size(); i++) {
-                    FactoryPortAnchor.PortAnchor p = c.ports.get(i).withRelY(py);
+                    Ports.Anchor p = c.ports.get(i).withRelY(py);
                     c.ports.set(i, p);
                     portRelY.put(p.portId(), py);
                     py += portRowHeight;
@@ -2414,7 +2414,7 @@ public final class FactoryPortLayout {
             for (MutableCluster c : outClusters) {
                 float py = cy + clusterHeaderHeight + portRowHeight * 0.5f;
                 for (int i = 0; i < c.ports.size(); i++) {
-                    FactoryPortAnchor.PortAnchor p = c.ports.get(i).withRelY(py);
+                    Ports.Anchor p = c.ports.get(i).withRelY(py);
                     c.ports.set(i, p);
                     portRelY.put(p.portId(), py);
                     py += portRowHeight;
@@ -2428,33 +2428,33 @@ public final class FactoryPortLayout {
         }
 
         NodePlacement freeze(Set<String> connectedPorts, Map<String, List<String>> originKeysByInputPort) {
-            Map<String, FactoryPortAnchor.PortAnchor> portMap = new Object2ObjectLinkedOpenHashMap<>();
-            List<FactoryPortAnchor.ClusterBox> frozenIn = new ObjectArrayList<>(inClusters.size());
+            Map<String, Ports.Anchor> portMap = new Object2ObjectLinkedOpenHashMap<>();
+            List<Ports.Cluster> frozenIn = new ObjectArrayList<>(inClusters.size());
             float cy = headerHeight + ioPadTop;
             for (MutableCluster c : inClusters) {
-                List<FactoryPortAnchor.PortAnchor> fps = new ObjectArrayList<>(c.ports.size());
-                for (FactoryPortAnchor.PortAnchor p : c.ports) {
+                List<Ports.Anchor> fps = new ObjectArrayList<>(c.ports.size());
+                for (Ports.Anchor p : c.ports) {
                     List<String> origins = originKeysByInputPort.getOrDefault(p.portId(), List.of());
-                    FactoryPortAnchor.PortAnchor updated = p.withConnectionState(connectedPorts.contains(p.portId()), origins.size() > 1, origins);
+                    Ports.Anchor updated = p.withConnectionState(connectedPorts.contains(p.portId()), origins.size() > 1, origins);
                     fps.add(updated);
                     portMap.put(updated.portId(), updated);
                 }
                 float ch = c.height();
-                frozenIn.add(new FactoryPortAnchor.ClusterBox(c.group.id(), FactoryPortAnchor.groupDisplayLabel(c.group), c.group.sortOrder(), true, cardPadX, cy, ioColumnWidth, ch, fps));
+                frozenIn.add(new Ports.Cluster(c.group.id(), c.group.label(), c.group.sortOrder(), true, cardPadX, cy, ioColumnWidth, ch, fps));
                 cy += ch + clusterGap;
             }
-            List<FactoryPortAnchor.ClusterBox> frozenOut = new ObjectArrayList<>(outClusters.size());
+            List<Ports.Cluster> frozenOut = new ObjectArrayList<>(outClusters.size());
             cy = headerHeight + ioPadTop;
             float outX = cardPadX + ioColumnWidth + flowBridgeWidth;
             for (MutableCluster c : outClusters) {
-                List<FactoryPortAnchor.PortAnchor> fps = new ObjectArrayList<>(c.ports.size());
-                for (FactoryPortAnchor.PortAnchor p : c.ports) {
-                    FactoryPortAnchor.PortAnchor updated = p.withConnectionState(connectedPorts.contains(p.portId()), false, List.of());
+                List<Ports.Anchor> fps = new ObjectArrayList<>(c.ports.size());
+                for (Ports.Anchor p : c.ports) {
+                    Ports.Anchor updated = p.withConnectionState(connectedPorts.contains(p.portId()), false, List.of());
                     fps.add(updated);
                     portMap.put(updated.portId(), updated);
                 }
                 float ch = isSource ? sourceCardHeight : c.height();
-                frozenOut.add(new FactoryPortAnchor.ClusterBox(c.group.id(), FactoryPortAnchor.groupDisplayLabel(c.group), c.group.sortOrder(), false, isSource ? 0 : outX, isSource ? 0 : cy, isSource ? sourceCardWidth : ioColumnWidth, ch, fps));
+                frozenOut.add(new Ports.Cluster(c.group.id(), c.group.label(), c.group.sortOrder(), false, isSource ? 0 : outX, isSource ? 0 : cy, isSource ? sourceCardWidth : ioColumnWidth, ch, fps));
                 cy += ch + clusterGap;
             }
             return new NodePlacement(
@@ -2483,7 +2483,7 @@ public final class FactoryPortLayout {
         final String toNodeId;
         final String toPortId;
         final StackKey resource;
-        DagEdgeRoute.EdgeKind kind;
+        EdgeKind kind;
         final boolean fromSourceCard;
         boolean byproduct;
         boolean loopBack;
@@ -2491,7 +2491,7 @@ public final class FactoryPortLayout {
         long catalystPerMachine;
         final List<SegmentHop> hops = new ObjectArrayList<>();
 
-        MutableEdge(String id, String fromNodeId, String fromPortId, String toNodeId, String toPortId, StackKey resource, DagEdgeRoute.EdgeKind kind, boolean fromSourceCard, boolean byproduct, double ratePerSecond, long catalystPerMachine) {
+        MutableEdge(String id, String fromNodeId, String fromPortId, String toNodeId, String toPortId, StackKey resource, EdgeKind kind, boolean fromSourceCard, boolean byproduct, double ratePerSecond, long catalystPerMachine) {
             this.id = id;
             this.fromNodeId = fromNodeId;
             this.fromPortId = fromPortId;

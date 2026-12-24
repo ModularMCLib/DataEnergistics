@@ -102,7 +102,7 @@ public final class CardStyle {
     }
 
     public static String footerMeta(Card c) {
-        return c.sub() + (c.cycle() >= 0 ? "   ↻ " + c.cycle() : "");
+        return c.subtitle() + (c.cycle() >= 0 ? "   ↻ " + c.cycle() : "");
     }
 
     public static double sourceTextX(Card c, boolean macro) {

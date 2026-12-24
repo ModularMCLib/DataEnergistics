@@ -5,6 +5,7 @@ import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Junction;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Port;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Route;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus.EdgeKind;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
@@ -31,7 +32,8 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 /** Shared card and wire data for rendering, hit testing and export. */
 public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2ObjectMap<Card> cardById, ObjectList<Label> labels) {
 
-    public static final int HEADER = 38, CARD_WIDTH = 256, ROW = 26, ICON = 16;
+    public static final int HEADER = 38, ROW = 26;
+    private static final int CARD_WIDTH = 256, ICON = 16;
 
     public record Wire(Route route, ObjectList<Point> points, boolean returned) {
 
@@ -49,15 +51,15 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
 
         public double width(boolean lit, boolean macro) {
             double normal = switch (route.kind()) {
-                case "material", "autoLine" -> lit ? 2.9 : 2.1;
-                case "catalyst" -> lit ? 2.2 : 1.6;
-                case "loopBack" -> lit ? 2.5 : 2;
-                case "cycleFeed" -> lit ? 2.4 : 1.9;
-                case "cycleTransfer" -> lit ? 2.7 : 2.1;
-                case "cycleOutput" -> lit ? 2.6 : 2;
-                default -> lit ? 1.9 : 1.3;
+                case material, autoLine -> lit ? 2.9 : 2.1;
+                case catalyst -> lit ? 2.2 : 1.6;
+                case loopBack -> lit ? 2.5 : 2;
+                case cycleFeed -> lit ? 2.4 : 1.9;
+                case cycleTransfer -> lit ? 2.7 : 2.1;
+                case cycleOutput -> lit ? 2.6 : 2;
+                case machine -> lit ? 1.9 : 1.3;
             };
-            if (macro) normal = "material".equals(route.kind()) ? 2.4 : 1.3;
+            if (macro) normal = route.kind() == EdgeKind.material ? 2.4 : 1.3;
             return normal * (route.multiSourceTarget() ? (route.multiSourceCount() >= 3 ? .72 : .88) : 1);
         }
 
@@ -89,7 +91,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         }
     }
 
-    public record Card(PlacedNode node, AEKey key, String label, String amount, String sub, boolean source, boolean missing, boolean stored, int cycle, ObjectList<Slot> ports) {
+    public record Card(PlacedNode node, AEKey key, String label, String amount, String subtitle, boolean source, boolean missing, boolean stored, int cycle, ObjectList<Slot> ports) {
 
         public double x() {
             return node.x();
@@ -142,7 +144,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
         var original = new Int2ObjectOpenHashMap<CraftingPlanGraph.Edge>(graph.edges().size());
         for (var e : graph.edges()) original.put(e.id(), e);
         var routes = layout.edges();
-        var cardsPorts = new Int2ObjectOpenHashMap<ObjectList<Slot>>();
+        var slotsByNode = new Int2ObjectOpenHashMap<ObjectList<Slot>>();
         for (var p : layout.ports()) {
             var n = byId.get(p.processId());
             if (n == null || !(graph.node(p.materialId()) instanceof Material m)) continue;
@@ -176,7 +178,7 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             }
             double ix = p.input() ? n.x() + 9 : n.x() + n.width() - 25;
             boolean primary = produced && !p.input() && n.viewNode().sourceNode() instanceof Process process && process.primaryOutput().equals(m.key());
-            cardsPorts.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(new Slot(p, m.key(), m.key().getDisplayName().getString(), amount, returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, ix, p.point().y() - 8, color));
+            slotsByNode.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(new Slot(p, m.key(), m.key().getDisplayName().getString(), amount, returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, ix, p.point().y() - 8, color));
         }
         var cycles = new Int2IntOpenHashMap();
         cycles.defaultReturnValue(-1);
@@ -191,17 +193,17 @@ public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2Objec
             boolean source = material && n.width() < CARD_WIDTH - 1;
             String name = key.getDisplayName().getString();
             String amount = amountLine(graph, n, returns);
-            String sub = "";
+            String subtitle = "";
             boolean missing = raw instanceof Material m && (m.missing().signum() > 0 || m.unresolved().signum() > 0);
             boolean stored = raw instanceof Material m && m.stored().signum() > 0;
             if (raw instanceof Process p) {
-                sub = "#" + p.stageIndex() + ":" + p.variantOrdinal();
+                subtitle = "#" + p.stageIndex() + ":" + p.variantOrdinal();
             } else if (raw instanceof Material m) {
-                if (!source) sub = text("reference_pool") + (stored ? " · " + text("reference_stock", m.stored().text()) : "");
+                if (!source) subtitle = text("reference_pool") + (stored ? " · " + text("reference_stock", m.stored().text()) : "");
                 else if (stored && !missing) name = name + " · " + text("reference_stock_short");
             }
-            var ports = cardsPorts.getOrDefault(n.id(), ObjectList.of());
-            Card card = new Card(n, key, name, amount, sub, source, missing, stored, cycles.get(n.id()), FastUtilCollections.immutableList(ports));
+            var ports = slotsByNode.getOrDefault(n.id(), ObjectList.of());
+            Card card = new Card(n, key, name, amount, subtitle, source, missing, stored, cycles.get(n.id()), FastUtilCollections.immutableList(ports));
             cards.add(card);
             map.put(n.id(), card);
         }

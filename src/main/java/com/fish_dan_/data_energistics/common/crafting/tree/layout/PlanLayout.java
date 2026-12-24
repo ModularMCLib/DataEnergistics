@@ -73,7 +73,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
     }
 
     /** The path follows material flow. Source and target follow demand for keyboard navigation. */
-    public record Route(int routeId, int source, int target, boolean materialFlow, IntList originalEdgeIds, String fromPortId, String kind, int color, boolean loopBack,
+    public record Route(int routeId, int source, int target, boolean materialFlow, IntList originalEdgeIds, String fromPortId, EdgeKind kind, int color, boolean loopBack,
                         boolean multiSourceTarget, int multiSourceCount, ObjectList<Point> points) {
 
         public Route {
@@ -112,8 +112,8 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
             this.id = id;
         }
 
-        FactoryStep freeze() {
-            return new FactoryStep(id, Object2DoubleMaps.unmodifiable(inputs), Object2DoubleMaps.unmodifiable(outputs),
+        Step freeze() {
+            return new Step(id, Object2DoubleMaps.unmodifiable(inputs), Object2DoubleMaps.unmodifiable(outputs),
                     Object2FloatMaps.emptyMap(), ObjectList.of(), Object2ObjectMaps.unmodifiable(incoming), 0, false);
         }
     }
@@ -164,7 +164,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
         var directProducer = new Int2IntOpenHashMap();
         var facts = new Object2ObjectOpenHashMap<PortKey, IntList>();
         var links = new Object2ObjectOpenHashMap<LinkKey, Relation>();
-        var byproducts = new ObjectArrayList<FactoryByproduct>();
+        var byproducts = new ObjectArrayList<Byproduct>();
 
         // Preserve stable actual stage order for upstream deterministic ties.
         visible.values().stream().filter(n -> n.sourceNode() instanceof Process)
@@ -217,7 +217,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
                 addFact(facts, new PortKey(from, false, key), e.id());
                 Process pr = (Process) visible.get(e.target()).sourceNode();
                 boolean secondary = e.role() == Role.REMAINDER || !pr.primaryOutput().equals(((Material) visible.get(e.source()).sourceNode()).key());
-                if (secondary) byproducts.add(new FactoryByproduct(key, 1,
+                if (secondary) byproducts.add(new Byproduct(key, 1,
                         inputs.containsKey(e.source()) ? ByproductPolicy.preferRecycle : ByproductPolicy.allowSurplus, from, false));
                 if (!directProducer.containsKey(e.source())) {
                     String to = ids.get(e.source());
@@ -337,7 +337,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
             for (var a : e.points()) points.add(new Point(a.x() + dx, a.y() + dy));
             int color = layout.colors().getOrDefault(e.edgeId(), 0xff435771);
             routes.add(new Route(id, ref.materialFlow ? to : from, ref.materialFlow ? from : to,
-                    ref.materialFlow, ref.edgeIds, e.fromPortId(), e.kind().name(), color, e.loopBack(),
+                    ref.materialFlow, ref.edgeIds, e.fromPortId(), e.kind(), color, e.loopBack(),
                     e.multiSourceTarget(), e.multiSourceCount(), points));
         }
         ObjectList<Port> ports = new ObjectArrayList<>();

@@ -11,9 +11,9 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
  * CraftingPlanGraph and its edge/port identity mapping.
  */
 public record FactoryPlan(
-                          ObjectList<FactoryStep> steps, Object2DoubleMap<StackKey> netInputRatesPerSecond,
+                          ObjectList<Step> steps, Object2DoubleMap<StackKey> netInputRatesPerSecond,
                           Object2ObjectMap<StackKey, SourceKind> inputSourceKinds, Object2DoubleMap<StackKey> targetOutputRatesPerSecond,
-                          ObjectList<FactoryByproduct> byproducts) {
+                          ObjectList<Byproduct> byproducts) {
 
     public enum SourceKind {
         rawWorld,
@@ -25,16 +25,16 @@ public record FactoryPlan(
         centralizedBus
     }
 
-    public record FactoryStep(String stepId, Object2DoubleMap<StackKey> inputRatesPerSecond,
-                              Object2DoubleMap<StackKey> outputRatesPerSecond, Object2FloatMap<StackKey> outputChances,
-                              ObjectList<CatalystRequirement> catalysts, Object2ObjectMap<StackKey, ObjectList<FlowLink>> incomingLinks,
-                              double utilization, boolean bottleneck) {}
+    public record Step(String stepId, Object2DoubleMap<StackKey> inputRatesPerSecond,
+                       Object2DoubleMap<StackKey> outputRatesPerSecond, Object2FloatMap<StackKey> outputChances,
+                       ObjectList<CatalystRequirement> catalysts, Object2ObjectMap<StackKey, ObjectList<FlowLink>> incomingLinks,
+                       double utilization, boolean bottleneck) {}
 
     public record FlowLink(String fromNodeId, boolean fromSourceCard, double ratePerSecond, boolean byproduct) {}
 
     public record CatalystRequirement(StackKey resource, long perMachine, long totalNeeded, long owned, long toBuild) {}
 
-    public record FactoryByproduct(StackKey resource, double ratePerSecond, ByproductPolicy policy, String producerStepId, boolean blocked) {}
+    public record Byproduct(StackKey resource, double ratePerSecond, ByproductPolicy policy, String producerStepId, boolean blocked) {}
 
     public static String sourceNodeId(StackKey resource) {
         return "src:" + resource.canonicalKey();

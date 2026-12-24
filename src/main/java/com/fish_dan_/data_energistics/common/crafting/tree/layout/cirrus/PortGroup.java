@@ -1,3 +1,8 @@
+/*
+ * CalculatorCirrus, adapted under MIT. Copyright (c) 2024 vfyjxf.
+ * Upstream c9ae9cf0b20008432c1a0c1fd93fd9f088287f96.
+ * Full original license: META-INF/licenses/CalculatorCirrus-MIT.txt.
+ */
 package com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus;
 
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus.Ports.PortShape;

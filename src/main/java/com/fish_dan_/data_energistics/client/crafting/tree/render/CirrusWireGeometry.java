@@ -2,9 +2,15 @@ package com.fish_dan_.data_energistics.client.crafting.tree.render;
 
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Point;
 
+import it.unimi.dsi.fastutil.longs.Long2FloatMap;
+import it.unimi.dsi.fastutil.longs.Long2FloatMaps;
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.Arrays;
 
 /*
  * Extracted from CalculatorCirrus (MIT), vfyjxf, c9ae9cf0b20008432c1a0c1fd93fd9f088287f96.
@@ -57,16 +63,16 @@ public final class CirrusWireGeometry {
      * <li>Synchronize shared outer L-corner chamfer radii across sibling branches via {@code min}.</li>
      * </ol>
      */
-    public static Map<Long, Float> computeNetVertexCaps(
-                                                        List<float[]> rawPolylines,
-                                                        float @Nullable [] terminalClearances,
-                                                        float defaultTerminalClearance,
-                                                        float teeClearancePx) {
+    public static Long2FloatMap computeNetVertexCaps(
+                                                     ObjectList<float[]> rawPolylines,
+                                                     float @Nullable [] terminalClearances,
+                                                     float defaultTerminalClearance,
+                                                     float teeClearancePx) {
         if (rawPolylines == null || rawPolylines.size() < 2) {
-            return Map.of();
+            return Long2FloatMaps.EMPTY_MAP;
         }
-        List<float[]> hSegs = new ArrayList<>();
-        List<float[]> vSegs = new ArrayList<>();
+        ObjectList<float[]> hSegs = new ObjectArrayList<>();
+        ObjectList<float[]> vSegs = new ObjectArrayList<>();
         for (int p = 0; p < rawPolylines.size(); p++) {
             float[] pts = rawPolylines.get(p);
             int count = pts.length / 2;
@@ -82,9 +88,9 @@ public final class CirrusWireGeometry {
                 }
             }
         }
-        Map<Long, Float> caps = new HashMap<>();
-        List<float[]> pinnedTees = new ArrayList<>();
-        Set<Long> checkedCandidates = new HashSet<>();
+        Long2FloatMap caps = new Long2FloatOpenHashMap();
+        ObjectList<float[]> pinnedTees = new ObjectArrayList<>();
+        var checkedCandidates = new LongOpenHashSet();
         for (int hi = 0; hi < hSegs.size(); hi++) {
             float[] h = hSegs.get(hi);
             for (int vi = 0; vi < vSegs.size(); vi++) {
@@ -136,13 +142,13 @@ public final class CirrusWireGeometry {
                         }
                     }
                 }
-                caps.merge(vertexKey(cx, cy), localLimit, Math::min);
+                caps.mergeFloat(vertexKey(cx, cy), localLimit, Math::min);
             }
         }
         return caps;
     }
 
-    private static int countOrthogonalArms(float x, float y, List<float[]> hSegs, List<float[]> vSegs) {
+    private static int countOrthogonalArms(float x, float y, ObjectList<float[]> hSegs, ObjectList<float[]> vSegs) {
         boolean posX = false;
         boolean negX = false;
         for (int i = 0; i < hSegs.size(); i++) {
@@ -183,7 +189,7 @@ public final class CirrusWireGeometry {
     }
 
     public static float[] chamferPolyline(float[] pts, float maxChamfer, float terminalClearance) {
-        return chamferPolylineWithVertexCaps(pts, maxChamfer, Map.of(), terminalClearance);
+        return chamferPolylineWithVertexCaps(pts, maxChamfer, Long2FloatMaps.EMPTY_MAP, terminalClearance);
     }
 
     /**
@@ -194,7 +200,7 @@ public final class CirrusWireGeometry {
     public static float[] chamferPolylineWithVertexCaps(
                                                         float[] pts,
                                                         float maxChamfer,
-                                                        Map<Long, Float> vertexCaps,
+                                                        Long2FloatMap vertexCaps,
                                                         float terminalClearance) {
         int count = pts.length / 2;
         if (count < 3 || maxChamfer <= 0.5f) {
@@ -212,8 +218,8 @@ public final class CirrusWireGeometry {
             float cy = pts[index * 2 + 1];
             float nx = pts[(index + 1) * 2];
             float ny = pts[(index + 1) * 2 + 1];
-            Float cap = hasCaps ? vertexCaps.get(vertexKey(cx, cy)) : null;
-            if (cap != null && cap < 1.2f) {
+            float cap = hasCaps ? vertexCaps.getOrDefault(vertexKey(cx, cy), Float.POSITIVE_INFINITY) : Float.POSITIVE_INFINITY;
+            if (cap < 1.2f) {
                 buf[w++] = cx;
                 buf[w++] = cy;
                 continue;
@@ -233,9 +239,7 @@ public final class CirrusWireGeometry {
             if (index == count - 2 && terminalClearance > 0.0f) {
                 chamfer = Math.min(chamfer, Math.max(0.0f, len1 - terminalClearance));
             }
-            if (cap != null) {
-                chamfer = Math.min(chamfer, cap);
-            }
+            chamfer = Math.min(chamfer, cap);
             if (chamfer < 1.2f) {
                 buf[w++] = cx;
                 buf[w++] = cy;
@@ -251,7 +255,7 @@ public final class CirrusWireGeometry {
         return w == buf.length ? buf : Arrays.copyOf(buf, w);
     }
 
-    public static float[] simplifyOrthogonal(List<Point> raw) {
+    public static float[] simplifyOrthogonal(ObjectList<Point> raw) {
         float[] buf = new float[raw.size() * 2];
         int w = 0;
         for (int i = 0; i < raw.size(); i++) {

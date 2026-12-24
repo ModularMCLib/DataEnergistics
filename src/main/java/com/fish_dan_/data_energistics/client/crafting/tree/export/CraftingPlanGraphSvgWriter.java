@@ -11,27 +11,26 @@ import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGra
 import appeng.api.stacks.AEKey;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.io.IOException;
 import java.io.Writer;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.function.ToIntFunction;
 
 /** Snapshots client font measurements once; all geometry and XML streaming thereafter run on the IO worker. */
 final class CraftingPlanGraphSvgWriter {
 
     private final Layout layout;
     private final CirrusPlanPresentation.Plan cirrusPlan;
-    private final Map<AEKey, Integer> cirrusIcons = new LinkedHashMap<>();
-    private final Map<String, Integer> referenceQuantityWidths = new HashMap<>();
+    private final Object2IntMap<AEKey> cirrusIcons = new Object2IntOpenHashMap<>();
+    private final Object2IntMap<String> referenceQuantityWidths = new Object2IntOpenHashMap<>();
     private final boolean referenceAmounts;
-    private final List<AEKey> keys = new ObjectArrayList<>();
+    private final ObjectList<AEKey> keys = new ObjectArrayList<>();
 
     CraftingPlanGraphSvgWriter(CraftingPlanGraph graph, Layout layout, boolean showAmounts) {
         Bounds bounds = layout.bounds();
@@ -41,25 +40,23 @@ final class CraftingPlanGraphSvgWriter {
         this.layout = layout;
         this.referenceAmounts = showAmounts;
         this.cirrusPlan = CirrusPlanPresentation.build(graph, layout);
-        Font font = Minecraft.getInstance().font;
+        ToIntFunction<String> measure = Minecraft.getInstance().font::width;
+        ToIntFunction<AEKey> registerIcon = key -> {
+            this.keys.add(key);
+            return this.keys.size() - 1;
+        };
         for (var c : this.cirrusPlan.cards()) {
-            this.cirrusIcons.computeIfAbsent(c.key(), k -> {
-                this.keys.add(k);
-                return this.keys.size() - 1;
-            });
-            referenceQuantityWidths.computeIfAbsent(c.amount(), font::width);
-            referenceQuantityWidths.computeIfAbsent(CirrusCardVisuals.footerAmount(c), font::width);
+            this.cirrusIcons.computeIfAbsent(c.key(), registerIcon);
+            referenceQuantityWidths.computeIfAbsent(c.amount(), measure);
+            referenceQuantityWidths.computeIfAbsent(CirrusCardVisuals.footerAmount(c), measure);
             for (var port : c.ports()) {
-                this.cirrusIcons.computeIfAbsent(port.key(), k -> {
-                    this.keys.add(k);
-                    return this.keys.size() - 1;
-                });
-                referenceQuantityWidths.computeIfAbsent(port.quantity(), font::width);
+                this.cirrusIcons.computeIfAbsent(port.key(), registerIcon);
+                referenceQuantityWidths.computeIfAbsent(port.quantity(), measure);
             }
         }
     }
 
-    List<AEKey> keys() {
+    ObjectList<AEKey> keys() {
         return this.keys;
     }
 
@@ -156,7 +153,7 @@ final class CraftingPlanGraphSvgWriter {
         rect(out, x - 1, y - 1, 18, 18, CraftingPlanSkin.PANEL);
         rect(out, x, y, 16, 16, CraftingPlanSkin.RAISED);
         rect(out, x, y, 16, 1, CraftingPlanSkin.RAIL);
-        out.write("<use xlink:href=\"#icon-" + this.cirrusIcons.get(key) + "\" x=\"" + x + "\" y=\"" + y + "\"/>\n");
+        out.write("<use xlink:href=\"#icon-" + this.cirrusIcons.getInt(key) + "\" x=\"" + x + "\" y=\"" + y + "\"/>\n");
     }
 
     /** SVG preserves the vector edges and exact colors of the native DE panel lip. */
@@ -174,7 +171,7 @@ final class CraftingPlanGraphSvgWriter {
     private void cirrusQuantity(Writer out, String value, double x, double y, double width, double scale, int argb) throws IOException {
         // SVG text is a different font; retain all signs/digits/units and fit the measured original
         // string rather than silently cropping its suffix in the view box.
-        double length = Math.min(width, referenceQuantityWidths.getOrDefault(value, 0) * scale);
+        double length = Math.min(width, referenceQuantityWidths.getInt(value) * scale);
         if (length <= 0) return;
         out.write("<svg x=\"" + x + "\" y=\"" + y + "\" width=\"" + width + "\" height=\"" + (11 * scale) + "\" overflow=\"hidden\"><title>" + escape(value) + "</title><text x=\"0\" y=\"" + (7 * scale) + "\" font-family=\"sans-serif\" font-size=\"" + (8 * scale) + "\" textLength=\"" + length + "\" lengthAdjust=\"spacingAndGlyphs\" fill=\"" + color(argb) + "\">" + escape(value) + "</text></svg>\n");
     }

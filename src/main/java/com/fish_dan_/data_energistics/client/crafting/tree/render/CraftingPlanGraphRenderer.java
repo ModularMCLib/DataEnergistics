@@ -19,9 +19,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jspecify.annotations.Nullable;
-
-import java.util.*;
 
 /**
  * LDLib2-native drawing of the imported FactoryPortLayout geometry. AE item/fluid icons and amounts remain DE-specific.
@@ -30,6 +29,7 @@ public final class CraftingPlanGraphRenderer {
 
     private static final SpriteTexture SLOT = CraftingPlanSkin.entry();
     private final Plan plan;
+    private final ObjectArrayList<Card> visible = new ObjectArrayList<>();
 
     public CraftingPlanGraphRenderer(CraftingPlanGraph graph, Layout layout) {
         this.plan = CirrusPlanPresentation.build(graph, layout);
@@ -45,7 +45,8 @@ public final class CraftingPlanGraphRenderer {
 
     public void draw(GuiGraphics graphics, boolean amounts, int selected, IntSet highlight, IntSet active,
                      @Nullable Bounds viewport, float pixelScale, float zoom) {
-        var visible = plan.cards().stream().filter(c -> CirrusCardVisuals.visible(viewport, c)).toList();
+        visible.clear();
+        for (Card card : plan.cards()) if (CirrusCardVisuals.visible(viewport, card)) visible.add(card);
         boolean macro = CirrusPlanPresentation.macro(zoom, visible.size());
         boolean detail = CirrusPlanPresentation.detail(zoom, visible.size()) || (!macro && pixelScale * 26 >= 20 && visible.size() <= 120);
         CraftingPlanGraphStrokes strokes = new CraftingPlanGraphStrokes(graphics, pixelScale, viewport);

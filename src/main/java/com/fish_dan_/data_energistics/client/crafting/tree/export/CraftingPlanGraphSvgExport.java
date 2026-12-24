@@ -24,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.List;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
@@ -63,7 +62,7 @@ public final class CraftingPlanGraphSvgExport {
                     "DataEnergistics_CraftingPlan_" + Util.getFilenameFormattedDateTime() + "_", ".svg");
             try (BufferedWriter output = Files.newBufferedWriter(destination, StandardCharsets.UTF_8)) {
                 document.begin(output);
-                List<AEKey> keys = document.keys();
+                ObjectList<AEKey> keys = document.keys();
                 long encodedBytes = 0;
                 for (int first = 0; first < keys.size(); first += ICON_BATCH_SIZE) {
                     int start = first;
@@ -103,7 +102,7 @@ public final class CraftingPlanGraphSvgExport {
         }
     }
 
-    private static IconBatch capture(Minecraft client, List<AEKey> keys, int start, int end) {
+    private static IconBatch capture(Minecraft client, ObjectList<AEKey> keys, int start, int end) {
         return new IconBatch(CraftingPlanGraphCapture.captureBatch(ICON_SIZE, ICON_SIZE, end - start, (capture, index) -> {
             GuiGraphics graphics = capture.begin(client, ICON_SIZE / 16D, 0, 0);
             AEKeyRendering.drawInGui(client, graphics, 0, 0, keys.get(start + index));

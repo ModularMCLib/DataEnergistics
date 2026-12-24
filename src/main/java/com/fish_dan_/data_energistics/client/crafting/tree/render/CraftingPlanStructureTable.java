@@ -4,6 +4,7 @@ import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGra
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Role;
+import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
@@ -32,10 +33,12 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -60,8 +63,8 @@ public final class CraftingPlanStructureTable extends UIElement {
     private @Nullable CraftingPlanRelationMatrix model;
     private Int2ObjectMap<CraftingPlanReturnAmounts.Summary> returns = Int2ObjectMaps.emptyMap();
     private IntList order = IntList.of();
-    private List<Material> visibleRows = List.of();
-    private List<Integer> visibleCols = List.of();
+    private ObjectList<Material> visibleRows = ObjectList.of();
+    private IntList visibleCols = IntList.of();
     private String query = "";
     private boolean related, missingOnly;
     private int selectedMaterial = -1, selectedProcess = -1, rowOffset, colOffset;
@@ -84,7 +87,7 @@ public final class CraftingPlanStructureTable extends UIElement {
             query = value.strip().toLowerCase(Locale.ROOT);
             refilter(true);
         });
-        for (Button b : List.of(scope, left, right)) CraftingPlanSkin.applyButton(b, CraftingPlanSkin.Family.TOOLBAR, false);
+        for (Button b : ObjectList.of(scope, left, right)) CraftingPlanSkin.applyButton(b, CraftingPlanSkin.Family.TOOLBAR, false);
         scope.setOnClick(e -> {
             related = !related;
             refilter(true);
@@ -227,11 +230,11 @@ public final class CraftingPlanStructureTable extends UIElement {
         return colOffset;
     }
 
-    public List<Material> visibleRows() {
+    public ObjectList<Material> visibleRows() {
         return visibleRows;
     }
 
-    public List<Integer> visibleColumns() {
+    public IntList visibleColumns() {
         return visibleCols;
     }
 
@@ -254,9 +257,9 @@ public final class CraftingPlanStructureTable extends UIElement {
     public void firstMatch() {
         if (!visibleRows.isEmpty()) {
             int m = visibleRows.getFirst().id();
-            int p = visibleCols.stream().filter(c -> c >= 0 && model != null && model.contains(m, c)).findFirst().orElse(-1);
+            int p = visibleCols.intStream().filter(c -> c >= 0 && model != null && model.contains(m, c)).findFirst().orElse(-1);
             choose(m, p);
-        } else if (!visibleCols.isEmpty() && visibleCols.getFirst() >= 0) choose(-1, visibleCols.getFirst());
+        } else if (!visibleCols.isEmpty() && visibleCols.getInt(0) >= 0) choose(-1, visibleCols.getInt(0));
     }
 
     private String searchMaterial(Material m) {
@@ -270,11 +273,11 @@ public final class CraftingPlanStructureTable extends UIElement {
     private void refilter(boolean reset) {
         var m = model;
         if (m == null) {
-            visibleRows = List.of();
-            visibleCols = List.of();
+            visibleRows = ObjectList.of();
+            visibleCols = IntList.of();
         } else {
-            var wantRows = new IntOpenHashSet();
-            var wantCols = new IntOpenHashSet();
+            var rows = new ObjectArrayList<Material>(m.rows().size());
+            var columns = new IntArrayList(m.columns().size());
             var searchRows = new IntOpenHashSet();
             var searchCols = new IntOpenHashSet();
             if (!query.isEmpty()) {
@@ -288,21 +291,19 @@ public final class CraftingPlanStructureTable extends UIElement {
                 if (related && selectedMaterial >= 0 && selectedProcess < 0 && row.id() != selectedMaterial) continue;
                 if (related && selectedProcess >= 0 && !m.incidentRow(selectedProcess, row.id())) continue;
                 if (!query.isEmpty() && !searchRows.contains(row.id()) && !searchRelatedRows.contains(row.id())) continue;
-                wantRows.add(row.id());
+                rows.add(row);
             }
             boolean all = query.isEmpty() && !related && !missingOnly;
             var relatedCols = new IntOpenHashSet();
-            if (!all) for (int row : wantRows) for (int col : m.columnsFor(row)) relatedCols.add(col);
+            if (!all) for (var row : rows) relatedCols.addAll(m.columnsFor(row.id()));
             for (var col : m.columns()) {
                 if (related && selectedProcess >= 0 && col.id() != selectedProcess) continue;
                 if (related && selectedMaterial >= 0 && !m.incidentColumn(selectedMaterial, col.id())) continue;
-                if (all || searchCols.contains(col.id()) || relatedCols.contains(col.id())) wantCols.add(col.id());
+                if (all || searchCols.contains(col.id()) || relatedCols.contains(col.id())) columns.add(col.id());
             }
-            visibleRows = m.rows().stream().filter(row -> wantRows.contains(row.id())).toList();
-            var columns = new ArrayList<Integer>();
-            for (Process p : m.columns()) if (wantCols.contains(p.id())) columns.add(p.id());
+            visibleRows = FastUtilCollections.immutableList(rows);
             if (m.diagnostic() && visibleRows.stream().anyMatch(row -> m.contains(row.id(), CraftingPlanRelationMatrix.DIAGNOSTIC_COLUMN))) columns.add(CraftingPlanRelationMatrix.DIAGNOSTIC_COLUMN);
-            visibleCols = List.copyOf(columns);
+            visibleCols = IntList.of(columns.toIntArray());
         }
         if (reset) {
             rowOffset = colOffset = 0;
@@ -366,11 +367,11 @@ public final class CraftingPlanStructureTable extends UIElement {
         int row = (int) ((y - HEADER) / ROW) + rowOffset, col = (int) ((x - frozen()) / COL) + colOffset;
         boolean rh = x < frozen(), ch = y < HEADER;
         if (rh && ch) return null;
-        if (ch) return col < visibleCols.size() ? new Hit(-1, visibleCols.get(col), false, true) : null;
+        if (ch) return col < visibleCols.size() ? new Hit(-1, visibleCols.getInt(col), false, true) : null;
         if (row >= visibleRows.size()) return null;
         int mat = visibleRows.get(row).id();
         if (rh) return new Hit(mat, -1, true, false);
-        return col < visibleCols.size() ? new Hit(mat, visibleCols.get(col), false, false) : null;
+        return col < visibleCols.size() ? new Hit(mat, visibleCols.getInt(col), false, false) : null;
     }
 
     private void click(float x, float y) {
@@ -397,10 +398,10 @@ public final class CraftingPlanStructureTable extends UIElement {
         jump.accept(new Selection(material, process));
     }
 
-    private List<Component> tooltip(float x, float y) {
+    private ObjectList<Component> tooltip(float x, float y) {
         Hit h = hit(x, y);
-        if (h == null || graph == null || model == null) return List.of();
-        var out = new ArrayList<Component>();
+        if (h == null || graph == null || model == null) return ObjectList.of();
+        var out = new ObjectArrayList<Component>();
         if (h.material() >= 0) {
             var m = (Material) graph.node(h.material());
             out.add(m.key().getDisplayName());
@@ -413,7 +414,7 @@ public final class CraftingPlanStructureTable extends UIElement {
             out.add(t("executions", p.executions().text()));
         }
         if (h.material() >= 0 && h.process() != -1) for (var e : model.edges(h.material(), h.process())) out.add(t("matrix_edge", t("role." + e.role().name().toLowerCase(Locale.ROOT)), e.amount().text(), "#" + e.id()));
-        return List.copyOf(out);
+        return FastUtilCollections.immutableList(out);
     }
 
     public float[] cellCenter(int rowIndex, int colIndex) {
@@ -424,7 +425,7 @@ public final class CraftingPlanStructureTable extends UIElement {
         return surface.world(frozen() / 2F, HEADER + (rowIndex - rowOffset + .5F) * ROW);
     }
 
-    private static String displayCell(List<CraftingPlanGraph.Edge> es) {
+    private static String displayCell(ObjectList<CraftingPlanGraph.Edge> es) {
         if (es.isEmpty()) return "";
         if (es.size() != 1) return t("matrix_many", es.size()).getString();
         var e = es.getFirst();
@@ -436,7 +437,7 @@ public final class CraftingPlanStructureTable extends UIElement {
         } + e.amount().text();
     }
 
-    private static int cellColor(List<CraftingPlanGraph.Edge> es) {
+    private static int cellColor(ObjectList<CraftingPlanGraph.Edge> es) {
         return es.size() != 1 ? CraftingPlanGraphPalette.TEXT : switch (es.getFirst().role()) {
             case INPUT -> MINUS;
             case OUTPUT -> PLUS;
@@ -496,7 +497,7 @@ public final class CraftingPlanStructureTable extends UIElement {
             int cmax = Math.min(visibleCols.size(), colOffset + visibleColumnCount()), rmax = Math.min(visibleRows.size(), rowOffset + visibleRowCount());
             // Render viewport cells only. Headers are pinned independently in both axes.
             for (int c = colOffset; c < cmax; c++) {
-                int id = visibleCols.get(c), x = ox + f + (c - colOffset) * COL, xe = Math.min(ox + w - BAR, x + COL);
+                int id = visibleCols.getInt(c), x = ox + f + (c - colOffset) * COL, xe = Math.min(ox + w - BAR, x + COL);
                 if (x >= xe) break;
                 if (id == selectedProcess) {
                     g.fill(x, oy, xe, oy + HEADER, CHOSEN);
@@ -526,7 +527,7 @@ public final class CraftingPlanStructureTable extends UIElement {
                 text(g, qty, ox + f - 34, y + 3, 33, color, .72F);
                 g.fill(ox + f - 1, y, ox + f, ye, GRID);
                 for (int c = colOffset; c < cmax; c++) {
-                    int p = visibleCols.get(c), x = ox + f + (c - colOffset) * COL, xe = Math.min(ox + w - BAR, x + COL);
+                    int p = visibleCols.getInt(c), x = ox + f + (c - colOffset) * COL, xe = Math.min(ox + w - BAR, x + COL);
                     if (x >= xe) break;
                     var es = m.edges(row.id(), p);
                     if (p == selectedProcess) g.fill(x, y, xe, ye, rowSel ? 0xFFB4D8E9 : CHOSEN);

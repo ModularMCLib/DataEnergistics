@@ -11,6 +11,7 @@ import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGra
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Role;
+import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
 
@@ -28,11 +29,11 @@ import net.minecraft.util.FormattedCharSequence;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
 
 /** Native confirmation-style hover details, scoped to the hovered node and its selected related cycle. */
@@ -43,8 +44,8 @@ public final class CraftingPlanNodeTooltip {
     private final Int2ObjectMap<CraftingPlanReturnAmounts.Summary> returned;
     private @Nullable PlacedNode hovered;
     private @Nullable ReferencePort hoveredPort;
-    private List<Cycle> related = List.of();
-    private List<Component> details = List.of();
+    private ObjectList<Cycle> related = ObjectList.of();
+    private ObjectList<Component> details = ObjectList.of();
     private int selectedCycle;
 
     public CraftingPlanNodeTooltip(CraftingPlanGraph graph) {
@@ -58,14 +59,14 @@ public final class CraftingPlanNodeTooltip {
             this.hoveredPort = port;
             int relatedId = port == null ? node.id() : port.materialId();
             this.related = this.graph.cycles().stream().filter(cycle -> cycle.nodeIds().contains(relatedId))
-                    .sorted(Comparator.comparingInt(Cycle::ordinal)).toList();
+                    .sorted(Comparator.comparingInt(Cycle::ordinal)).collect(ObjectArrayList.toList());
             this.selectedCycle = 0;
             this.details = details(node);
         }
-        List<Component> lines = new ObjectArrayList<>(AEKeyRendering.getTooltip(hoveredKey(node)));
+        ObjectList<Component> lines = new ObjectArrayList<>(AEKeyRendering.getTooltip(hoveredKey(node)));
         lines.addAll(this.details);
         int maxWidth = Math.max(40, graphics.guiWidth() / 2 - 40);
-        List<FormattedCharSequence> wrapped = new ObjectArrayList<>();
+        ObjectList<FormattedCharSequence> wrapped = new ObjectArrayList<>();
         for (int index = 0; index < lines.size(); index++) {
             MutableComponent line = lines.get(index).copy();
             if (index == 0) line.withStyle(ChatFormatting.WHITE);
@@ -78,8 +79,8 @@ public final class CraftingPlanNodeTooltip {
     public void hide() {
         this.hovered = null;
         this.hoveredPort = null;
-        this.related = List.of();
-        this.details = List.of();
+        this.related = ObjectList.of();
+        this.details = ObjectList.of();
     }
 
     public boolean cycleRelatedPage(int direction) {
@@ -93,8 +94,8 @@ public final class CraftingPlanNodeTooltip {
         return this.hoveredPort == null ? CraftingPlanGraphRenderer.key(node) : ((Material) this.graph.node(this.hoveredPort.materialId())).key();
     }
 
-    private List<Component> details(PlacedNode node) {
-        List<Component> lines = new ObjectArrayList<>();
+    private ObjectList<Component> details(PlacedNode node) {
+        ObjectList<Component> lines = new ObjectArrayList<>();
         var target = this.hoveredPort == null ? node.viewNode().sourceNode() : this.graph.node(this.hoveredPort.materialId());
         if (this.hoveredPort != null) {
             // A slot may represent multiple roles. Keep the individual server quantities and edge IDs.
@@ -135,10 +136,10 @@ public final class CraftingPlanNodeTooltip {
             }
         }
         if (!this.related.isEmpty()) appendCycle(lines, node, this.related.get(this.selectedCycle));
-        return List.copyOf(lines);
+        return FastUtilCollections.immutableList(lines);
     }
 
-    private void appendCycle(List<Component> lines, PlacedNode node, Cycle cycle) {
+    private void appendCycle(ObjectList<Component> lines, PlacedNode node, Cycle cycle) {
         lines.add(cycleText("current_related", this.selectedCycle + 1, this.related.size(), cycle.ordinal())
                 .withStyle(style -> style.withColor(TrinityCraftConfirmCyclePalette.rgb(cycle.ordinal()))));
         if (this.related.size() > 1) {

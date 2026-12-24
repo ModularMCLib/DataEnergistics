@@ -134,14 +134,21 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
         }
     }
 
-    /** Converts one tile row directly into the encoder's reusable RGBA buffer, without a second image copy. */
-    static void copyStraightRgbaRow(NativeImage image, int x, int y, int width, byte[] destination) {
+    /** Filter premultiplied samples before converting to straight RGBA so transparent edges retain their color. */
+    static void resolve2xRow(NativeImage image, int x, int y, int width, byte[] destination) {
+        int top = y * 2;
         for (int pixelIndex = 0, offset = 0; pixelIndex < width; pixelIndex++, offset += 4) {
-            int pixel = straightAlpha(image.getPixelRGBA(x + pixelIndex, y));
-            destination[offset] = (byte) ABGR32.red(pixel);
-            destination[offset + 1] = (byte) ABGR32.green(pixel);
-            destination[offset + 2] = (byte) ABGR32.blue(pixel);
-            destination[offset + 3] = (byte) ABGR32.alpha(pixel);
+            int left = (x + pixelIndex) * 2;
+            int a = image.getPixelRGBA(left, top);
+            int b = image.getPixelRGBA(left + 1, top);
+            int c = image.getPixelRGBA(left, top + 1);
+            int d = image.getPixelRGBA(left + 1, top + 1);
+            int alpha = ABGR32.alpha(a) + ABGR32.alpha(b) + ABGR32.alpha(c) + ABGR32.alpha(d);
+            int opacity = (alpha + 2) / 4;
+            destination[offset] = opacity == 0 ? 0 : (byte) unpremultiplyChannel(ABGR32.red(a) + ABGR32.red(b) + ABGR32.red(c) + ABGR32.red(d), alpha);
+            destination[offset + 1] = opacity == 0 ? 0 : (byte) unpremultiplyChannel(ABGR32.green(a) + ABGR32.green(b) + ABGR32.green(c) + ABGR32.green(d), alpha);
+            destination[offset + 2] = opacity == 0 ? 0 : (byte) unpremultiplyChannel(ABGR32.blue(a) + ABGR32.blue(b) + ABGR32.blue(c) + ABGR32.blue(d), alpha);
+            destination[offset + 3] = (byte) opacity;
         }
     }
 

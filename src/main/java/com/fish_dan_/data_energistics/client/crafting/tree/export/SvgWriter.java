@@ -28,7 +28,7 @@ final class SvgWriter {
     private final PlanLayout layout;
     private final GraphScene scene;
     private final Object2IntMap<AEKey> iconIds = new Object2IntOpenHashMap<>();
-    private final Object2IntMap<String> amountWidths = new Object2IntOpenHashMap<>();
+    private final Object2IntMap<String> textWidths = new Object2IntOpenHashMap<>();
     private final boolean showAmounts;
     private final ObjectList<AEKey> keys = new ObjectArrayList<>();
 
@@ -47,11 +47,12 @@ final class SvgWriter {
         };
         for (var c : this.scene.cards()) {
             this.iconIds.computeIfAbsent(c.key(), registerIcon);
-            amountWidths.computeIfAbsent(c.amount(), measure);
-            amountWidths.computeIfAbsent(CardStyle.footerAmount(c), measure);
+            textWidths.computeIfAbsent(c.amount(), measure);
+            if (c.source()) textWidths.computeIfAbsent(c.label(), measure);
+            else textWidths.computeIfAbsent(CardStyle.footerAmount(c), measure);
             for (var port : c.ports()) {
                 this.iconIds.computeIfAbsent(port.key(), registerIcon);
-                amountWidths.computeIfAbsent(port.quantity(), measure);
+                textWidths.computeIfAbsent(port.quantity(), measure);
             }
         }
     }
@@ -118,9 +119,9 @@ final class SvgWriter {
             var main = CardStyle.mainIcon(c, false);
             if (main != null) icon(out, c.key(), main.x(), main.y());
             if (c.source()) {
-                double tx = CardStyle.sourceTextX(c, false), tw = CardStyle.sourceTextWidth(c, false);
-                text(out, c.label(), tx, c.y() + 6, tw, 1.03, GraphColors.TEXT);
-                if (showAmounts) amount(out, c.amount(), tx, c.y() + 20, tw, 1.12, CardStyle.amountColor(c));
+                var row = CardStyle.sourceText(c, false, textWidths.getInt(c.label()), showAmounts ? textWidths.getInt(c.amount()) : 0);
+                text(out, c.label(), row.nameX(), row.nameY(), row.nameWidth(), row.nameScale(), GraphColors.TEXT);
+                if (showAmounts) amount(out, c.amount(), row.amountX(), row.amountY(), row.amountWidth(), row.amountScale(), CardStyle.amountColor(c));
             } else {
                 text(out, c.label(), CardStyle.titleX(c), CardStyle.titleY(c), CardStyle.titleWidth(c), 1.2, GraphColors.TEXT);
 
@@ -170,7 +171,7 @@ final class SvgWriter {
     private void amount(Writer out, String value, double x, double y, double width, double scale, int argb) throws IOException {
         // SVG text is a different font; retain all signs/digits/units and fit the measured original
         // string rather than silently cropping its suffix in the view box.
-        double length = Math.min(width, amountWidths.getInt(value) * scale);
+        double length = Math.min(width, textWidths.getInt(value) * scale);
         if (length <= 0) return;
         out.write("<svg x=\"" + x + "\" y=\"" + y + "\" width=\"" + width + "\" height=\"" + (11 * scale) + "\" overflow=\"hidden\"><title>" + escape(value) + "</title><text x=\"0\" y=\"" + (7 * scale) + "\" font-family=\"sans-serif\" font-size=\"" + (8 * scale) + "\" textLength=\"" + length + "\" lengthAdjust=\"spacingAndGlyphs\" fill=\"" + color(argb) + "\">" + escape(value) + "</text></svg>\n");
     }

@@ -97,9 +97,15 @@ public final class GraphRenderer {
             var main = CardStyle.mainIcon(c, macro);
             if (main != null) icon(graphics, c.key(), main.x(), main.y(), main.side());
             if (c.source()) {
-                double tx = CardStyle.sourceTextX(c, macro), tw = CardStyle.sourceTextWidth(c, macro);
-                text(graphics, c.label(), tx, c.y() + 6, tw, macro ? 1.25F : 1.03F, GraphColors.TEXT);
-                if (amounts) quantity(graphics, c.amount(), tx, c.y() + 20, tw, macro ? 1.3F : 1.12F, CardStyle.amountColor(c));
+                var font = Minecraft.getInstance().font;
+                int nameWidth = font.width(c.label());
+                int amountWidth = amounts ? font.width(c.amount()) : 0;
+                var row = CardStyle.sourceText(c, macro, nameWidth, amountWidth);
+                text(graphics, c.label(), row.nameX(), row.nameY(), row.nameWidth(), row.nameScale(), GraphColors.TEXT, nameWidth);
+                if (amountWidth > 0) {
+                    float scale = (float) Math.min(row.amountScale(), row.amountWidth() / amountWidth);
+                    drawText(graphics, c.amount(), row.amountX(), row.amountY(), scale, CardStyle.amountColor(c));
+                }
             } else if (macro) {
                 double cx = c.x() + c.w() / 2, cy = c.y() + c.h() / 2, s = main.side();
                 centered(graphics, c.label(), cx, cy + s / 2 - 3, c.w() - 10, 1.7F, GraphColors.TEXT);
@@ -172,24 +178,33 @@ public final class GraphRenderer {
     }
 
     private static void text(GuiGraphics g, String t, double x, double y, double max, float scale, int color) {
+        text(g, t, x, y, max, scale, color, Minecraft.getInstance().font.width(t));
+    }
+
+    private static void text(GuiGraphics g, String t, double x, double y, double max, float scale, int color, int width) {
         var f = Minecraft.getInstance().font;
         int budget = (int) Math.max(0, max / scale);
-        String value = f.width(t) <= budget ? t : budget >= f.width("…") ? f.plainSubstrByWidth(t, budget - f.width("…")) + "…" : "";
+        String value = width <= budget ? t : budget >= f.width("…") ? f.plainSubstrByWidth(t, budget - f.width("…")) + "…" : "";
+        drawText(g, value, x, y, scale, color);
+    }
+
+    private static void drawText(GuiGraphics g, String value, double x, double y, float scale, int color) {
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(scale, scale, 1);
-        g.drawString(f, value, 0, 0, color, false);
+        g.drawString(Minecraft.getInstance().font, value, 0, 0, color, false);
         g.pose().popPose();
     }
 
     private static void quantity(GuiGraphics g, String t, double x, double y, double max, float scale, int color) {
         int width = Minecraft.getInstance().font.width(t);
         float fitted = width == 0 ? scale : (float) Math.min(scale, Math.max(.78, max / width));
-        text(g, t, x, y, max, fitted, color);
+        text(g, t, x, y, max, fitted, color, width);
     }
 
     private static void centered(GuiGraphics g, String t, double x, double y, double max, float scale, int c) {
-        text(g, t, x - Math.min(max, Minecraft.getInstance().font.width(t) * scale) / 2, y, max, scale, c);
+        int width = Minecraft.getInstance().font.width(t);
+        text(g, t, x - Math.min(max, width * scale) / 2, y, max, scale, c, width);
     }
 
     private static boolean visible(@Nullable Bounds v, double x, double y, double w, double h) {

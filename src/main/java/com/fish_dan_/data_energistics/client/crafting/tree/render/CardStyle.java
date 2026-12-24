@@ -105,12 +105,22 @@ public final class CardStyle {
         return c.subtitle() + (c.cycle() >= 0 ? "   ↻ " + c.cycle() : "");
     }
 
-    public static double sourceTextX(Card c, boolean macro) {
-        return c.x() + (macro ? 40 : 32);
-    }
+    public record SourceText(double nameX, double nameY, double nameWidth, float nameScale,
+                             double amountX, double amountY, double amountWidth, float amountScale) {}
 
-    public static double sourceTextWidth(Card c, boolean macro) {
-        return c.x() + c.w() - 7 - sourceTextX(c, macro);
+    /** Measure both strings at their normal scale before deciding whether the amount needs its own row. */
+    public static SourceText sourceText(Card card, boolean macro, int nameWidth, int amountWidth) {
+        float nameScale = macro ? 1.25F : 1.03F;
+        float amountScale = macro ? 1.3F : 1.12F;
+        double left = card.x() + (macro ? 40 : 32);
+        double right = card.x() + card.w() - 7;
+        double width = right - left;
+        double amount = Math.min(width, amountWidth * (double) amountScale);
+        double space = amountWidth > 0 ? width - amount - 6 : width;
+        boolean wrap = amountWidth > 0 && nameWidth * (double) nameScale > space;
+        double center = card.y() + (card.h() - (macro ? 12 : 10)) / 2;
+        return new SourceText(left, wrap ? card.y() + 6 : center, wrap ? width : space, nameScale,
+                right - amount, wrap ? card.y() + 20 : center, amount, amountScale);
     }
 
     public static int amountColor(Card c) {

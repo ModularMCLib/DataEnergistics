@@ -10,7 +10,7 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 /** Screen-pixel edge coverage without widening dense world-space route lanes. Render-thread scoped. */
-final class CraftingPlanGraphStrokes {
+final class GraphStrokes {
 
     private static final int QUADS_PER_BATCH = 2048;
     private final GuiGraphics graphics;
@@ -20,7 +20,7 @@ final class CraftingPlanGraphStrokes {
     private @Nullable VertexConsumer vertices;
     private int quads;
 
-    CraftingPlanGraphStrokes(GuiGraphics graphics, float pixelScale, @Nullable Bounds viewport) {
+    GraphStrokes(GuiGraphics graphics, float pixelScale, @Nullable Bounds viewport) {
         this.graphics = graphics;
         this.pose = graphics.pose().last().pose();
         this.feather = 0.5 / pixelScale;

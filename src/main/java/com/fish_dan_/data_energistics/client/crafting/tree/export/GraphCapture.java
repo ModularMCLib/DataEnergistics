@@ -31,7 +31,7 @@ import java.util.SequencedMap;
 import java.util.function.ObjIntConsumer;
 
 /** Reusable render-thread transparent target, with IO-thread pixel conversion before PNG encoding. */
-final class CraftingPlanGraphCapture implements AutoCloseable {
+final class GraphCapture implements AutoCloseable {
 
     private final RenderState previous;
     private final RenderTarget target = new CaptureTarget();
@@ -39,10 +39,10 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
     private final SequencedMap<RenderType, ByteBufferBuilder> glintBuffers = new Object2ObjectLinkedOpenHashMap<>(5);
 
     /** Keep raw GL state changes and readback together, outside any enclosing ModularUI draw batch. */
-    static ObjectArrayList<NativeImage> captureBatch(int width, int height, int count, ObjIntConsumer<CraftingPlanGraphCapture> draw) {
+    static ObjectArrayList<NativeImage> captureBatch(int width, int height, int count, ObjIntConsumer<GraphCapture> draw) {
         var images = new ObjectArrayList<NativeImage>(count);
         UIBatching.drawImmediately(() -> {
-            try (var capture = new CraftingPlanGraphCapture(width, height)) {
+            try (var capture = new GraphCapture(width, height)) {
                 for (int index = 0; index < count; index++) {
                     draw.accept(capture, index);
                     images.add(capture.download());
@@ -55,7 +55,7 @@ final class CraftingPlanGraphCapture implements AutoCloseable {
         return images;
     }
 
-    private CraftingPlanGraphCapture(int width, int height) {
+    private GraphCapture(int width, int height) {
         this.previous = new RenderState();
         this.vertexMemory = new ByteBufferBuilder(786432);
         try {

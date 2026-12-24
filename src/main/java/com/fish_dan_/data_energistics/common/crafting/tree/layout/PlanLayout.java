@@ -2,7 +2,7 @@ package com.fish_dan_.data_energistics.common.crafting.tree.layout;
 
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.*;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus.*;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus.FactoryPlanSnapshot.*;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus.FactoryPlan.*;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.*;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
@@ -39,84 +39,72 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Domain projection only. CalculatorCirrus native FactoryPortLayout performs every placement,
- * SCC cut, port sorting, lane assignment, trunk, pin and label-anchor calculation.
- * The DE graph is an inventory transaction, not a continuous-rate factory snapshot. A positive
- * input/output/FlowLink token exists solely to admit a real relation to the upstream engine.
- * The authoritative DE graph is the ONLY source of quantities, original roles and identities.
- */
-public final class CraftingPlanCirrusLayout {
+/** Screen and export geometry. Only the original edges carry quantities. */
+public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, Bounds bounds,
+                         ObjectList<Port> ports, ObjectList<Junction> junctions,
+                         ObjectList<Loop> cycles, ObjectList<EdgeLabel> labels) {
 
-    private CraftingPlanCirrusLayout() {}
-
-    record NativePort(String node, boolean input, StackKey resource) {}
-
-    record NativeLink(String from, String to, StackKey resource) {}
-
-    record Relation(int materialId, boolean materialFlow, IntList edgeIds) {}
-
-    private record Projection(FactoryPlanSnapshot snapshot, Object2IntMap<String> nodes,
-                              Object2IntMap<StackKey> materials, Object2ObjectMap<NativePort, IntList> portFacts,
-                              Object2ObjectMap<NativeLink, Relation> relations, Int2ObjectMap<ViewNode> visible,
-                              Int2ObjectMap<Edge> edges) {}
-
-    private static FactoryViewOptions options() {
-        return FactoryViewOptions.defaults.withContextStripMode(FactoryViewOptions.ContextStripMode.hidden);
+    public PlanLayout {
+        nodes = FastUtilCollections.immutableList(nodes);
+        edges = FastUtilCollections.immutableList(edges);
+        ports = FastUtilCollections.immutableList(ports);
+        junctions = FastUtilCollections.immutableList(junctions);
+        cycles = FastUtilCollections.immutableList(cycles);
+        labels = FastUtilCollections.immutableList(labels);
     }
 
-    /** A native CalculatorCirrus slot; exact DE facts are retained even for inline/unconnected ports. */
-    public record ReferencePort(int processId, int materialId, boolean input, int row, Point point,
-                                IntList originalEdgeIds, IntList routeIds, String shape, boolean connected) {
+    private record PortKey(String node, boolean input, StackKey resource) {}
 
-        public ReferencePort {
+    private record LinkKey(String from, String to, StackKey resource) {}
+
+    private record Relation(boolean materialFlow, IntList edgeIds) {}
+
+    private record Projection(FactoryPlan plan, Object2IntMap<String> nodes,
+                              Object2IntMap<StackKey> materials, Object2ObjectMap<PortKey, IntList> portFacts,
+                              Object2ObjectMap<LinkKey, Relation> relations, Int2ObjectMap<ViewNode> visible,
+                              Int2ObjectMap<Edge> edges) {}
+
+    private static LayoutOptions options() {
+        return LayoutOptions.defaults.withContextStripMode(LayoutOptions.ContextStripMode.hidden);
+    }
+
+    /** A port retains its original edges even when its wire is hidden. */
+    public record Port(int processId, int materialId, boolean input, int row, Point point,
+                       IntList originalEdgeIds, IntList routeIds, boolean connected) {
+
+        public Port {
             originalEdgeIds = IntList.of(originalEdgeIds.toIntArray());
             routeIds = IntList.of(routeIds.toIntArray());
         }
     }
 
-    /** Native material-direction polyline, not the upstream minimap approximation. */
-    public record ReferenceRoute(int routeId, int source, int target, boolean materialFlow, IntList originalEdgeIds, String fromPortId, String kind, int color, boolean loopBack,
-                                 boolean multiSourceTarget, int multiSourceCount, ObjectList<Point> points) {
+    /** The path follows material flow. Source and target follow demand for keyboard navigation. */
+    public record Route(int routeId, int source, int target, boolean materialFlow, IntList originalEdgeIds, String fromPortId, String kind, int color, boolean loopBack,
+                        boolean multiSourceTarget, int multiSourceCount, ObjectList<Point> points) {
 
-        public ReferenceRoute {
+        public Route {
             originalEdgeIds = IntList.of(originalEdgeIds.toIntArray());
             points = FastUtilCollections.immutableList(points);
         }
     }
 
-    public record ReferenceTee(String fromPortId, Point point, double trunkDx, double trunkDy,
-                               double branchDx, double branchDy, int color) {}
+    public record Junction(String fromPortId, Point point, double trunkDx, double trunkDy,
+                           double branchDx, double branchDy, int color) {}
 
-    public record ReferenceLabel(int routeId, Point point, boolean trunkLabel) {}
+    public record EdgeLabel(int routeId, Point point, boolean trunkLabel) {}
 
-    public record ReferenceCycle(int componentId, IntList nodeIds, IntList routeIds) {
+    public record Loop(IntList nodeIds, IntList routeIds) {
 
-        public ReferenceCycle {
+        public Loop {
             nodeIds = IntList.of(nodeIds.toIntArray());
             routeIds = IntList.of(routeIds.toIntArray());
         }
     }
 
-    /** Native coordinates and their original graph identities, shared by the screen and exports. */
-    public record Layout(ObjectList<PlacedNode> nodes, ObjectList<ReferenceRoute> edges, Bounds bounds,
-                         ObjectList<ReferencePort> referencePorts, ObjectList<ReferenceTee> referenceTees,
-                         ObjectList<ReferenceCycle> referenceCycles, ObjectList<ReferenceLabel> referenceLabels) {
-
-        public Layout {
-            nodes = FastUtilCollections.immutableList(nodes);
-            edges = FastUtilCollections.immutableList(edges);
-            referencePorts = FastUtilCollections.immutableList(referencePorts);
-            referenceTees = FastUtilCollections.immutableList(referenceTees);
-            referenceCycles = FastUtilCollections.immutableList(referenceCycles);
-            referenceLabels = FastUtilCollections.immutableList(referenceLabels);
-        }
-    }
-
-    public static Layout layout(ViewGraph graph) {
+    public static PlanLayout compute(ViewGraph graph) {
         Projection p = project(graph);
-        var nativeResult = FactoryPortLayout.compute(p.snapshot, options(), Map.of(), Map.of(), Object2IntMaps.emptyMap(), CirrusPalette.LIGHT);
-        return publish(p, nativeResult);
+        var layout = FactoryPortLayout.compute(p.plan, options(), Map.of(), Map.of(), Object2IntMaps.emptyMap(), CirrusPalette.LIGHT);
+        return publish(p, layout);
     }
 
     private static final class StepBuilder {
@@ -180,8 +168,8 @@ public final class CraftingPlanCirrusLayout {
         var rawSources = new Object2DoubleLinkedOpenHashMap<StackKey>();
         var sourceKinds = new Object2ObjectLinkedOpenHashMap<StackKey, SourceKind>();
         var directProducer = new Int2IntOpenHashMap();
-        var facts = new Object2ObjectOpenHashMap<NativePort, IntList>();
-        var links = new Object2ObjectOpenHashMap<NativeLink, Relation>();
+        var facts = new Object2ObjectOpenHashMap<PortKey, IntList>();
+        var links = new Object2ObjectOpenHashMap<LinkKey, Relation>();
         var byproducts = new ObjectArrayList<FactoryByproduct>();
 
         // Preserve stable actual stage order for upstream deterministic ties.
@@ -208,7 +196,7 @@ public final class CraftingPlanCirrusLayout {
                 // one actual producer. Terminal output remains on its native output slot.
                 directProducer.put(m.id(), producer);
             } else if (producer == -1 && !diagnosticMaterials.contains(m.id())) {
-                String id = FactoryPlanSnapshot.sourceNodeId(key);
+                String id = FactoryPlan.sourceNodeId(key);
                 ids.put(m.id(), id);
                 nodeMap.put(id, m.id());
                 rawSources.put(key, 1d);
@@ -232,15 +220,15 @@ public final class CraftingPlanCirrusLayout {
                 String from = ids.get(e.target());
                 StepBuilder step = steps.get(from);
                 step.outputs.put(key, 1d);
-                addFact(facts, new NativePort(from, false, key), e.id());
+                addFact(facts, new PortKey(from, false, key), e.id());
                 Process pr = (Process) visible.get(e.target()).sourceNode();
                 boolean secondary = e.role() == Role.REMAINDER || !pr.primaryOutput().equals(((Material) visible.get(e.source()).sourceNode()).key());
                 if (secondary) byproducts.add(new FactoryByproduct(key, 1,
                         inputs.containsKey(e.source()) ? ByproductPolicy.preferRecycle : ByproductPolicy.allowSurplus, from, false));
                 if (!directProducer.containsKey(e.source())) {
                     String to = ids.get(e.source());
-                    addFact(facts, new NativePort(to, true, key), e.id());
-                    link(steps, links, from, to, key, e.source(), true, secondary, IntList.of(e.id()));
+                    addFact(facts, new PortKey(to, true, key), e.id());
+                    link(steps, links, from, to, key, true, secondary, IntList.of(e.id()));
                 }
             }
         }
@@ -262,7 +250,7 @@ public final class CraftingPlanCirrusLayout {
             StackKey key = keyMap.get(materialId);
             for (Edge e : entry.getValue()) {
                 String to = ids.get(e.source());
-                addFact(facts, new NativePort(to, true, key), e.id());
+                addFact(facts, new PortKey(to, true, key), e.id());
                 if (directProducer.containsKey(materialId)) {
                     int producer = directProducer.get(materialId);
                     String from = ids.get(producer);
@@ -271,12 +259,12 @@ public final class CraftingPlanCirrusLayout {
                     exact.add(e.id());
                     Process pr = (Process) visible.get(producer).sourceNode();
                     boolean secondary = outputs.get(materialId).stream().allMatch(x -> x.role() == Role.REMAINDER) || !pr.primaryOutput().equals(((Material) visible.get(materialId).sourceNode()).key());
-                    link(steps, links, from, to, key, materialId, true, secondary, exact);
+                    link(steps, links, from, to, key, true, secondary, exact);
                 } else {
                     String from = ids.get(materialId);
-                    addFact(facts, new NativePort(from, false, key), e.id());
+                    addFact(facts, new PortKey(from, false, key), e.id());
                     if (steps.containsKey(from)) steps.get(from).outputs.put(key, 1d);
-                    link(steps, links, from, to, key, materialId, true, false, IntList.of(e.id()));
+                    link(steps, links, from, to, key, true, false, IntList.of(e.id()));
                 }
             }
         }
@@ -286,9 +274,9 @@ public final class CraftingPlanCirrusLayout {
             String from = ids.get(e.source()), to = ids.get(e.target());
             StackKey key = keyMap.get(e.target());
             steps.get(from).outputs.put(key, 1d);
-            addFact(facts, new NativePort(from, false, key), e.id());
-            addFact(facts, new NativePort(to, true, key), e.id());
-            link(steps, links, from, to, key, e.target(), false, false, IntList.of(e.id()));
+            addFact(facts, new PortKey(from, false, key), e.id());
+            addFact(facts, new PortKey(to, true, key), e.id());
+            link(steps, links, from, to, key, false, false, IntList.of(e.id()));
         }
         var target = new Object2DoubleLinkedOpenHashMap<StackKey>(1);
         StackKey root = keyMap.get(view.rootId());
@@ -299,9 +287,9 @@ public final class CraftingPlanCirrusLayout {
             }
         }
         if (root != null) target.put(root, 1d);
-        var snapshot = new FactoryPlanSnapshot(steps.values().stream().map(StepBuilder::freeze).collect(ObjectArrayList.toList()),
+        var plan = new FactoryPlan(steps.values().stream().map(StepBuilder::freeze).collect(ObjectArrayList.toList()),
                 rawSources, sourceKinds, target, FastUtilCollections.immutableList(byproducts));
-        return new Projection(snapshot, nodeMap, materials, facts, links, visible, byId);
+        return new Projection(plan, nodeMap, materials, facts, links, visible, byId);
     }
 
     private static StackKey key(Material m) {
@@ -311,41 +299,41 @@ public final class CraftingPlanCirrusLayout {
         return new StackKey(m.key().getId().toString() + "#" + m.id(), group);
     }
 
-    private static void addFact(Object2ObjectMap<NativePort, IntList> facts, NativePort key, int id) {
+    private static void addFact(Object2ObjectMap<PortKey, IntList> facts, PortKey key, int id) {
         var list = facts.computeIfAbsent(key, k -> new IntArrayList());
         if (!list.contains(id)) list.add(id);
     }
 
-    private static void link(Object2ObjectMap<String, StepBuilder> steps, Object2ObjectMap<NativeLink, Relation> links, String from, String to, StackKey key,
-                             int material, boolean flow, boolean byproduct, IntList originals) {
+    private static void link(Object2ObjectMap<String, StepBuilder> steps, Object2ObjectMap<LinkKey, Relation> links, String from, String to, StackKey key,
+                             boolean flow, boolean byproduct, IntList originals) {
         StepBuilder dest = Objects.requireNonNull(steps.get(to), "Native relation target");
         dest.inputs.put(key, 1d);
-        NativeLink lk = new NativeLink(from, to, key);
+        LinkKey lk = new LinkKey(from, to, key);
         Relation old = links.get(lk);
         if (old == null) {
-            links.put(lk, new Relation(material, flow, IntList.of(originals.toIntArray())));
-            dest.incoming.computeIfAbsent(key, k -> new ObjectArrayList<>(1)).add(new FlowLink(from, FactoryPlanSnapshot.isSourceNodeId(from), 1, byproduct));
+            links.put(lk, new Relation(flow, IntList.of(originals.toIntArray())));
+            dest.incoming.computeIfAbsent(key, k -> new ObjectArrayList<>(1)).add(new FlowLink(from, FactoryPlan.isSourceNodeId(from), 1, byproduct));
         } else {
             var merged = new IntArrayList(old.edgeIds);
             for (int x : originals) if (!merged.contains(x)) merged.add(x);
-            links.put(lk, new Relation(material, flow, IntList.of(merged.toIntArray())));
+            links.put(lk, new Relation(flow, IntList.of(merged.toIntArray())));
         }
     }
 
-    private static Layout publish(Projection p, FactoryPortLayout.LayoutResult nativeResult) {
-        double dx = -nativeResult.contentMinX(), dy = -nativeResult.contentMinY();
-        ObjectList<PlacedNode> cards = new ObjectArrayList<>(nativeResult.nodes().size());
-        for (var n : nativeResult.nodes()) {
+    private static PlanLayout publish(Projection p, FactoryPortLayout.LayoutResult layout) {
+        double dx = -layout.contentMinX(), dy = -layout.contentMinY();
+        ObjectList<PlacedNode> cards = new ObjectArrayList<>(layout.nodes().size());
+        for (var n : layout.nodes()) {
             int id = p.nodes.getInt(n.nodeId());
             if (id < 0) throw new IllegalStateException("Unknown native card " + n.nodeId());
             cards.add(new PlacedNode(p.visible.get(id), n.x() + dx, n.y() + dy, n.width(), n.height()));
         }
-        ObjectList<ReferenceRoute> routes = new ObjectArrayList<>(nativeResult.edges().size());
-        var routeById = new Object2IntOpenHashMap<String>(nativeResult.edges().size());
+        ObjectList<Route> routes = new ObjectArrayList<>(layout.edges().size());
+        var routeById = new Object2IntOpenHashMap<String>(layout.edges().size());
         var portRoutes = new Object2ObjectOpenHashMap<String, IntList>();
 
-        for (var e : nativeResult.edges()) {
-            Relation ref = p.relations.get(new NativeLink(e.fromNodeId(), e.toNodeId(), e.resource()));
+        for (var e : layout.edges()) {
+            Relation ref = p.relations.get(new LinkKey(e.fromNodeId(), e.toNodeId(), e.resource()));
             if (ref == null) throw new IllegalStateException("Native route without original relation " + e.edgeId());
             int from = p.nodes.getInt(e.fromNodeId()), to = p.nodes.getInt(e.toNodeId()), id = routes.size();
             routeById.put(e.edgeId(), id);
@@ -353,35 +341,34 @@ public final class CraftingPlanCirrusLayout {
             portRoutes.computeIfAbsent(e.toPortId(), k -> new IntArrayList()).add(id);
             ObjectList<Point> points = new ObjectArrayList<>(e.points().size());
             for (var a : e.points()) points.add(new Point(a.x() + dx, a.y() + dy));
-            int color = nativeResult.coloring().colorForEdge(e.edgeId(), 0xff435771);
-            // Navigation follows demand. The polyline itself always retains the native material direction.
-            routes.add(new ReferenceRoute(id, ref.materialFlow ? to : from, ref.materialFlow ? from : to,
+            int color = layout.coloring().colorForEdge(e.edgeId(), 0xff435771);
+            routes.add(new Route(id, ref.materialFlow ? to : from, ref.materialFlow ? from : to,
                     ref.materialFlow, ref.edgeIds, e.fromPortId(), e.kind().name(), color, e.loopBack(),
                     e.multiSourceTarget(), e.multiSourceCount(), points));
         }
-        ObjectList<ReferencePort> ports = new ObjectArrayList<>();
-        for (var n : nativeResult.nodes()) {
+        ObjectList<Port> ports = new ObjectArrayList<>();
+        for (var n : layout.nodes()) {
             int node = p.nodes.getInt(n.nodeId());
             for (var clusters : ObjectList.of(n.inputClusters(), n.outputClusters())) {
                 int row = 0;
                 for (var cluster : clusters) for (var port : cluster.ports()) {
                     int material = p.materials.getInt(port.resource());
-                    IntList originals = p.portFacts.getOrDefault(new NativePort(n.nodeId(), port.input(), port.resource()), IntList.of());
+                    IntList originals = p.portFacts.getOrDefault(new PortKey(n.nodeId(), port.input(), port.resource()), IntList.of());
                     IntList connected = portRoutes.getOrDefault(port.portId(), IntList.of());
                     Point point = new Point(n.x() + port.relX() + dx, n.y() + port.relY() + dy);
-                    ports.add(new ReferencePort(node, material, port.input(), row, point, originals, connected, port.shape().name(), port.connected()));
+                    ports.add(new Port(node, material, port.input(), row, point, originals, connected, port.connected()));
                     row++;
                 }
             }
         }
-        ObjectList<ReferenceTee> tees = new ObjectArrayList<>();
-        for (var trunk : nativeResult.trunks()) for (var t : trunk.tees()) tees.add(new ReferenceTee(trunk.fromPortId(),
+        ObjectList<Junction> tees = new ObjectArrayList<>();
+        for (var trunk : layout.trunks()) for (var t : trunk.tees()) tees.add(new Junction(trunk.fromPortId(),
                 new Point(t.x() + dx, t.y() + dy), t.trunkDx(), t.trunkDy(), t.branchDx(), t.branchDy(),
-                nativeResult.coloring().colorForEdge(trunk.representativeEdgeId(), 0xff435771)));
-        ObjectList<ReferenceLabel> labels = new ObjectArrayList<>();
-        for (var l : nativeResult.labels()) if (routeById.containsKey(l.edgeId())) labels.add(new ReferenceLabel(routeById.getInt(l.edgeId()),
+                layout.coloring().colorForEdge(trunk.representativeEdgeId(), 0xff435771)));
+        ObjectList<EdgeLabel> labels = new ObjectArrayList<>();
+        for (var l : layout.labels()) if (routeById.containsKey(l.edgeId())) labels.add(new EdgeLabel(routeById.getInt(l.edgeId()),
                 new Point(l.x() + dx, l.y() + dy), l.trunkLabel()));
-        ObjectList<ReferenceCycle> cycles = new ObjectArrayList<>();
+        ObjectList<Loop> cycles = new ObjectArrayList<>();
         var members = new Int2ObjectAVLTreeMap<IntArrayList>();
         for (ViewNode n : p.visible.values()) if (n.cyclic()) members.computeIfAbsent(n.componentId(), k -> new IntArrayList()).add(n.id());
         for (var entry : members.int2ObjectEntrySet()) {
@@ -393,9 +380,9 @@ public final class CraftingPlanCirrusLayout {
                     break;
                 }
             }
-            cycles.add(new ReferenceCycle(entry.getIntKey(), entry.getValue(), rr));
+            cycles.add(new Loop(entry.getValue(), rr));
         }
-        Bounds bounds = new Bounds(0, 0, nativeResult.contentMaxX() - nativeResult.contentMinX(), nativeResult.contentMaxY() - nativeResult.contentMinY());
-        return new Layout(cards, routes, bounds, ports, tees, cycles, labels);
+        Bounds bounds = new Bounds(0, 0, layout.contentMaxX() - layout.contentMinX(), layout.contentMaxY() - layout.contentMinY());
+        return new PlanLayout(cards, routes, bounds, ports, tees, cycles, labels);
     }
 }

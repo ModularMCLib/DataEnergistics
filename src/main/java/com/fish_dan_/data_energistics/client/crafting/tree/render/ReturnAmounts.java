@@ -11,9 +11,9 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 /** Preserve the server's formatted amount. Two abbreviated display quantities cannot be added exactly. */
-public final class CraftingPlanReturnAmounts {
+public final class ReturnAmounts {
 
-    private CraftingPlanReturnAmounts() {}
+    private ReturnAmounts() {}
 
     public static Int2ObjectMap<Summary> collect(Iterable<Edge> originalEdges) {
         var returns = new Int2ObjectOpenHashMap<Summary>();

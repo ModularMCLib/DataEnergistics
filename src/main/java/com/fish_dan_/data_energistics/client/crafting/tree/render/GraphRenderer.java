@@ -1,13 +1,8 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.render;
 
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CirrusPlanPresentation.*;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.Layout;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene.*;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Bounds;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Point;
-import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
-import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
-import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
 
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 
@@ -25,120 +20,112 @@ import org.jspecify.annotations.Nullable;
 /**
  * LDLib2-native drawing of the imported FactoryPortLayout geometry. AE item/fluid icons and amounts remain DE-specific.
  */
-public final class CraftingPlanGraphRenderer {
+public final class GraphRenderer {
 
-    private static final SpriteTexture SLOT = CraftingPlanSkin.entry();
-    private final Plan plan;
+    private static final SpriteTexture SLOT = PlanSkin.entry();
+    private final GraphScene scene;
     private final ObjectArrayList<Card> visible = new ObjectArrayList<>();
 
-    public CraftingPlanGraphRenderer(CraftingPlanGraph graph, Layout layout) {
-        this.plan = CirrusPlanPresentation.build(graph, layout);
-    }
-
-    Plan plan() {
-        return this.plan;
-    }
-
-    public static AEKey key(PlacedNode node) {
-        return node.viewNode().sourceNode() instanceof Material material ? material.key() : ((Process) node.viewNode().sourceNode()).primaryOutput();
+    public GraphRenderer(GraphScene scene) {
+        this.scene = scene;
     }
 
     public void draw(GuiGraphics graphics, boolean amounts, int selected, IntSet highlight, IntSet active,
                      @Nullable Bounds viewport, float pixelScale, float zoom) {
         visible.clear();
-        for (Card card : plan.cards()) if (CirrusCardVisuals.visible(viewport, card)) visible.add(card);
-        boolean macro = CirrusPlanPresentation.macro(zoom, visible.size());
-        boolean detail = CirrusPlanPresentation.detail(zoom, visible.size()) || (!macro && pixelScale * 26 >= 20 && visible.size() <= 120);
-        CraftingPlanGraphStrokes strokes = new CraftingPlanGraphStrokes(graphics, pixelScale, viewport);
-        // The reference groups wires by exact originating port, not by item name or route color.
-        for (var net : plan.nets()) {
-            for (var w : net.wires()) drawWire(strokes, w, w.width(active.contains(w.route().routeId()), macro) + 2, CraftingPlanGraphPalette.CANVAS, viewport);
+        for (Card card : scene.cards()) if (CardStyle.visible(viewport, card)) visible.add(card);
+        boolean macro = GraphScene.macro(zoom, visible.size());
+        boolean detail = GraphScene.detail(zoom, visible.size()) || (!macro && pixelScale * 26 >= 20 && visible.size() <= 120);
+        GraphStrokes strokes = new GraphStrokes(graphics, pixelScale, viewport);
+        // Draw each output port as a single net.
+        for (var net : scene.nets()) {
+            for (var w : net.wires()) drawWire(strokes, w, w.width(active.contains(w.route().routeId()), macro) + 2, GraphColors.CANVAS, viewport);
             for (var w : net.wires()) {
                 double width = w.width(active.contains(w.route().routeId()), macro);
                 drawWire(strokes, w, width, w.color(), viewport);
                 if (!macro && !w.diagnostic() && w.points().size() > 1) {
                     Point p = w.points().getLast(), q = w.points().get(w.points().size() - 2);
                     if (w.route().multiSourceTarget() && w.route().multiSourceCount() >= 3) {
-                        // Native M7 gold-finger terminal, no duplicate arrows at a congested input.
+                        // Leave room for separate input pins.
                         strokes.line(p.x() - Math.signum(p.x() - q.x()) * 4.2, p.y(), p.x(), p.y(), width + 1, w.color());
                     } else strokes.arrow(q.x(), q.y(), p.x(), p.y(), w.terminal(), Math.max(1, width * .8), w.color());
                     if (w.returned()) {
                         var start = w.points().getFirst();
                         double r = 3;
-                        strokes.line(start.x() - r, start.y(), start.x(), start.y() - r, 1.25, CraftingPlanGraphPalette.RETURN_PORT);
-                        strokes.line(start.x(), start.y() - r, start.x() + r, start.y(), 1.25, CraftingPlanGraphPalette.RETURN_PORT);
-                        strokes.line(start.x() + r, start.y(), start.x(), start.y() + r, 1.25, CraftingPlanGraphPalette.RETURN_PORT);
-                        strokes.line(start.x(), start.y() + r, start.x() - r, start.y(), 1.25, CraftingPlanGraphPalette.RETURN_PORT);
+                        strokes.line(start.x() - r, start.y(), start.x(), start.y() - r, 1.25, GraphColors.RETURN_PORT);
+                        strokes.line(start.x(), start.y() - r, start.x() + r, start.y(), 1.25, GraphColors.RETURN_PORT);
+                        strokes.line(start.x() + r, start.y(), start.x(), start.y() + r, 1.25, GraphColors.RETURN_PORT);
+                        strokes.line(start.x(), start.y() + r, start.x() - r, start.y(), 1.25, GraphColors.RETURN_PORT);
                     }
                 }
             }
-            // Exactly the native tee location. The thick copper meeting is not an invented intermediate dot.
+            // Draw the junction once for the entire net.
             for (var t : net.tees()) if (visible(viewport, t.point().x() - 2, t.point().y() - 2, 4, 4)) {
                 double x = t.point().x(), y = t.point().y();
                 strokes.fill(x - 1.05, y - 1.05, x + 1.05, y + 1.05, 0xFF000000 | t.color());
             }
         }
-        if (!macro && amounts) for (var label : plan.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
+        if (!macro && amounts) for (var label : scene.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
             double x = label.point().x(), y = label.point().y();
             if (!visible(viewport, x - 23, y - 5, 46, 10)) continue;
             double w = Math.min(46, Math.max(12, Minecraft.getInstance().font.width(label.amount()) * .80 + 6));
-            bevel(strokes, x - w / 2, y - 5, w, 10, CraftingPlanSkin.LIGHT, CraftingPlanSkin.LOW, false);
+            bevel(strokes, x - w / 2, y - 5, w, 10, PlanSkin.LIGHT, PlanSkin.LOW, false);
         }
         strokes.flush();
         for (Card c : visible) {
-            CirrusCardVisuals.chrome(c, macro, c.id() == selected, highlight.contains(c.id()), (x, y, w, h, color) -> strokes.fill(x, y, x + w, y + h, color));
-            if (!macro && !c.source() && CirrusCardVisuals.showBridge(c)) {
-                double cx = c.x() + c.w() / 2, cy = CirrusCardVisuals.bridgeY(c);
+            CardStyle.chrome(c, macro, c.id() == selected, highlight.contains(c.id()), (x, y, w, h, color) -> strokes.fill(x, y, x + w, y + h, color));
+            if (!macro && !c.source() && CardStyle.showBridge(c)) {
+                double cx = c.x() + c.w() / 2, cy = CardStyle.bridgeY(c);
                 // Neutral bridge only when this actual recipe has visible productive I/O.
-                strokes.line(cx - 7, cy, cx + 7, cy, 1.3, CraftingPlanGraphPalette.MUTED_TEXT);
-                strokes.arrow(cx - 7, cy, cx + 7, cy, 5, 1.3, CraftingPlanGraphPalette.MUTED_TEXT);
+                strokes.line(cx - 7, cy, cx + 7, cy, 1.3, GraphColors.MUTED_TEXT);
+                strokes.arrow(cx - 7, cy, cx + 7, cy, 5, 1.3, GraphColors.MUTED_TEXT);
             }
         }
         strokes.flush();
         for (Card c : visible) {
-            var main = CirrusCardVisuals.mainIcon(c, macro);
+            var main = CardStyle.mainIcon(c, macro);
             if (main != null && (c.source() || !macro)) slot(graphics, main.x(), main.y(), main.side());
             if (!macro && !c.source()) for (var port : c.ports()) slot(graphics, port.iconX(), port.iconY(), 16);
         }
         graphics.flush();
-        if (!macro && amounts) for (var label : plan.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
+        if (!macro && amounts) for (var label : scene.labels()) if (label.trunk() || detail || active.contains(label.routeId())) {
             double x = label.point().x(), y = label.point().y();
             if (visible(viewport, x - 23, y - 5, 46, 10)) centered(graphics, label.amount(), x, y - 4, 40, .8F, label.color());
         }
         for (Card c : visible) {
             graphics.flush();
-            var main = CirrusCardVisuals.mainIcon(c, macro);
+            var main = CardStyle.mainIcon(c, macro);
             if (main != null) icon(graphics, c.key(), main.x(), main.y(), main.side());
             if (c.source()) {
-                double tx = CirrusCardVisuals.sourceTextX(c, macro), tw = CirrusCardVisuals.sourceTextWidth(c, macro);
-                text(graphics, c.label(), tx, c.y() + 6, tw, macro ? 1.25F : 1.03F, CraftingPlanGraphPalette.TEXT);
-                if (amounts) quantity(graphics, c.amount(), tx, c.y() + 20, tw, macro ? 1.3F : 1.12F, CirrusCardVisuals.amountColor(c));
+                double tx = CardStyle.sourceTextX(c, macro), tw = CardStyle.sourceTextWidth(c, macro);
+                text(graphics, c.label(), tx, c.y() + 6, tw, macro ? 1.25F : 1.03F, GraphColors.TEXT);
+                if (amounts) quantity(graphics, c.amount(), tx, c.y() + 20, tw, macro ? 1.3F : 1.12F, CardStyle.amountColor(c));
             } else if (macro) {
                 double cx = c.x() + c.w() / 2, cy = c.y() + c.h() / 2, s = main.side();
-                centered(graphics, c.label(), cx, cy + s / 2 - 3, c.w() - 10, 1.7F, CraftingPlanGraphPalette.TEXT);
-                if (amounts) centered(graphics, c.amount(), cx, cy + s / 2 + 12, c.w() - 10, 1.35F, CirrusCardVisuals.amountColor(c));
+                centered(graphics, c.label(), cx, cy + s / 2 - 3, c.w() - 10, 1.7F, GraphColors.TEXT);
+                if (amounts) centered(graphics, c.amount(), cx, cy + s / 2 + 12, c.w() - 10, 1.35F, CardStyle.amountColor(c));
             } else {
-                text(graphics, c.label(), CirrusCardVisuals.titleX(c), CirrusCardVisuals.titleY(c), CirrusCardVisuals.titleWidth(c), 1.20F, CraftingPlanGraphPalette.TEXT);
+                text(graphics, c.label(), CardStyle.titleX(c), CardStyle.titleY(c), CardStyle.titleWidth(c), 1.20F, GraphColors.TEXT);
 
-                if (CirrusCardVisuals.diagnosticOnly(c)) {
-                    text(graphics, Component.translatable("gui.data_energistics.plan_tree.kind.diagnostic").getString(), CirrusCardVisuals.sideLabelX(c, true), c.y() + 25, c.w() - 44, .9F, CraftingPlanGraphPalette.DIAGNOSTIC);
+                if (CardStyle.diagnosticOnly(c)) {
+                    text(graphics, Component.translatable("gui.data_energistics.plan_tree.kind.diagnostic").getString(), CardStyle.sideLabelX(c, true), c.y() + 25, c.w() - 44, .9F, GraphColors.DIAGNOSTIC);
                 } else {
-                    if (CirrusCardVisuals.hasSide(c, true)) text(graphics, CirrusCardVisuals.sideLabel(c, true), CirrusCardVisuals.sideLabelX(c, true), c.y() + 25, 105, .9F, CraftingPlanGraphPalette.TEXT);
-                    if (CirrusCardVisuals.hasSide(c, false)) text(graphics, CirrusCardVisuals.sideLabel(c, false), CirrusCardVisuals.sideLabelX(c, false), c.y() + 25, 104, .9F, CraftingPlanGraphPalette.TEXT);
+                    if (CardStyle.hasSide(c, true)) text(graphics, CardStyle.sideLabel(c, true), CardStyle.sideLabelX(c, true), c.y() + 25, 105, .9F, GraphColors.TEXT);
+                    if (CardStyle.hasSide(c, false)) text(graphics, CardStyle.sideLabel(c, false), CardStyle.sideLabelX(c, false), c.y() + 25, 104, .9F, GraphColors.TEXT);
                 }
-                if (amounts) quantity(graphics, CirrusCardVisuals.footerAmount(c), CirrusCardVisuals.footerAmountX(c), CirrusCardVisuals.valueY(c), CirrusCardVisuals.footerAmountWidth(c), 1.08F, CirrusCardVisuals.amountColor(c));
-                text(graphics, CirrusCardVisuals.footerMeta(c), amounts ? CirrusCardVisuals.footerMetaX(c) : c.x() + 9, CirrusCardVisuals.valueY(c) + 1, amounts ? CirrusCardVisuals.footerMetaWidth(c) : c.w() - 18, .90F, c.cycle() >= 0 ? CraftingPlanGraphPalette.LOOP : CraftingPlanGraphPalette.MUTED_TEXT);
+                if (amounts) quantity(graphics, CardStyle.footerAmount(c), CardStyle.footerAmountX(c), CardStyle.valueY(c), CardStyle.footerAmountWidth(c), 1.08F, CardStyle.amountColor(c));
+                text(graphics, CardStyle.footerMeta(c), amounts ? CardStyle.footerMetaX(c) : c.x() + 9, CardStyle.valueY(c) + 1, amounts ? CardStyle.footerMetaWidth(c) : c.w() - 18, .90F, c.cycle() >= 0 ? GraphColors.LOOP : GraphColors.MUTED_TEXT);
                 for (var port : c.ports()) {
                     icon(graphics, port.key(), port.iconX(), port.iconY(), 16);
-                    double tx = CirrusPlanPresentation.portTextX(c, port), tw = CirrusPlanPresentation.portTextWidth();
-                    if (detail) text(graphics, CirrusCardVisuals.portName(port), tx, port.y() - 10, tw, .98F, CraftingPlanGraphPalette.TEXT);
-                    if (amounts) quantity(graphics, port.quantity(), tx, detail ? port.y() + 2 : port.y() - 5, tw, 1.10F, CirrusCardVisuals.portAmountColor(port));
+                    double tx = GraphScene.portTextX(c, port), tw = GraphScene.portTextWidth();
+                    if (detail) text(graphics, CardStyle.portName(port), tx, port.y() - 10, tw, .98F, GraphColors.TEXT);
+                    if (amounts) quantity(graphics, port.quantity(), tx, detail ? port.y() + 2 : port.y() - 5, tw, 1.10F, CardStyle.portAmountColor(port));
                 }
             }
         }
     }
 
-    private static void drawWire(CraftingPlanGraphStrokes s, Wire w, double width, int color, @Nullable Bounds viewport) {
+    private static void drawWire(GraphStrokes s, Wire w, double width, int color, @Nullable Bounds viewport) {
         double distance = 0;
         for (int i = 1; i < w.points().size(); i++) {
             Point a = w.points().get(i - 1), b = w.points().get(i);
@@ -164,12 +151,12 @@ public final class CraftingPlanGraphRenderer {
         SLOT.draw(g, 0, 0, (float) (x - 1), (float) (y - 1), side + 2, side + 2, 0);
     }
 
-    private static void bevel(CraftingPlanGraphStrokes s, double x, double y, double w, double h, int fill, int border, boolean inset) {
+    private static void bevel(GraphStrokes s, double x, double y, double w, double h, int fill, int border, boolean inset) {
         if (w < 2 || h < 2) return;
         s.fill(x, y, x + w, y + h, border);
         s.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
         if (w < 4 || h < 4) return;
-        int upper = inset ? CraftingPlanSkin.SHADOW : CraftingPlanSkin.RIM, lower = inset ? CraftingPlanSkin.RIM : CraftingPlanSkin.LOW;
+        int upper = inset ? PlanSkin.SHADOW : PlanSkin.RIM, lower = inset ? PlanSkin.RIM : PlanSkin.LOW;
         s.fill(x + 1, y + 1, x + w - 1, y + 2, upper);
         s.fill(x + 1, y + 2, x + 2, y + h - 2, upper);
         s.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, lower);

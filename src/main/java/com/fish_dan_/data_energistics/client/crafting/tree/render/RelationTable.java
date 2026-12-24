@@ -46,13 +46,13 @@ import java.util.function.Consumer;
  * Material column and process header remain fixed while each axis scrolls. Every cell has the
  * original edge list for tooltips and reverse navigation.
  */
-public final class CraftingPlanStructureTable extends UIElement {
+public final class RelationTable extends UIElement {
 
     public record Selection(int materialId, int processId) {}
 
     private static final int ROW = 13, COL = 45, HEADER = 22, BAR = 6;
-    private static final int TABLE_BG = CraftingPlanSkin.TABLE_ROW, HEAD = CraftingPlanSkin.PANEL, ALT = CraftingPlanSkin.TABLE_ALT, GRID = CraftingPlanSkin.RAIL, PLUS = 0xFF326C55, MINUS = 0xFF34495D, RETURN = 0xFF98652F, DIAG = 0xFF9A3C43, CHOSEN = 0xFFCDE7F6;
-    private static final SpriteTexture SLOT = CraftingPlanSkin.entry(), VTHUMB = CraftingPlanSkin.thumb(false, true), VDISABLED = CraftingPlanSkin.thumb(false, false), HTHUMB = CraftingPlanSkin.thumb(true, true), HDISABLED = CraftingPlanSkin.thumb(true, false);
+    private static final int TABLE_BG = PlanSkin.TABLE_ROW, HEAD = PlanSkin.PANEL, ALT = PlanSkin.TABLE_ALT, GRID = PlanSkin.RAIL, PLUS = 0xFF326C55, MINUS = 0xFF34495D, RETURN = 0xFF98652F, DIAG = 0xFF9A3C43, CHOSEN = 0xFFCDE7F6;
+    private static final SpriteTexture SLOT = PlanSkin.entry(), VTHUMB = PlanSkin.thumb(false, true), VDISABLED = PlanSkin.thumb(false, false), HTHUMB = PlanSkin.thumb(true, true), HDISABLED = PlanSkin.thumb(true, false);
     private final TextField search = new TextField();
     private final Button scope = new Button();
     private final Button left = new Button(), right = new Button();
@@ -60,8 +60,8 @@ public final class CraftingPlanStructureTable extends UIElement {
     private final Surface surface = new Surface();
     private final Consumer<Selection> jump;
     private @Nullable CraftingPlanGraph graph;
-    private @Nullable CraftingPlanRelationMatrix model;
-    private Int2ObjectMap<CraftingPlanReturnAmounts.Summary> returns = Int2ObjectMaps.emptyMap();
+    private @Nullable RelationMatrix model;
+    private Int2ObjectMap<ReturnAmounts.Summary> returns = Int2ObjectMaps.emptyMap();
     private IntList order = IntList.of();
     private ObjectList<Material> visibleRows = ObjectList.of();
     private IntList visibleCols = IntList.of();
@@ -71,23 +71,23 @@ public final class CraftingPlanStructureTable extends UIElement {
 
     private record Hit(int material, int process, boolean rowHeader, boolean colHeader) {}
 
-    public CraftingPlanStructureTable(Consumer<Selection> jump) {
+    public RelationTable(Consumer<Selection> jump) {
         this.jump = jump;
         addClass("plan-tree-index");
         setOverflowVisible(false);
-        style(s -> s.backgroundTexture(CraftingPlanSkin.panel()));
-        search.style(s -> s.backgroundTexture(CraftingPlanSkin.field(false)));
-        search.addEventListener(UIEvents.FOCUS, e -> search.style(s -> s.backgroundTexture(CraftingPlanSkin.field(true))));
-        search.addEventListener(UIEvents.BLUR, e -> search.style(s -> s.backgroundTexture(CraftingPlanSkin.field(false))));
-        search.textFieldStyle(s -> s.fontSize(8).textColor(CraftingPlanGraphPalette.TEXT)
-                .cursorColor(CraftingPlanGraphPalette.ACCENT).textShadow(false)
+        style(s -> s.backgroundTexture(PlanSkin.panel()));
+        search.style(s -> s.backgroundTexture(PlanSkin.field(false)));
+        search.addEventListener(UIEvents.FOCUS, e -> search.style(s -> s.backgroundTexture(PlanSkin.field(true))));
+        search.addEventListener(UIEvents.BLUR, e -> search.style(s -> s.backgroundTexture(PlanSkin.field(false))));
+        search.textFieldStyle(s -> s.fontSize(8).textColor(GraphColors.TEXT)
+                .cursorColor(GraphColors.ACCENT).textShadow(false)
                 .focusOverlay(new ColorBorderTexture(-1, 0xFF9AD8FF))
-                .placeholder(t("matrix_search").withStyle(x -> x.withColor(CraftingPlanGraphPalette.MUTED_TEXT & 0xFFFFFF))));
+                .placeholder(t("matrix_search").withStyle(x -> x.withColor(GraphColors.MUTED_TEXT & 0xFFFFFF))));
         search.setTextResponder(value -> {
             query = value.strip().toLowerCase(Locale.ROOT);
             refilter(true);
         });
-        for (Button b : ObjectList.of(scope, left, right)) CraftingPlanSkin.applyButton(b, CraftingPlanSkin.Family.TOOLBAR, false);
+        for (Button b : ObjectList.of(scope, left, right)) PlanSkin.applyButton(b, PlanSkin.Family.TOOLBAR, false);
         scope.setOnClick(e -> {
             related = !related;
             refilter(true);
@@ -97,7 +97,7 @@ public final class CraftingPlanStructureTable extends UIElement {
         right.setText(Component.literal("▶"));
         left.setOnClick(e -> scrollColumns(-Math.max(1, visibleColumnCount() - 1)));
         right.setOnClick(e -> scrollColumns(Math.max(1, visibleColumnCount() - 1)));
-        count.textStyle(s -> s.fontSize(7).textShadow(false).textColor(CraftingPlanGraphPalette.MUTED_TEXT).adaptiveHeight(false).adaptiveWidth(false).textWrap(TextWrap.HIDE));
+        count.textStyle(s -> s.fontSize(7).textShadow(false).textColor(GraphColors.MUTED_TEXT).adaptiveHeight(false).adaptiveWidth(false).textWrap(TextWrap.HIDE));
         addChild(search);
         addChild(scope);
         addChild(left);
@@ -158,8 +158,8 @@ public final class CraftingPlanStructureTable extends UIElement {
         this.missingOnly = missing;
         if (rebuilt) {
             this.order = IntLists.unmodifiable(new IntArrayList(priority));
-            model = new CraftingPlanRelationMatrix(graph, priority);
-            returns = CraftingPlanReturnAmounts.collect(graph.edges());
+            model = new RelationMatrix(graph, priority);
+            returns = ReturnAmounts.collect(graph.edges());
         }
         if (selected >= 0) {
             if (graph.node(selected) instanceof Material) {
@@ -238,7 +238,7 @@ public final class CraftingPlanStructureTable extends UIElement {
         return visibleCols;
     }
 
-    public @Nullable CraftingPlanRelationMatrix matrix() {
+    public @Nullable RelationMatrix matrix() {
         return model;
     }
 
@@ -302,7 +302,7 @@ public final class CraftingPlanStructureTable extends UIElement {
                 if (all || searchCols.contains(col.id()) || relatedCols.contains(col.id())) columns.add(col.id());
             }
             visibleRows = FastUtilCollections.immutableList(rows);
-            if (m.diagnostic() && visibleRows.stream().anyMatch(row -> m.contains(row.id(), CraftingPlanRelationMatrix.DIAGNOSTIC_COLUMN))) columns.add(CraftingPlanRelationMatrix.DIAGNOSTIC_COLUMN);
+            if (m.diagnostic() && visibleRows.stream().anyMatch(row -> m.contains(row.id(), RelationMatrix.DIAGNOSTIC_COLUMN))) columns.add(RelationMatrix.DIAGNOSTIC_COLUMN);
             visibleCols = IntList.of(columns.toIntArray());
         }
         if (reset) {
@@ -332,9 +332,9 @@ public final class CraftingPlanStructureTable extends UIElement {
         boolean back = colOffset > 0, next = colOffset < end;
         if (left.isActive() != back) left.setActive(back);
         if (right.isActive() != next) right.setActive(next);
-        CraftingPlanSkin.applyButton(left, CraftingPlanSkin.Family.TOOLBAR, false);
-        CraftingPlanSkin.applyButton(right, CraftingPlanSkin.Family.TOOLBAR, false);
-        CraftingPlanSkin.applyButton(scope, CraftingPlanSkin.Family.TOOLBAR, related);
+        PlanSkin.applyButton(left, PlanSkin.Family.TOOLBAR, false);
+        PlanSkin.applyButton(right, PlanSkin.Family.TOOLBAR, false);
+        PlanSkin.applyButton(scope, PlanSkin.Family.TOOLBAR, related);
     }
 
     public void scrollRows(int delta) {
@@ -438,7 +438,7 @@ public final class CraftingPlanStructureTable extends UIElement {
     }
 
     private static int cellColor(ObjectList<CraftingPlanGraph.Edge> es) {
-        return es.size() != 1 ? CraftingPlanGraphPalette.TEXT : switch (es.getFirst().role()) {
+        return es.size() != 1 ? GraphColors.TEXT : switch (es.getFirst().role()) {
             case INPUT -> MINUS;
             case OUTPUT -> PLUS;
             case REMAINDER -> RETURN;
@@ -488,10 +488,10 @@ public final class CraftingPlanStructureTable extends UIElement {
             if (w <= BAR || h <= HEADER + BAR) return;
             g.fill(ox, oy, ox + w, oy + h, TABLE_BG);
             g.fill(ox, oy, ox + w - BAR, oy + HEADER, HEAD);
-            g.fill(ox, oy, ox + w - BAR, oy + 1, CraftingPlanSkin.RIM);
-            g.fill(ox, oy + HEADER - 1, ox + w - BAR, oy + HEADER, CraftingPlanSkin.SHADOW);
-            text(g, t("matrix_material").getString(), ox + 3, oy + 8, f - 32, CraftingPlanGraphPalette.TEXT, .8F);
-            text(g, t("matrix_need").getString(), ox + f - 29, oy + 8, 28, CraftingPlanGraphPalette.MUTED_TEXT, .7F);
+            g.fill(ox, oy, ox + w - BAR, oy + 1, PlanSkin.RIM);
+            g.fill(ox, oy + HEADER - 1, ox + w - BAR, oy + HEADER, PlanSkin.SHADOW);
+            text(g, t("matrix_material").getString(), ox + 3, oy + 8, f - 32, GraphColors.TEXT, .8F);
+            text(g, t("matrix_need").getString(), ox + f - 29, oy + 8, 28, GraphColors.MUTED_TEXT, .7F);
             var m = model;
             if (m == null || graph == null) return;
             int cmax = Math.min(visibleCols.size(), colOffset + visibleColumnCount()), rmax = Math.min(visibleRows.size(), rowOffset + visibleRowCount());
@@ -501,14 +501,14 @@ public final class CraftingPlanStructureTable extends UIElement {
                 if (x >= xe) break;
                 if (id == selectedProcess) {
                     g.fill(x, oy, xe, oy + HEADER, CHOSEN);
-                    g.fill(x, oy, xe, oy + 1, CraftingPlanSkin.SELECTED_RIM);
+                    g.fill(x, oy, xe, oy + 1, PlanSkin.SELECTED_RIM);
                 }
-                g.fill(x, oy + HEADER - 1, xe, oy + HEADER, CraftingPlanSkin.SHADOW);
+                g.fill(x, oy + HEADER - 1, xe, oy + HEADER, PlanSkin.SHADOW);
                 if (id >= 0) {
                     Process p = (Process) graph.node(id);
                     icon(g, p.primaryOutput(), x + 2, oy + 3, 12);
-                    text(g, "#" + p.stageIndex() + ":" + p.variantOrdinal(), x + 15, oy + 4, xe - x - 15, CraftingPlanGraphPalette.TEXT, .72F);
-                    text(g, "×" + p.executions().text(), x + 15, oy + 13, xe - x - 16, CraftingPlanGraphPalette.MUTED_TEXT, .65F);
+                    text(g, "#" + p.stageIndex() + ":" + p.variantOrdinal(), x + 15, oy + 4, xe - x - 15, GraphColors.TEXT, .72F);
+                    text(g, "×" + p.executions().text(), x + 15, oy + 13, xe - x - 16, GraphColors.MUTED_TEXT, .65F);
                 } else text(g, t("matrix_diagnostic").getString(), x + 3, oy + 8, xe - x - 4, DIAG, .75F);
                 g.fill(x, oy, x + 1, oy + h - BAR, GRID);
             }
@@ -519,7 +519,7 @@ public final class CraftingPlanStructureTable extends UIElement {
                 boolean rowSel = row.id() == selectedMaterial;
                 g.fill(ox, y, ox + w - BAR, ye, rowSel ? CHOSEN : (r % 2 == 0 ? TABLE_BG : ALT));
                 icon(g, row.key(), ox + 2, y + 2, 9);
-                int color = row.missing().signum() > 0 || row.unresolved().signum() > 0 ? DIAG : CraftingPlanGraphPalette.TEXT;
+                int color = row.missing().signum() > 0 || row.unresolved().signum() > 0 ? DIAG : GraphColors.TEXT;
                 text(g, (row.missing().signum() > 0 ? "! " : row.unresolved().signum() > 0 ? "? " : "") + row.key().getDisplayName().getString(), ox + 13, y + 3, f - 47, color, .74F);
                 var ret = returns.get(row.id());
                 String qty = row.missing().signum() > 0 ? t("matrix_short", row.missing().text()).getString() : row.unresolved().signum() > 0 ? "?" + row.unresolved().text() :
@@ -537,18 +537,18 @@ public final class CraftingPlanStructureTable extends UIElement {
                     g.fill(x, y, x + 1, ye, GRID);
                 }
             }
-            if (visibleRows.isEmpty()) text(g, t("matrix_empty").getString(), ox + f + 6, oy + HEADER + 6, w - f - 10, CraftingPlanGraphPalette.MUTED_TEXT, .8F);
+            if (visibleRows.isEmpty()) text(g, t("matrix_empty").getString(), ox + f + 6, oy + HEADER + 6, w - f - 10, GraphColors.MUTED_TEXT, .8F);
             // Visible scroll tracks and proportional thumbs; click track to jump, shift-wheel horizontal.
-            g.fill(ox + w - BAR, oy + HEADER, ox + w, oy + h - BAR, CraftingPlanSkin.RAIL);
-            g.fill(ox + w - BAR, oy + HEADER, ox + w - BAR + 1, oy + h - BAR, CraftingPlanSkin.SHADOW);
-            g.fill(ox + w - 1, oy + HEADER, ox + w, oy + h - BAR, CraftingPlanSkin.RIM);
+            g.fill(ox + w - BAR, oy + HEADER, ox + w, oy + h - BAR, PlanSkin.RAIL);
+            g.fill(ox + w - BAR, oy + HEADER, ox + w - BAR + 1, oy + h - BAR, PlanSkin.SHADOW);
+            g.fill(ox + w - 1, oy + HEADER, ox + w, oy + h - BAR, PlanSkin.RIM);
             int vh = h - HEADER - BAR;
             int vhThumb = Math.max(6, Math.min(vh, vh * visibleRowCount() / Math.max(1, visibleRows.size())));
             int vy = oy + HEADER + Math.max(0, vh - vhThumb) * rowOffset / Math.max(1, visibleRows.size() - visibleRowCount());
             (visibleRows.size() > visibleRowCount() ? VTHUMB : VDISABLED).draw(g, 0, 0, ox + w - BAR, vy, BAR, vhThumb, 0);
-            g.fill(ox + f, oy + h - BAR, ox + w - BAR, oy + h, CraftingPlanSkin.RAIL);
-            g.fill(ox + f, oy + h - BAR, ox + w - BAR, oy + h - BAR + 1, CraftingPlanSkin.SHADOW);
-            g.fill(ox + f, oy + h - 1, ox + w - BAR, oy + h, CraftingPlanSkin.RIM);
+            g.fill(ox + f, oy + h - BAR, ox + w - BAR, oy + h, PlanSkin.RAIL);
+            g.fill(ox + f, oy + h - BAR, ox + w - BAR, oy + h - BAR + 1, PlanSkin.SHADOW);
+            g.fill(ox + f, oy + h - 1, ox + w - BAR, oy + h, PlanSkin.RIM);
             int hw = Math.max(1, w - f - BAR), hwThumb = Math.max(6, Math.min(hw, hw * visibleColumnCount() / Math.max(1, visibleCols.size())));
             int hx = ox + f + Math.max(0, hw - hwThumb) * colOffset / Math.max(1, visibleCols.size() - visibleColumnCount());
             (visibleCols.size() > visibleColumnCount() ? HTHUMB : HDISABLED).draw(g, 0, 0, hx, oy + h - BAR, hwThumb, BAR, 0);

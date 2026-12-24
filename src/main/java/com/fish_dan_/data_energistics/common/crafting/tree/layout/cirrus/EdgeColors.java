@@ -34,13 +34,13 @@ import java.util.Set;
  * {@code same-card (10000) > same-gutter (1000) > crossing (100)} and maximize minimum weighted-RGB
  * perceptual distance among already-colored neighbors.
  */
-public final class EdgeOriginColorScheme {
+public final class EdgeColors {
 
     public static final int weightSameCard = 10_000;
     public static final int weightSameGutter = 1_000;
     public static final int weightCrossing = 100;
 
-    private EdgeOriginColorScheme() {}
+    private EdgeColors() {}
 
     public enum SourceRole {
         primary,
@@ -62,7 +62,7 @@ public final class EdgeOriginColorScheme {
     public record LegendGroup(LegendSection section, List<LegendItem> items) {}
 
     public record Assignment(
-                             FactoryViewOptions.ColorMode mode,
+                             LayoutOptions.ColorMode mode,
                              Object2IntMap<String> stickySlots,
                              Object2IntMap<String> edgeColors,
                              Map<String, String> edgeKeys,
@@ -128,14 +128,14 @@ public final class EdgeOriginColorScheme {
     public record GutterSpan(int gutterIndex, String originKey, String portKey, float minY, float maxY) {}
 
     public static Assignment compute(
-                                     FactoryViewOptions.ColorMode mode,
+                                     LayoutOptions.ColorMode mode,
                                      List<ColorEdge> edges,
                                      List<GutterSpan> gutterSpans,
                                      Set<String> crossingEdgePairs,
                                      Map<String, String> nodeLabels,
                                      Object2IntMap<String> previousStickySlots,
                                      CirrusPalette palette) {
-        CirrusFactoryPalette fp = palette.factory();
+        FactoryPalette fp = palette.factory();
         IntList originPalette = fp.originPalette();
         int paletteSize = originPalette.size();
         Object2IntMap<String> sticky = new Object2IntLinkedOpenHashMap<>();
@@ -149,8 +149,8 @@ public final class EdgeOriginColorScheme {
         Object2IntMap<String> nodeSubsystems = computeSubsystems(edges);
         int clashes = 0;
 
-        if (mode == FactoryViewOptions.ColorMode.origin || mode == FactoryViewOptions.ColorMode.port) {
-            boolean byPort = mode == FactoryViewOptions.ColorMode.port;
+        if (mode == LayoutOptions.ColorMode.origin || mode == LayoutOptions.ColorMode.port) {
+            boolean byPort = mode == LayoutOptions.ColorMode.port;
             Map<String, ColorEdge> byId = new Object2ObjectOpenHashMap<>(edges.size());
             for (ColorEdge e : edges) {
                 byId.put(e.edgeId(), e);
@@ -316,7 +316,7 @@ public final class EdgeOriginColorScheme {
                 clashes);
     }
 
-    public static int roleColor(SourceRole role, CirrusFactoryPalette fp) {
+    public static int roleColor(SourceRole role, FactoryPalette fp) {
         return switch (role) {
             case primary -> fp.sourceRolePrimary();
             case byproduct -> fp.sourceRoleByproduct();
@@ -446,7 +446,7 @@ public final class EdgeOriginColorScheme {
     }
 
     private static List<LegendGroup> buildLegend(
-                                                 FactoryViewOptions.ColorMode mode,
+                                                 LayoutOptions.ColorMode mode,
                                                  List<ColorEdge> edges,
                                                  Map<String, String> edgeKeys,
                                                  Object2IntMap<String> edgeColors,
@@ -462,7 +462,7 @@ public final class EdgeOriginColorScheme {
             }
             counts.addTo(key, 1);
             colors.putIfAbsent(key, edgeColors.getOrDefault(e.edgeId(), 0));
-            LegendSection sec = (e.loopBack() || e.kind() == DagEdgeRoute.EdgeKind.loopBack) ? LegendSection.recycle : (e.fromSourceCard() || FactoryPlanSnapshot.isSourceNodeId(e.fromNodeId()) || e.kind() == DagEdgeRoute.EdgeKind.autoLine) ? LegendSection.external : LegendSection.upstream;
+            LegendSection sec = (e.loopBack() || e.kind() == DagEdgeRoute.EdgeKind.loopBack) ? LegendSection.recycle : (e.fromSourceCard() || FactoryPlan.isSourceNodeId(e.fromNodeId()) || e.kind() == DagEdgeRoute.EdgeKind.autoLine) ? LegendSection.external : LegendSection.upstream;
             sections.putIfAbsent(key, sec);
             labels.putIfAbsent(key, legendLabel(mode, e, key, nodeLabels));
         }
@@ -482,11 +482,11 @@ public final class EdgeOriginColorScheme {
     }
 
     private static String legendLabel(
-                                      FactoryViewOptions.ColorMode mode,
+                                      LayoutOptions.ColorMode mode,
                                       ColorEdge e,
                                       String key,
                                       Map<String, String> nodeLabels) {
-        if (mode == FactoryViewOptions.ColorMode.sourceRole) {
+        if (mode == LayoutOptions.ColorMode.sourceRole) {
             return switch (e.role()) {
                 case primary -> "Primary";
                 case byproduct -> "Byproduct";
@@ -496,14 +496,14 @@ public final class EdgeOriginColorScheme {
                 case catalyst -> "Catalyst";
             };
         }
-        if (mode == FactoryViewOptions.ColorMode.subsystem) {
+        if (mode == LayoutOptions.ColorMode.subsystem) {
             return "Section " + key.replace("sub:", "#");
         }
-        if (mode == FactoryViewOptions.ColorMode.util) {
+        if (mode == LayoutOptions.ColorMode.util) {
             return key.replace("util:", "");
         }
         String base = nodeLabels.getOrDefault(e.fromNodeId(), e.fromNodeId());
-        if (mode == FactoryViewOptions.ColorMode.port) {
+        if (mode == LayoutOptions.ColorMode.port) {
             int outIdx = key.indexOf(":out:");
             String res = outIdx >= 0 ? key.substring(outIdx + 5) : "";
             int colon = res.lastIndexOf(':');

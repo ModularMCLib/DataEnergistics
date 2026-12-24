@@ -18,63 +18,63 @@ import java.util.Objects;
  * {@code docs/factory/factory_ui_spec.md} §2.6 and the source-origin palettes from
  * {@code docs/factory/factory_layout_v2_spec.md} §5.2.
  */
-public record CirrusFactoryPalette(
-                                   boolean dark,
-                                   int modeSingleAccent,
-                                   int modeFactoryAccent,
-                                   int modeFactoryAccentDeep,
-                                   int modeFactoryTintBg,
-                                   int modeFactoryCanvas,
-                                   int modeFactoryGridMinor,
-                                   int modeFactoryGridMajor,
-                                   int modeFactoryRivet,
-                                   int modeReverseAccent,
-                                   int modeReverseTintBg,
-                                   int layerSteadyInk,
-                                   int layerBuildAccent,
-                                   int layerBuildTintBg,
-                                   int layerBuildHatch,
-                                   int utilLow,
-                                   int utilHealthy,
-                                   int utilNearFull,
-                                   int utilBottleneck,
-                                   int utilTrack,
-                                   int utilTick,
-                                   int energyEu,
-                                   int energyFe,
-                                   int energyAe,
-                                   int energyMana,
-                                   int energyVis,
-                                   int energySu,
-                                   int energyFuel,
-                                   int byproductVoid,
-                                   int byproductRecycle,
-                                   int byproductNoSurplus,
-                                   int byproductRevenue,
-                                   int warnUnknownDuration,
-                                   int warnUnknownHatch,
-                                   int hintManualCraft,
-                                   int conflictInk,
-                                   int conflictTintBg,
-                                   int edgeItemFlow,
-                                   int edgeFluidFlow,
-                                   int edgeRecycleFlow,
-                                   int edgeBottleneckFlow,
-                                   int edgeLabelPlate,
-                                   int edgeLabelBorder,
-                                   int portNubIdle,
-                                   int inkOutline,
-                                   int slotSurface,
-                                   int slotBevelDark,
-                                   int slotBevelLight,
-                                   int badgePlate,
-                                   int sourceRolePrimary,
-                                   int sourceRoleByproduct,
-                                   int sourceRoleRecycle,
-                                   int sourceRoleAutoLine,
-                                   int sourceRoleExternal,
-                                   int sourceRoleCatalyst,
-                                   IntList originPalette) {
+public record FactoryPalette(
+                             boolean dark,
+                             int modeSingleAccent,
+                             int modeFactoryAccent,
+                             int modeFactoryAccentDeep,
+                             int modeFactoryTintBg,
+                             int modeFactoryCanvas,
+                             int modeFactoryGridMinor,
+                             int modeFactoryGridMajor,
+                             int modeFactoryRivet,
+                             int modeReverseAccent,
+                             int modeReverseTintBg,
+                             int layerSteadyInk,
+                             int layerBuildAccent,
+                             int layerBuildTintBg,
+                             int layerBuildHatch,
+                             int utilLow,
+                             int utilHealthy,
+                             int utilNearFull,
+                             int utilBottleneck,
+                             int utilTrack,
+                             int utilTick,
+                             int energyEu,
+                             int energyFe,
+                             int energyAe,
+                             int energyMana,
+                             int energyVis,
+                             int energySu,
+                             int energyFuel,
+                             int byproductVoid,
+                             int byproductRecycle,
+                             int byproductNoSurplus,
+                             int byproductRevenue,
+                             int warnUnknownDuration,
+                             int warnUnknownHatch,
+                             int hintManualCraft,
+                             int conflictInk,
+                             int conflictTintBg,
+                             int edgeItemFlow,
+                             int edgeFluidFlow,
+                             int edgeRecycleFlow,
+                             int edgeBottleneckFlow,
+                             int edgeLabelPlate,
+                             int edgeLabelBorder,
+                             int portNubIdle,
+                             int inkOutline,
+                             int slotSurface,
+                             int slotBevelDark,
+                             int slotBevelLight,
+                             int badgePlate,
+                             int sourceRolePrimary,
+                             int sourceRoleByproduct,
+                             int sourceRoleRecycle,
+                             int sourceRoleAutoLine,
+                             int sourceRoleExternal,
+                             int sourceRoleCatalyst,
+                             IntList originPalette) {
 
     /** 14-color full-hue origin palette for Obsidian Blueprint (all >= 5.24:1 against #1C2528). */
     public static final IntList obsidianOriginPalette = IntList.of(
@@ -110,7 +110,7 @@ public record CirrusFactoryPalette(
             0xFF0369A1,
             0xFF9F1239);
 
-    public static final CirrusFactoryPalette obsidianBlueprint = new CirrusFactoryPalette(
+    public static final FactoryPalette obsidianBlueprint = new FactoryPalette(
             true,
             0xFF63BCFC,
             0xFF3CCB9F,
@@ -169,7 +169,7 @@ public record CirrusFactoryPalette(
             obsidianOriginPalette);
 
     /** Cyanotype Paper ("Option B") light factory palette. */
-    public static final CirrusFactoryPalette cyanotypePaper = new CirrusFactoryPalette(
+    public static final FactoryPalette cyanotypePaper = new FactoryPalette(
             false,
             0xFF1C5FD6,
             0xFF0B7A60,
@@ -233,10 +233,10 @@ public record CirrusFactoryPalette(
 
     /** Legacy alias for {@link #cyanotypePaper}. */
     @Deprecated(forRemoval = false)
-    public static final CirrusFactoryPalette atelierStone = cyanotypePaper;
+    public static final FactoryPalette atelierStone = cyanotypePaper;
 
     /** Cirrus Daylight light factory palette (spec §7, derived from {@link CirrusDaylightTokens}). */
-    public static final CirrusFactoryPalette cirrusDaylight = new CirrusFactoryPalette(
+    public static final FactoryPalette cirrusDaylight = new FactoryPalette(
             false,
             CirrusDaylightTokens.Ramps.blue.ink(),
             CirrusDaylightTokens.Ramps.teal.ink(),
@@ -294,7 +294,7 @@ public record CirrusFactoryPalette(
             CirrusDaylightTokens.Neutral.textMuted,
             daylightOriginPalette);
 
-    public CirrusFactoryPalette {
+    public FactoryPalette {
         originPalette = IntList.of(Objects.requireNonNull(originPalette, "originPalette").toIntArray());
         if (originPalette.isEmpty()) {
             throw new IllegalArgumentException("originPalette must not be empty");

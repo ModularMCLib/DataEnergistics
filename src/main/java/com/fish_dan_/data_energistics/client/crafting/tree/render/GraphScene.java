@@ -1,10 +1,10 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.render;
 
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.Layout;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.ReferencePort;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.ReferenceRoute;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.ReferenceTee;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.*;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Junction;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Port;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Route;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
@@ -28,21 +28,23 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
-/**
- * Card/port information adapter for CalculatorCirrus's original geometry. No node relocation or route selection here.
- */
-public final class CirrusPlanPresentation {
+/** Shared card and wire data for rendering, hit testing and export. */
+public record GraphScene(ObjectList<Card> cards, ObjectList<Net> nets, Int2ObjectMap<Card> cardById, ObjectList<Label> labels) {
 
     public static final int HEADER = 38, CARD_WIDTH = 256, ROW = 26, ICON = 16;
 
-    public record Wire(ReferenceRoute route, ObjectList<Point> points, boolean diagnostic, boolean returned, boolean feedback) {
+    public record Wire(Route route, ObjectList<Point> points, boolean returned) {
 
         public int color() {
-            return diagnostic ? CraftingPlanGraphPalette.DIAGNOSTIC : 0xFF000000 | route.color();
+            return diagnostic() ? GraphColors.DIAGNOSTIC : 0xFF000000 | route.color();
+        }
+
+        public boolean diagnostic() {
+            return !route.materialFlow();
         }
 
         public boolean dashed() {
-            return feedback || diagnostic;
+            return route.loopBack() || diagnostic();
         }
 
         public double width(boolean lit, boolean macro) {
@@ -64,7 +66,7 @@ public final class CirrusPlanPresentation {
         }
     }
 
-    public record Port(ReferencePort source, AEKey key, String label, String quantity, boolean returned, boolean produced, boolean consumed, boolean diagnosticOnly, boolean primary, double iconX, double iconY, int color) {
+    public record Slot(Port source, AEKey key, String label, String quantity, boolean returned, boolean produced, boolean consumed, boolean diagnosticOnly, boolean primary, double iconX, double iconY, int color) {
 
         public int processId() {
             return source.processId();
@@ -87,7 +89,7 @@ public final class CirrusPlanPresentation {
         }
     }
 
-    public record Card(PlacedNode node, AEKey key, String label, String amount, String sub, boolean source, boolean missing, boolean stored, int cycle, ObjectList<Port> ports) {
+    public record Card(PlacedNode node, AEKey key, String label, String amount, String sub, boolean source, boolean missing, boolean stored, int cycle, ObjectList<Slot> ports) {
 
         public double x() {
             return node.x();
@@ -120,28 +122,28 @@ public final class CirrusPlanPresentation {
 
     public record Label(int routeId, Point point, String amount, int color, boolean trunk) {}
 
-    public record Net(ObjectList<Wire> wires, ObjectList<ReferenceTee> tees) {}
+    public record Net(ObjectList<Wire> wires, ObjectList<Junction> tees) {}
 
-    public record Plan(ObjectList<Card> cards, ObjectList<Net> nets, Int2ObjectMap<Card> cardById, ObjectList<Label> labels) {}
-
-    private CirrusPlanPresentation() {}
+    public static AEKey key(PlacedNode node) {
+        return node.viewNode().sourceNode() instanceof Material material ? material.key() : ((Process) node.viewNode().sourceNode()).primaryOutput();
+    }
 
     private static String text(String key, Object... args) {
         return Component.translatable("gui.data_energistics.plan_tree." + key, args).getString();
     }
 
-    private static float clearance(ReferenceRoute route) {
-        return route.multiSourceTarget() ? (route.multiSourceCount() >= 3 ? 6.5f : 9.0f) : CirrusWireGeometry.terminalArrowClearancePx;
+    private static float clearance(Route route) {
+        return route.multiSourceTarget() ? (route.multiSourceCount() >= 3 ? 6.5f : 9.0f) : WireGeometry.terminalArrowClearancePx;
     }
 
-    public static Plan build(CraftingPlanGraph graph, Layout layout) {
+    public static GraphScene build(CraftingPlanGraph graph, PlanLayout layout) {
         var byId = new Int2ObjectOpenHashMap<PlacedNode>(layout.nodes().size());
         for (var n : layout.nodes()) byId.put(n.id(), n);
         var original = new Int2ObjectOpenHashMap<CraftingPlanGraph.Edge>(graph.edges().size());
         for (var e : graph.edges()) original.put(e.id(), e);
         var routes = layout.edges();
-        var cardsPorts = new Int2ObjectOpenHashMap<ObjectList<Port>>();
-        for (var p : layout.referencePorts()) {
+        var cardsPorts = new Int2ObjectOpenHashMap<ObjectList<Slot>>();
+        for (var p : layout.ports()) {
             var n = byId.get(p.processId());
             if (n == null || !(graph.node(p.materialId()) instanceof Material m)) continue;
             String amount = "";
@@ -164,26 +166,26 @@ public final class CirrusPlanPresentation {
             if (returned) roles.add("↩");
             if (diagnostic) roles.add("?");
             if (!roles.isEmpty()) amount = String.join("/", roles) + " " + amount;
-            int color = p.routeIds().isEmpty() ? CraftingPlanGraphPalette.OUTPUT : 0xFF000000 | routes.get(p.routeIds().getInt(0)).color();
+            int color = p.routeIds().isEmpty() ? GraphColors.OUTPUT : 0xFF000000 | routes.get(p.routeIds().getInt(0)).color();
             // Real multi-origin ports are neutral. Source-specific pin colors are drawn from each exact routed end.
             if (p.routeIds().size() > 1 && p.input()) {
                 for (int id : p.routeIds()) if ((0xFF000000 | routes.get(id).color()) != color) {
-                    color = CraftingPlanGraphPalette.MUTED_TEXT;
+                    color = GraphColors.MUTED_TEXT;
                     break;
                 }
             }
             double ix = p.input() ? n.x() + 9 : n.x() + n.width() - 25;
             boolean primary = produced && !p.input() && n.viewNode().sourceNode() instanceof Process process && process.primaryOutput().equals(m.key());
-            cardsPorts.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(new Port(p, m.key(), m.key().getDisplayName().getString(), amount, returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, ix, p.point().y() - 8, color));
+            cardsPorts.computeIfAbsent(n.id(), unused -> new ObjectArrayList<>()).add(new Slot(p, m.key(), m.key().getDisplayName().getString(), amount, returned, produced, consumed, diagnostic && !consumed && !produced && !returned, primary, ix, p.point().y() - 8, color));
         }
         var cycles = new Int2IntOpenHashMap();
         cycles.defaultReturnValue(-1);
-        for (int i = 0; i < layout.referenceCycles().size(); i++) for (int id : layout.referenceCycles().get(i).nodeIds()) cycles.putIfAbsent(id, i + 1);
-        var returns = CraftingPlanReturnAmounts.collect(graph.edges());
+        for (int i = 0; i < layout.cycles().size(); i++) for (int id : layout.cycles().get(i).nodeIds()) cycles.putIfAbsent(id, i + 1);
+        var returns = ReturnAmounts.collect(graph.edges());
         ObjectList<Card> cards = new ObjectArrayList<>(layout.nodes().size());
         var map = new Int2ObjectOpenHashMap<Card>(layout.nodes().size());
         for (var n : layout.nodes()) {
-            var key = CraftingPlanGraphRenderer.key(n);
+            var key = key(n);
             var raw = n.viewNode().sourceNode();
             boolean material = raw instanceof Material;
             boolean source = material && n.width() < CARD_WIDTH - 1;
@@ -205,12 +207,12 @@ public final class CirrusPlanPresentation {
         }
         // Exact original shared net chamfer rules from FactoryEdgeRenderer.geometryFor. Use actual net ID,
         // not AEKey hash, so two independent producers of the same material cannot accidentally fuse.
-        Object2ObjectMap<String, ObjectList<ReferenceRoute>> nets = new Object2ObjectLinkedOpenHashMap<>();
+        Object2ObjectMap<String, ObjectList<Route>> nets = new Object2ObjectLinkedOpenHashMap<>();
         float[][] raw = new float[routes.size()][];
         var capsByNet = new Object2ObjectOpenHashMap<String, Long2FloatMap>();
-        for (var t : layout.referenceTees()) capsByNet.computeIfAbsent(t.fromPortId(), k -> new Long2FloatOpenHashMap()).put(CirrusWireGeometry.vertexKey((float) t.point().x(), (float) t.point().y()), 0.0f);
+        for (var t : layout.junctions()) capsByNet.computeIfAbsent(t.fromPortId(), k -> new Long2FloatOpenHashMap()).put(WireGeometry.vertexKey((float) t.point().x(), (float) t.point().y()), 0.0f);
         for (var r : routes) {
-            raw[r.routeId()] = CirrusWireGeometry.simplifyOrthogonal(r.points());
+            raw[r.routeId()] = WireGeometry.simplifyOrthogonal(r.points());
             if (!r.loopBack()) nets.computeIfAbsent(r.fromPortId(), unused -> new ObjectArrayList<>()).add(r);
         }
         for (var e : nets.object2ObjectEntrySet()) if (e.getValue().size() > 1) {
@@ -221,25 +223,24 @@ public final class CirrusPlanPresentation {
                 paths.add(raw[r.routeId()]);
                 clear[i] = clearance(r);
             }
-            var caps = CirrusWireGeometry.computeNetVertexCaps(paths, clear, CirrusWireGeometry.terminalArrowClearancePx, 5.4f);
+            var caps = WireGeometry.computeNetVertexCaps(paths, clear, WireGeometry.terminalArrowClearancePx, 5.4f);
             var dst = capsByNet.computeIfAbsent(e.getKey(), k -> new Long2FloatOpenHashMap());
             for (var cap : Long2FloatMaps.fastIterable(caps)) dst.mergeFloat(cap.getLongKey(), cap.getFloatValue(), Math::min);
         }
         ObjectList<Wire> wires = new ObjectArrayList<>(routes.size());
         for (var r : routes) {
-            boolean diagnostic = !r.materialFlow();
             boolean returned = false;
             for (int id : r.originalEdgeIds()) {
                 var e = original.get(id);
                 if (e != null && e.role() == Role.REMAINDER) returned = true;
             }
-            float[] pts = CirrusWireGeometry.chamferPolylineWithVertexCaps(raw[r.routeId()], r.loopBack() ? 6.5f : 7.5f, capsByNet.getOrDefault(r.fromPortId(), Long2FloatMaps.EMPTY_MAP), clearance(r));
+            float[] pts = WireGeometry.chamferPolylineWithVertexCaps(raw[r.routeId()], r.loopBack() ? 6.5f : 7.5f, capsByNet.getOrDefault(r.fromPortId(), Long2FloatMaps.EMPTY_MAP), clearance(r));
             var path = new ObjectArrayList<Point>(pts.length / 2);
             for (int i = 0; i + 1 < pts.length; i += 2) path.add(new Point(pts[i], pts[i + 1]));
-            wires.add(new Wire(r, FastUtilCollections.immutableList(path), diagnostic, returned, r.loopBack()));
+            wires.add(new Wire(r, FastUtilCollections.immutableList(path), returned));
         }
-        ObjectList<Label> labels = new ObjectArrayList<>(layout.referenceLabels().size());
-        for (var label : layout.referenceLabels()) {
+        ObjectList<Label> labels = new ObjectArrayList<>(layout.labels().size());
+        for (var label : layout.labels()) {
             var r = routes.get(label.routeId());
             ObjectList<CraftingPlanGraph.Edge> candidates = new ObjectArrayList<>();
             var ids = r.originalEdgeIds();
@@ -272,16 +273,16 @@ public final class CirrusPlanPresentation {
         // Group once per layout. Rendering and SVG use the same source-port order and tee ownership.
         Object2ObjectMap<String, ObjectList<Wire>> runs = new Object2ObjectLinkedOpenHashMap<>();
         for (var wire : wires) runs.computeIfAbsent(wire.route().fromPortId(), unused -> new ObjectArrayList<>()).add(wire);
-        Object2ObjectMap<String, ObjectList<ReferenceTee>> tees = new Object2ObjectOpenHashMap<>();
-        for (var tee : layout.referenceTees()) tees.computeIfAbsent(tee.fromPortId(), unused -> new ObjectArrayList<>()).add(tee);
+        Object2ObjectMap<String, ObjectList<Junction>> tees = new Object2ObjectOpenHashMap<>();
+        for (var tee : layout.junctions()) tees.computeIfAbsent(tee.fromPortId(), unused -> new ObjectArrayList<>()).add(tee);
         var bundles = new ObjectArrayList<Net>(runs.size());
         for (var entry : runs.object2ObjectEntrySet()) {
             bundles.add(new Net(FastUtilCollections.immutableList(entry.getValue()), FastUtilCollections.immutableList(tees.getOrDefault(entry.getKey(), ObjectList.of()))));
         }
-        return new Plan(FastUtilCollections.immutableList(cards), FastUtilCollections.immutableList(bundles), Int2ObjectMaps.unmodifiable(map), FastUtilCollections.immutableList(labels));
+        return new GraphScene(FastUtilCollections.immutableList(cards), FastUtilCollections.immutableList(bundles), Int2ObjectMaps.unmodifiable(map), FastUtilCollections.immutableList(labels));
     }
 
-    private static String amountLine(CraftingPlanGraph graph, PlacedNode node, Int2ObjectMap<CraftingPlanReturnAmounts.Summary> returns) {
+    private static String amountLine(CraftingPlanGraph graph, PlacedNode node, Int2ObjectMap<ReturnAmounts.Summary> returns) {
         if (node.viewNode().sourceNode() instanceof CraftingPlanGraph.Process p) return "× " + p.executions().text();
         var m = (CraftingPlanGraph.Material) node.viewNode().sourceNode();
         String need = node.id() == graph.rootId() ? graph.header().requested().text() : m.required().text();
@@ -306,7 +307,7 @@ public final class CirrusPlanPresentation {
         return 82;
     }
 
-    public static double portTextX(Card c, Port p) {
+    public static double portTextX(Card c, Slot p) {
         return p.input() ? c.x() + 30 : c.x() + 144;
     }
 }

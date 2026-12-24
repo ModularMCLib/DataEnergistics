@@ -10,10 +10,10 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
  * geometry relations, NOT per-second DE rates. Actual exact display amounts stay in
  * CraftingPlanGraph and its edge/port identity mapping.
  */
-public record FactoryPlanSnapshot(
-                                  ObjectList<FactoryStep> steps, Object2DoubleMap<StackKey> netInputRatesPerSecond,
-                                  Object2ObjectMap<StackKey, SourceKind> inputSourceKinds, Object2DoubleMap<StackKey> targetOutputRatesPerSecond,
-                                  ObjectList<FactoryByproduct> byproducts) {
+public record FactoryPlan(
+                          ObjectList<FactoryStep> steps, Object2DoubleMap<StackKey> netInputRatesPerSecond,
+                          Object2ObjectMap<StackKey, SourceKind> inputSourceKinds, Object2DoubleMap<StackKey> targetOutputRatesPerSecond,
+                          ObjectList<FactoryByproduct> byproducts) {
 
     public enum SourceKind {
         rawWorld,

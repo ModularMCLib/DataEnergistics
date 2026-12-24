@@ -39,9 +39,9 @@ import java.util.Arrays;
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-public final class CirrusWireGeometry {
+public final class WireGeometry {
 
-    private CirrusWireGeometry() {}
+    private WireGeometry() {}
 
     /**
      * Minimum straight terminal stem kept clear of the last 45-degree chamfer so arrowheads never sit on a diagonal

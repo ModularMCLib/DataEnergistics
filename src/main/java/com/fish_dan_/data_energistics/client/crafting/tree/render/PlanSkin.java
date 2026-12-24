@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /** Shared DE terminal/doll material treatment for the plan screen; existing textures, not redrawn buttons. */
-public final class CraftingPlanSkin {
+public final class PlanSkin {
 
     // DE player_terminal.lss / doll.lss: physical shell, raised lip and recessed rail.
     public static final int PANEL = 0xFFCBCCD4, OUTLINE = 0xFF413F54, RIM = 0xFFF2F2F2;
@@ -39,7 +39,7 @@ public final class CraftingPlanSkin {
 
     private static final Map<Button, State> states = new WeakHashMap<>(); // Only live buttons, not plans/graphs.
 
-    private CraftingPlanSkin() {}
+    private PlanSkin() {}
 
     public static SpriteTexture sprite(String resource) {
         return SpriteTexture.of(Data_Energistics.id("textures/guis/" + resource + ".png"));
@@ -82,7 +82,7 @@ public final class CraftingPlanSkin {
         states.put(button, state);
         if (old == null) {
             // The native pressed asset is dark; keep text legible while actually held.
-            button.addEventListener(UIEvents.MOUSE_DOWN, e -> { if (e.button == 0 && button.isActive()) button.textStyle(s -> s.textColor(family == Family.CPU ? CraftingPlanGraphPalette.TEXT : RIM)); });
+            button.addEventListener(UIEvents.MOUSE_DOWN, e -> { if (e.button == 0 && button.isActive()) button.textStyle(s -> s.textColor(family == Family.CPU ? GraphColors.TEXT : RIM)); });
             button.addEventListener(UIEvents.MOUSE_UP, e -> restoreText(button));
             button.addEventListener(UIEvents.MOUSE_LEAVE, e -> restoreText(button));
         }
@@ -90,14 +90,14 @@ public final class CraftingPlanSkin {
         button.buttonStyle(s -> s.baseTexture(buttonTexture(family, base))
                 .hoverTexture(buttonTexture(family, state.active() ? "hovered" : "disabled"))
                 .pressedTexture(buttonTexture(family, state.active() ? "pressed" : "disabled")));
-        button.textStyle(s -> s.fontSize(7).textShadow(false).textColor(state.active() ? CraftingPlanGraphPalette.TEXT : DISABLED_TEXT)
+        button.textStyle(s -> s.fontSize(7).textShadow(false).textColor(state.active() ? GraphColors.TEXT : DISABLED_TEXT)
                 .adaptiveWidth(true)
                 .textAlignHorizontal(Horizontal.CENTER)
                 .textAlignVertical(Vertical.CENTER));
     }
 
     private static void restoreText(Button b) {
-        b.textStyle(s -> s.textColor(b.isActive() ? CraftingPlanGraphPalette.TEXT : DISABLED_TEXT));
+        b.textStyle(s -> s.textColor(b.isActive() ? GraphColors.TEXT : DISABLED_TEXT));
     }
 
     private static final class WellTexture extends TransformTexture {

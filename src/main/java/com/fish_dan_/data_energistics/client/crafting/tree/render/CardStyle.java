@@ -1,7 +1,7 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.render;
 
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CirrusPlanPresentation.Card;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CirrusPlanPresentation.Port;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene.Card;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene.Slot;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Bounds;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
 
@@ -15,7 +15,7 @@ import java.util.Comparator;
  * Read-only presentation of native Factory cards. The same pixel geometry is shared by the
  * live renderer, hit test and vector export. No coordinates of the native graph are changed.
  */
-public final class CirrusCardVisuals {
+public final class CardStyle {
 
     public static final int VALUE_BAND = 20;
     public static final int RAIL_PLATE = 0xFFD9DAE3;
@@ -26,7 +26,7 @@ public final class CirrusCardVisuals {
     public static final int MATERIAL_FACE = 0xFFDBDDE5;
     public static final int SHORTAGE_FACE = 0xFFEAD7DD;
 
-    private CirrusCardVisuals() {}
+    private CardStyle() {}
 
     public record IconBox(double x, double y, int side) {}
 
@@ -114,14 +114,14 @@ public final class CirrusCardVisuals {
     }
 
     public static int amountColor(Card c) {
-        return c.missing() ? CraftingPlanGraphPalette.MISSING : CraftingPlanGraphPalette.ACCENT;
+        return c.missing() ? GraphColors.MISSING : GraphColors.ACCENT;
     }
 
-    public static int portAmountColor(Port p) {
-        return p.diagnosticOnly() ? CraftingPlanGraphPalette.DIAGNOSTIC : p.returned() ? CraftingPlanGraphPalette.RETURN_PORT : p.produced() ? CraftingPlanGraphPalette.OUTPUT : CraftingPlanGraphPalette.ACCENT;
+    public static int portAmountColor(Slot p) {
+        return p.diagnosticOnly() ? GraphColors.DIAGNOSTIC : p.returned() ? GraphColors.RETURN_PORT : p.produced() ? GraphColors.OUTPUT : GraphColors.ACCENT;
     }
 
-    public static String portName(Port p) {
+    public static String portName(Slot p) {
         if (p.primary() && p.produced()) return "★ " + Component.translatable("gui.data_energistics.plan_tree.card_primary").getString();
         return (p.primary() ? "★ " : "") + p.label();
     }
@@ -137,7 +137,7 @@ public final class CirrusCardVisuals {
     }
 
     public static boolean diagnosticOnly(Card c) {
-        return !c.ports().isEmpty() && c.ports().stream().allMatch(Port::diagnosticOnly);
+        return !c.ports().isEmpty() && c.ports().stream().allMatch(Slot::diagnosticOnly);
     }
 
     public static boolean showBridge(Card c) {
@@ -148,19 +148,19 @@ public final class CirrusCardVisuals {
     }
 
     public static double bridgeY(Card c) {
-        return c.y() + CirrusPlanPresentation.HEADER + (c.h() - CirrusPlanPresentation.HEADER - VALUE_BAND) / 2;
+        return c.y() + GraphScene.HEADER + (c.h() - GraphScene.HEADER - VALUE_BAND) / 2;
     }
 
     public static <X extends Exception> void chrome(Card c, boolean macro, boolean selected, boolean related, Paint<X> g) throws X {
         double x = c.x(), y = c.y(), w = c.w(), h = c.h();
-        int edge = c.missing() ? CraftingPlanGraphPalette.MISSING : c.cycle() >= 0 ? CraftingPlanGraphPalette.LOOP_BORDER : CraftingPlanSkin.OUTLINE;
+        int edge = c.missing() ? GraphColors.MISSING : c.cycle() >= 0 ? GraphColors.LOOP_BORDER : PlanSkin.OUTLINE;
         int face = c.missing() ? SHORTAGE_FACE : c.source() ? MATERIAL_FACE : macro ? MACRO_FACE : RAIL_PLATE;
         // Chamfered pixel metal corners, a single shell, actual DE highlight/shadow colors.
         plate(g, x, y, w, h, face, edge, 2);
         if (selected) {
-            ring(g, x + 1, y + 1, w - 2, h - 2, CraftingPlanGraphPalette.ACCENT);
-            rect(g, x + 2, y + 2, w - 4, 1, CraftingPlanSkin.SELECTED_RIM);
-            rect(g, x + 2, y + 3, 1, h - 6, CraftingPlanSkin.SELECTED_RIM);
+            ring(g, x + 1, y + 1, w - 2, h - 2, GraphColors.ACCENT);
+            rect(g, x + 2, y + 2, w - 4, 1, PlanSkin.SELECTED_RIM);
+            rect(g, x + 2, y + 3, 1, h - 6, PlanSkin.SELECTED_RIM);
         } else if (related) {
             ring(g, x + 1, y + 1, w - 2, h - 2, 0xFF6995AB);
         }
@@ -170,15 +170,15 @@ public final class CirrusCardVisuals {
             return;
         }
         if (macro) return;
-        int title = c.cycle() >= 0 ? CraftingPlanGraphPalette.LOOP_HEADER : CraftingPlanSkin.PANEL;
-        double header = CirrusPlanPresentation.HEADER;
+        int title = c.cycle() >= 0 ? GraphColors.LOOP_HEADER : PlanSkin.PANEL;
+        double header = GraphScene.HEADER;
         rect(g, x + 3, y + 3, w - 6, header - 4, title);
-        rect(g, x + 3, y + header - 1, w - 6, 1, CraftingPlanSkin.LOW);
-        rect(g, x + 4, y + header, w - 8, 1, CraftingPlanSkin.RIM);
+        rect(g, x + 3, y + header - 1, w - 6, 1, PlanSkin.LOW);
+        rect(g, x + 4, y + header, w - 8, 1, PlanSkin.RIM);
         // Use the native engine's previously empty value band; no change in port/line coordinates.
         rect(g, x + 3, y + h - VALUE_BAND, w - 6, VALUE_BAND - 3, VALUE_STRIP);
-        rect(g, x + 3, y + h - VALUE_BAND, w - 6, 1, CraftingPlanSkin.LOW);
-        rect(g, x + 4, y + h - VALUE_BAND + 1, w - 8, 1, CraftingPlanSkin.RIM);
+        rect(g, x + 3, y + h - VALUE_BAND, w - 6, 1, PlanSkin.LOW);
+        rect(g, x + 4, y + h - VALUE_BAND + 1, w - 8, 1, PlanSkin.RIM);
         rect(g, x + w * .47 - 4, y + h - VALUE_BAND + 4, 1, VALUE_BAND - 9, ROW_SEAM);
         if (hasSide(c, true) && hasSide(c, false)) {
             double top = y + header + 7, bottom = y + h - VALUE_BAND - 7;
@@ -189,23 +189,23 @@ public final class CirrusCardVisuals {
             } else rect(g, x + w / 2 - .5, top, 1, bottom - top, ROW_SEAM);
         }
         for (boolean input : new boolean[] { true, false }) {
-            var ports = c.ports().stream().filter(p -> p.input() == input).sorted(Comparator.comparingDouble(Port::y)).toList();
+            var ports = c.ports().stream().filter(p -> p.input() == input).sorted(Comparator.comparingDouble(Slot::y)).toList();
             // Group only the real icon lane, not the whole label column. The lip remains continuous
             // across adjacent ports; an actual native inter-cluster gap stays open.
             for (int i = 0; i < ports.size();) {
                 int j = i;
-                while (j + 1 < ports.size() && ports.get(j + 1).y() - ports.get(j).y() <= CirrusPlanPresentation.ROW + .1) j++;
+                while (j + 1 < ports.size() && ports.get(j + 1).y() - ports.get(j).y() <= GraphScene.ROW + .1) j++;
                 double px = ports.get(i).iconX() - 3, py = ports.get(i).y() - 11, ph = ports.get(j).y() + 11 - py;
                 rect(g, px, py, 22, ph, SLOT_RAIL);
-                rect(g, px, py, 22, 1, CraftingPlanSkin.SHADOW);
-                rect(g, px, py + 1, 1, ph - 2, CraftingPlanSkin.SHADOW);
-                rect(g, px, py + ph - 1, 22, 1, CraftingPlanSkin.RIM);
-                rect(g, px + 21, py + 1, 1, ph - 2, CraftingPlanSkin.RIM);
+                rect(g, px, py, 22, 1, PlanSkin.SHADOW);
+                rect(g, px, py + 1, 1, ph - 2, PlanSkin.SHADOW);
+                rect(g, px, py + ph - 1, 22, 1, PlanSkin.RIM);
+                rect(g, px + 21, py + 1, 1, ph - 2, PlanSkin.RIM);
                 i = j + 1;
             }
             for (int i = 0; i < ports.size(); i++) {
                 var p = ports.get(i);
-                if (i + 1 < ports.size() && ports.get(i + 1).y() - p.y() <= CirrusPlanPresentation.ROW + .1) {
+                if (i + 1 < ports.size() && ports.get(i + 1).y() - p.y() <= GraphScene.ROW + .1) {
                     double start = input ? c.x() + 30 : c.x() + 142;
                     rect(g, start, p.y() + 13, 82, 1, ROW_SEAM);
                 }
@@ -234,9 +234,9 @@ public final class CirrusCardVisuals {
         rect(g, x, y + corner, w, h - 2 * corner, border);
         rect(g, x + 1, y + corner, w - 2, h - 2 * corner, face);
         rect(g, x + corner, y + 1, w - 2 * corner, h - 2, face);
-        rect(g, x + corner, y + 1, w - 2 * corner, 1, CraftingPlanSkin.RIM);
-        rect(g, x + 1, y + corner + 1, 1, h - 2 * corner - 2, CraftingPlanSkin.RIM);
-        rect(g, x + corner, y + h - 3, w - 2 * corner, 2, CraftingPlanSkin.LOW);
-        rect(g, x + w - 2, y + corner + 1, 1, h - 2 * corner - 2, CraftingPlanSkin.LOW);
+        rect(g, x + corner, y + 1, w - 2 * corner, 1, PlanSkin.RIM);
+        rect(g, x + 1, y + corner + 1, 1, h - 2 * corner - 2, PlanSkin.RIM);
+        rect(g, x + corner, y + h - 3, w - 2 * corner, 2, PlanSkin.LOW);
+        rect(g, x + w - 2, y + corner + 1, 1, h - 2 * corner - 2, PlanSkin.LOW);
     }
 }

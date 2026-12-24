@@ -1,6 +1,5 @@
 package com.fish_dan_.data_energistics.common.crafting.tree.layout;
 
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.Layout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Edge;
@@ -26,24 +25,19 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import java.util.Comparator;
 
 /** Orders the relation matrix alongside the native process chain and builds exact local views. */
-public final class CraftingPlanOverviewLayout {
+public record PlanOverview(PlanLayout layout, IntList processOrder, Int2ObjectMap<IntList> focusByMaterial, int goalNodeId) {
 
-    public record Overview(Layout layout, IntList processOrder, Int2ObjectMap<IntList> focusByMaterial, int goalNodeId) {
-
-        public Overview {
-            processOrder = IntList.of(processOrder.toIntArray());
-            var frozen = new Int2ObjectAVLTreeMap<IntList>();
-            for (var entry : focusByMaterial.int2ObjectEntrySet()) {
-                frozen.put(entry.getIntKey(), IntList.of(entry.getValue().toIntArray()));
-            }
-            focusByMaterial = Int2ObjectMaps.unmodifiable(frozen);
+    public PlanOverview {
+        processOrder = IntList.of(processOrder.toIntArray());
+        var frozen = new Int2ObjectAVLTreeMap<IntList>();
+        for (var entry : focusByMaterial.int2ObjectEntrySet()) {
+            frozen.put(entry.getIntKey(), IntList.of(entry.getValue().toIntArray()));
         }
+        focusByMaterial = Int2ObjectMaps.unmodifiable(frozen);
     }
 
-    private CraftingPlanOverviewLayout() {}
-
-    public static Overview layout(ViewGraph graph) {
-        Layout layout = CraftingPlanCirrusLayout.layout(graph);
+    public static PlanOverview compute(ViewGraph graph) {
+        PlanLayout layout = PlanLayout.compute(graph);
         var ordered = new ObjectArrayList<Process>();
         for (var node : graph.source().nodes()) if (node instanceof Process process) ordered.add(process);
         ordered.sort(Comparator.comparingInt(Process::stageIndex).thenComparingInt(Process::id));
@@ -74,11 +68,11 @@ public final class CraftingPlanOverviewLayout {
         }
         int goal = graph.rootId();
         if (layout.nodes().stream().noneMatch(n -> n.id() == graph.rootId())) {
-            goal = layout.referencePorts().stream().filter(p -> !p.input() && p.materialId() == graph.rootId())
-                    .mapToInt(CraftingPlanCirrusLayout.ReferencePort::processId).findFirst()
+            goal = layout.ports().stream().filter(p -> !p.input() && p.materialId() == graph.rootId())
+                    .mapToInt(PlanLayout.Port::processId).findFirst()
                     .orElseGet(() -> layout.nodes().isEmpty() ? graph.rootId() : layout.nodes().getLast().id());
         }
-        return new Overview(layout, order, focus, goal);
+        return new PlanOverview(layout, order, focus, goal);
     }
 
     /**
@@ -87,12 +81,12 @@ public final class CraftingPlanOverviewLayout {
      * its material ports and the stages using those materials. Touching a declared cycle
      * admits all its actual members to avoid presenting a cut cycle as an ordinary tree.
      */
-    public static Layout focus(ViewGraph input, int selectedId) {
-        return CraftingPlanCirrusLayout.layout(focusView(input, selectedId));
+    public static PlanLayout focus(ViewGraph input, int selectedId) {
+        return PlanLayout.compute(focusView(input, selectedId));
     }
 
     /** The exact local projection used by the native factory layout. */
-    public static ViewGraph focusView(ViewGraph input, int selectedId) {
+    private static ViewGraph focusView(ViewGraph input, int selectedId) {
         ViewGraph full = complete(input.source());
         var byId = new Int2ObjectOpenHashMap<ViewNode>(full.nodes().size());
         for (ViewNode n : full.nodes()) byId.put(n.id(), n);

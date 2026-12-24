@@ -1,9 +1,10 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.export;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRenderer;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.Layout;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphRenderer;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Bounds;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 
 import net.minecraft.ChatFormatting;
@@ -26,7 +27,7 @@ import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 /** Fixed-density tiled capture with bounded working memory, independent of the complete PNG's dimensions. */
-public final class CraftingPlanGraphPngExport {
+public final class PngExport {
 
     // Rasterize glyphs at 2x, then resolve each 2x2 block to one PNG pixel per layout unit.
     private static final int SAMPLES = 2;
@@ -35,7 +36,7 @@ public final class CraftingPlanGraphPngExport {
     private static final int TILES_PER_CAPTURE = 8;
     private static final long STRIP_PIXELS = 16L * 1024 * 1024;
 
-    private CraftingPlanGraphPngExport() {}
+    private PngExport() {}
 
     /**
      * Captures the supplied layout at one pixel per layout unit, independently of screen zoom and GUI scale.
@@ -43,14 +44,14 @@ public final class CraftingPlanGraphPngExport {
      * into the PNG; neither thread allocates an image or byte array covering the full result. Feedback returns to
      * the client thread. The immutable graph/layout are retained until completion, even if their screen closes.
      */
-    public static void export(CraftingPlanGraph graph, Layout layout, boolean showAmounts, Consumer<Component> feedback) {
+    public static void export(CraftingPlanGraph graph, PlanLayout layout, boolean showAmounts, Consumer<Component> feedback) {
         RenderSystem.assertOnRenderThread();
         Minecraft client = Minecraft.getInstance();
         try {
             PixelDimensions dimensions = dimensions(layout.bounds());
             int tileSide = Math.min(TILE_SIDE, RenderSystem.maxSupportedTextureSize()) / SAMPLES - TILE_GUARD * 2;
             if (tileSide <= 0) throw new IllegalStateException("The GPU cannot allocate a guarded export tile");
-            CraftingPlanGraphRenderer renderer = new CraftingPlanGraphRenderer(graph, layout);
+            GraphRenderer renderer = new GraphRenderer(GraphScene.build(graph, layout));
             Util.ioPool().execute(() -> save(client, renderer, layout, dimensions, tileSide, showAmounts, feedback));
             feedback.accept(Component.translatable("gui.data_energistics.plan_tree.export_png_started",
                     dimensions.width(), dimensions.height()));
@@ -68,7 +69,7 @@ public final class CraftingPlanGraphPngExport {
         return new PixelDimensions((int) width, (int) height);
     }
 
-    private static void save(Minecraft client, CraftingPlanGraphRenderer renderer, Layout layout,
+    private static void save(Minecraft client, GraphRenderer renderer, PlanLayout layout,
                              PixelDimensions dimensions, int tileSide, boolean showAmounts, Consumer<Component> feedback) {
         Path destination = null;
         try {
@@ -77,7 +78,7 @@ public final class CraftingPlanGraphPngExport {
             destination = Files.createTempFile(screenshots,
                     "DataEnergistics_CraftingPlan_" + Util.getFilenameFormattedDateTime() + "_", ".png");
             try (var output = new BufferedOutputStream(Files.newOutputStream(destination), 65536);
-                    var png = new CraftingPlanPngWriter(output, dimensions.width(), dimensions.height())) {
+                    var png = new PngWriter(output, dimensions.width(), dimensions.height())) {
                 writeTiles(client, renderer, layout, dimensions, tileSide, showAmounts, png);
                 png.finish();
             }
@@ -101,9 +102,9 @@ public final class CraftingPlanGraphPngExport {
         }
     }
 
-    private static void writeTiles(Minecraft client, CraftingPlanGraphRenderer renderer, Layout layout,
+    private static void writeTiles(Minecraft client, GraphRenderer renderer, PlanLayout layout,
                                    PixelDimensions dimensions, int maximumTileSide, boolean showAmounts,
-                                   CraftingPlanPngWriter png) throws IOException {
+                                   PngWriter png) throws IOException {
         int tileWidth = Math.min(maximumTileSide, dimensions.width());
         int columns = (dimensions.width() - 1) / tileWidth + 1;
         long paddedWidth = (long) columns * (tileWidth + TILE_GUARD * 2);
@@ -141,23 +142,23 @@ public final class CraftingPlanGraphPngExport {
         }
     }
 
-    private static void writeRow(CraftingPlanPngWriter png, int imageWidth, int tileWidth,
+    private static void writeRow(PngWriter png, int imageWidth, int tileWidth,
                                  ObjectArrayList<NativeImage> tiles, int firstColumn, int y, byte[] row) throws IOException {
         for (int index = 0; index < tiles.size(); index++) {
             int x = (firstColumn + index) * tileWidth;
             int width = Math.min(tileWidth, imageWidth - x);
-            CraftingPlanGraphCapture.resolve2xRow(tiles.get(index), TILE_GUARD, y + TILE_GUARD, width, row);
+            GraphCapture.resolve2xRow(tiles.get(index), TILE_GUARD, y + TILE_GUARD, width, row);
             png.writeRowSegment(row, 0, width);
         }
     }
 
-    private static ObjectArrayList<NativeImage> capture(Minecraft client, CraftingPlanGraphRenderer renderer,
-                                                        Layout layout, int tileWidth, int rows, int y,
+    private static ObjectArrayList<NativeImage> capture(Minecraft client, GraphRenderer renderer,
+                                                        PlanLayout layout, int tileWidth, int rows, int y,
                                                         int firstColumn, int count, boolean showAmounts) {
         int width = tileWidth + TILE_GUARD * 2;
         int height = rows + TILE_GUARD * 2;
         double originY = layout.bounds().y() + y - TILE_GUARD;
-        return CraftingPlanGraphCapture.captureBatch(width * SAMPLES, height * SAMPLES, count, (capture, index) -> {
+        return GraphCapture.captureBatch(width * SAMPLES, height * SAMPLES, count, (capture, index) -> {
             int x = (firstColumn + index) * tileWidth;
             double originX = layout.bounds().x() + x - TILE_GUARD;
             GuiGraphics graphics = capture.begin(client, SAMPLES, -originX, -originY);

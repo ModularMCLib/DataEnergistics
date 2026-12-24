@@ -13,15 +13,15 @@ import java.util.Set;
 /**
  * Per-tab visual presentation toggles for Factory Planner Mode (v2.4 spec §5–§8).
  */
-public record FactoryViewOptions(
-                                 ColorMode colorMode,
-                                 ContextStripMode contextStripMode,
-                                 LabelLevel labelLevel,
-                                 LodOverride lodOverride,
-                                 boolean bundleTrunks,
-                                 boolean inlineSingleUseSources,
-                                 boolean showSubsystemFrames,
-                                 Set<String> soloKeys) {
+public record LayoutOptions(
+                            ColorMode colorMode,
+                            ContextStripMode contextStripMode,
+                            LabelLevel labelLevel,
+                            LodOverride lodOverride,
+                            boolean bundleTrunks,
+                            boolean inlineSingleUseSources,
+                            boolean showSubsystemFrames,
+                            Set<String> soloKeys) {
 
     public enum ColorMode {
         origin,
@@ -51,7 +51,7 @@ public record FactoryViewOptions(
         l3
     }
 
-    public static final FactoryViewOptions defaults = new FactoryViewOptions(
+    public static final LayoutOptions defaults = new LayoutOptions(
             ColorMode.origin,
             ContextStripMode.always,
             LabelLevel.trunk,
@@ -61,7 +61,7 @@ public record FactoryViewOptions(
             false,
             Set.of());
 
-    public FactoryViewOptions {
+    public LayoutOptions {
         colorMode = colorMode == null ? ColorMode.origin : colorMode;
         contextStripMode = contextStripMode == null ? ContextStripMode.always : contextStripMode;
         labelLevel = labelLevel == null ? LabelLevel.trunk : labelLevel;
@@ -69,8 +69,8 @@ public record FactoryViewOptions(
         soloKeys = soloKeys == null || soloKeys.isEmpty() ? Set.of() : Set.copyOf(soloKeys);
     }
 
-    public FactoryViewOptions withColorMode(ColorMode mode) {
-        return new FactoryViewOptions(
+    public LayoutOptions withColorMode(ColorMode mode) {
+        return new LayoutOptions(
                 mode,
                 contextStripMode,
                 labelLevel,
@@ -81,8 +81,8 @@ public record FactoryViewOptions(
                 Set.of());
     }
 
-    public FactoryViewOptions withContextStripMode(ContextStripMode mode) {
-        return new FactoryViewOptions(
+    public LayoutOptions withContextStripMode(ContextStripMode mode) {
+        return new LayoutOptions(
                 colorMode,
                 mode,
                 labelLevel,
@@ -93,8 +93,8 @@ public record FactoryViewOptions(
                 soloKeys);
     }
 
-    public FactoryViewOptions withLabelLevel(LabelLevel level) {
-        return new FactoryViewOptions(
+    public LayoutOptions withLabelLevel(LabelLevel level) {
+        return new LayoutOptions(
                 colorMode,
                 contextStripMode,
                 level,
@@ -105,8 +105,8 @@ public record FactoryViewOptions(
                 soloKeys);
     }
 
-    public FactoryViewOptions withLodOverride(LodOverride override) {
-        return new FactoryViewOptions(
+    public LayoutOptions withLodOverride(LodOverride override) {
+        return new LayoutOptions(
                 colorMode,
                 contextStripMode,
                 labelLevel,
@@ -117,8 +117,8 @@ public record FactoryViewOptions(
                 soloKeys);
     }
 
-    public FactoryViewOptions withBundleTrunks(boolean bundle) {
-        return new FactoryViewOptions(
+    public LayoutOptions withBundleTrunks(boolean bundle) {
+        return new LayoutOptions(
                 colorMode,
                 contextStripMode,
                 labelLevel,
@@ -129,8 +129,8 @@ public record FactoryViewOptions(
                 soloKeys);
     }
 
-    public FactoryViewOptions withInlineSingleUseSources(boolean inline) {
-        return new FactoryViewOptions(
+    public LayoutOptions withInlineSingleUseSources(boolean inline) {
+        return new LayoutOptions(
                 colorMode,
                 contextStripMode,
                 labelLevel,
@@ -141,8 +141,8 @@ public record FactoryViewOptions(
                 soloKeys);
     }
 
-    public FactoryViewOptions withShowSubsystemFrames(boolean show) {
-        return new FactoryViewOptions(
+    public LayoutOptions withShowSubsystemFrames(boolean show) {
+        return new LayoutOptions(
                 colorMode,
                 contextStripMode,
                 labelLevel,
@@ -153,8 +153,8 @@ public record FactoryViewOptions(
                 soloKeys);
     }
 
-    public FactoryViewOptions withSoloKeys(Set<String> keys) {
-        return new FactoryViewOptions(
+    public LayoutOptions withSoloKeys(Set<String> keys) {
+        return new LayoutOptions(
                 colorMode,
                 contextStripMode,
                 labelLevel,
@@ -165,7 +165,7 @@ public record FactoryViewOptions(
                 keys);
     }
 
-    public FactoryViewOptions toggleSolo(String key, boolean multiSelect) {
+    public LayoutOptions toggleSolo(String key, boolean multiSelect) {
         Objects.requireNonNull(key, "key");
         if (!multiSelect) {
             if (soloKeys.size() == 1 && soloKeys.contains(key)) {

@@ -56,7 +56,7 @@ public final class FactoryPortAnchor {
                              boolean inlineSink,
                              boolean targetSink,
                              @Nullable ByproductPolicy byproductPolicy,
-                             FactoryPlanSnapshot.@Nullable SourceKind inlineSourceKind,
+                             FactoryPlan.@Nullable SourceKind inlineSourceKind,
                              List<String> sourceOriginKeys) {
 
         public PortAnchor {
@@ -144,14 +144,14 @@ public final class FactoryPortAnchor {
     public record SourceCardModel(
                                   String nodeId,
                                   StackKey resource,
-                                  FactoryPlanSnapshot.SourceKind sourceKind,
+                                  FactoryPlan.SourceKind sourceKind,
                                   double totalRatePerSecond,
                                   long totalOneTimeCount,
                                   int consumerCount,
                                   PortShape shape) {
 
         public boolean isOneTimeTool() {
-            return sourceKind == FactoryPlanSnapshot.SourceKind.tool && totalOneTimeCount > 0L && totalRatePerSecond <= 1e-12;
+            return sourceKind == FactoryPlan.SourceKind.tool && totalOneTimeCount > 0L && totalRatePerSecond <= 1e-12;
         }
     }
 

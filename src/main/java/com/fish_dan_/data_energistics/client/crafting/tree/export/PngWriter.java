@@ -13,7 +13,7 @@ import java.util.zip.Deflater;
  * The caller owns the output stream and must call {@link #finish()} before closing it. Closing this
  * writer only releases compression resources; an aborted image is never given a success trailer.
  */
-final class CraftingPlanPngWriter implements AutoCloseable {
+final class PngWriter implements AutoCloseable {
 
     private static final byte[] SIGNATURE = { (byte) 137, 80, 78, 71, 13, 10, 26, 10 };
     private static final byte[] IHDR = { 73, 72, 68, 82 };
@@ -36,7 +36,7 @@ final class CraftingPlanPngWriter implements AutoCloseable {
     private boolean closed;
 
     /** Starts a PNG with positive dimensions; neither construction nor close takes stream ownership. */
-    CraftingPlanPngWriter(OutputStream output, int width, int height) throws IOException {
+    PngWriter(OutputStream output, int width, int height) throws IOException {
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("PNG dimensions must be positive");
         }

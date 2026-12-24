@@ -93,7 +93,7 @@ public final class FactoryPortLayout {
     public record NodePlacement(
                                 String nodeId,
                                 boolean sourceCard,
-                                FactoryPlanSnapshot.@Nullable FactoryStep step,
+                                FactoryPlan.@Nullable FactoryStep step,
                                 FactoryPortAnchor.@Nullable SourceCardModel source,
                                 int layer,
                                 int orderInLayer,
@@ -217,17 +217,17 @@ public final class FactoryPortLayout {
         public static final QualityMetrics empty = new QualityMetrics(0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0);
     }
 
-    /** Complete layout + source-coloring bundle for a solved {@link FactoryPlanSnapshot}. */
+    /** Complete layout + source-coloring bundle for a solved {@link FactoryPlan}. */
     public record LayoutResult(
-                               FactoryPlanSnapshot snapshot,
-                               FactoryViewOptions options,
+                               FactoryPlan snapshot,
+                               LayoutOptions options,
                                List<NodePlacement> nodes,
                                Map<String, NodePlacement> nodesById,
                                List<RoutedEdge> edges,
                                List<TrunkSegment> trunks,
                                List<MultiSourceJunction> multiSourceJunctions,
                                List<EdgeLabel> labels,
-                               EdgeOriginColorScheme.Assignment coloring,
+                               EdgeColors.Assignment coloring,
                                QualityMetrics metrics,
                                float contentMinX,
                                float contentMinY,
@@ -240,21 +240,21 @@ public final class FactoryPortLayout {
     }
 
     public static LayoutResult compute(
-                                       FactoryPlanSnapshot snapshot,
-                                       FactoryViewOptions options,
+                                       FactoryPlan snapshot,
+                                       LayoutOptions options,
                                        Map<String, FloatPos> manualOffsets,
                                        Map<String, String> nodeLabels,
                                        Object2IntMap<String> previousStickySlots,
                                        CirrusPalette palette) {
         Objects.requireNonNull(snapshot, "snapshot");
-        FactoryViewOptions opts = options == null ? FactoryViewOptions.defaults : options;
+        LayoutOptions opts = options == null ? LayoutOptions.defaults : options;
         Map<String, FloatPos> offsets = manualOffsets == null ? Map.of() : manualOffsets;
         Map<String, String> labelsMap = nodeLabels == null ? Map.of() : nodeLabels;
         CirrusPalette pal = Objects.requireNonNull(palette, "palette");
 
-        float ctxH = opts.contextStripMode() == FactoryViewOptions.ContextStripMode.hidden ? 0.0f : contextStripHeight;
+        float ctxH = opts.contextStripMode() == LayoutOptions.ContextStripMode.hidden ? 0.0f : contextStripHeight;
         if (snapshot.steps().isEmpty() && snapshot.netInputRatesPerSecond().isEmpty()) {
-            EdgeOriginColorScheme.Assignment emptyColor = EdgeOriginColorScheme.compute(
+            EdgeColors.Assignment emptyColor = EdgeColors.compute(
                     opts.colorMode(),
                     List.of(),
                     List.of(),
@@ -280,12 +280,12 @@ public final class FactoryPortLayout {
         }
 
         // Index byproducts by (producerStepId, resource)
-        Map<String, FactoryPlanSnapshot.FactoryByproduct> byproductMap = new Object2ObjectOpenHashMap<>();
-        for (FactoryPlanSnapshot.FactoryByproduct bp : snapshot.byproducts()) {
+        Map<String, FactoryPlan.FactoryByproduct> byproductMap = new Object2ObjectOpenHashMap<>();
+        for (FactoryPlan.FactoryByproduct bp : snapshot.byproducts()) {
             byproductMap.put(bp.producerStepId() + "|" + bp.resource().canonicalKey(), bp);
         }
-        Map<String, FactoryPlanSnapshot.FactoryStep> stepById = new Object2ObjectLinkedOpenHashMap<>();
-        for (FactoryPlanSnapshot.FactoryStep s : snapshot.steps()) {
+        Map<String, FactoryPlan.FactoryStep> stepById = new Object2ObjectLinkedOpenHashMap<>();
+        for (FactoryPlan.FactoryStep s : snapshot.steps()) {
             stepById.put(s.stepId(), s);
         }
 
@@ -294,35 +294,35 @@ public final class FactoryPortLayout {
         var sourceRates = new Object2DoubleLinkedOpenHashMap<String>();
         var sourceOneTime = new Object2LongLinkedOpenHashMap<String>();
         Map<String, StackKey> sourceResources = new Object2ObjectLinkedOpenHashMap<>();
-        Map<String, FactoryPlanSnapshot.SourceKind> sourceKinds = new Object2ObjectLinkedOpenHashMap<>();
+        Map<String, FactoryPlan.SourceKind> sourceKinds = new Object2ObjectLinkedOpenHashMap<>();
 
         for (var e : snapshot.netInputRatesPerSecond().object2DoubleEntrySet()) {
             if (e.getDoubleValue() <= 1e-12) {
                 continue;
             }
-            String sid = FactoryPlanSnapshot.sourceNodeId(e.getKey());
+            String sid = FactoryPlan.sourceNodeId(e.getKey());
             sourceResources.put(sid, e.getKey());
             sourceRates.put(sid, e.getDoubleValue());
-            sourceKinds.put(sid, snapshot.inputSourceKinds().getOrDefault(e.getKey(), FactoryPlanSnapshot.SourceKind.rawWorld));
+            sourceKinds.put(sid, snapshot.inputSourceKinds().getOrDefault(e.getKey(), FactoryPlan.SourceKind.rawWorld));
         }
 
         // Build provisional raw links
         List<RawLink> rawLinks = new ObjectArrayList<>();
-        for (FactoryPlanSnapshot.FactoryStep step : snapshot.steps()) {
+        for (FactoryPlan.FactoryStep step : snapshot.steps()) {
             for (var ie : step.incomingLinks().object2ObjectEntrySet()) {
                 StackKey res = ie.getKey();
-                for (FactoryPlanSnapshot.FlowLink fl : ie.getValue()) {
+                for (FactoryPlan.FlowLink fl : ie.getValue()) {
                     if (fl.ratePerSecond() <= 1e-12) {
                         continue;
                     }
                     String fromId = fl.fromNodeId();
-                    boolean isSrc = fl.fromSourceCard() || FactoryPlanSnapshot.isSourceNodeId(fromId);
+                    boolean isSrc = fl.fromSourceCard() || FactoryPlan.isSourceNodeId(fromId);
                     if (isSrc) {
                         sourceResources.putIfAbsent(fromId, res);
                         sourceRates.mergeDouble(fromId, fl.ratePerSecond(), Math::max);
                         sourceKinds.putIfAbsent(
                                 fromId,
-                                snapshot.inputSourceKinds().getOrDefault(res, FactoryPlanSnapshot.SourceKind.rawWorld));
+                                snapshot.inputSourceKinds().getOrDefault(res, FactoryPlan.SourceKind.rawWorld));
                         sourceConsumers.computeIfAbsent(fromId, ignored -> new ObjectLinkedOpenHashSet<>(2)).add(step.stepId());
                     } else if (!stepById.containsKey(fromId)) {
                         continue;
@@ -336,7 +336,7 @@ public final class FactoryPortLayout {
                 if (inEntry.getDoubleValue() <= 1e-12) {
                     continue;
                 }
-                List<FactoryPlanSnapshot.FlowLink> existing = step.incomingLinks().get(res);
+                List<FactoryPlan.FlowLink> existing = step.incomingLinks().get(res);
                 if (existing != null && !existing.isEmpty()) {
                     continue;
                 }
@@ -344,7 +344,7 @@ public final class FactoryPortLayout {
                 if (producer != null) {
                     rawLinks.add(new RawLink(producer, false, step.stepId(), res, false, false, inEntry.getDoubleValue(), 0L));
                 } else {
-                    String sid = FactoryPlanSnapshot.sourceNodeId(res);
+                    String sid = FactoryPlan.sourceNodeId(res);
                     if (sourceResources.containsKey(sid)) {
                         sourceConsumers.computeIfAbsent(sid, ignored -> new ObjectLinkedOpenHashSet<>(2)).add(step.stepId());
                         rawLinks.add(new RawLink(sid, true, step.stepId(), res, false, false, inEntry.getDoubleValue(), 0L));
@@ -352,14 +352,14 @@ public final class FactoryPortLayout {
                 }
             }
             // Catalysts (rendered in dedicated catalyst cluster, connected via EdgeKind.catalyst)
-            for (FactoryPlanSnapshot.CatalystRequirement cat : step.catalysts()) {
+            for (FactoryPlan.CatalystRequirement cat : step.catalysts()) {
                 if (cat.perMachine() <= 0L) {
                     continue;
                 }
-                String sid = FactoryPlanSnapshot.sourceNodeId(cat.resource());
+                String sid = FactoryPlan.sourceNodeId(cat.resource());
                 sourceResources.putIfAbsent(sid, cat.resource());
                 sourceOneTime.mergeLong(sid, Math.max(cat.totalNeeded(), cat.perMachine()), Math::max);
-                sourceKinds.putIfAbsent(sid, FactoryPlanSnapshot.SourceKind.tool);
+                sourceKinds.putIfAbsent(sid, FactoryPlan.SourceKind.tool);
                 sourceConsumers.computeIfAbsent(sid, ignored -> new ObjectLinkedOpenHashSet<>(2)).add(step.stepId());
                 rawLinks.add(new RawLink(sid, true, step.stepId(), cat.resource(), true, false, 0.0, cat.perMachine()));
             }
@@ -370,8 +370,8 @@ public final class FactoryPortLayout {
         if (opts.inlineSingleUseSources()) {
             for (Map.Entry<String, Set<String>> e : sourceConsumers.entrySet()) {
                 String sid = e.getKey();
-                FactoryPlanSnapshot.SourceKind sk = sourceKinds.getOrDefault(sid, FactoryPlanSnapshot.SourceKind.rawWorld);
-                if (e.getValue().size() == 1 && sk != FactoryPlanSnapshot.SourceKind.autoLine) {
+                FactoryPlan.SourceKind sk = sourceKinds.getOrDefault(sid, FactoryPlan.SourceKind.rawWorld);
+                if (e.getValue().size() == 1 && sk != FactoryPlan.SourceKind.autoLine) {
                     inlinedSources.add(sid);
                 }
             }
@@ -400,7 +400,7 @@ public final class FactoryPortLayout {
         List<LayoutNode> machineNodes = new ObjectArrayList<>();
         List<LayoutNode> sourceNodes = new ObjectArrayList<>();
 
-        for (FactoryPlanSnapshot.FactoryStep step : snapshot.steps()) {
+        for (FactoryPlan.FactoryStep step : snapshot.steps()) {
             List<MutableCluster> inClusters = buildInputClusters(step, incomingByPortKey, inlinedSources, sourceKinds, rawLinks);
             List<MutableCluster> outClusters = buildOutputClusters(step, snapshot, byproductMap, consumedOutputs);
             LayoutNode ln = LayoutNode.machine(step, inClusters, outClusters, ctxH);
@@ -419,11 +419,11 @@ public final class FactoryPortLayout {
                 continue;
             }
             StackKey res = se.getValue();
-            FactoryPlanSnapshot.SourceKind kind = sourceKinds.getOrDefault(sid, FactoryPlanSnapshot.SourceKind.rawWorld);
+            FactoryPlan.SourceKind kind = sourceKinds.getOrDefault(sid, FactoryPlan.SourceKind.rawWorld);
             double rate = sourceRates.getOrDefault(sid, 0.0);
             long oneTime = sourceOneTime.getOrDefault(sid, 0L);
-            PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, false, kind == FactoryPlanSnapshot.SourceKind.tool && rate <= 1e-12);
-            FactoryPortAnchor.PortShape shape = FactoryPortAnchor.shapeFor(grp, res, kind == FactoryPlanSnapshot.SourceKind.tool && rate <= 1e-12);
+            PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, false, kind == FactoryPlan.SourceKind.tool && rate <= 1e-12);
+            FactoryPortAnchor.PortShape shape = FactoryPortAnchor.shapeFor(grp, res, kind == FactoryPlan.SourceKind.tool && rate <= 1e-12);
             FactoryPortAnchor.SourceCardModel model = new FactoryPortAnchor.SourceCardModel(sid, res, kind, rate, oneTime, cons.size(), shape);
             LayoutNode sn = LayoutNode.source(model, grp, !cons.isEmpty());
             nodesById.put(sn.id, sn);
@@ -458,7 +458,7 @@ public final class FactoryPortLayout {
             DagEdgeRoute.EdgeKind kind;
             if (rl.catalyst) {
                 kind = DagEdgeRoute.EdgeKind.catalyst;
-            } else if (rl.fromSourceCard && sourceKinds.get(rl.fromNodeId) == FactoryPlanSnapshot.SourceKind.autoLine) {
+            } else if (rl.fromSourceCard && sourceKinds.get(rl.fromNodeId) == FactoryPlan.SourceKind.autoLine) {
                 kind = DagEdgeRoute.EdgeKind.autoLine;
             } else {
                 kind = DagEdgeRoute.EdgeKind.material;
@@ -736,7 +736,7 @@ public final class FactoryPortLayout {
 
         // Build final TrunkSegment list using exact routed pin Ys and directional T1 teardrop orientations
         List<TrunkSegment> trunks = new ObjectArrayList<>();
-        List<EdgeOriginColorScheme.GutterSpan> gutterSpans = new ObjectArrayList<>();
+        List<EdgeColors.GutterSpan> gutterSpans = new ObjectArrayList<>();
         for (int g = 0; g < numGutters; g++) {
             for (GutterNet net : gutterNets.get(g).values()) {
                 if (net.laneIndex < 0) {
@@ -768,7 +768,7 @@ public final class FactoryPortLayout {
                     actualMinY = net.minY;
                     actualMaxY = net.maxY;
                 }
-                gutterSpans.add(new EdgeOriginColorScheme.GutterSpan(g, net.edge.fromNodeId, net.edge.fromPortId, actualMinY, actualMaxY));
+                gutterSpans.add(new EdgeColors.GutterSpan(g, net.edge.fromNodeId, net.edge.fromPortId, actualMinY, actualMaxY));
                 if (actualMaxY - actualMinY > 0.5f && allYs.size() >= 2) {
                     for (int ry : allYs) {
                         float y = ry * 0.5f;
@@ -931,13 +931,13 @@ public final class FactoryPortLayout {
         int overlaps = countNodeOverlaps(finalNodes);
 
         // Source-origin coloring
-        List<EdgeOriginColorScheme.ColorEdge> colorEdges = new ObjectArrayList<>(routedEdges.size());
+        List<EdgeColors.ColorEdge> colorEdges = new ObjectArrayList<>(routedEdges.size());
         for (RoutedEdge e : routedEdges) {
             NodePlacement to = finalNodesById.get(e.toNodeId());
             double util = (to != null && to.step() != null) ? to.step().utilization() : 0.0;
             boolean bn = to != null && to.step() != null && to.step().bottleneck();
             colorEdges.add(
-                    new EdgeOriginColorScheme.ColorEdge(
+                    new EdgeColors.ColorEdge(
                             e.edgeId(),
                             e.fromNodeId(),
                             e.fromPortId(),
@@ -949,7 +949,7 @@ public final class FactoryPortLayout {
                             util,
                             bn));
         }
-        EdgeOriginColorScheme.Assignment coloring = EdgeOriginColorScheme.compute(
+        EdgeColors.Assignment coloring = EdgeColors.compute(
                 opts.colorMode(),
                 colorEdges,
                 gutterSpans,
@@ -1017,10 +1017,10 @@ public final class FactoryPortLayout {
     // region cluster building
 
     private static List<MutableCluster> buildInputClusters(
-                                                           FactoryPlanSnapshot.FactoryStep step,
+                                                           FactoryPlan.FactoryStep step,
                                                            Map<String, List<RawLink>> incomingByPortKey,
                                                            Set<String> inlinedSources,
-                                                           Map<String, FactoryPlanSnapshot.SourceKind> sourceKinds,
+                                                           Map<String, FactoryPlan.SourceKind> sourceKinds,
                                                            List<RawLink> allRawLinks) {
         Map<Namespace, MutableCluster> byGroup = new Object2ObjectLinkedOpenHashMap<>();
         for (var e : step.inputRatesPerSecond().object2DoubleEntrySet()) {
@@ -1030,7 +1030,7 @@ public final class FactoryPortLayout {
             StackKey res = e.getKey();
             PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, true, false);
             FactoryPortAnchor.PortShape shape = FactoryPortAnchor.shapeFor(grp, res, false);
-            FactoryPlanSnapshot.SourceKind inlineKind = findInlinedSourceKind(step.stepId(), res, false, inlinedSources, sourceKinds, allRawLinks);
+            FactoryPlan.SourceKind inlineKind = findInlinedSourceKind(step.stepId(), res, false, inlinedSources, sourceKinds, allRawLinks);
             String pk = step.stepId() + "|" + res.canonicalKey() + "|false";
             List<RawLink> links = incomingByPortKey.getOrDefault(pk, List.of());
             FactoryPortAnchor.PortAnchor anchor = new FactoryPortAnchor.PortAnchor(
@@ -1058,13 +1058,13 @@ public final class FactoryPortLayout {
                     List.of());
             byGroup.computeIfAbsent(grp.id(), ignored -> new MutableCluster(grp, true)).ports.add(anchor);
         }
-        for (FactoryPlanSnapshot.CatalystRequirement cat : step.catalysts()) {
+        for (FactoryPlan.CatalystRequirement cat : step.catalysts()) {
             if (cat.perMachine() <= 0L) {
                 continue;
             }
             StackKey res = cat.resource();
             PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, true, true);
-            FactoryPlanSnapshot.SourceKind inlineKind = findInlinedSourceKind(step.stepId(), res, true, inlinedSources, sourceKinds, allRawLinks);
+            FactoryPlan.SourceKind inlineKind = findInlinedSourceKind(step.stepId(), res, true, inlinedSources, sourceKinds, allRawLinks);
             String pk = step.stepId() + "|" + res.canonicalKey() + "|true";
             List<RawLink> links = incomingByPortKey.getOrDefault(pk, List.of());
             FactoryPortAnchor.PortAnchor anchor = new FactoryPortAnchor.PortAnchor(
@@ -1098,9 +1098,9 @@ public final class FactoryPortLayout {
     }
 
     private static List<MutableCluster> buildOutputClusters(
-                                                            FactoryPlanSnapshot.FactoryStep step,
-                                                            FactoryPlanSnapshot snapshot,
-                                                            Map<String, FactoryPlanSnapshot.FactoryByproduct> byproductMap,
+                                                            FactoryPlan.FactoryStep step,
+                                                            FactoryPlan snapshot,
+                                                            Map<String, FactoryPlan.FactoryByproduct> byproductMap,
                                                             Set<String> consumedOutputs) {
         Map<Namespace, MutableCluster> byGroup = new Object2ObjectLinkedOpenHashMap<>();
         StackKey firstTarget = null;
@@ -1121,7 +1121,7 @@ public final class FactoryPortLayout {
             StackKey res = e.getKey();
             PresentationGroup grp = FactoryPortAnchor.resolveGroup(res, false, false);
             FactoryPortAnchor.PortShape shape = FactoryPortAnchor.shapeFor(grp, res, false);
-            FactoryPlanSnapshot.FactoryByproduct bp = byproductMap.get(step.stepId() + "|" + res.canonicalKey());
+            FactoryPlan.FactoryByproduct bp = byproductMap.get(step.stepId() + "|" + res.canonicalKey());
             boolean isPrimary = res.equals(primary);
             boolean isTarget = snapshot.targetOutputRatesPerSecond().getOrDefault(res, 0.0) > 1e-12;
             boolean isByproduct = bp != null || (!isPrimary && step.outputRatesPerSecond().size() > 1);
@@ -1165,16 +1165,16 @@ public final class FactoryPortLayout {
         return list;
     }
 
-    private static FactoryPlanSnapshot.@Nullable SourceKind findInlinedSourceKind(
-                                                                                  String stepId,
-                                                                                  StackKey res,
-                                                                                  boolean catalyst,
-                                                                                  Set<String> inlinedSources,
-                                                                                  Map<String, FactoryPlanSnapshot.SourceKind> sourceKinds,
-                                                                                  List<RawLink> rawLinks) {
+    private static FactoryPlan.@Nullable SourceKind findInlinedSourceKind(
+                                                                          String stepId,
+                                                                          StackKey res,
+                                                                          boolean catalyst,
+                                                                          Set<String> inlinedSources,
+                                                                          Map<String, FactoryPlan.SourceKind> sourceKinds,
+                                                                          List<RawLink> rawLinks) {
         for (RawLink rl : rawLinks) {
             if (rl.fromSourceCard && rl.toNodeId.equals(stepId) && rl.resource.equals(res) && rl.catalyst == catalyst && inlinedSources.contains(rl.fromNodeId)) {
-                return sourceKinds.getOrDefault(rl.fromNodeId, FactoryPlanSnapshot.SourceKind.rawWorld);
+                return sourceKinds.getOrDefault(rl.fromNodeId, FactoryPlan.SourceKind.rawWorld);
             }
         }
         return null;
@@ -1188,9 +1188,9 @@ public final class FactoryPortLayout {
         return null;
     }
 
-    private static @Nullable String findSingleProducer(List<FactoryPlanSnapshot.FactoryStep> steps, StackKey res, String excludeId) {
+    private static @Nullable String findSingleProducer(List<FactoryPlan.FactoryStep> steps, StackKey res, String excludeId) {
         String found = null;
-        for (FactoryPlanSnapshot.FactoryStep s : steps) {
+        for (FactoryPlan.FactoryStep s : steps) {
             if (s.stepId().equals(excludeId)) {
                 continue;
             }
@@ -1212,7 +1212,7 @@ public final class FactoryPortLayout {
                                             List<LayoutNode> machines,
                                             List<LayoutNode> sources,
                                             List<MutableEdge> edges,
-                                            FactoryPlanSnapshot snapshot) {
+                                            FactoryPlan snapshot) {
         Map<String, List<MutableEdge>> adj = new Object2ObjectOpenHashMap<>();
         for (LayoutNode m : machines) {
             adj.put(m.id, new ObjectArrayList<>());
@@ -1339,7 +1339,7 @@ public final class FactoryPortLayout {
         }
     }
 
-    private static Set<String> collectTargetNodeIds(List<LayoutNode> machines, FactoryPlanSnapshot snapshot) {
+    private static Set<String> collectTargetNodeIds(List<LayoutNode> machines, FactoryPlan snapshot) {
         Set<String> targetNodeIds = new ObjectOpenHashSet<>();
         if (snapshot.targetOutputRatesPerSecond().isEmpty()) {
             return targetNodeIds;
@@ -1694,7 +1694,7 @@ public final class FactoryPortLayout {
                                     List<LayoutNode> machines,
                                     List<LayoutNode> sources,
                                     List<MutableEdge> edges,
-                                    FactoryPlanSnapshot snapshot) {
+                                    FactoryPlan snapshot) {
         Map<String, List<String>> succ = new Object2ObjectOpenHashMap<>();
         Map<String, List<String>> pred = new Object2ObjectOpenHashMap<>();
         Map<String, LayoutNode> byId = new Object2ObjectOpenHashMap<>();
@@ -2394,7 +2394,7 @@ public final class FactoryPortLayout {
                                                              Map<String, LayoutNode> allNodes,
                                                              List<Map<String, GutterNet>> gutterNets,
                                                              int numGutters,
-                                                             FactoryViewOptions opts,
+                                                             LayoutOptions opts,
                                                              Object2FloatMap<String> loopLaneY,
                                                              float maxRealBottom) {
         Map<String, List<MutableEdge>> incomingByPort = new Object2ObjectLinkedOpenHashMap<>();
@@ -2568,7 +2568,7 @@ public final class FactoryPortLayout {
         final String id;
         final boolean isSource;
         final boolean isDummy;
-        final FactoryPlanSnapshot.@Nullable FactoryStep step;
+        final FactoryPlan.@Nullable FactoryStep step;
         final FactoryPortAnchor.@Nullable SourceCardModel source;
         final List<MutableCluster> inClusters;
         final List<MutableCluster> outClusters;
@@ -2588,7 +2588,7 @@ public final class FactoryPortLayout {
                            String id,
                            boolean isSource,
                            boolean isDummy,
-                           FactoryPlanSnapshot.@Nullable FactoryStep step,
+                           FactoryPlan.@Nullable FactoryStep step,
                            FactoryPortAnchor.@Nullable SourceCardModel source,
                            List<MutableCluster> inClusters,
                            List<MutableCluster> outClusters,
@@ -2610,7 +2610,7 @@ public final class FactoryPortLayout {
         }
 
         static LayoutNode machine(
-                                  FactoryPlanSnapshot.FactoryStep step,
+                                  FactoryPlan.FactoryStep step,
                                   List<MutableCluster> inClusters,
                                   List<MutableCluster> outClusters,
                                   float ctxH) {

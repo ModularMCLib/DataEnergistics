@@ -22,7 +22,7 @@ import java.util.Comparator;
  * Sparse, complete relation data. Each original displayed amount remains a distinct edge;
  * formatted values are never parsed or added. No layout-visible-node filtering.
  */
-public final class CraftingPlanRelationMatrix {
+public final class RelationMatrix {
 
     public static final int DIAGNOSTIC_COLUMN = -2;
     private final ObjectList<Material> rows;
@@ -32,7 +32,7 @@ public final class CraftingPlanRelationMatrix {
     private final boolean diagnostic;
     private final int edgeCount;
 
-    public CraftingPlanRelationMatrix(CraftingPlanGraph graph, IntList priority) {
+    public RelationMatrix(CraftingPlanGraph graph, IntList priority) {
         var materials = new ObjectArrayList<Material>();
         var processes = new ObjectArrayList<Process>();
         for (var node : graph.nodes()) {

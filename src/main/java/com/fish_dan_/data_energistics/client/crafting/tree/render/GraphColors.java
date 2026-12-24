@@ -1,10 +1,10 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.render;
 
 /** Colors shared by the tree window, graph and PNG export, taken from the existing Trinity UI. */
-public final class CraftingPlanGraphPalette {
+public final class GraphColors {
 
     // Trinity home/status-panel borders and CPU-entry surfaces.
-    public static final int CANVAS = CraftingPlanSkin.CANVAS;
+    public static final int CANVAS = PlanSkin.CANVAS;
     public static final int GRID = 0x10696D88;
     public static final int GRID_ACCENT = 0x20696D88;
 
@@ -20,5 +20,5 @@ public final class CraftingPlanGraphPalette {
     public static final int DIAGNOSTIC = 0xFF725A67;
     public static final int MISSING = 0xFFB01F1F;
 
-    private CraftingPlanGraphPalette() {}
+    private GraphColors() {}
 }

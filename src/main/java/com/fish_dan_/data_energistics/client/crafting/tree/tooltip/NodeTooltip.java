@@ -1,11 +1,11 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.tooltip;
 
 import com.fish_dan_.data_energistics.client.crafting.confirm.presentation.TrinityCraftConfirmCyclePalette;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRenderer;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanReturnAmounts;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.GraphScene;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.ReturnAmounts;
 import com.fish_dan_.data_energistics.common.crafting.display.CraftingDisplayAmount;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.ReferencePort;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.PlanLayout.Port;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Cycle;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
@@ -37,23 +37,23 @@ import java.util.Comparator;
 import java.util.Locale;
 
 /** Native confirmation-style hover details, scoped to the hovered node and its selected related cycle. */
-public final class CraftingPlanNodeTooltip {
+public final class NodeTooltip {
 
     private static final String CYCLE_TEXT = "gui.data_energistics.trinity_planning.cycle.";
     private final CraftingPlanGraph graph;
-    private final Int2ObjectMap<CraftingPlanReturnAmounts.Summary> returned;
+    private final Int2ObjectMap<ReturnAmounts.Summary> returned;
     private @Nullable PlacedNode hovered;
-    private @Nullable ReferencePort hoveredPort;
+    private @Nullable Port hoveredPort;
     private ObjectList<Cycle> related = ObjectList.of();
     private ObjectList<Component> details = ObjectList.of();
     private int selectedCycle;
 
-    public CraftingPlanNodeTooltip(CraftingPlanGraph graph) {
+    public NodeTooltip(CraftingPlanGraph graph) {
         this.graph = graph;
-        this.returned = CraftingPlanReturnAmounts.collect(graph.edges());
+        this.returned = ReturnAmounts.collect(graph.edges());
     }
 
-    public void render(GuiGraphics graphics, Font font, PlacedNode node, @Nullable ReferencePort port, int mouseX, int mouseY) {
+    public void render(GuiGraphics graphics, Font font, PlacedNode node, @Nullable Port port, int mouseX, int mouseY) {
         if (this.hovered != node || this.hoveredPort != port) {
             this.hovered = node;
             this.hoveredPort = port;
@@ -91,7 +91,7 @@ public final class CraftingPlanNodeTooltip {
     }
 
     private AEKey hoveredKey(PlacedNode node) {
-        return this.hoveredPort == null ? CraftingPlanGraphRenderer.key(node) : ((Material) this.graph.node(this.hoveredPort.materialId())).key();
+        return this.hoveredPort == null ? GraphScene.key(node) : ((Material) this.graph.node(this.hoveredPort.materialId())).key();
     }
 
     private ObjectList<Component> details(PlacedNode node) {

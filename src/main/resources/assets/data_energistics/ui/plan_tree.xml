@@ -5,9 +5,13 @@
         <label id="title" class="plan-tree-title"/>
         <label id="status" class="plan-tree-status"/>
         <label id="help" class="plan-tree-help"/>
+        <button id="index"/>
+        <button id="target"/>
+        <button id="more"/>
         <button id="missing"/>
         <button id="expand"/>
         <button id="collapse"/>
+        <button id="local"/>
         <button id="fit"/>
         <button id="density"/>
         <button id="preferences"/>
@@ -24,6 +28,5 @@
         <button id="pref_missing" class="plan-tree-popup"/>
         <button id="pref_amounts" class="plan-tree-popup"/>
         <button id="pref_budget" class="plan-tree-popup"/>
-        <button id="pref_layout" class="plan-tree-popup"/>
     </root>
 </ui>

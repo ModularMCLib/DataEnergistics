@@ -2,7 +2,9 @@ package com.fish_dan_.data_energistics.client.crafting.tree.tooltip;
 
 import com.fish_dan_.data_energistics.client.crafting.confirm.presentation.TrinityCraftConfirmCyclePalette;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRenderer;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanReturnAmounts;
 import com.fish_dan_.data_energistics.common.crafting.display.CraftingDisplayAmount;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.ReferencePort;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Cycle;
@@ -13,6 +15,7 @@ import com.fish_dan_.data_energistics.utils.FormattingUtils;
 import com.fish_dan_.data_energistics.utils.input.SyncedKeyMappings;
 
 import appeng.api.client.AEKeyRendering;
+import appeng.api.stacks.AEKey;
 import appeng.core.localization.GuiText;
 
 import net.minecraft.ChatFormatting;
@@ -23,6 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jspecify.annotations.Nullable;
 
@@ -36,24 +40,29 @@ public final class CraftingPlanNodeTooltip {
 
     private static final String CYCLE_TEXT = "gui.data_energistics.trinity_planning.cycle.";
     private final CraftingPlanGraph graph;
+    private final Int2ObjectMap<CraftingPlanReturnAmounts.Summary> returned;
     private @Nullable PlacedNode hovered;
+    private @Nullable ReferencePort hoveredPort;
     private List<Cycle> related = List.of();
     private List<Component> details = List.of();
     private int selectedCycle;
 
     public CraftingPlanNodeTooltip(CraftingPlanGraph graph) {
         this.graph = graph;
+        this.returned = CraftingPlanReturnAmounts.collect(graph.edges());
     }
 
-    public void render(GuiGraphics graphics, Font font, PlacedNode node, int mouseX, int mouseY) {
-        if (this.hovered == null || this.hovered.id() != node.id()) {
+    public void render(GuiGraphics graphics, Font font, PlacedNode node, @Nullable ReferencePort port, int mouseX, int mouseY) {
+        if (this.hovered != node || this.hoveredPort != port) {
             this.hovered = node;
-            this.related = this.graph.cycles().stream().filter(cycle -> cycle.nodeIds().contains(node.id()))
+            this.hoveredPort = port;
+            int relatedId = port == null ? node.id() : port.materialId();
+            this.related = this.graph.cycles().stream().filter(cycle -> cycle.nodeIds().contains(relatedId))
                     .sorted(Comparator.comparingInt(Cycle::ordinal)).toList();
             this.selectedCycle = 0;
             this.details = details(node);
         }
-        List<Component> lines = new ObjectArrayList<>(AEKeyRendering.getTooltip(CraftingPlanGraphRenderer.key(node)));
+        List<Component> lines = new ObjectArrayList<>(AEKeyRendering.getTooltip(hoveredKey(node)));
         lines.addAll(this.details);
         int maxWidth = Math.max(40, graphics.guiWidth() / 2 - 40);
         List<FormattedCharSequence> wrapped = new ObjectArrayList<>();
@@ -68,6 +77,7 @@ public final class CraftingPlanNodeTooltip {
 
     public void hide() {
         this.hovered = null;
+        this.hoveredPort = null;
         this.related = List.of();
         this.details = List.of();
     }
@@ -79,9 +89,24 @@ public final class CraftingPlanNodeTooltip {
         return true;
     }
 
+    private AEKey hoveredKey(PlacedNode node) {
+        return this.hoveredPort == null ? CraftingPlanGraphRenderer.key(node) : ((Material) this.graph.node(this.hoveredPort.materialId())).key();
+    }
+
     private List<Component> details(PlacedNode node) {
         List<Component> lines = new ObjectArrayList<>();
-        if (node.viewNode().sourceNode() instanceof Material material) {
+        var target = this.hoveredPort == null ? node.viewNode().sourceNode() : this.graph.node(this.hoveredPort.materialId());
+        if (this.hoveredPort != null) {
+            // A slot may represent multiple roles. Keep the individual server quantities and edge IDs.
+            for (var edge : this.graph.edges()) {
+                if (this.hoveredPort.originalEdgeIds().contains(edge.id())) {
+                    lines.add(text("matrix_edge", text("role." + edge.role().name().toLowerCase(Locale.ROOT)), edge.amount().text(), "#" + edge.id()));
+                }
+            }
+        }
+        if (target instanceof Material material) {
+            var returned = this.returned.get(material.id());
+            if (returned != null) lines.add(returned.label());
             if (material.stored().signum() > 0) lines.add(GuiText.FromStorage.text(material.stored().text()));
             if (material.missing().signum() > 0) lines.add(GuiText.Missing.text(material.missing().text()));
             if (material.crafting().signum() > 0) lines.add(GuiText.ToCraft.text(material.crafting().text()));
@@ -98,9 +123,7 @@ public final class CraftingPlanNodeTooltip {
                 lines.add(cycleText("unresolved_demand", material.unresolved().text()).withStyle(ChatFormatting.YELLOW));
             }
         }
-        @Nullable
-        Process process = node.viewNode().sourceNode() instanceof Process value ? value : node.embeddedProcessId() == null ? null : (Process) this.graph.node(node.embeddedProcessId());
-        if (process != null) {
+        if (target instanceof Process process) {
             lines.add(text("process_details", process.stageIndex(), process.variantOrdinal()).withStyle(ChatFormatting.GRAY));
             lines.add(text("executions", process.executions().text()).withStyle(ChatFormatting.GRAY));
             for (var edge : this.graph.edges()) {
@@ -122,7 +145,7 @@ public final class CraftingPlanNodeTooltip {
             lines.add(cycleText("switch_hint", SyncedKeyMappings.PAGE_PREV.getTranslatedKeyMessage(),
                     SyncedKeyMappings.PAGE_NEXT.getTranslatedKeyMessage()).withStyle(ChatFormatting.DARK_GRAY));
         }
-        var key = CraftingPlanGraphRenderer.key(node);
+        var key = hoveredKey(node);
         boolean input = false;
         boolean output = false;
         for (var edge : this.graph.edges()) {

@@ -1,18 +1,17 @@
 package com.fish_dan_.data_energistics.client.crafting.tree.render;
 
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.Layout;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.ReferencePort;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Bounds;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Layout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
-import com.fish_dan_.data_energistics.common.crafting.tree.view.CraftingPlanCycleMembership;
 
-import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
+
+import appeng.api.stacks.AEKey;
 
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.util.Mth;
@@ -22,7 +21,6 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
 
@@ -39,16 +37,13 @@ public final class CraftingPlanGraphCanvas extends GraphView {
     private final Int2ObjectMap<IntArrayList> incidentRoutes = new Int2ObjectOpenHashMap<>();
     private final IntOpenHashSet highlighted = new IntOpenHashSet();
     private final IntOpenHashSet highlightedRoutes = new IntOpenHashSet();
-    private final Int2ObjectMap<IntSet> cycleMembers = new Int2ObjectOpenHashMap<>();
-    private final CraftingPlanSegmentSelection highlightedSegments = new CraftingPlanSegmentSelection();
     private int highlightedNode = -1;
 
     public CraftingPlanGraphCanvas() {
         graphViewStyle(style -> style.allowPan(true).allowZoom(true).minScale(0.1F).maxScale(10F).lodEnabled(true)
-                .lodSimplifiedPixelScale(1.5F).lodBlockPixelScale(0.6F)
+                .lodSimplifiedPixelScale(1.5F).lodBlockPixelScale(0.23F)
                 .gridLineColor(CraftingPlanGraphPalette.GRID).gridAccentColor(CraftingPlanGraphPalette.GRID_ACCENT).gridLineWidth(0.5F));
-        style(style -> style.backgroundTexture(GuiTextureGroup.of(new ColorRectTexture(CraftingPlanGraphPalette.CANVAS),
-                new ColorBorderTexture(-1, CraftingPlanGraphPalette.FRAME))));
+        style(style -> style.backgroundTexture(CraftingPlanSkin.inset(CraftingPlanGraphPalette.CANVAS)));
         this.surface.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
         addContentChild(this.surface);
     }
@@ -62,26 +57,19 @@ public final class CraftingPlanGraphCanvas extends GraphView {
         this.renderer = null;
         this.graphLayout = null;
         this.incidentRoutes.clear();
-        this.cycleMembers.clear();
         this.selectedNode = -1;
         this.highlightedNode = -1;
         this.highlighted.clear();
         this.highlightedRoutes.clear();
-        this.highlightedSegments.clear();
     }
 
     public void show(CraftingPlanGraph graph, Layout layout) {
-        boolean presentationChanged = this.graph != graph || this.graphLayout != layout;
-        if (this.graph != graph) {
-            this.renderer = new CraftingPlanGraphRenderer(graph);
-            this.cycleMembers.clear();
-            this.cycleMembers.putAll(CraftingPlanCycleMembership.collect(graph));
-        }
-        this.graph = graph;
-        this.graphLayout = layout;
-        if (presentationChanged) {
+        if (this.graph != graph || this.graphLayout != layout) {
+            this.graph = graph;
+            this.graphLayout = layout;
+            this.renderer = new CraftingPlanGraphRenderer(graph, layout);
             indexRoutes(layout);
-            rebuildHighlight(this.highlightedNode);
+            rebuildHighlight(this.highlightedNode >= 0 ? this.highlightedNode : this.selectedNode);
         }
         this.surface.layout(style -> style.width((float) layout.bounds().width()).height((float) layout.bounds().height()));
     }
@@ -98,6 +86,11 @@ public final class CraftingPlanGraphCanvas extends GraphView {
         Bounds b = this.graphLayout.bounds();
         fit((float) b.x() - 12, (float) b.y() - 12, (float) (b.x() + b.width()) + 12,
                 (float) (b.y() + b.height()) + 12, 0.1F);
+        // Keep small plans at native slot size. Mouse-wheel zoom can still enlarge them.
+        if (getScale() > 1F) {
+            setViewport((float) (b.x() + (b.width() - getContentWidth()) / 2),
+                    (float) (b.y() + (b.height() - getContentHeight()) / 2), 1F);
+        }
     }
 
     public @Nullable PlacedNode nodeAt(double mouseX, double mouseY) {
@@ -109,12 +102,34 @@ public final class CraftingPlanGraphCanvas extends GraphView {
         return null;
     }
 
-    public Rect2i iconBounds(PlacedNode node) {
-        Vector2f position = this.surface.localToWorld(new Vector2f(this.surface.getPositionX() + (float) node.x() + 6,
-                this.surface.getPositionY() + (float) node.y() + 7));
-        Vector2f size = this.surface.localToWorldNormal(new Vector2f(16, 16));
-        return new Rect2i((int) Math.floor(position.x), (int) Math.floor(position.y),
-                Math.max(1, (int) Math.ceil(size.x)), Math.max(1, (int) Math.ceil(size.y)));
+    public record IconHit(AEKey key, Rect2i bounds, @Nullable ReferencePort port) {}
+
+    private Rect2i rectAt(double x, double y, int side) {
+        Vector2f pos = this.surface.localToWorld(new Vector2f(this.surface.getPositionX() + (float) x, this.surface.getPositionY() + (float) y));
+        Vector2f size = this.surface.localToWorldNormal(new Vector2f(side, side));
+        return new Rect2i((int) Math.floor(pos.x), (int) Math.floor(pos.y), Math.max(1, (int) Math.ceil(size.x)), Math.max(1, (int) Math.ceil(size.y)));
+    }
+
+    public @Nullable IconHit iconAt(PlacedNode node, double mouseX, double mouseY) {
+        if (this.renderer == null) return null;
+        var referencePlan = this.renderer.plan();
+        var card = referencePlan.cardById().get(node.id());
+        if (card == null) return null;
+        // Match the actual renderer's viewport-dependent macro decision and icon rectangles.
+        var viewport = new Bounds(getOffsetX(), getOffsetY(), getContentWidth() / getScale(), getContentHeight() / getScale());
+        int visibleCount = 0;
+        for (var c : referencePlan.cards()) if (CirrusCardVisuals.visible(viewport, c) && ++visibleCount > 250) break;
+        boolean macro = CirrusPlanPresentation.macro(getScale(), visibleCount);
+        var main = CirrusCardVisuals.mainIcon(card, macro);
+        if (main != null) {
+            var b = rectAt(main.x(), main.y(), main.side());
+            if (b.contains((int) mouseX, (int) mouseY)) return new IconHit(card.key(), b, null);
+        }
+        if (!macro && !card.source()) for (var p : card.ports()) {
+            var b = rectAt(p.iconX(), p.iconY(), 16);
+            if (b.contains((int) mouseX, (int) mouseY)) return new IconHit(p.key(), b, p.source());
+        }
+        return null;
     }
 
     public Vector2f screenPosition(PlacedNode node) {
@@ -127,14 +142,34 @@ public final class CraftingPlanGraphCanvas extends GraphView {
                 (float) (node.y() + node.height() / 2 - getContentHeight() / getScale() / 2), getScale());
     }
 
+    /** Jump from the structure table without making the player zoom in again. */
+    public void readAt(PlacedNode node) {
+        setScale(Math.max(1F, getScale()));
+        center(node);
+    }
+
+    /** For a tiny shortage explanation show both the deficit and its target, but never shrink dense graphs. */
+    public boolean showSmallShortageContext() {
+        if (this.graphLayout == null || this.graphLayout.nodes().size() > 3) return false;
+        Bounds b = this.graphLayout.bounds();
+        double w = getContentWidth(), h = getContentHeight();
+        if (w <= 16 || h <= 16 || b.width() <= 0 || b.height() <= 0) return false;
+        var scale = (float) Math.min(1.2, Math.min((w - 16) / b.width(), (h - 16) / b.height()));
+        if (scale < 0.82F) return false;
+        setViewport((float) (b.x() + b.width() / 2 - w / (2 * scale)),
+                (float) (b.y() + b.height() / 2 - h / (2 * scale)), scale);
+        return true;
+    }
+
     public void select(int nodeId) {
         this.selectedNode = nodeId;
+        rebuildHighlight(this.highlightedNode >= 0 ? this.highlightedNode : nodeId);
     }
 
     public void highlight(@Nullable PlacedNode node) {
         if ((node == null ? -1 : node.id()) == this.highlightedNode) return;
         this.highlightedNode = node == null ? -1 : node.id();
-        rebuildHighlight(this.highlightedNode);
+        rebuildHighlight(this.highlightedNode >= 0 ? this.highlightedNode : this.selectedNode);
     }
 
     @Override
@@ -169,10 +204,10 @@ public final class CraftingPlanGraphCanvas extends GraphView {
             if (renderer == null || graphLayout == null) return;
             context.graphics.pose().pushPose();
             context.graphics.pose().translate(getPositionX(), getPositionY(), 0);
-            renderer.draw(context.graphics, graphLayout, getLod(), true, selectedNode, highlighted, highlightedSegments,
+            renderer.draw(context.graphics, true, selectedNode, highlighted,
                     highlightedRoutes,
                     new Bounds(getOffsetX(), getOffsetY(), CraftingPlanGraphCanvas.this.getContentWidth() / getScale(), CraftingPlanGraphCanvas.this.getContentHeight() / getScale()),
-                    getPixelScale(), getScale(), true);
+                    getPixelScale(), getScale());
             context.graphics.pose().popPose();
         }
 
@@ -196,24 +231,17 @@ public final class CraftingPlanGraphCanvas extends GraphView {
     private void rebuildHighlight(int nodeId) {
         this.highlighted.clear();
         this.highlightedRoutes.clear();
-        this.highlightedSegments.clear();
         if (nodeId < 0 || this.graph == null || this.graphLayout == null) return;
-        for (var members : this.cycleMembers.values()) {
-            if (members.contains(nodeId)) this.highlighted.addAll(members);
+        this.highlighted.add(nodeId);
+        var incident = this.incidentRoutes.get(nodeId);
+        if (incident != null) this.highlightedRoutes.addAll(incident);
+        for (var port : this.graphLayout.referencePorts()) if (port.materialId() == nodeId || port.processId() == nodeId) {
+            this.highlighted.add(port.processId());
+            this.highlightedRoutes.addAll(port.routeIds());
         }
-        if (this.highlighted.isEmpty()) {
-            IntArrayList routes = this.incidentRoutes.get(nodeId);
-            if (routes != null) this.highlightedRoutes.addAll(routes);
-        } else {
-            for (int routeId = 0; routeId < this.graphLayout.edges().size(); routeId++) {
-                var route = this.graphLayout.edges().get(routeId);
-                if (this.highlighted.contains(route.source()) && this.highlighted.contains(route.target())) {
-                    this.highlightedRoutes.add(routeId);
-                }
-            }
-        }
-        for (int routeId : this.highlightedRoutes) {
-            for (var range : this.graphLayout.edges().get(routeId).segmentRanges()) this.highlightedSegments.add(range);
+        for (var cycle : this.graphLayout.referenceCycles()) if (cycle.nodeIds().contains(nodeId)) {
+            this.highlighted.addAll(cycle.nodeIds());
+            this.highlightedRoutes.addAll(cycle.routeIds());
         }
     }
 }

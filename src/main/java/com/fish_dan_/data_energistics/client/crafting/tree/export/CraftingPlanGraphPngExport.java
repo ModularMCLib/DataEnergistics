@@ -2,13 +2,9 @@ package com.fish_dan_.data_energistics.client.crafting.tree.export;
 
 import com.fish_dan_.data_energistics.Data_Energistics;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRenderer;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRouteDrawing;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanSegmentSelection;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.Layout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Bounds;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Layout;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
-
-import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphViewLod;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -32,7 +28,7 @@ import java.util.function.Consumer;
 /** Fixed-density tiled capture with bounded working memory, independent of the complete PNG's dimensions. */
 public final class CraftingPlanGraphPngExport {
 
-    private static final int PIXEL_SCALE = (int) CraftingPlanGraphRouteDrawing.EXPORT_PIXEL_SCALE;
+    private static final int PIXEL_SCALE = 4;
     private static final int TILE_SIDE = 2048;
     private static final int TILE_GUARD = 2;
     private static final int TILES_PER_CAPTURE = 8;
@@ -53,7 +49,7 @@ public final class CraftingPlanGraphPngExport {
             PixelDimensions dimensions = dimensions(layout.bounds());
             int tileSide = Math.min(TILE_SIDE, RenderSystem.maxSupportedTextureSize() - TILE_GUARD * 2);
             if (tileSide <= 0) throw new IllegalStateException("The GPU cannot allocate a guarded export tile");
-            CraftingPlanGraphRenderer renderer = new CraftingPlanGraphRenderer(graph);
+            CraftingPlanGraphRenderer renderer = new CraftingPlanGraphRenderer(graph, layout);
             Util.ioPool().execute(() -> save(client, renderer, layout, dimensions, tileSide, showAmounts, feedback));
             feedback.accept(Component.translatable("gui.data_energistics.plan_tree.export_png_started",
                     dimensions.width(), dimensions.height(), PIXEL_SCALE));
@@ -166,8 +162,7 @@ public final class CraftingPlanGraphPngExport {
             GuiGraphics graphics = capture.begin(client, PIXEL_SCALE, -originX, -originY);
             // Clip to the tile while keeping every tile in the same full-layout coordinate system.
             Bounds tile = new Bounds(originX, originY, width / (double) PIXEL_SCALE, height / (double) PIXEL_SCALE);
-            renderer.draw(graphics, layout, GraphViewLod.FULL, showAmounts, -1, IntSets.emptySet(),
-                    CraftingPlanSegmentSelection.NONE, IntSets.emptySet(), tile, PIXEL_SCALE, 1, false);
+            renderer.draw(graphics, showAmounts, -1, IntSets.emptySet(), IntSets.emptySet(), tile, PIXEL_SCALE, 1);
             graphics.flush();
         });
     }

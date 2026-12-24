@@ -6,16 +6,14 @@ import com.fish_dan_.data_energistics.api.gui.DEUiResources.Xml;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphPngExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphSvgExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphCanvas;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphPalette;
-import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphRenderer;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanSkin;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanStructureTable;
 import com.fish_dan_.data_energistics.client.crafting.tree.tooltip.CraftingPlanNodeTooltip;
-import com.fish_dan_.data_energistics.client.gui.DataEnergisticsModularTexture;
 import com.fish_dan_.data_energistics.client.screen.GenericStackLookupScreen;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.Layout;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanCirrusLayout.Layout;
 import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanGraphLayout.PlacedNode;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanLayoutMode;
-import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanRadialLayout;
+import com.fish_dan_.data_energistics.common.crafting.tree.layout.CraftingPlanOverviewLayout;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
 import com.fish_dan_.data_energistics.common.crafting.tree.view.CraftingPlanGraphView;
@@ -27,9 +25,6 @@ import com.fish_dan_.data_energistics.config.client.crafting.CraftingPlanTreePre
 import com.fish_dan_.data_energistics.integration.viewer.xei.RecipeViewer;
 import com.fish_dan_.data_energistics.utils.FormattingUtils;
 
-import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -47,6 +42,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 import dev.vfyjxf.taffy.style.TaffyPosition;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import org.joml.Vector2f;
@@ -67,8 +63,6 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     private CraftingPlanTreePreferences preferences = ClientConfigurations.CRAFTING_PLAN_TREE.get();
     private boolean missingOnly = this.preferences.missingOnly();
-    private boolean compact = this.preferences.compact();
-    private CraftingPlanLayoutMode layoutMode = this.preferences.layoutMode();
     private final Object2ObjectMap<String, Button> buttons = new Object2ObjectLinkedOpenHashMap<>();
     private @Nullable ModularUI modularUI;
     private @Nullable CraftingPlanGraphCanvas canvas;
@@ -86,8 +80,21 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private int anchorId = -1;
     private @Nullable Vector2f anchorPosition;
     private boolean fitPending;
+    private boolean focusShortageAfterLayout;
+    private @Nullable PlacedNode focusAfterLayout;
+    private @Nullable Component cpuTooltipValue;
     private boolean exportingFull;
     private boolean exportingSvg;
+    private static final String[] MAIN = { "index", "missing", "target", "local", "fit", "more" };
+    private static final String[] MORE = { "expand", "collapse", "density", "list", "preferences", "screenshot" };
+    private static final String[] PREFS = { "pref_missing", "pref_amounts", "pref_budget" };
+    private static final String[] EXPORT = { "export_visible", "export_full", "export_svg_visible", "export_svg_full" };
+    private @Nullable CraftingPlanStructureTable table;
+    private @Nullable UIElement popupPanel;
+    private boolean indexOpen;
+    private boolean localMode;
+    private boolean configuredIndex;
+    private boolean moreOpen;
     private boolean preferencesOpen;
     private boolean screenshotOpen;
     private double middleStartX;
@@ -100,6 +107,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private float savedOffsetY;
     private float savedScale = 1;
     private boolean graphHasMissing;
+    private CraftingPlanPanelGeometry panel = CraftingPlanPanelGeometry.forScreen(320, 240);
 
     public CraftingPlanTreeScreen(CraftingPlanTreeMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -109,8 +117,14 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     protected void init() {
         saveViewport();
         if (this.modularUI != null) this.modularUI.onRemoved();
-        this.imageWidth = this.width >= 420 ? Math.min(720, this.width - 160) : Math.max(180, this.width - 20);
-        this.imageHeight = Math.clamp(this.height - 20, 180, 560);
+        // Reserve sidebar space gradually. Crossing a one-pixel threshold must not collapse the graph.
+        this.panel = CraftingPlanPanelGeometry.forScreen(this.width, this.height);
+        this.imageWidth = this.panel.width();
+        this.imageHeight = this.panel.height();
+        if (!this.configuredIndex) {
+            this.indexOpen = this.panel.indexInitiallyOpen();
+            this.configuredIndex = true;
+        }
         super.init();
         if (this.layoutExecutor == null || this.layoutExecutor.isShutdown()) this.layoutExecutor = new ThreadPoolExecutor(1, 1, 0L,
                 TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), task -> {
@@ -129,34 +143,56 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     private void mountUi() {
         this.buttons.clear();
+        this.cpuTooltipValue = null;
         UI ui = Xml.CRAFTING_PLAN_TREE.createUI();
         ui.rootElement.layout(layout -> layout.width(this.imageWidth).height(this.imageHeight));
-        ui.rootElement.style(style -> style.backgroundTexture(new DataEnergisticsModularTexture()));
+        ui.rootElement.style(style -> style.backgroundTexture(CraftingPlanSkin.panel()));
         this.titleLabel = DEUiResources.require(ui.rootElement, "title", Label.class);
         this.statusLabel = DEUiResources.require(ui.rootElement, "status", Label.class);
-        place(this.titleLabel, 7, 6, this.imageWidth - 14, 14);
-        place(this.statusLabel, 7, 47, this.imageWidth - 14, 25);
+        place(this.titleLabel, 7, 4, this.imageWidth - 14, 13);
+        place(this.statusLabel, 7, this.imageHeight - 41, this.imageWidth - 14, 13);
         Label help = DEUiResources.require(ui.rootElement, "help", Label.class);
         help.setText(text("help"));
-        place(help, 7, this.imageHeight - 68, this.imageWidth - 14, 12);
-        String[] toolbar = { "missing", "expand", "collapse", "fit", "density", "preferences", "screenshot", "list" };
-        float buttonWidth = (this.imageWidth - 12F) / toolbar.length;
-        for (int i = 0; i < toolbar.length; i++) place(button(ui, toolbar[i]), 6 + i * buttonWidth, 24, buttonWidth - 2, 18);
-        place(button(ui, "cpu"), 6, this.imageHeight - 53, this.imageWidth - 12, 20);
-        place(button(ui, "cancel"), 6, this.imageHeight - 27, 80, 20);
-        place(button(ui, "replan"), (this.imageWidth - 80) / 2F, this.imageHeight - 27, 80, 20);
-        place(button(ui, "start"), this.imageWidth - 86, this.imageHeight - 27, 80, 20);
-        int popupX = Math.max(6, this.imageWidth - 190);
-        String[] popup = { "export_visible", "export_full", "export_svg_visible", "export_svg_full",
-                "pref_missing", "pref_amounts", "pref_budget", "pref_layout" };
-        for (int i = 0; i < popup.length; i++) {
-            Button button = button(ui, popup[i]);
-            place(button, popupX, 44 + (i < 4 ? i : i - 4) * 22, 180, 20);
-            button.setDisplay(false);
+        help.style(style -> style.tooltips(text("help"), text("graph_controls")));
+        place(help, 7, this.imageHeight - 54, this.imageWidth - 14, 12);
+        help.setDisplay(showHelp());
+        float step = Math.min(66F, (this.imageWidth - 10F) / MAIN.length);
+        for (int i = 0; i < MAIN.length; i++) {
+            float bx = i < 3 ? 5 + i * step : this.imageWidth - 5 - (MAIN.length - i) * step;
+            place(button(ui, MAIN[i]), bx, 20, step - 2, 17);
+        }
+        String[] footer = { "cancel", "replan", "cpu", "start" };
+        // Give CPU its full name on hover; the three irreversible/navigation actions never move under the graph.
+        float action = Math.min(74, (this.imageWidth - 18F) / 4F);
+        float cpuWidth = this.imageWidth - 18 - 3 * action;
+        float x = 6;
+        for (String name : footer) {
+            float w = name.equals("cpu") ? cpuWidth : action;
+            place(button(ui, name), x, this.imageHeight - 24, w, 18);
+            x += w + 2;
+        }
+        int popupW = Math.min(254, this.imageWidth - 12);
+        int popupX = this.imageWidth - 6 - popupW;
+        this.popupPanel = new UIElement();
+        this.popupPanel.addClass("plan-tree-popup-panel");
+        this.popupPanel.style(s -> s.backgroundTexture(CraftingPlanSkin.panel()));
+        this.popupPanel.setAllowHitTest(false);
+        this.popupPanel.setDisplay(false);
+        place(this.popupPanel, popupX - 2, 38, popupW + 4, 64);
+        ui.rootElement.addChild(this.popupPanel);
+        for (String[] group : new String[][] { MORE, PREFS, EXPORT }) {
+            for (int i = 0; i < group.length; i++) {
+                Button btn = button(ui, group[i]);
+                btn.addClass("plan-tree-popup");
+                place(btn, popupX + (i % 2) * (popupW / 2F), 40 + (i / 2) * 20, popupW / 2F - 1, 19);
+                btn.setDisplay(false);
+            }
         }
         this.canvas = new CraftingPlanGraphCanvas();
-        place(this.canvas, 6, 77, this.imageWidth - 12, this.imageHeight - 151);
+        this.table = new CraftingPlanStructureTable(this::focusRelation);
         ui.rootElement.addChildAt(this.canvas, 0);
+        ui.rootElement.addChildAt(this.table, 1);
+        arrangeBody();
         RecipeViewer.bind(this.canvas.surface(), this::hoveredIngredient);
         bindButtons();
         this.modularUI = new ModularUI(ui, this.menu.getPlayer());
@@ -166,24 +202,159 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         setFocused(this.modularUI.getWidget());
         if (this.prepared != null && this.graph != null) {
             this.canvas.show(this.graph, this.prepared.layout());
+            this.canvas.select(this.selected);
+            // Recipe viewers temporarily remove this screen. Resume its last completed fold state.
+            if (this.requestedSelection == null) this.requestedSelection = CompletableFuture.completedFuture(this.prepared.selection());
             if (this.savedViewport) this.canvas.setViewport(this.savedOffsetX, this.savedOffsetY, this.savedScale);
             else this.fitPending = true;
         }
+        refreshTable();
+        updatePopups();
         updateLabels();
+    }
+
+    private boolean showHelp() {
+        return this.panel.help();
+    }
+
+    private boolean splitIndex() {
+        return this.panel.split();
+    }
+
+    private boolean popupOpen() {
+        return this.moreOpen || this.preferencesOpen || this.screenshotOpen;
+    }
+
+    private void arrangeBody() {
+        if (this.canvas == null || this.table == null) return;
+        var body = this.panel.body(this.indexOpen, this.localMode || this.missingOnly);
+        place(this.canvas, body.x(), body.y(), body.graphWidth(), body.height());
+        this.canvas.setDisplay(body.showGraph());
+        place(this.table, body.tableX(), body.tableY(), body.tableWidth(), body.tableHeight());
+        this.table.resize(body.tableWidth(), body.tableHeight());
+        this.table.setDisplay(this.indexOpen);
+    }
+
+    private void refreshTable() {
+        if (this.indexOpen && this.table != null && this.graph != null && this.prepared != null) {
+            this.table.show(this.graph, this.selected, this.prepared.overview().processOrder(), this.missingOnly);
+        }
+    }
+
+    private void toggleTable(boolean open, boolean search) {
+        if (this.table == null) return;
+        this.indexOpen = open;
+        arrangeBody();
+        if (!open) this.table.stopEditing();
+        else {
+            refreshTable();
+            if (search) this.table.focusSearch();
+        }
+        if (this.canvas != null && this.canvas.isDisplayed()) {
+            this.fitPending = true;
+        }
+        updateLabels();
+    }
+
+    private void focusRelation(CraftingPlanStructureTable.Selection relation) {
+        int id = relation.processId() >= 0 ? relation.processId() : relation.materialId();
+        if (id < 0 || this.graph == null || this.prepared == null || this.canvas == null) return;
+        this.selected = id;
+        if (this.indexOpen && !splitIndex()) toggleTable(false, false);
+        if (this.table != null) {
+            this.table.stopEditing();
+            this.table.selectCell(relation.materialId(), relation.processId());
+        }
+        this.canvas.select(id);
+        boolean shown = this.prepared.layout().nodes().stream().anyMatch(n -> n.id() == id);
+        var related = this.prepared.overview().focusByMaterial().get(id);
+        boolean hasVisibleRelated = related != null && this.prepared.layout().nodes().stream().anyMatch(n -> related.contains(n.id()));
+        if (this.localMode || (!shown && !hasVisibleRelated)) {
+            this.localMode = true;
+            this.missingOnly = false;
+            scheduleLocal();
+        } else {
+            // Global cards stay in the readable overview frame. Highlight the actual processes
+            // of a material even when its material card is represented in the matrix, not drawn.
+            this.fitPending = true;
+        }
+    }
+
+    private void scheduleLocal() {
+        arrangeBody();
+        if (this.table != null) this.table.setRelated(this.localMode);
+        this.fitPending = true;
+        this.focusAfterLayout = null;
+        schedule(UnaryOperator.identity(), false);
+        updateLabels();
+    }
+
+    private void focusNode(PlacedNode node) {
+        if (this.canvas == null) return;
+        this.selected = node.id();
+        this.canvas.select(this.selected);
+        if (this.table != null) {
+            this.table.stopEditing();
+            this.table.select(this.selected);
+        }
+        if (this.indexOpen && !splitIndex()) toggleTable(false, false);
+        if (!this.localMode) {
+            this.fitPending = true;
+        } else if (this.canvas.getContentWidth() > 0) this.canvas.readAt(node);
+        else this.focusAfterLayout = node;
+    }
+
+    private void frameNode(PlacedNode node) {
+        if (this.canvas == null) return;
+        if (!this.localMode) {
+            this.canvas.fitGraph();
+            return;
+        }
+        if (this.missingOnly && this.canvas.showSmallShortageContext()) return;
+        this.canvas.readAt(node);
+    }
+
+    private void focusTarget() {
+        if (this.graph == null || this.prepared == null) return;
+        this.selected = this.prepared.overview().goalNodeId();
+        if (this.selected < 0) this.selected = this.graph.rootId();
+        if (this.table != null) this.table.select(this.selected);
+        if (this.localMode || this.missingOnly) {
+            this.localMode = false;
+            this.missingOnly = false;
+            scheduleLocal();
+        } else if (this.canvas != null) {
+            this.canvas.select(this.selected);
+            this.fitPending = true;
+        }
     }
 
     private Button button(UI ui, String id) {
         Button button = DEUiResources.require(ui.rootElement, id, Button.class);
         button.setText(text(id));
-        button.style(style -> style.tooltips(text(id + ".tooltip")));
-        button.buttonStyle(style -> style.baseTexture(GuiTextureGroup.of(
-                new ColorRectTexture(CraftingPlanGraphPalette.BUTTON), new ColorBorderTexture(-1, CraftingPlanGraphPalette.FRAME)))
-                .hoverTexture(GuiTextureGroup.of(new ColorRectTexture(CraftingPlanGraphPalette.BUTTON_HOVER),
-                        new ColorBorderTexture(-1, CraftingPlanGraphPalette.ACCENT)))
-                .pressedTexture(GuiTextureGroup.of(new ColorRectTexture(CraftingPlanGraphPalette.SELECTED),
-                        new ColorBorderTexture(-1, CraftingPlanGraphPalette.ACCENT))));
+        if (id.equals("more")) button.style(style -> style.tooltips(text(id + ".tooltip"), text("help"), text("graph_controls")));
+        else button.style(style -> style.tooltips(text(id + ".tooltip")));
+        CraftingPlanSkin.applyButton(button, buttonFamily(id), false);
         this.buttons.put(id, button);
         return button;
+    }
+
+    private static CraftingPlanSkin.Family buttonFamily(String id) {
+        return switch (id) {
+            case "cpu" -> CraftingPlanSkin.Family.CPU;
+            case "cancel", "replan", "start", "list", "export_visible", "export_full", "export_svg_visible", "export_svg_full" -> CraftingPlanSkin.Family.DIALOG;
+            default -> CraftingPlanSkin.Family.TOOLBAR;
+        };
+    }
+
+    private void refreshButtonSkins() {
+        this.buttons.forEach((id, b) -> CraftingPlanSkin.applyButton(b, buttonFamily(id), switch (id) {
+            case "index" -> this.indexOpen;
+            case "missing" -> this.missingOnly;
+            case "local" -> this.localMode;
+            case "more" -> popupOpen();
+            default -> false;
+        }));
     }
 
     private static void place(UIElement element, float x, float y, float width, float height) {
@@ -191,6 +362,14 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     private void bindButtons() {
+        this.buttons.get("index").setOnClick(event -> toggleTable(!this.indexOpen, false));
+        this.buttons.get("target").setOnClick(event -> focusTarget());
+        this.buttons.get("more").setOnClick(event -> {
+            this.moreOpen = !popupOpen();
+            this.preferencesOpen = false;
+            this.screenshotOpen = false;
+            updatePopups();
+        });
         this.buttons.get("cancel").setOnClick(event -> this.menu.request(Action.CANCEL));
         this.buttons.get("start").setOnClick(event -> { if (this.menu.startable) this.menu.request(Action.START); });
         this.buttons.get("replan").setOnClick(event -> this.menu.request(Action.REPLAN));
@@ -199,23 +378,43 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.buttons.get("cpu").addEventListener(UIEvents.MOUSE_DOWN, event -> { if (event.button == 1) this.menu.request(Action.PREVIOUS_CPU); });
         this.buttons.get("missing").setOnClick(event -> {
             this.missingOnly = !this.missingOnly;
+            arrangeBody();
+            this.fitPending = true;
+            this.focusShortageAfterLayout = this.missingOnly;
             schedule(UnaryOperator.identity(), false);
         });
-        this.buttons.get("density").setOnClick(event -> {
-            this.compact = !this.compact;
-            savePreferences();
-            schedule(UnaryOperator.identity(), false);
+        this.buttons.get("local").setOnClick(event -> {
+            if (this.graph == null || this.prepared == null) return;
+            closePopups();
+            this.localMode = !this.localMode;
+            if (this.missingOnly) this.missingOnly = false;
+            if (this.selected < 0) this.selected = this.prepared.overview().goalNodeId();
+            scheduleLocal();
         });
-        this.buttons.get("expand").setOnClick(event -> schedule(selection -> new Selection(selection.projection(), Expansion.empty()), false));
-        this.buttons.get("collapse").setOnClick(event -> schedule(selection -> new Selection(selection.projection(), selection.projection().recursiveCollapsed(
-                selection.expansion(), selection.projection().graph().rootId(), true)), false));
-        this.buttons.get("fit").setOnClick(event -> { if (this.canvas != null) this.canvas.fitGraph(); });
+        this.buttons.get("density").setText(text("reference_geometry"));
+        this.buttons.get("density").setActive(false);
+        this.buttons.get("expand").setOnClick(event -> {
+            closePopups();
+            schedule(selection -> new Selection(selection.projection(), Expansion.empty()), false);
+        });
+        this.buttons.get("collapse").setOnClick(event -> {
+            closePopups();
+            schedule(selection -> new Selection(selection.projection(), selection.projection().recursiveCollapsed(
+                    selection.expansion(), selection.projection().graph().rootId(), true)), false);
+        });
+        this.buttons.get("fit").setOnClick(event -> {
+            if (this.indexOpen && !splitIndex()) toggleTable(false, false);
+            this.focusAfterLayout = null;
+            this.fitPending = true;
+        });
         this.buttons.get("preferences").setOnClick(event -> {
+            this.moreOpen = false;
             this.preferencesOpen = !this.preferencesOpen;
             this.screenshotOpen = false;
             updatePopups();
         });
         this.buttons.get("screenshot").setOnClick(event -> {
+            this.moreOpen = false;
             this.screenshotOpen = !this.screenshotOpen;
             this.preferencesOpen = false;
             updatePopups();
@@ -225,49 +424,50 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.buttons.get("export_svg_visible").setOnClick(event -> export(false, true));
         this.buttons.get("export_svg_full").setOnClick(event -> export(true, true));
         this.buttons.get("pref_missing").setOnClick(event -> {
-            this.preferences = new CraftingPlanTreePreferences(this.preferences.autoExpandBudget(), this.compact,
-                    !this.preferences.missingOnly(), this.preferences.screenshotAmounts(), this.layoutMode);
+            this.preferences = new CraftingPlanTreePreferences(this.preferences.autoExpandBudget(), this.preferences.compact(),
+                    !this.preferences.missingOnly(), this.preferences.screenshotAmounts());
             ClientConfigurations.CRAFTING_PLAN_TREE.save(this.preferences);
             updateLabels();
         });
         this.buttons.get("pref_amounts").setOnClick(event -> {
-            this.preferences = new CraftingPlanTreePreferences(this.preferences.autoExpandBudget(), this.compact,
-                    this.preferences.missingOnly(), !this.preferences.screenshotAmounts(), this.layoutMode);
+            this.preferences = new CraftingPlanTreePreferences(this.preferences.autoExpandBudget(), this.preferences.compact(),
+                    this.preferences.missingOnly(), !this.preferences.screenshotAmounts());
             ClientConfigurations.CRAFTING_PLAN_TREE.save(this.preferences);
             updateLabels();
         });
         this.buttons.get("pref_budget").setOnClick(event -> {
             int budget = this.preferences.autoExpandBudget() >= 4096 ? 64 : this.preferences.autoExpandBudget() * 2;
-            this.preferences = new CraftingPlanTreePreferences(budget, this.compact,
-                    this.preferences.missingOnly(), this.preferences.screenshotAmounts(), this.layoutMode);
+            this.preferences = new CraftingPlanTreePreferences(budget, this.preferences.compact(),
+                    this.preferences.missingOnly(), this.preferences.screenshotAmounts());
             ClientConfigurations.CRAFTING_PLAN_TREE.save(this.preferences);
             updateLabels();
         });
-        this.buttons.get("pref_layout").setOnClick(event -> {
-            this.layoutMode = this.layoutMode == CraftingPlanLayoutMode.LAYERED ? CraftingPlanLayoutMode.RADIAL : CraftingPlanLayoutMode.LAYERED;
-            savePreferences();
-            this.exportLayout = null;
-            this.fitPending = true;
-            schedule(UnaryOperator.identity(), false);
-            updateLabels();
-        });
-    }
-
-    private void savePreferences() {
-        this.preferences = new CraftingPlanTreePreferences(this.preferences.autoExpandBudget(), this.compact,
-                this.preferences.missingOnly(), this.preferences.screenshotAmounts(), this.layoutMode);
-        ClientConfigurations.CRAFTING_PLAN_TREE.save(this.preferences);
     }
 
     private void updatePopups() {
-        this.buttons.get("export_visible").setDisplay(this.screenshotOpen);
-        this.buttons.get("export_full").setDisplay(this.screenshotOpen);
-        this.buttons.get("export_svg_visible").setDisplay(this.screenshotOpen);
-        this.buttons.get("export_svg_full").setDisplay(this.screenshotOpen);
-        this.buttons.get("pref_missing").setDisplay(this.preferencesOpen);
-        this.buttons.get("pref_amounts").setDisplay(this.preferencesOpen);
-        this.buttons.get("pref_budget").setDisplay(this.preferencesOpen);
-        this.buttons.get("pref_layout").setDisplay(this.preferencesOpen);
+        if (this.popupPanel != null) {
+            this.popupPanel.setDisplay(popupOpen());
+            float w = Math.min(254, this.imageWidth - 12), x = this.imageWidth - 6 - w;
+            int n = this.moreOpen ? MORE.length : this.preferencesOpen ? PREFS.length : EXPORT.length;
+            place(this.popupPanel, x - 2, 38, w + 4, 4 + 20 * ((n + 1) / 2));
+        }
+        for (String name : MORE) this.buttons.get(name).setDisplay(this.moreOpen);
+        for (String name : PREFS) this.buttons.get(name).setDisplay(this.preferencesOpen);
+        for (String name : EXPORT) this.buttons.get(name).setDisplay(this.screenshotOpen);
+        if (this.canvas != null) this.canvas.setActive(!popupOpen());
+        if (this.table != null) this.table.setActive(!popupOpen());
+    }
+
+    private void closePopups() {
+        this.moreOpen = this.preferencesOpen = this.screenshotOpen = false;
+        updatePopups();
+    }
+
+    private boolean overPopup(double x, double y) {
+        if (this.buttons.get("more").isMouseOverElement((float) x, (float) y)) return true;
+        String[] group = this.moreOpen ? MORE : this.preferencesOpen ? PREFS : EXPORT;
+        for (String id : group) if (this.buttons.get(id).isMouseOverElement((float) x, (float) y)) return true;
+        return false;
     }
 
     private void schedule(UnaryOperator<Selection> fold, boolean reset) {
@@ -276,32 +476,44 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.exportingFull = false;
         CraftingPlanGraph graph = this.graph;
         boolean missing = this.missingOnly;
-        boolean dense = this.compact;
-        CraftingPlanLayoutMode mode = this.layoutMode;
+        boolean local = this.localMode;
+        int focus = this.selected;
         int budget = this.preferences.autoExpandBudget();
         this.localStatus = text("layout_loading");
         if (reset || this.requestedSelection == null) {
             if (this.requestedSelection != null) this.requestedSelection.cancel(true);
             this.requestedSelection = CompletableFuture.supplyAsync(() -> {
-                CraftingPlanGraphView view = new CraftingPlanGraphView(graph);
+                CraftingPlanGraphView view = new CraftingPlanGraphView(graph, false);
                 return new Selection(view, view.initialExpansion(budget));
             }, this.layoutExecutor);
         }
         // User intent is sequenced independently of the last displayed layout. Cancelling an obsolete layout
         // must not discard a preceding expand action, even while the initial projection is still being built.
         this.requestedSelection = this.requestedSelection.thenApplyAsync(fold, this.layoutExecutor);
-        this.pending = this.requestedSelection.thenApplyAsync(selection -> new Prepared(selection.projection(),
-                layout(selection.projection().visible(selection.expansion(), missing), dense, mode)),
-                this.layoutExecutor);
+        Prepared previous = this.prepared;
+        this.pending = this.requestedSelection.thenApplyAsync(selection -> {
+            // A focus or shortage change can reuse the overview only while the same fold state is current.
+            var overview = previous != null && previous.selection() == selection ? previous.overview() :
+                    CraftingPlanOverviewLayout.layout(selection.projection().visible(selection.expansion(), false));
+            // Missing-only keeps the exact existing dependency projection, not a misleading
+            // overview containing all processes. Full matrix data remains available on clearing.
+            var actual = missing ? CraftingPlanCirrusLayout.layout(selection.projection().visible(selection.expansion(), true)) :
+                    local ? CraftingPlanOverviewLayout.focus(selection.projection().visible(Expansion.empty(), false), focus >= 0 ? focus : overview.goalNodeId()) : overview.layout();
+            return new Prepared(selection, actual, overview);
+        }, this.layoutExecutor);
     }
 
     private void refreshGraph() {
         if (this.observedRevision != this.menu.planRevision) {
             this.observedRevision = this.menu.planRevision;
             this.graph = null;
+            this.localMode = false;
+            this.focusAfterLayout = null;
+            this.focusShortageAfterLayout = false;
             this.nodeTooltip = null;
             this.prepared = null;
             if (this.canvas != null) this.canvas.clearGraph();
+            if (this.table != null) this.table.clear();
             this.savedViewport = false;
             this.exportLayout = null;
             this.exportingFull = false;
@@ -330,8 +542,16 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
                     this.exportLayout = next.layout();
                 } else {
                     this.prepared = next;
+                    if (this.selected < 0) this.selected = next.overview().goalNodeId();
+                    refreshTable();
                     if (this.canvas != null && this.graph != null) {
                         this.canvas.show(this.graph, next.layout());
+                        this.canvas.select(this.selected);
+                        if (this.focusShortageAfterLayout) {
+                            this.focusShortageAfterLayout = false;
+                            PlacedNode first = next.layout().nodes().stream().filter(n -> n.viewNode().sourceNode() instanceof Material m && (m.missing().signum() > 0 || m.unresolved().signum() > 0)).findFirst().orElse(null);
+                            if (first != null) focusNode(first);
+                        }
                         if (this.anchorPosition != null && this.anchorId >= 0) {
                             for (PlacedNode node : next.layout().nodes()) if (node.id() == this.anchorId) {
                                 Vector2f position = this.canvas.screenPosition(node);
@@ -357,18 +577,27 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         refreshGraph();
         updateLabels();
-        if (this.canvas != null) {
-            if (this.fitPending && this.prepared != null && this.canvas.getContentWidth() > 0) {
+        if (this.canvas != null && this.canvas.isDisplayed()) {
+            var expected = this.panel.body(this.indexOpen, this.localMode || this.missingOnly);
+            boolean layoutSettled = Math.abs(this.canvas.getSizeWidth() - expected.graphWidth()) <= 2 && Math.abs(this.canvas.getSizeHeight() - expected.height()) <= 2;
+            if (layoutSettled && this.fitPending && this.pending == null && this.prepared != null && this.canvas.getContentWidth() > 0 && this.canvas.getContentHeight() > 0) {
                 this.canvas.fitGraph();
                 this.fitPending = false;
             }
-            this.canvas.highlight(this.canvas.nodeAt(mouseX, mouseY));
+            if (this.focusAfterLayout != null && this.canvas.getContentWidth() > 0 && this.canvas.getContentHeight() > 0) {
+                frameNode(this.focusAfterLayout);
+                this.focusAfterLayout = null;
+            }
+            this.canvas.highlight(popupOpen() ? null : this.canvas.nodeAt(mouseX, mouseY));
         }
         super.render(graphics, mouseX, mouseY, partialTick);
         if (this.nodeTooltip != null) {
-            PlacedNode hovered = this.canvas != null && !this.preferencesOpen && !this.screenshotOpen && !this.middleDown && (this.modularUI == null || !this.modularUI.getDragHandler().isDragging()) ? this.canvas.nodeAt(mouseX, mouseY) : null;
+            PlacedNode hovered = this.canvas != null && this.canvas.isDisplayed() && !popupOpen() && !this.middleDown && (this.modularUI == null || !this.modularUI.getDragHandler().isDragging()) ? this.canvas.nodeAt(mouseX, mouseY) : null;
             if (hovered == null) this.nodeTooltip.hide();
-            else this.nodeTooltip.render(graphics, this.font, hovered, mouseX, mouseY);
+            else {
+                var hit = this.canvas.iconAt(hovered, mouseX, mouseY);
+                this.nodeTooltip.render(graphics, this.font, hovered, hit == null ? null : hit.port(), mouseX, mouseY);
+            }
         }
         Layout export = this.exportLayout;
         if (export != null && this.graph != null) {
@@ -379,6 +608,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     private void updateLabels() {
+        if (this.buttons.containsKey("local")) this.buttons.get("local").setText(text(this.localMode ? "global" : "local"));
         if (this.titleLabel == null || this.statusLabel == null) return;
         CraftingPlanGraph graph = this.graph;
         this.titleLabel.setText(graph == null ? text("title") : Component.translatable("gui.data_energistics.plan_tree.heading",
@@ -398,26 +628,36 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
                     this.prepared == null ? 0 : this.prepared.layout().nodes().size(), graph.nodes().size());
             if (!graph.header().diagnostic().getString().isEmpty()) message = message.copy().append(" · ").append(graph.header().diagnostic());
             if (this.missingOnly && !this.graphHasMissing) message = message.copy().append(" · ").append(text("no_missing"));
+            else if (!this.localMode && !this.missingOnly) message = message.copy().append(" · ").append(text("overview_scope"));
         }
         this.statusLabel.setText(message);
         this.buttons.get("start").setActive(this.menu.startable);
         this.buttons.get("list").setActive(this.menu.resultReady && !this.menu.planning);
         this.buttons.get("replan").setActive(!this.menu.planning);
         this.buttons.get("cpu").setActive(this.menu.resultReady && !this.menu.planning);
-        this.buttons.get("cpu").setText(Component.translatable("gui.data_energistics.plan_tree.cpu_value", this.menu.cpuName,
-                FormattingUtils.format(this.menu.cpuBytes), this.menu.cpuCoProcessors));
+        Component cpu = Component.translatable("gui.data_energistics.plan_tree.cpu_value", this.menu.cpuName,
+                FormattingUtils.format(this.menu.cpuBytes), this.menu.cpuCoProcessors);
+        this.buttons.get("cpu").setText(this.imageWidth >= 500 ? cpu : text("cpu_short"));
+        if (!cpu.equals(this.cpuTooltipValue)) {
+            this.buttons.get("cpu").style(s -> s.tooltips(cpu, text("cpu.tooltip")));
+            this.cpuTooltipValue = cpu;
+        }
+        this.buttons.get("index").setText(text(this.indexOpen ? "index_close" : "index"));
+        this.buttons.get("more").setText(text(popupOpen() ? "menu_close" : "more"));
         this.buttons.get("missing").setText(text(this.missingOnly ? "missing_on" : "missing"));
-        this.buttons.get("density").setText(text(this.compact ? "compact" : "loose"));
         this.buttons.get("pref_missing").setText(Component.translatable("gui.data_energistics.plan_tree.pref_missing_value", text(this.preferences.missingOnly() ? "enabled" : "disabled")));
         this.buttons.get("pref_amounts").setText(Component.translatable("gui.data_energistics.plan_tree.pref_amounts_value", text(this.preferences.screenshotAmounts() ? "enabled" : "disabled")));
         this.buttons.get("pref_budget").setText(Component.translatable("gui.data_energistics.plan_tree.pref_budget_value", this.preferences.autoExpandBudget()));
-        this.buttons.get("pref_layout").setText(Component.translatable(
-                "gui.data_energistics.plan_tree.pref_layout_value", text("layout." + this.layoutMode.name().toLowerCase(Locale.ROOT))));
+        refreshButtonSkins();
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.canvas != null && !this.preferencesOpen && !this.screenshotOpen) {
+        if (popupOpen() && !overPopup(mouseX, mouseY)) {
+            closePopups();
+            return true;
+        }
+        if (this.canvas != null && this.canvas.isDisplayed() && !popupOpen()) {
             if (button == 2 && this.canvas.isMouseOverContent((float) mouseX, (float) mouseY)) {
                 this.middleDown = true;
                 this.middleDragged = false;
@@ -428,6 +668,10 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             if (node != null && (button == 0 || button == 1)) {
                 this.selected = node.id();
                 this.canvas.select(this.selected);
+                if (this.table != null) {
+                    this.table.stopEditing();
+                    if (this.indexOpen) this.table.select(this.selected);
+                }
                 if (hasShiftDown()) {
                     if (this.prepared != null && node.viewNode().expandable()) {
                         this.anchorId = node.id();
@@ -437,13 +681,17 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
                     }
                     return true;
                 }
-                if (this.canvas.iconBounds(node).contains((int) mouseX, (int) mouseY)) {
-                    if (!RecipeViewer.show(new GenericStack(CraftingPlanGraphRenderer.key(node), 1), button == 0)) feedback(text("viewer_unavailable"));
-                }
+                var hit = this.canvas.iconAt(node, mouseX, mouseY);
+                if (hit != null && !RecipeViewer.show(new GenericStack(hit.key(), 1), button == 0)) feedback(text("viewer_unavailable"));
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
+        return popupOpen() || super.mouseScrolled(mouseX, mouseY, dx, dy);
     }
 
     @Override
@@ -474,24 +722,39 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     public boolean cycleRelatedPage(int direction) {
-        return !this.preferencesOpen && !this.screenshotOpen && this.nodeTooltip != null && this.nodeTooltip.cycleRelatedPage(direction);
+        return !popupOpen() && this.nodeTooltip != null && this.nodeTooltip.cycleRelatedPage(direction);
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
+        if (hasControlDown() && key == GLFW.GLFW_KEY_F) {
+            closePopups();
+            toggleTable(true, true);
+            return true;
+        }
+        if (this.indexOpen && this.table != null && this.table.editing()) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) this.table.stopEditing();
+            else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) this.table.firstMatch();
+            else super.keyPressed(key, scan, modifiers);
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_ESCAPE || this.minecraft != null && this.minecraft.options.keyInventory.matches(key, scan)) {
-            if (this.preferencesOpen || this.screenshotOpen) {
-                this.preferencesOpen = false;
-                this.screenshotOpen = false;
-                updatePopups();
-            } else this.menu.request(Action.CANCEL);
+            if (popupOpen()) closePopups();
+            else if (this.indexOpen && !splitIndex()) toggleTable(false, false);
+            else this.menu.request(Action.CANCEL);
+            return true;
+        }
+        if (popupOpen()) return super.keyPressed(key, scan, modifiers);
+        if (key == GLFW.GLFW_KEY_HOME) {
+            focusTarget();
             return true;
         }
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (this.indexOpen && !splitIndex()) return true;
             if (this.menu.startable) this.menu.request(Action.START);
             return true;
         }
-        if (key >= GLFW.GLFW_KEY_RIGHT && key <= GLFW.GLFW_KEY_UP && this.prepared != null && this.canvas != null) {
+        if (key >= GLFW.GLFW_KEY_RIGHT && key <= GLFW.GLFW_KEY_UP && this.prepared != null && this.canvas != null && this.canvas.isDisplayed()) {
             navigate(key);
             return true;
         }
@@ -501,10 +764,19 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private void navigate(int key) {
         if (this.prepared == null || this.canvas == null || this.graph == null) return;
         var nodes = this.prepared.layout().nodes();
+        if (nodes.isEmpty()) return;
         PlacedNode current = nodes.stream().filter(node -> node.id() == this.selected).findFirst()
                 .orElseGet(() -> nodes.stream().filter(node -> node.id() == this.graph.rootId()).findFirst().orElse(nodes.getFirst()));
         PlacedNode best = current;
         double score = Double.POSITIVE_INFINITY;
+        var linked = new IntOpenHashSet();
+        if ((key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
+            for (var edge : this.prepared.layout().edges()) {
+                if (edge.source() == current.id()) linked.add(edge.target());
+                if (edge.target() == current.id()) linked.add(edge.source());
+            }
+        }
+        boolean followedWire = false;
         for (PlacedNode candidate : nodes) {
             double dx = candidate.x() - current.x();
             double dy = candidate.y() - current.y();
@@ -515,14 +787,14 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
                 default -> dy > 0;
             };
             double distance = dx * dx + dy * dy;
-            if (direction && distance < score) {
+            boolean onWire = linked.contains(candidate.id());
+            if (direction && ((!followedWire && onWire) || onWire == followedWire && distance < score)) {
+                followedWire = onWire;
                 score = distance;
                 best = candidate;
             }
         }
-        this.selected = best.id();
-        this.canvas.select(this.selected);
-        this.canvas.center(best);
+        focusNode(best);
     }
 
     private void export(boolean full, boolean svg) {
@@ -535,12 +807,11 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             return;
         }
         Prepared prepared = this.prepared;
-        boolean dense = this.compact;
-        CraftingPlanLayoutMode mode = this.layoutMode;
         this.exportingFull = true;
         this.localStatus = text("export_loading");
-        this.pending = CompletableFuture.supplyAsync(() -> new Prepared(prepared.projection(),
-                layout(prepared.projection().visible(Expansion.empty(), false), dense, mode)), this.layoutExecutor);
+        this.pending = CompletableFuture.supplyAsync(() -> new Prepared(prepared.selection(),
+                CraftingPlanCirrusLayout.layout(prepared.selection().projection().visible(Expansion.empty(), false)),
+                prepared.overview()), this.layoutExecutor);
     }
 
     public Rect2i panelBounds() {
@@ -558,11 +829,11 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     @Override
     public @Nullable StackWithBounds dataEnergistics$getGenericStackUnderMouse(double mouseX, double mouseY) {
-        if (this.canvas == null || hasShiftDown() || this.preferencesOpen || this.screenshotOpen) return null;
+        if (this.canvas == null || !this.canvas.isDisplayed() || hasShiftDown() || popupOpen()) return null;
         PlacedNode node = this.canvas.nodeAt(mouseX, mouseY);
         if (node == null) return null;
-        Rect2i bounds = this.canvas.iconBounds(node);
-        return bounds.contains((int) mouseX, (int) mouseY) ? new StackWithBounds(new GenericStack(CraftingPlanGraphRenderer.key(node), 1), bounds) : null;
+        var hit = this.canvas.iconAt(node, mouseX, mouseY);
+        return hit == null ? null : new StackWithBounds(new GenericStack(hit.key(), 1), hit.bounds());
     }
 
     private void feedback(Component message) {
@@ -611,12 +882,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         return Component.translatable("gui.data_energistics.plan_tree." + suffix);
     }
 
-    private static Layout layout(CraftingPlanGraphView.ViewGraph graph, boolean compact,
-                                 CraftingPlanLayoutMode mode) {
-        return mode == CraftingPlanLayoutMode.RADIAL ? CraftingPlanRadialLayout.layout(graph, compact) : CraftingPlanGraphLayout.layout(graph, compact);
-    }
-
     private record Selection(CraftingPlanGraphView projection, Expansion expansion) {}
 
-    private record Prepared(CraftingPlanGraphView projection, Layout layout) {}
+    private record Prepared(Selection selection, Layout layout, CraftingPlanOverviewLayout.Overview overview) {}
 }

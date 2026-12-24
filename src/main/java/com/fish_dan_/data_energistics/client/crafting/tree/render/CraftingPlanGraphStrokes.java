@@ -88,6 +88,27 @@ final class CraftingPlanGraphStrokes {
         line(x - dy * depth * 0.55, y + dx * depth * 0.55, tipX, tipY, width, color);
     }
 
+    /** Small antialiased round branch marker; ports and return diamonds retain their own shapes. */
+    void disc(double x, double y, double radius, int color) {
+        if (radius <= 0) return;
+        double inner = Math.max(0, radius - feather * .35), outer = radius + feather * .35;
+        int transparent = color & 0xFFFFFF;
+        for (int i = 0; i < 12; i++) {
+            double a = i * Math.PI / 6, b = (i + 1) * Math.PI / 6;
+            double ax = Math.cos(a), ay = Math.sin(a), bx = Math.cos(b), by = Math.sin(b);
+            VertexConsumer fill = nextQuad();
+            fill.addVertex(this.pose, (float) x, (float) y, 0).setColor(color);
+            fill.addVertex(this.pose, (float) (x + bx * inner), (float) (y + by * inner), 0).setColor(color);
+            fill.addVertex(this.pose, (float) (x + ax * inner), (float) (y + ay * inner), 0).setColor(color);
+            fill.addVertex(this.pose, (float) x, (float) y, 0).setColor(color);
+            VertexConsumer fringe = nextQuad();
+            fringe.addVertex(this.pose, (float) (x + ax * inner), (float) (y + ay * inner), 0).setColor(color);
+            fringe.addVertex(this.pose, (float) (x + bx * inner), (float) (y + by * inner), 0).setColor(color);
+            fringe.addVertex(this.pose, (float) (x + bx * outer), (float) (y + by * outer), 0).setColor(transparent);
+            fringe.addVertex(this.pose, (float) (x + ax * outer), (float) (y + ay * outer), 0).setColor(transparent);
+        }
+    }
+
     void fill(double left, double top, double right, double bottom, int color) {
         VertexConsumer buffer = nextQuad();
         buffer.addVertex(this.pose, (float) left, (float) top, 0).setColor(color);

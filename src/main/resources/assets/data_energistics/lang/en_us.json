@@ -599,7 +599,7 @@
 	"gui.data_energistics.plan_tree.index_takes": "Uses selection",
 	"gui.data_energistics.plan_tree.index_target": "Target × %s",
 	"gui.data_energistics.plan_tree.index_unresolved": "Unresolved %s",
-	"gui.data_energistics.plan_tree.menu_close": "Close menu",
+	"gui.data_energistics.plan_tree.popup_back": "‹  Back to More",
 	"gui.data_energistics.plan_tree.more": "More",
 	"gui.data_energistics.plan_tree.more.tooltip": "Expand, collapse, preferences, export or return to the confirmation list.",
 	"gui.data_energistics.plan_tree.target": "Target",

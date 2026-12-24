@@ -86,17 +86,13 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private boolean exportingFull;
     private boolean exportingSvg;
     private static final String[] MAIN = { "index", "missing", "target", "local", "fit", "more" };
-    private static final String[] MORE = { "expand", "collapse", "density", "list", "preferences", "screenshot" };
-    private static final String[] PREFS = { "pref_missing", "pref_amounts", "pref_budget" };
-    private static final String[] EXPORT = { "export_visible", "export_full", "export_svg_visible", "export_svg_full" };
+    private static final int POPUP_ROW_HEIGHT = 14;
     private @Nullable RelationTable table;
     private @Nullable UIElement popupPanel;
     private boolean indexOpen;
     private boolean localMode;
     private boolean configuredIndex;
-    private boolean moreOpen;
-    private boolean preferencesOpen;
-    private boolean screenshotOpen;
+    private Popup popup = Popup.NONE;
     private double middleStartX;
     private double middleStartY;
     private boolean middleDown;
@@ -171,22 +167,13 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             place(button(ui, name), x, this.imageHeight - 24, w, 18);
             x += w + 2;
         }
-        int popupW = Math.min(254, this.imageWidth - 12);
-        int popupX = this.imageWidth - 6 - popupW;
         this.popupPanel = new UIElement();
         this.popupPanel.addClass("plan-tree-popup-panel");
         this.popupPanel.style(s -> s.backgroundTexture(PlanSkin.panel()));
         this.popupPanel.setAllowHitTest(false);
-        this.popupPanel.setDisplay(false);
-        place(this.popupPanel, popupX - 2, 38, popupW + 4, 64);
         ui.rootElement.addChild(this.popupPanel);
-        for (String[] group : new String[][] { MORE, PREFS, EXPORT }) {
-            for (int i = 0; i < group.length; i++) {
-                Button btn = button(ui, group[i]);
-                btn.addClass("plan-tree-popup");
-                place(btn, popupX + (i % 2) * (popupW / 2F), 40 + (i / 2) * 20, popupW / 2F - 1, 19);
-                btn.setDisplay(false);
-            }
+        for (Popup page : Popup.values()) {
+            for (String id : page.rows) if (!this.buttons.containsKey(id)) button(ui, id).setDisplay(false);
         }
         this.canvas = new GraphCanvas();
         this.table = new RelationTable(this::focusRelation);
@@ -214,7 +201,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     private boolean popupOpen() {
-        return this.moreOpen || this.preferencesOpen || this.screenshotOpen;
+        return this.popup != Popup.NONE;
     }
 
     private void arrangeBody() {
@@ -323,10 +310,15 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     private Button button(UI ui, String id) {
         Button button = DEUiResources.require(ui.rootElement, id, Button.class);
+        var family = buttonFamily(id);
         button.setText(text(id));
-        if (id.equals("more")) button.style(style -> style.tooltips(text(id + ".tooltip"), text("help"), text("graph_controls")));
-        else button.style(style -> style.tooltips(text(id + ".tooltip")));
-        PlanSkin.applyButton(button, buttonFamily(id), false);
+        if (!id.equals("more") && !id.equals("popup_back")) button.style(style -> style.tooltips(text(id + ".tooltip")));
+        if (family == PlanSkin.Family.MENU) {
+            button.addClass("plan-tree-popup");
+            button.layout(layout -> layout.paddingLeft(4).paddingRight(4));
+            button.text.layout(layout -> layout.flexGrow(1));
+        }
+        PlanSkin.applyButton(button, family, false);
         this.buttons.put(id, button);
         return button;
     }
@@ -334,8 +326,9 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private static PlanSkin.Family buttonFamily(String id) {
         return switch (id) {
             case "cpu" -> PlanSkin.Family.CPU;
-            case "cancel", "replan", "start", "list", "export_visible", "export_full", "export_svg_visible", "export_svg_full" -> PlanSkin.Family.DIALOG;
-            default -> PlanSkin.Family.TOOLBAR;
+            case "cancel", "replan", "start" -> PlanSkin.Family.DIALOG;
+            case "index", "missing", "target", "local", "fit", "more" -> PlanSkin.Family.TOOLBAR;
+            default -> PlanSkin.Family.MENU;
         };
     }
 
@@ -356,12 +349,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private void bindButtons() {
         this.buttons.get("index").setOnClick(event -> toggleTable(!this.indexOpen, false));
         this.buttons.get("target").setOnClick(event -> focusTarget());
-        this.buttons.get("more").setOnClick(event -> {
-            this.moreOpen = !popupOpen();
-            this.preferencesOpen = false;
-            this.screenshotOpen = false;
-            updatePopups();
-        });
+        this.buttons.get("more").setOnClick(event -> showPopup(popupOpen() ? Popup.NONE : Popup.MORE));
         this.buttons.get("cancel").setOnClick(event -> this.menu.request(Action.CANCEL));
         this.buttons.get("start").setOnClick(event -> { if (this.menu.startable) this.menu.request(Action.START); });
         this.buttons.get("replan").setOnClick(event -> this.menu.request(Action.REPLAN));
@@ -383,8 +371,6 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             if (this.selected < 0) this.selected = this.prepared.overview().goalNodeId();
             scheduleLocal();
         });
-        this.buttons.get("density").setText(text("reference_geometry"));
-        this.buttons.get("density").setActive(false);
         this.buttons.get("expand").setOnClick(event -> {
             closePopups();
             schedule(selection -> new Selection(selection.projection(), Expansion.empty()), false);
@@ -399,18 +385,11 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             this.focusAfterLayout = null;
             this.pendingFraming = Framing.FIT;
         });
-        this.buttons.get("preferences").setOnClick(event -> {
-            this.moreOpen = false;
-            this.preferencesOpen = !this.preferencesOpen;
-            this.screenshotOpen = false;
-            updatePopups();
-        });
-        this.buttons.get("screenshot").setOnClick(event -> {
-            this.moreOpen = false;
-            this.screenshotOpen = !this.screenshotOpen;
-            this.preferencesOpen = false;
-            updatePopups();
-        });
+        this.buttons.get("preferences").setText(text("preferences").copy().append("  ›"));
+        this.buttons.get("preferences").setOnClick(event -> showPopup(Popup.PREFERENCES));
+        this.buttons.get("screenshot").setText(text("screenshot").copy().append("  ›"));
+        this.buttons.get("screenshot").setOnClick(event -> showPopup(Popup.EXPORT));
+        this.buttons.get("popup_back").setOnClick(event -> showPopup(Popup.MORE));
         this.buttons.get("export_visible").setOnClick(event -> export(false, false));
         this.buttons.get("export_full").setOnClick(event -> export(true, false));
         this.buttons.get("export_svg_visible").setOnClick(event -> export(false, true));
@@ -437,29 +416,44 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     private void updatePopups() {
-        if (this.popupPanel != null) {
-            this.popupPanel.setDisplay(popupOpen());
-            float w = Math.min(254, this.imageWidth - 12), x = this.imageWidth - 6 - w;
-            int n = this.moreOpen ? MORE.length : this.preferencesOpen ? PREFS.length : EXPORT.length;
-            place(this.popupPanel, x - 2, 38, w + 4, 4 + 20 * ((n + 1) / 2));
+        boolean open = popupOpen();
+        if (this.popupPanel != null) this.popupPanel.setDisplay(open);
+        if (open) {
+            String[] rows = this.popup.rows;
+            int width = Math.clamp(this.imageWidth - 14, 1, 126);
+            int height = rows.length * POPUP_ROW_HEIGHT + 7;
+            int x = this.imageWidth - 7 - width;
+            int y = Math.max(4, Math.min(38, this.imageHeight - height - 6));
+            if (this.popupPanel != null) place(this.popupPanel, x, y, width, height);
+            for (int i = 0; i < rows.length; i++) {
+                Button button = this.buttons.get(rows[i]);
+                place(button, x + 3, y + 3 + i * POPUP_ROW_HEIGHT, Math.max(1, width - 6), POPUP_ROW_HEIGHT);
+                button.setDisplay(true);
+            }
         }
-        for (String name : MORE) this.buttons.get(name).setDisplay(this.moreOpen);
-        for (String name : PREFS) this.buttons.get(name).setDisplay(this.preferencesOpen);
-        for (String name : EXPORT) this.buttons.get(name).setDisplay(this.screenshotOpen);
-        if (this.canvas != null) this.canvas.setActive(!popupOpen());
-        if (this.table != null) this.table.setActive(!popupOpen());
+        this.buttons.get("more").style(style -> {
+            if (open) style.tooltips();
+            else style.tooltips(text("more.tooltip"), text("help"), text("graph_controls"));
+        });
+        if (this.canvas != null) this.canvas.setActive(!open);
+        if (this.table != null) this.table.setActive(!open);
+        refreshButtonSkins();
+    }
+
+    private void showPopup(Popup popup) {
+        for (String id : this.popup.rows) this.buttons.get(id).setDisplay(false);
+        this.popup = popup;
+        updatePopups();
     }
 
     private void closePopups() {
-        this.moreOpen = this.preferencesOpen = this.screenshotOpen = false;
-        updatePopups();
+        if (popupOpen()) showPopup(Popup.NONE);
     }
 
     private boolean overPopup(double x, double y) {
         if (this.buttons.get("more").isMouseOverElement((float) x, (float) y)) return true;
-        String[] group = this.moreOpen ? MORE : this.preferencesOpen ? PREFS : EXPORT;
-        for (String id : group) if (this.buttons.get(id).isMouseOverElement((float) x, (float) y)) return true;
-        return false;
+        for (String id : this.popup.rows) if (this.buttons.get(id).isMouseOverElement((float) x, (float) y)) return true;
+        return this.popupPanel != null && this.popupPanel.isMouseOverElement((float) x, (float) y);
     }
 
     private void schedule(UnaryOperator<Selection> fold, boolean reset) {
@@ -635,7 +629,6 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             this.cpuTooltipValue = cpu;
         }
         this.buttons.get("index").setText(text(this.indexOpen ? "index_close" : "index"));
-        this.buttons.get("more").setText(text(popupOpen() ? "menu_close" : "more"));
         this.buttons.get("missing").setText(text(this.missingOnly ? "missing_on" : "missing"));
         this.buttons.get("pref_missing").setText(Component.translatable("gui.data_energistics.plan_tree.pref_missing_value", text(this.preferences.missingOnly() ? "enabled" : "disabled")));
         this.buttons.get("pref_amounts").setText(Component.translatable("gui.data_energistics.plan_tree.pref_amounts_value", text(this.preferences.screenshotAmounts() ? "enabled" : "disabled")));
@@ -790,8 +783,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     }
 
     private void export(boolean full, boolean svg) {
-        this.screenshotOpen = false;
-        updatePopups();
+        closePopups();
         if (this.graph == null || this.prepared == null || this.pending != null || this.layoutExecutor == null) return;
         this.exportingSvg = svg;
         if (!full) {
@@ -872,6 +864,20 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
 
     private static Component text(String suffix) {
         return Component.translatable("gui.data_energistics.plan_tree." + suffix);
+    }
+
+    private enum Popup {
+
+        NONE(),
+        MORE("expand", "collapse", "preferences", "screenshot", "list"),
+        PREFERENCES("popup_back", "pref_missing", "pref_amounts", "pref_budget"),
+        EXPORT("popup_back", "export_full", "export_visible", "export_svg_full", "export_svg_visible");
+
+        private final String[] rows;
+
+        Popup(String... rows) {
+            this.rows = rows;
+        }
     }
 
     private record Selection(CraftingPlanGraphView projection, Expansion expansion) {}

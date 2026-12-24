@@ -599,7 +599,7 @@
 	"gui.data_energistics.plan_tree.index_takes": "接收所选项",
 	"gui.data_energistics.plan_tree.index_target": "目标 × %s",
 	"gui.data_energistics.plan_tree.index_unresolved": "待解析 %s",
-	"gui.data_energistics.plan_tree.menu_close": "收起菜单",
+	"gui.data_energistics.plan_tree.popup_back": "‹  返回更多",
 	"gui.data_energistics.plan_tree.more": "更多",
 	"gui.data_energistics.plan_tree.more.tooltip": "展开/收起、布局选项、导出，或返回原确认列表。",
 	"gui.data_energistics.plan_tree.target": "定位目标",

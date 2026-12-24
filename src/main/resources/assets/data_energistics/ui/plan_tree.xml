@@ -8,12 +8,12 @@
         <button id="index"/>
         <button id="target"/>
         <button id="more"/>
+        <button id="popup_back"/>
         <button id="missing"/>
         <button id="expand"/>
         <button id="collapse"/>
         <button id="local"/>
         <button id="fit"/>
-        <button id="density"/>
         <button id="preferences"/>
         <button id="screenshot"/>
         <button id="list"/>

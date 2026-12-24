@@ -32,7 +32,8 @@ public final class PlanSkin {
     public enum Family {
         TOOLBAR,
         DIALOG,
-        CPU
+        CPU,
+        MENU
     }
 
     private record State(Family family, boolean active, boolean selected) {}
@@ -66,9 +67,13 @@ public final class PlanSkin {
     }
 
     public static SpriteTexture buttonTexture(Family family, String state) {
+        if (family == Family.MENU) {
+            if ("normal".equals(state)) return sprite("trinity_data_core/cpu_entry").setBorder(1);
+            if ("hovered".equals(state)) return sprite("trinity_data_core/cpu_entry_selected").setBorder(1);
+        }
         String path = switch (family) {
             case TOOLBAR -> "toolbar/" + state;
-            case CPU -> "list_entry/" + state;
+            case CPU, MENU -> "list_entry/" + state;
             case DIALOG -> "pressed".equals(state) ? "dialog_action/disabled" : "dialog_action/" + state;
         };
         return sprite(BUTTON + path).setBorder(2);
@@ -82,7 +87,7 @@ public final class PlanSkin {
         states.put(button, state);
         if (old == null) {
             // The native pressed asset is dark; keep text legible while actually held.
-            button.addEventListener(UIEvents.MOUSE_DOWN, e -> { if (e.button == 0 && button.isActive()) button.textStyle(s -> s.textColor(family == Family.CPU ? GraphColors.TEXT : RIM)); });
+            button.addEventListener(UIEvents.MOUSE_DOWN, e -> { if (e.button == 0 && button.isActive()) button.textStyle(s -> s.textColor(family == Family.CPU || family == Family.MENU ? GraphColors.TEXT : RIM)); });
             button.addEventListener(UIEvents.MOUSE_UP, e -> restoreText(button));
             button.addEventListener(UIEvents.MOUSE_LEAVE, e -> restoreText(button));
         }
@@ -90,9 +95,10 @@ public final class PlanSkin {
         button.buttonStyle(s -> s.baseTexture(buttonTexture(family, base))
                 .hoverTexture(buttonTexture(family, state.active() ? "hovered" : "disabled"))
                 .pressedTexture(buttonTexture(family, state.active() ? "pressed" : "disabled")));
-        button.textStyle(s -> s.fontSize(7).textShadow(false).textColor(state.active() ? GraphColors.TEXT : DISABLED_TEXT)
-                .adaptiveWidth(true)
-                .textAlignHorizontal(Horizontal.CENTER)
+        boolean menu = family == Family.MENU;
+        button.textStyle(s -> s.fontSize(menu ? 8 : 7).textShadow(false).textColor(state.active() ? GraphColors.TEXT : DISABLED_TEXT)
+                .adaptiveWidth(!menu)
+                .textAlignHorizontal(menu ? Horizontal.LEFT : Horizontal.CENTER)
                 .textAlignVertical(Vertical.CENTER));
     }
 

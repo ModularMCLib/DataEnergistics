@@ -3,13 +3,13 @@ package com.fish_dan_.data_energistics.client.crafting.tree.render;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Material;
 import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Process;
-import com.fish_dan_.data_energistics.common.crafting.tree.model.CraftingPlanGraph.Role;
 import com.fish_dan_.data_energistics.utils.FastUtilCollections;
 
 import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
@@ -20,7 +20,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 
 import appeng.api.client.AEKeyRendering;
 import appeng.api.stacks.AEKey;
+import appeng.core.localization.GuiText;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -50,9 +52,10 @@ public final class RelationTable extends UIElement {
 
     public record Selection(int materialId, int processId) {}
 
-    private static final int ROW = 13, COL = 45, HEADER = 22, BAR = 6;
-    private static final int TABLE_BG = PlanSkin.TABLE_ROW, HEAD = PlanSkin.PANEL, ALT = PlanSkin.TABLE_ALT, GRID = PlanSkin.RAIL, PLUS = 0xFF326C55, MINUS = 0xFF34495D, RETURN = 0xFF98652F, DIAG = 0xFF9A3C43, CHOSEN = 0xFFCDE7F6;
-    private static final SpriteTexture SLOT = PlanSkin.entry(), VTHUMB = PlanSkin.thumb(false, true), VDISABLED = PlanSkin.thumb(false, false), HTHUMB = PlanSkin.thumb(true, true), HDISABLED = PlanSkin.thumb(true, false);
+    private static final int ROW = 14, MIN_COLUMN = 76, MAX_COLUMN = 112, HEADER = 23, BAR = 5;
+    private static final int TABLE_BG = PlanSkin.TABLE_ROW, HEAD = PlanSkin.PANEL, ALT = PlanSkin.TABLE_ALT;
+    private static final int GRID = 0xFFBFC1CE, PLUS = 0xFF326C55, MINUS = 0xFF34495D, RETURN = 0xFF98652F, DIAG = 0xFF9A3C43, CHOSEN = 0xFFD0E4F0;
+    private static final SpriteTexture VTHUMB = PlanSkin.thumb(false), HTHUMB = PlanSkin.thumb(true);
     private final TextField search = new TextField();
     private final Button scope = new Button();
     private final Button left = new Button(), right = new Button();
@@ -70,6 +73,9 @@ public final class RelationTable extends UIElement {
     private int selectedMaterial = -1, selectedProcess = -1, rowOffset, colOffset;
 
     private record Hit(int material, int process, boolean rowHeader, boolean colHeader) {}
+
+    private record Viewport(int right, int bottom, int frozen, int columnWidth, int rows, int columns,
+                            boolean verticalScroll, boolean horizontalScroll) {}
 
     public RelationTable(Consumer<Selection> jump) {
         this.jump = jump;
@@ -92,12 +98,13 @@ public final class RelationTable extends UIElement {
             related = !related;
             refilter(true);
         });
-        scope.style(s -> s.tooltips(t("matrix_scope_tip")));
+        scope.style(s -> s.tooltips(t("matrix_scope_tip"), t("matrix_scroll_tip"), t("matrix_locate_tip")));
         left.setText(Component.literal("◀"));
         right.setText(Component.literal("▶"));
-        left.setOnClick(e -> scrollColumns(-Math.max(1, visibleColumnCount() - 1)));
-        right.setOnClick(e -> scrollColumns(Math.max(1, visibleColumnCount() - 1)));
-        count.textStyle(s -> s.fontSize(7).textShadow(false).textColor(GraphColors.MUTED_TEXT).adaptiveHeight(false).adaptiveWidth(false).textWrap(TextWrap.HIDE));
+        left.setOnClick(e -> scrollColumns(-Math.max(1, viewport().columns() - 1)));
+        right.setOnClick(e -> scrollColumns(Math.max(1, viewport().columns() - 1)));
+        count.textStyle(s -> s.fontSize(7).textShadow(false).textColor(GraphColors.MUTED_TEXT)
+                .adaptiveHeight(false).adaptiveWidth(false).textWrap(TextWrap.HIDE).textAlignVertical(Vertical.CENTER));
         addChild(search);
         addChild(scope);
         addChild(left);
@@ -140,11 +147,11 @@ public final class RelationTable extends UIElement {
     }
 
     public void resize(float width, float height) {
-        float w = Math.max(1, width - 4), sw = Math.max(74, w * .46F);
-        sw = Math.min(sw, Math.max(20, w - 112));
+        float w = Math.max(1, width - 4), countAndArrows = 102;
+        float sw = Math.clamp(w * .46F, 20, Math.max(20, w - countAndArrows - 58));
         at(search, 3, 3, sw, 16);
         at(scope, 6 + sw, 3, 55, 16);
-        at(count, 63 + sw, 3, Math.max(1, w - sw - 102), 16);
+        at(count, 63 + sw, 3, Math.max(1, w - sw - countAndArrows), 16);
         at(left, w - 37, 3, 17, 16);
         at(right, w - 19, 3, 17, 16);
         at(surface, 2, 22, w, Math.max(1, height - 24));
@@ -313,22 +320,34 @@ public final class RelationTable extends UIElement {
         clamp();
     }
 
-    private int frozen() {
-        return Math.max(96, Math.min(140, (int) surface.getSizeWidth() / 3));
-    }
-
-    private int visibleRowCount() {
-        return Math.max(1, ((int) surface.getSizeHeight() - HEADER - BAR) / ROW);
-    }
-
-    private int visibleColumnCount() {
-        return Math.max(1, ((int) surface.getSizeWidth() - frozen() - BAR) / COL);
+    private Viewport viewport() {
+        int width = (int) surface.getSizeWidth(), height = (int) surface.getSizeHeight();
+        int frozen = Math.min(width / 2, Math.clamp(width / 3, 92, 144));
+        int columnSpace = width - frozen, rowSpace = height - HEADER;
+        boolean horizontal = visibleCols.size() > Math.max(1, columnSpace / MIN_COLUMN);
+        boolean vertical = visibleRows.size() > Math.max(1, (rowSpace - (horizontal ? BAR : 0)) / ROW);
+        if (vertical && !horizontal) {
+            horizontal = visibleCols.size() > Math.max(1, (columnSpace - BAR) / MIN_COLUMN);
+        }
+        int right = width - (vertical ? BAR : 0), bottom = height - (horizontal ? BAR : 0);
+        int available = Math.max(1, right - frozen);
+        int column = Math.min(available, Math.clamp(available / Math.max(1, visibleCols.size()), MIN_COLUMN, MAX_COLUMN));
+        return new Viewport(right, bottom, frozen, column, Math.max(1, (bottom - HEADER) / ROW),
+                Math.max(1, available / column), vertical, horizontal);
     }
 
     private void clamp() {
-        rowOffset = Math.clamp(rowOffset, 0, Math.max(0, visibleRows.size() - visibleRowCount()));
-        int end = Math.max(0, visibleCols.size() - visibleColumnCount());
+        clamp(viewport());
+    }
+
+    private void clamp(Viewport view) {
+        rowOffset = Math.clamp(rowOffset, 0, Math.max(0, visibleRows.size() - view.rows()));
+        int end = Math.max(0, visibleCols.size() - view.columns());
         colOffset = Math.clamp(colOffset, 0, end);
+        if (left.isDisplayed() != view.horizontalScroll()) {
+            left.setDisplay(view.horizontalScroll());
+            right.setDisplay(view.horizontalScroll());
+        }
         boolean back = colOffset > 0, next = colOffset < end;
         if (left.isActive() != back) left.setActive(back);
         if (right.isActive() != next) right.setActive(next);
@@ -348,42 +367,44 @@ public final class RelationTable extends UIElement {
     }
 
     private void locateSelected() {
+        var view = viewport();
         for (int i = 0; i < visibleRows.size(); i++) if (visibleRows.get(i).id() == selectedMaterial) {
             if (i < rowOffset) rowOffset = i;
-            else if (i >= rowOffset + visibleRowCount()) rowOffset = i - visibleRowCount() + 1;
+            else if (i >= rowOffset + view.rows()) rowOffset = i - view.rows() + 1;
             break;
         }
         int ci = visibleCols.indexOf(selectedProcess);
         if (ci >= 0) {
             if (ci < colOffset) colOffset = ci;
-            else if (ci >= colOffset + visibleColumnCount()) colOffset = ci - visibleColumnCount() + 1;
+            else if (ci >= colOffset + view.columns()) colOffset = ci - view.columns() + 1;
         }
-        clamp();
+        clamp(view);
     }
 
     private @Nullable Hit hit(float x, float y) {
-        int w = (int) surface.getSizeWidth(), h = (int) surface.getSizeHeight();
-        if (x < 0 || y < 0 || x >= w - BAR || y >= h - BAR) return null;
-        int row = (int) ((y - HEADER) / ROW) + rowOffset, col = (int) ((x - frozen()) / COL) + colOffset;
-        boolean rh = x < frozen(), ch = y < HEADER;
+        var view = viewport();
+        if (x < 0 || y < 0 || x >= view.right() || y >= view.bottom()) return null;
+        boolean rh = x < view.frozen(), ch = y < HEADER;
         if (rh && ch) return null;
-        if (ch) return col < visibleCols.size() ? new Hit(-1, visibleCols.getInt(col), false, true) : null;
-        if (row >= visibleRows.size()) return null;
-        int mat = visibleRows.get(row).id();
+        int row = (int) ((y - HEADER) / ROW), col = (int) ((x - view.frozen()) / view.columnWidth());
+        boolean hasColumn = col < view.columns() && col + colOffset < visibleCols.size();
+        if (ch) return hasColumn ? new Hit(-1, visibleCols.getInt(col + colOffset), false, true) : null;
+        if (row >= view.rows() || row + rowOffset >= visibleRows.size() || HEADER + row * ROW + 12 > view.bottom()) return null;
+        int mat = visibleRows.get(row + rowOffset).id();
         if (rh) return new Hit(mat, -1, true, false);
-        return col < visibleCols.size() ? new Hit(mat, visibleCols.getInt(col), false, false) : null;
+        return hasColumn ? new Hit(mat, visibleCols.getInt(col + colOffset), false, false) : null;
     }
 
     private void click(float x, float y) {
-        int w = (int) surface.getSizeWidth(), h = (int) surface.getSizeHeight();
-        if (x >= w - BAR && y >= HEADER && y < h - BAR) {
-            rowOffset = (int) Math.round((y - HEADER) / (h - HEADER - BAR) * Math.max(0, visibleRows.size() - visibleRowCount()));
-            clamp();
+        var view = viewport();
+        if (view.verticalScroll() && x >= view.right() && y >= HEADER && y < view.bottom()) {
+            rowOffset = scrollPosition(y - HEADER, view.bottom() - HEADER, view.rows(), visibleRows.size());
+            clamp(view);
             return;
         }
-        if (y >= h - BAR && x >= frozen() && x < w - BAR) {
-            colOffset = (int) Math.round((x - frozen()) / (w - frozen() - BAR) * Math.max(0, visibleCols.size() - visibleColumnCount()));
-            clamp();
+        if (view.horizontalScroll() && y >= view.bottom() && x >= view.frozen() && x < view.right()) {
+            colOffset = scrollPosition(x - view.frozen(), view.right() - view.frozen(), view.columns(), visibleCols.size());
+            clamp(view);
             return;
         }
         Hit h0 = hit(x, y);
@@ -405,24 +426,36 @@ public final class RelationTable extends UIElement {
         if (h.material() >= 0) {
             var m = (Material) graph.node(h.material());
             out.add(m.key().getDisplayName());
-            out.add(t("material_amounts", m.required().text(), m.stored().text(), m.crafting().text(), m.missing().text(), m.unresolved().text()));
+            out.add(t("material_required", m.required().text()).withStyle(ChatFormatting.GRAY));
+            if (m.stored().signum() > 0) out.add(GuiText.FromStorage.text(m.stored().text()).withStyle(ChatFormatting.GRAY));
+            if (m.crafting().signum() > 0) out.add(GuiText.ToCraft.text(m.crafting().text()).withStyle(ChatFormatting.GRAY));
+            if (m.missing().signum() > 0) out.add(GuiText.Missing.text(m.missing().text()).withStyle(ChatFormatting.RED));
+            if (m.unresolved().signum() > 0) {
+                out.add(Component.translatable("gui.data_energistics.trinity_planning.cycle.unresolved_demand", m.unresolved().text())
+                        .withStyle(ChatFormatting.YELLOW));
+            }
+            var returned = returns.get(m.id());
+            if (returned != null) out.add(returned.label());
         }
         if (h.process() >= 0) {
             var p = (Process) graph.node(h.process());
-            out.add(p.primaryOutput().getDisplayName());
-            out.add(t("process_details", p.stageIndex(), p.variantOrdinal()));
-            out.add(t("executions", p.executions().text()));
+            out.add(t("matrix_step", p.primaryOutput().getDisplayName()));
+            out.add(t("process_details", p.stageIndex(), p.variantOrdinal()).withStyle(ChatFormatting.GRAY));
+            out.add(t("executions", p.executions().text()).withStyle(ChatFormatting.GRAY));
+        } else if (h.colHeader()) {
+            out.add(t("matrix_diagnostic"));
         }
         if (h.material() >= 0 && h.process() != -1) for (var e : model.edges(h.material(), h.process())) out.add(t("matrix_edge", t("role." + e.role().name().toLowerCase(Locale.ROOT)), e.amount().text(), "#" + e.id()));
-        return FastUtilCollections.immutableList(out);
+        return out;
     }
 
     public float[] cellCenter(int rowIndex, int colIndex) {
-        return surface.world(frozen() + (colIndex - colOffset + .5F) * COL, HEADER + (rowIndex - rowOffset + .5F) * ROW);
+        var view = viewport();
+        return surface.world(view.frozen() + (colIndex - colOffset + .5F) * view.columnWidth(), HEADER + (rowIndex - rowOffset + .5F) * ROW);
     }
 
     public float[] materialCenter(int rowIndex) {
-        return surface.world(frozen() / 2F, HEADER + (rowIndex - rowOffset + .5F) * ROW);
+        return surface.world(viewport().frozen() / 2F, HEADER + (rowIndex - rowOffset + .5F) * ROW);
     }
 
     private static String displayCell(ObjectList<CraftingPlanGraph.Edge> es) {
@@ -447,25 +480,37 @@ public final class RelationTable extends UIElement {
     }
 
     private static void text(GuiGraphics g, String value, int x, int y, int width, int color, float scale) {
+        text(g, value, x, y, width, color, scale, false);
+    }
+
+    private static void text(GuiGraphics g, String value, int x, int y, int width, int color, float scale, boolean rightAligned) {
         if (width <= 2 || value.isEmpty()) return;
         var font = Minecraft.getInstance().font;
-        String s = font.plainSubstrByWidth(value, Math.max(0, (int) (width / scale)));
+        int fullWidth = font.width(value);
+        if (rightAligned && fullWidth * scale > width) scale = Math.max(.58F, width / (float) fullWidth);
+        String s = CardStyle.fitText(font, value, fullWidth, width, scale);
         g.pose().pushPose();
-        g.pose().translate(x, y, 0);
+        g.pose().translate(rightAligned ? x + width - font.width(s) * scale : x, y, 0);
         g.pose().scale(scale, scale, 1);
         g.drawString(font, s, 0, 0, color, false);
         g.pose().popPose();
     }
 
     private static void icon(GuiGraphics g, AEKey key, int x, int y, int size) {
-        SLOT.draw(g, 0, 0, x - 1, y - 1, size + 2, size + 2, 0);
-        // AE2 blits fluids immediately. Submit the recessed slot first so it cannot cover the fluid.
-        g.flush();
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(size / 16F, size / 16F, 1);
         AEKeyRendering.drawInGui(Minecraft.getInstance(), g, 0, 0, key);
         g.pose().popPose();
+    }
+
+    private static int thumbLength(int track, int visible, int total) {
+        return Math.min(track, Math.max(9, Math.round(track * ((float) visible / total))));
+    }
+
+    private static int scrollPosition(float point, int track, int visible, int total) {
+        int thumb = thumbLength(track, visible, total);
+        return Math.round(Math.clamp((point - thumb / 2F) / Math.max(1, track - thumb), 0, 1) * (total - visible));
     }
 
     private class Surface extends UIElement {
@@ -482,76 +527,96 @@ public final class RelationTable extends UIElement {
 
         @Override
         public void drawBackgroundAdditional(GUIContext context) {
-            clamp(); // A newly resized LDLib2 surface may have measured since show()/resize().
             var g = context.graphics;
-            int ox = Math.round(getPositionX()), oy = Math.round(getPositionY()), w = (int) getSizeWidth(), h = (int) getSizeHeight(), f = frozen();
-            if (w <= BAR || h <= HEADER + BAR) return;
-            g.fill(ox, oy, ox + w, oy + h, TABLE_BG);
-            g.fill(ox, oy, ox + w - BAR, oy + HEADER, HEAD);
-            g.fill(ox, oy, ox + w - BAR, oy + 1, PlanSkin.RIM);
-            g.fill(ox, oy + HEADER - 1, ox + w - BAR, oy + HEADER, PlanSkin.SHADOW);
-            text(g, t("matrix_material").getString(), ox + 3, oy + 8, f - 32, GraphColors.TEXT, .8F);
-            text(g, t("matrix_need").getString(), ox + f - 29, oy + 8, 28, GraphColors.MUTED_TEXT, .7F);
-            var m = model;
-            if (m == null || graph == null) return;
-            int cmax = Math.min(visibleCols.size(), colOffset + visibleColumnCount()), rmax = Math.min(visibleRows.size(), rowOffset + visibleRowCount());
-            // Render viewport cells only. Headers are pinned independently in both axes.
+            int ox = Math.round(getPositionX()), oy = Math.round(getPositionY());
+            var view = viewport();
+            clamp(view);
+            if (view.right() <= 16 || view.bottom() <= HEADER) return;
+            int f = view.frozen(), column = view.columnWidth(), headerBottom = oy + HEADER;
+            int right = ox + view.right(), bottom = oy + view.bottom();
+            int cmax = Math.min(visibleCols.size(), colOffset + view.columns());
+            int rmax = Math.min(visibleRows.size(), rowOffset + view.rows());
+            int dataRight = ox + f + (cmax - colOffset) * column;
+            int dataBottom = Math.min(bottom, headerBottom + (rmax - rowOffset) * ROW);
+            g.fill(ox, oy, ox + (int) getSizeWidth(), oy + (int) getSizeHeight(), TABLE_BG);
+            g.fill(ox, oy, right, headerBottom, HEAD);
+            int selectedColumnX = -1;
             for (int c = colOffset; c < cmax; c++) {
-                int id = visibleCols.getInt(c), x = ox + f + (c - colOffset) * COL, xe = Math.min(ox + w - BAR, x + COL);
-                if (x >= xe) break;
-                if (id == selectedProcess) {
-                    g.fill(x, oy, xe, oy + HEADER, CHOSEN);
-                    g.fill(x, oy, xe, oy + 1, PlanSkin.SELECTED_RIM);
+                int x = ox + f + (c - colOffset) * column;
+                if (visibleCols.getInt(c) == selectedProcess) {
+                    selectedColumnX = x;
+                    g.fill(x + 1, oy + 1, x + column, headerBottom, CHOSEN);
+                    g.fill(x + 1, oy, x + column, oy + 1, GraphColors.ACCENT);
                 }
-                g.fill(x, oy + HEADER - 1, xe, oy + HEADER, PlanSkin.SHADOW);
-                if (id >= 0) {
-                    Process p = (Process) graph.node(id);
-                    icon(g, p.primaryOutput(), x + 2, oy + 3, 12);
-                    text(g, "#" + p.stageIndex() + ":" + p.variantOrdinal(), x + 15, oy + 4, xe - x - 15, GraphColors.TEXT, .72F);
-                    text(g, "×" + p.executions().text(), x + 15, oy + 13, xe - x - 16, GraphColors.MUTED_TEXT, .65F);
-                } else text(g, t("matrix_diagnostic").getString(), x + 3, oy + 8, xe - x - 4, DIAG, .75F);
-                g.fill(x, oy, x + 1, oy + h - BAR, GRID);
             }
             for (int r = rowOffset; r < rmax; r++) {
-                Material row = visibleRows.get(r);
-                int y = oy + HEADER + (r - rowOffset) * ROW, ye = Math.min(oy + h - BAR, y + ROW);
-                if (y + 11 > ye) break;
-                boolean rowSel = row.id() == selectedMaterial;
-                g.fill(ox, y, ox + w - BAR, ye, rowSel ? CHOSEN : (r % 2 == 0 ? TABLE_BG : ALT));
-                icon(g, row.key(), ox + 2, y + 2, 9);
-                int color = row.missing().signum() > 0 || row.unresolved().signum() > 0 ? DIAG : GraphColors.TEXT;
-                text(g, (row.missing().signum() > 0 ? "! " : row.unresolved().signum() > 0 ? "? " : "") + row.key().getDisplayName().getString(), ox + 13, y + 3, f - 47, color, .74F);
-                var ret = returns.get(row.id());
-                String qty = row.missing().signum() > 0 ? t("matrix_short", row.missing().text()).getString() : row.unresolved().signum() > 0 ? "?" + row.unresolved().text() :
-                        ret != null && ret.replacesDemand(row) ? ret.label().getString() : row.required().text();
-                text(g, qty, ox + f - 34, y + 3, 33, color, .72F);
-                g.fill(ox + f - 1, y, ox + f, ye, GRID);
-                for (int c = colOffset; c < cmax; c++) {
-                    int p = visibleCols.getInt(c), x = ox + f + (c - colOffset) * COL, xe = Math.min(ox + w - BAR, x + COL);
-                    if (x >= xe) break;
-                    var es = m.edges(row.id(), p);
-                    if (p == selectedProcess) g.fill(x, y, xe, ye, rowSel ? 0xFFB4D8E9 : CHOSEN);
-                    else if (!es.isEmpty() && es.size() == 1 && es.getFirst().role() == Role.OUTPUT) g.fill(x + 1, y + 2, xe, ye - 1, 0xFFDDEBE1);
-                    else if (!es.isEmpty() && es.size() == 1 && es.getFirst().role() == Role.REMAINDER) g.fill(x + 1, y + 2, xe, ye - 1, 0xFFF1E7D6);
-                    if (!es.isEmpty()) text(g, displayCell(es), x + 3, y + 3, xe - x - 4, cellColor(es), .75F);
-                    g.fill(x, y, x + 1, ye, GRID);
+                int y = headerBottom + (r - rowOffset) * ROW, end = Math.min(bottom, y + ROW);
+                if (r % 2 != 0) g.fill(ox, y, dataRight, end, ALT);
+                if (visibleRows.get(r).id() == selectedMaterial) {
+                    if (selectedColumnX < 0) g.fill(ox, y, ox + f, end, CHOSEN);
+                    else g.fill(selectedColumnX + 1, y, selectedColumnX + column, end, CHOSEN);
                 }
             }
-            if (visibleRows.isEmpty()) text(g, t("matrix_empty").getString(), ox + f + 6, oy + HEADER + 6, w - f - 10, GraphColors.MUTED_TEXT, .8F);
-            // Visible scroll tracks and proportional thumbs; click track to jump, shift-wheel horizontal.
-            g.fill(ox + w - BAR, oy + HEADER, ox + w, oy + h - BAR, PlanSkin.RAIL);
-            g.fill(ox + w - BAR, oy + HEADER, ox + w - BAR + 1, oy + h - BAR, PlanSkin.SHADOW);
-            g.fill(ox + w - 1, oy + HEADER, ox + w, oy + h - BAR, PlanSkin.RIM);
-            int vh = h - HEADER - BAR;
-            int vhThumb = Math.max(6, Math.min(vh, vh * visibleRowCount() / Math.max(1, visibleRows.size())));
-            int vy = oy + HEADER + Math.max(0, vh - vhThumb) * rowOffset / Math.max(1, visibleRows.size() - visibleRowCount());
-            (visibleRows.size() > visibleRowCount() ? VTHUMB : VDISABLED).draw(g, 0, 0, ox + w - BAR, vy, BAR, vhThumb, 0);
-            g.fill(ox + f, oy + h - BAR, ox + w - BAR, oy + h, PlanSkin.RAIL);
-            g.fill(ox + f, oy + h - BAR, ox + w - BAR, oy + h - BAR + 1, PlanSkin.SHADOW);
-            g.fill(ox + f, oy + h - 1, ox + w - BAR, oy + h, PlanSkin.RIM);
-            int hw = Math.max(1, w - f - BAR), hwThumb = Math.max(6, Math.min(hw, hw * visibleColumnCount() / Math.max(1, visibleCols.size())));
-            int hx = ox + f + Math.max(0, hw - hwThumb) * colOffset / Math.max(1, visibleCols.size() - visibleColumnCount());
-            (visibleCols.size() > visibleColumnCount() ? HTHUMB : HDISABLED).draw(g, 0, 0, hx, oy + h - BAR, hwThumb, BAR, 0);
+            g.fill(ox, headerBottom - 1, right, headerBottom, PlanSkin.SHADOW);
+            for (int c = colOffset; c < cmax; c++) {
+                int x = ox + f + (c - colOffset) * column;
+                g.fill(x, oy + 1, x + 1, dataBottom, GRID);
+            }
+            if (dataRight < right) g.fill(dataRight, oy + 1, dataRight + 1, dataBottom, GRID);
+            if (view.verticalScroll()) {
+                int track = view.bottom() - HEADER;
+                int thumb = thumbLength(track, view.rows(), visibleRows.size());
+                int y = headerBottom + (track - thumb) * rowOffset / (visibleRows.size() - view.rows());
+                g.fill(right + 1, headerBottom, right + BAR, bottom, ALT);
+                VTHUMB.draw(g, 0, 0, right + 1, y, BAR - 1, thumb, 0);
+            }
+            if (view.horizontalScroll()) {
+                int track = view.right() - f;
+                int thumb = thumbLength(track, view.columns(), visibleCols.size());
+                int x = ox + f + (track - thumb) * colOffset / (visibleCols.size() - view.columns());
+                g.fill(ox + f, bottom + 1, right, bottom + BAR, ALT);
+                HTHUMB.draw(g, 0, 0, x, bottom + 1, thumb, BAR - 1, 0);
+            }
+            // Submit the table surface before AE2 draws fluid sprites.
+            g.flush();
+            int qtyWidth = Math.min(38, f / 2);
+            int qtyX = ox + f - qtyWidth - 6;
+            text(g, t("matrix_material").getString(), ox + 5, oy + 8, qtyX - ox - 9, GraphColors.TEXT, .8F);
+            text(g, t("matrix_need").getString(), qtyX, oy + 8, qtyWidth, GraphColors.MUTED_TEXT, .74F, true);
+            if (model == null || graph == null) return;
+            for (int c = colOffset; c < cmax; c++) {
+                int id = visibleCols.getInt(c), x = ox + f + (c - colOffset) * column;
+                if (id >= 0) {
+                    Process step = (Process) graph.node(id);
+                    icon(g, step.primaryOutput(), x + 5, oy + 5, 12);
+                    text(g, step.primaryOutput().getDisplayName().getString(), x + 21, oy + 4, column - 27, GraphColors.TEXT, .8F);
+                    text(g, "#" + step.stageIndex() + ":" + step.variantOrdinal() + " · ×" + step.executions().text(),
+                            x + 21, oy + 13, column - 27, GraphColors.MUTED_TEXT, .72F);
+                } else {
+                    text(g, t("matrix_diagnostic").getString(), x + 6, oy + 8, column - 12, DIAG, .76F);
+                }
+            }
+            for (int r = rowOffset; r < rmax; r++) {
+                int y = headerBottom + (r - rowOffset) * ROW;
+                if (y + 12 > bottom) break;
+                Material row = visibleRows.get(r);
+                icon(g, row.key(), ox + 5, y + 2, 10);
+                boolean missing = row.missing().signum() > 0, unresolved = row.unresolved().signum() > 0;
+                int color = missing || unresolved ? DIAG : GraphColors.TEXT;
+                text(g, row.key().getDisplayName().getString(), ox + 19, y + 3, qtyX - ox - 23, color, .8F);
+                var returned = returns.get(row.id());
+                String quantity = missing ? t("matrix_short", row.missing().text()).getString() : unresolved ? "?" + row.unresolved().text() :
+                        returned != null && returned.replacesDemand(row) ? returned.label().getString() : row.required().text();
+                text(g, quantity, qtyX, y + 3, qtyWidth, color, .8F, true);
+                for (int c = colOffset; c < cmax; c++) {
+                    var edges = model.edges(row.id(), visibleCols.getInt(c));
+                    if (!edges.isEmpty()) {
+                        int x = ox + f + (c - colOffset) * column;
+                        text(g, displayCell(edges), x + 6, y + 3, column - 12, cellColor(edges), .8F, true);
+                    }
+                }
+            }
+            if (visibleRows.isEmpty()) text(g, t("matrix_empty").getString(), ox + f + 6, headerBottom + 6, view.right() - f - 10, GraphColors.MUTED_TEXT, .8F);
         }
     }
 }

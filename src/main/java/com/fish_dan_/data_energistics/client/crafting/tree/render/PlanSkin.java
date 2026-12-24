@@ -61,16 +61,12 @@ public final class PlanSkin {
         return sprite("digital_panel").setSprite(0, 0, 256, 256).setBorder(2, 2, 2, 4);
     }
 
-    public static SpriteTexture entry() {
-        return sprite("backpack/middle");
-    }
-
     public static SpriteTexture field(boolean focused) {
         return sprite("states/top_surface/" + (focused ? "text_box" : "text_box_0")).setSprite(0, 0, 110, 16).setBorder(1);
     }
 
-    public static SpriteTexture thumb(boolean horizontal, boolean active) {
-        return sprite("states/small_top_surface/" + (horizontal ? "horizontal_slider_" : "small_slider_") + (active ? "0" : "2")).setBorder(2);
+    public static SpriteTexture thumb(boolean horizontal) {
+        return sprite("states/small_top_surface/" + (horizontal ? "horizontal_slider_0" : "small_slider_0")).setBorder(1);
     }
 
     public static IGuiTexture inset(int center) {

@@ -15,18 +15,15 @@ import com.fish_dan_.data_energistics.common.crafting.tree.view.GraphComponents;
 import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.longs.Long2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 
 /** Orders the relation matrix alongside the native process chain and builds exact local views. */
 public final class CraftingPlanOverviewLayout {
@@ -47,13 +44,14 @@ public final class CraftingPlanOverviewLayout {
 
     public static Overview layout(ViewGraph graph) {
         Layout layout = CraftingPlanCirrusLayout.layout(graph);
-        List<Process> ordered = graph.source().nodes().stream().filter(n -> n instanceof Process).map(n -> (Process) n)
-                .sorted(Comparator.comparingInt(Process::stageIndex).thenComparingInt(Process::id)).toList();
-        var order = new IntArrayList();
-        var ids = new HashSet<Integer>();
+        var ordered = new ObjectArrayList<Process>();
+        for (var node : graph.source().nodes()) if (node instanceof Process process) ordered.add(process);
+        ordered.sort(Comparator.comparingInt(Process::stageIndex).thenComparingInt(Process::id));
+        var order = new IntArrayList(ordered.size());
+        var ids = new IntOpenHashSet(ordered.size());
         layout.nodes().stream().filter(n -> n.viewNode().sourceNode() instanceof Process)
-                .sorted(Comparator.comparingDouble(CraftingPlanGraphLayout.PlacedNode::x)
-                        .thenComparingDouble(CraftingPlanGraphLayout.PlacedNode::y))
+                .sorted(Comparator.comparingDouble(PlacedNode::x)
+                        .thenComparingDouble(PlacedNode::y))
                 .forEach(n -> {
                     if (ids.add(n.id())) order.add(n.id());
                 });
@@ -93,14 +91,15 @@ public final class CraftingPlanOverviewLayout {
         return CraftingPlanCirrusLayout.layout(focusView(input, selectedId));
     }
 
-    /** The exact local projection used by the native factory layout and by independent parity tests. */
+    /** The exact local projection used by the native factory layout. */
     public static ViewGraph focusView(ViewGraph input, int selectedId) {
         ViewGraph full = complete(input.source());
-        var byId = new HashMap<Integer, ViewNode>();
+        var byId = new Int2ObjectOpenHashMap<ViewNode>(full.nodes().size());
         for (ViewNode n : full.nodes()) byId.put(n.id(), n);
         int root = byId.containsKey(selectedId) ? selectedId : full.rootId();
-        Set<Integer> ids = new HashSet<>();
-        Set<Integer> inputMaterials = new HashSet<>(), outputMaterials = new HashSet<>();
+        var ids = new IntOpenHashSet();
+        var inputMaterials = new IntOpenHashSet();
+        var outputMaterials = new IntOpenHashSet();
         ids.add(root);
         if (byId.get(root).sourceNode() instanceof Material) {
             // A selected material represents a real pool, including every producer and user.
@@ -125,7 +124,7 @@ public final class CraftingPlanOverviewLayout {
                     ids.add(e.source()); // actual consumers of this stage's output
             }
         }
-        Set<Integer> touchedCycles = new HashSet<>();
+        var touchedCycles = new IntOpenHashSet();
         for (int id : ids) {
             ViewNode n = byId.get(id);
             if (n != null && n.cyclic()) touchedCycles.add(n.componentId());
@@ -133,20 +132,18 @@ public final class CraftingPlanOverviewLayout {
         for (ViewNode n : full.nodes()) if (touchedCycles.contains(n.componentId())) ids.add(n.id());
         // Retain actual boundary materials of an admitted cycle. Do not recursively admit
         // unrelated consumers of those additional pools.
-        Set<Integer> boundary = new HashSet<>();
         for (var e : full.edges()) {
             ViewNode a = byId.get(e.source()), b = byId.get(e.target());
-            if (touchedCycles.contains(a.componentId()) && b.sourceNode() instanceof Material) boundary.add(b.id());
-            if (touchedCycles.contains(b.componentId()) && a.sourceNode() instanceof Material) boundary.add(a.id());
+            if (touchedCycles.contains(a.componentId()) && b.sourceNode() instanceof Material) ids.add(b.id());
+            if (touchedCycles.contains(b.componentId()) && a.sourceNode() instanceof Material) ids.add(a.id());
         }
-        ids.addAll(boundary);
         ObjectList<ViewNode> nodes = new ObjectArrayList<>();
         ObjectList<CraftingPlanGraphView.ViewEdge> edges = new ObjectArrayList<>();
-        ObjectList<ObjectList<Integer>> groups = new ObjectArrayList<>();
+        ObjectList<IntList> groups = new ObjectArrayList<>();
         for (ViewNode v : full.nodes()) if (ids.contains(v.id())) nodes.add(v);
         for (var e : full.edges()) if (ids.contains(e.source()) && ids.contains(e.target())) edges.add(e);
         for (var group : full.components()) {
-            ObjectList<Integer> members = new ObjectArrayList<>();
+            var members = new IntArrayList(group.size());
             for (int id : group) if (ids.contains(id)) members.add(id);
             if (!members.isEmpty()) groups.add(members);
         }
@@ -164,11 +161,12 @@ public final class CraftingPlanOverviewLayout {
             byId.put(node.id(), node);
             outgoing.put(node.id(), new IntArrayList());
         }
-        record Pair(int source, int target) {}
-        Map<Pair, IntArrayList> grouped = new TreeMap<>(Comparator.comparingInt(Pair::source).thenComparingInt(Pair::target));
+        // Packing the two non-negative node IDs preserves the original source-then-target order.
+        var grouped = new Long2ObjectAVLTreeMap<IntArrayList>();
         for (Edge edge : graph.edges()) {
             outgoing.get(edge.source()).add(edge.target());
-            grouped.computeIfAbsent(new Pair(edge.source(), edge.target()), k -> new IntArrayList()).add(edge.id());
+            long pair = (long) edge.source() << 32 | edge.target();
+            grouped.computeIfAbsent(pair, k -> new IntArrayList(1)).add(edge.id());
         }
         var components = GraphComponents.find(
                 graph, outgoing.keySet(), outgoing);
@@ -179,14 +177,13 @@ public final class CraftingPlanOverviewLayout {
                     components.cyclicComponents().contains(component), false, !outgoing.get(id).isEmpty()));
         }
         ObjectList<CraftingPlanGraphView.ViewEdge> edges = new ObjectArrayList<>();
-        for (var entry : grouped.entrySet()) {
-            Pair key = entry.getKey();
-            int component = components.componentByNode().get(key.source);
-            boolean cyclic = component == components.componentByNode().get(key.target) && components.cyclicComponents().contains(component);
-            edges.add(new CraftingPlanGraphView.ViewEdge(key.source, key.target, entry.getValue(), cyclic));
+        for (var entry : grouped.long2ObjectEntrySet()) {
+            int source = (int) (entry.getLongKey() >>> 32);
+            int target = (int) entry.getLongKey();
+            int component = components.componentByNode().get(source);
+            boolean cyclic = component == components.componentByNode().get(target) && components.cyclicComponents().contains(component);
+            edges.add(new CraftingPlanGraphView.ViewEdge(source, target, entry.getValue(), cyclic));
         }
-        ObjectList<ObjectList<Integer>> groups = new ObjectArrayList<>();
-        for (IntList members : components.members()) groups.add(new ObjectArrayList<>(members));
-        return new ViewGraph(graph, graph.rootId(), nodes, edges, groups);
+        return new ViewGraph(graph, graph.rootId(), nodes, edges, components.members());
     }
 }

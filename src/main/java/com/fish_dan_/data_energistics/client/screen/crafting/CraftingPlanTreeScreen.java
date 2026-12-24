@@ -6,6 +6,7 @@ import com.fish_dan_.data_energistics.api.gui.DEUiResources.Xml;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphPngExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.export.CraftingPlanGraphSvgExport;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphCanvas;
+import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanGraphCanvas.Framing;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanSkin;
 import com.fish_dan_.data_energistics.client.crafting.tree.render.CraftingPlanStructureTable;
 import com.fish_dan_.data_energistics.client.crafting.tree.tooltip.CraftingPlanNodeTooltip;
@@ -79,7 +80,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private int selected = -1;
     private int anchorId = -1;
     private @Nullable Vector2f anchorPosition;
-    private boolean fitPending;
+    private @Nullable Framing pendingFraming;
     private boolean focusShortageAfterLayout;
     private @Nullable PlacedNode focusAfterLayout;
     private @Nullable Component cpuTooltipValue;
@@ -206,7 +207,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             // Recipe viewers temporarily remove this screen. Resume its last completed fold state.
             if (this.requestedSelection == null) this.requestedSelection = CompletableFuture.completedFuture(this.prepared.selection());
             if (this.savedViewport) this.canvas.setViewport(this.savedOffsetX, this.savedOffsetY, this.savedScale);
-            else this.fitPending = true;
+            else this.pendingFraming = Framing.OVERVIEW;
         }
         refreshTable();
         updatePopups();
@@ -251,7 +252,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             if (search) this.table.focusSearch();
         }
         if (this.canvas != null && this.canvas.isDisplayed()) {
-            this.fitPending = true;
+            this.pendingFraming = Framing.OVERVIEW;
         }
         updateLabels();
     }
@@ -276,14 +277,14 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         } else {
             // Global cards stay in the readable overview frame. Highlight the actual processes
             // of a material even when its material card is represented in the matrix, not drawn.
-            this.fitPending = true;
+            this.pendingFraming = Framing.OVERVIEW;
         }
     }
 
     private void scheduleLocal() {
         arrangeBody();
         if (this.table != null) this.table.setRelated(this.localMode);
-        this.fitPending = true;
+        this.pendingFraming = Framing.OVERVIEW;
         this.focusAfterLayout = null;
         schedule(UnaryOperator.identity(), false);
         updateLabels();
@@ -299,7 +300,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         }
         if (this.indexOpen && !splitIndex()) toggleTable(false, false);
         if (!this.localMode) {
-            this.fitPending = true;
+            this.pendingFraming = Framing.OVERVIEW;
         } else if (this.canvas.getContentWidth() > 0) this.canvas.readAt(node);
         else this.focusAfterLayout = node;
     }
@@ -307,7 +308,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
     private void frameNode(PlacedNode node) {
         if (this.canvas == null) return;
         if (!this.localMode) {
-            this.canvas.fitGraph();
+            this.canvas.frame(Framing.OVERVIEW);
             return;
         }
         if (this.missingOnly && this.canvas.showSmallShortageContext()) return;
@@ -325,7 +326,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             scheduleLocal();
         } else if (this.canvas != null) {
             this.canvas.select(this.selected);
-            this.fitPending = true;
+            this.pendingFraming = Framing.OVERVIEW;
         }
     }
 
@@ -379,7 +380,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.buttons.get("missing").setOnClick(event -> {
             this.missingOnly = !this.missingOnly;
             arrangeBody();
-            this.fitPending = true;
+            this.pendingFraming = Framing.OVERVIEW;
             this.focusShortageAfterLayout = this.missingOnly;
             schedule(UnaryOperator.identity(), false);
         });
@@ -405,7 +406,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         this.buttons.get("fit").setOnClick(event -> {
             if (this.indexOpen && !splitIndex()) toggleTable(false, false);
             this.focusAfterLayout = null;
-            this.fitPending = true;
+            this.pendingFraming = Framing.FIT;
         });
         this.buttons.get("preferences").setOnClick(event -> {
             this.moreOpen = false;
@@ -529,7 +530,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             this.graph = received;
             this.nodeTooltip = new CraftingPlanNodeTooltip(received);
             this.graphHasMissing = received.nodes().stream().anyMatch(node -> node instanceof Material material && (material.missing().signum() > 0 || material.unresolved().signum() > 0));
-            this.fitPending = true;
+            this.pendingFraming = Framing.OVERVIEW;
             schedule(UnaryOperator.identity(), true);
         }
         CompletableFuture<Prepared> pending = this.pending;
@@ -580,9 +581,9 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
         if (this.canvas != null && this.canvas.isDisplayed()) {
             var expected = this.panel.body(this.indexOpen, this.localMode || this.missingOnly);
             boolean layoutSettled = Math.abs(this.canvas.getSizeWidth() - expected.graphWidth()) <= 2 && Math.abs(this.canvas.getSizeHeight() - expected.height()) <= 2;
-            if (layoutSettled && this.fitPending && this.pending == null && this.prepared != null && this.canvas.getContentWidth() > 0 && this.canvas.getContentHeight() > 0) {
-                this.canvas.fitGraph();
-                this.fitPending = false;
+            if (layoutSettled && this.pendingFraming != null && this.pending == null && this.prepared != null && this.canvas.getContentWidth() > 0 && this.canvas.getContentHeight() > 0) {
+                this.canvas.frame(this.pendingFraming);
+                this.pendingFraming = null;
             }
             if (this.focusAfterLayout != null && this.canvas.getContentWidth() > 0 && this.canvas.getContentHeight() > 0) {
                 frameNode(this.focusAfterLayout);
@@ -714,7 +715,7 @@ public final class CraftingPlanTreeScreen extends AbstractContainerScreen<Crafti
             handled = super.mouseReleased(mouseX, mouseY, button);
         }
         if (button == 2 && this.middleDown) {
-            if (!this.middleDragged && this.canvas != null && this.canvas.isMouseOverElement((float) mouseX, (float) mouseY)) this.canvas.fitGraph();
+            if (!this.middleDragged && this.canvas != null && this.canvas.isMouseOverElement((float) mouseX, (float) mouseY)) this.canvas.frame(Framing.FIT);
             this.middleDown = false;
             return true;
         }

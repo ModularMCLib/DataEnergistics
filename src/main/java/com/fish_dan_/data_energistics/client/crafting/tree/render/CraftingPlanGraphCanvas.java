@@ -29,6 +29,13 @@ import java.util.List;
 /** A read-only LDLib2 pan/zoom canvas. A single drawn surface avoids thousands of live widget/layout nodes. */
 public final class CraftingPlanGraphCanvas extends GraphView {
 
+    public enum Framing {
+        OVERVIEW,
+        FIT
+    }
+
+    private static final float MIN_SCALE = 0.1F;
+    private static final float OVERVIEW_SCALE = 0.8F;
     private final Surface surface = new Surface();
     private @Nullable CraftingPlanGraph graph;
     private @Nullable CraftingPlanGraphRenderer renderer;
@@ -40,7 +47,7 @@ public final class CraftingPlanGraphCanvas extends GraphView {
     private int highlightedNode = -1;
 
     public CraftingPlanGraphCanvas() {
-        graphViewStyle(style -> style.allowPan(true).allowZoom(true).minScale(0.1F).maxScale(10F).lodEnabled(true)
+        graphViewStyle(style -> style.allowPan(true).allowZoom(true).minScale(MIN_SCALE).maxScale(10F).lodEnabled(true)
                 .lodSimplifiedPixelScale(1.5F).lodBlockPixelScale(0.23F)
                 .gridLineColor(CraftingPlanGraphPalette.GRID).gridAccentColor(CraftingPlanGraphPalette.GRID_ACCENT).gridLineWidth(0.5F));
         style(style -> style.backgroundTexture(CraftingPlanSkin.inset(CraftingPlanGraphPalette.CANVAS)));
@@ -81,16 +88,16 @@ public final class CraftingPlanGraphCanvas extends GraphView {
         refreshContentTransform();
     }
 
-    public void fitGraph() {
+    /** Center the existing layout after the viewport settles. Explicit fit uses all available space. */
+    public void frame(Framing framing) {
         if (this.graphLayout == null) return;
         Bounds b = this.graphLayout.bounds();
         fit((float) b.x() - 12, (float) b.y() - 12, (float) (b.x() + b.width()) + 12,
                 (float) (b.y() + b.height()) + 12, 0.1F);
-        // Keep small plans at native slot size. Mouse-wheel zoom can still enlarge them.
-        if (getScale() > 1F) {
-            setViewport((float) (b.x() + (b.width() - getContentWidth()) / 2),
-                    (float) (b.y() + (b.height() - getContentHeight()) / 2), 1F);
-        }
+        float scale = Math.min(1F, getScale());
+        if (framing == Framing.OVERVIEW) scale = Math.max(MIN_SCALE, scale * OVERVIEW_SCALE);
+        setViewport((float) (b.x() + (b.width() - getContentWidth() / scale) / 2),
+                (float) (b.y() + (b.height() - getContentHeight() / scale) / 2), scale);
     }
 
     public @Nullable PlacedNode nodeAt(double mouseX, double mouseY) {
@@ -183,7 +190,7 @@ public final class CraftingPlanGraphCanvas extends GraphView {
     protected void onMouseWheel(UIEvent event) {
         if (!isMouseOverContent(event.x, event.y)) return;
         float oldScale = getScale();
-        float scale = Mth.clamp(oldScale + event.deltaY * 0.1F, 0.1F, 10F);
+        float scale = Mth.clamp(oldScale + event.deltaY * 0.1F, MIN_SCALE, 10F);
         var local = getLocalMouse(event.x, event.y);
         float x = local.x - getPositionX();
         float y = local.y - getPositionY();

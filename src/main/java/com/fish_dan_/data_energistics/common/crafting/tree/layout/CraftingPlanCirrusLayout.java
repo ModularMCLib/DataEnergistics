@@ -21,18 +21,20 @@ import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2DoubleLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2DoubleMaps;
+import it.unimi.dsi.fastutil.objects.Object2FloatMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -113,7 +115,7 @@ public final class CraftingPlanCirrusLayout {
 
     public static Layout layout(ViewGraph graph) {
         Projection p = project(graph);
-        var nativeResult = FactoryPortLayout.compute(p.snapshot, options(), Map.of(), Map.of(), Map.of(), CirrusPalette.LIGHT);
+        var nativeResult = FactoryPortLayout.compute(p.snapshot, options(), Map.of(), Map.of(), Object2IntMaps.emptyMap(), CirrusPalette.LIGHT);
         return publish(p, nativeResult);
     }
 
@@ -122,15 +124,15 @@ public final class CraftingPlanCirrusLayout {
         final String id;
         final Object2DoubleLinkedOpenHashMap<StackKey> inputs = new Object2DoubleLinkedOpenHashMap<>(4);
         final Object2DoubleLinkedOpenHashMap<StackKey> outputs = new Object2DoubleLinkedOpenHashMap<>(2);
-        final Object2ObjectMap<StackKey, List<FlowLink>> incoming = new Object2ObjectLinkedOpenHashMap<>(4);
+        final Object2ObjectMap<StackKey, ObjectList<FlowLink>> incoming = new Object2ObjectLinkedOpenHashMap<>(4);
 
         StepBuilder(String id) {
             this.id = id;
         }
 
         FactoryStep freeze() {
-            return new FactoryStep(id, Collections.unmodifiableMap(inputs), Collections.unmodifiableMap(outputs),
-                    Map.of(), List.of(), Collections.unmodifiableMap(incoming), 0, false);
+            return new FactoryStep(id, Object2DoubleMaps.unmodifiable(inputs), Object2DoubleMaps.unmodifiable(outputs),
+                    Object2FloatMaps.emptyMap(), ObjectList.of(), Object2ObjectMaps.unmodifiable(incoming), 0, false);
         }
     }
 
@@ -360,7 +362,7 @@ public final class CraftingPlanCirrusLayout {
         ObjectList<ReferencePort> ports = new ObjectArrayList<>();
         for (var n : nativeResult.nodes()) {
             int node = p.nodes.getInt(n.nodeId());
-            for (var clusters : List.of(n.inputClusters(), n.outputClusters())) {
+            for (var clusters : ObjectList.of(n.inputClusters(), n.outputClusters())) {
                 int row = 0;
                 for (var cluster : clusters) for (var port : cluster.ports()) {
                     int material = p.materials.getInt(port.resource());

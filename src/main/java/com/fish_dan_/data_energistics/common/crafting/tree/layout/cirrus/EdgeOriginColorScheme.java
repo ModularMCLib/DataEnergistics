@@ -5,17 +5,25 @@
  */
 package com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus;
 
-import java.util.ArrayList;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMaps;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * Source-based edge coloring engine (v2.4 §5).
@@ -55,11 +63,11 @@ public final class EdgeOriginColorScheme {
 
     public record Assignment(
                              FactoryViewOptions.ColorMode mode,
-                             Map<String, Integer> stickySlots,
-                             Map<String, Integer> edgeColors,
+                             Object2IntMap<String> stickySlots,
+                             Object2IntMap<String> edgeColors,
                              Map<String, String> edgeKeys,
-                             Map<String, Integer> nodeOriginColors,
-                             Map<String, Integer> nodeSubsystems,
+                             Object2IntMap<String> nodeOriginColors,
+                             Object2IntMap<String> nodeSubsystems,
                              List<LegendGroup> legendGroups,
                              int adjacentColorClashes) {
 
@@ -125,60 +133,60 @@ public final class EdgeOriginColorScheme {
                                      List<GutterSpan> gutterSpans,
                                      Set<String> crossingEdgePairs,
                                      Map<String, String> nodeLabels,
-                                     Map<String, Integer> previousStickySlots,
+                                     Object2IntMap<String> previousStickySlots,
                                      CirrusPalette palette) {
         CirrusFactoryPalette fp = palette.factory();
-        List<Integer> originPalette = fp.originPalette();
+        IntList originPalette = fp.originPalette();
         int paletteSize = originPalette.size();
-        Map<String, Integer> sticky = new LinkedHashMap<>();
+        Object2IntMap<String> sticky = new Object2IntLinkedOpenHashMap<>();
         if (previousStickySlots != null) {
             sticky.putAll(previousStickySlots);
         }
 
-        Map<String, String> edgeKeys = new LinkedHashMap<>(edges.size());
-        Map<String, Integer> edgeColors = new LinkedHashMap<>(edges.size());
-        Map<String, Integer> nodeOriginColors = new LinkedHashMap<>();
-        Map<String, Integer> nodeSubsystems = computeSubsystems(edges);
+        Map<String, String> edgeKeys = new Object2ObjectLinkedOpenHashMap<>(edges.size());
+        Object2IntMap<String> edgeColors = new Object2IntLinkedOpenHashMap<>(edges.size());
+        Object2IntMap<String> nodeOriginColors = new Object2IntLinkedOpenHashMap<>();
+        Object2IntMap<String> nodeSubsystems = computeSubsystems(edges);
         int clashes = 0;
 
         if (mode == FactoryViewOptions.ColorMode.origin || mode == FactoryViewOptions.ColorMode.port) {
             boolean byPort = mode == FactoryViewOptions.ColorMode.port;
-            Map<String, ColorEdge> byId = new HashMap<>(edges.size());
+            Map<String, ColorEdge> byId = new Object2ObjectOpenHashMap<>(edges.size());
             for (ColorEdge e : edges) {
                 byId.put(e.edgeId(), e);
                 edgeKeys.put(e.edgeId(), byPort ? e.fromPortId() : e.fromNodeId());
             }
-            Map<String, Map<String, Integer>> conflicts = new LinkedHashMap<>();
-            Map<String, Set<String>> sameCardNeighbors = new HashMap<>();
+            Map<String, Object2IntMap<String>> conflicts = new Object2ObjectLinkedOpenHashMap<>();
+            Map<String, Set<String>> sameCardNeighbors = new Object2ObjectOpenHashMap<>();
             for (ColorEdge e : edges) {
                 String k = keyOf(e, byPort);
-                conflicts.computeIfAbsent(k, ignored -> new HashMap<>());
+                conflicts.computeIfAbsent(k, ignored -> new Object2IntOpenHashMap<>(4));
             }
 
             // (a) Same-card conflict (weight 10000): edges touching the same consumer or producer card.
-            Map<String, Set<String>> cardKeys = new HashMap<>();
+            Map<String, Set<String>> cardKeys = new Object2ObjectOpenHashMap<>();
             for (ColorEdge e : edges) {
                 String k = keyOf(e, byPort);
-                cardKeys.computeIfAbsent(e.toNodeId(), ignored -> new LinkedHashSet<>()).add(k);
-                cardKeys.computeIfAbsent(e.fromNodeId(), ignored -> new LinkedHashSet<>()).add(k);
+                cardKeys.computeIfAbsent(e.toNodeId(), ignored -> new ObjectLinkedOpenHashSet<>(4)).add(k);
+                cardKeys.computeIfAbsent(e.fromNodeId(), ignored -> new ObjectLinkedOpenHashSet<>(4)).add(k);
             }
             for (Set<String> group : cardKeys.values()) {
-                List<String> list = new ArrayList<>(group);
+                List<String> list = new ObjectArrayList<>(group);
                 for (int i = 0; i < list.size(); i++) {
                     for (int j = i + 1; j < list.size(); j++) {
                         String a = list.get(i);
                         String b = list.get(j);
                         addConflict(conflicts, a, b, weightSameCard);
-                        sameCardNeighbors.computeIfAbsent(a, ignored -> new HashSet<>()).add(b);
-                        sameCardNeighbors.computeIfAbsent(b, ignored -> new HashSet<>()).add(a);
+                        sameCardNeighbors.computeIfAbsent(a, ignored -> new ObjectOpenHashSet<>()).add(b);
+                        sameCardNeighbors.computeIfAbsent(b, ignored -> new ObjectOpenHashSet<>()).add(a);
                     }
                 }
             }
 
             // (b) Same-gutter overlapping vertical interval (weight 1000).
-            Map<Integer, List<GutterSpan>> byGutter = new HashMap<>();
+            var byGutter = new Int2ObjectOpenHashMap<List<GutterSpan>>();
             for (GutterSpan span : gutterSpans) {
-                byGutter.computeIfAbsent(span.gutterIndex(), ignored -> new ArrayList<>()).add(span);
+                byGutter.computeIfAbsent(span.gutterIndex(), ignored -> new ObjectArrayList<>()).add(span);
             }
             for (List<GutterSpan> spans : byGutter.values()) {
                 for (int i = 0; i < spans.size(); i++) {
@@ -211,18 +219,18 @@ public final class EdgeOriginColorScheme {
                 }
             }
 
-            List<String> order = new ArrayList<>(conflicts.keySet());
+            List<String> order = new ObjectArrayList<>(conflicts.keySet());
             order.sort(
                     Comparator.comparingInt((String k) -> sameCardNeighbors.getOrDefault(k, Set.of()).size())
-                            .thenComparingInt(k -> conflicts.getOrDefault(k, Map.of()).size())
+                            .thenComparingInt(k -> conflicts.getOrDefault(k, Object2IntMaps.emptyMap()).size())
                             .reversed()
                             .thenComparing(Comparator.naturalOrder()));
 
-            Map<String, Integer> assigned = new LinkedHashMap<>();
+            Object2IntMap<String> assigned = new Object2IntLinkedOpenHashMap<>();
             for (String vertex : order) {
-                Map<String, Integer> nbrs = conflicts.getOrDefault(vertex, Map.of());
-                Integer prev = sticky.get(byPort ? "port:" + vertex : vertex);
-                if (prev != null && prev >= 0 && prev < paletteSize && penaltyFor(prev, nbrs, assigned) == 0) {
+                Object2IntMap<String> nbrs = conflicts.getOrDefault(vertex, Object2IntMaps.emptyMap());
+                int prev = sticky.getOrDefault(byPort ? "port:" + vertex : vertex, -1);
+                if (prev >= 0 && prev < paletteSize && penaltyFor(prev, nbrs, assigned) == 0) {
                     assigned.put(vertex, prev);
                     continue;
                 }
@@ -241,8 +249,8 @@ public final class EdgeOriginColorScheme {
                 assigned.put(vertex, bestSlot);
             }
 
-            for (Map.Entry<String, Integer> e : assigned.entrySet()) {
-                sticky.put(byPort ? "port:" + e.getKey() : e.getKey(), e.getValue());
+            for (var e : assigned.object2IntEntrySet()) {
+                sticky.put(byPort ? "port:" + e.getKey() : e.getKey(), e.getIntValue());
             }
             for (ColorEdge e : edges) {
                 String k = keyOf(e, byPort);
@@ -250,17 +258,17 @@ public final class EdgeOriginColorScheme {
                 edgeColors.put(e.edgeId(), fp.originColor(slot));
                 nodeOriginColors.putIfAbsent(e.fromNodeId(), fp.originColor(slot));
             }
-            Set<String> seenPairs = new HashSet<>();
-            for (Map.Entry<String, Map<String, Integer>> entry : conflicts.entrySet()) {
+            Set<String> seenPairs = new ObjectOpenHashSet<>();
+            for (Map.Entry<String, Object2IntMap<String>> entry : conflicts.entrySet()) {
                 String a = entry.getKey();
-                Integer sa = assigned.get(a);
-                if (sa == null) {
+                int sa = assigned.getOrDefault(a, -1);
+                if (sa < 0) {
                     continue;
                 }
                 for (String b : entry.getValue().keySet()) {
                     if (a.compareTo(b) < 0) {
-                        Integer sb = assigned.get(b);
-                        if (sb != null && sa.intValue() == sb.intValue() && seenPairs.add(a + "|" + b)) {
+                        int sb = assigned.getOrDefault(b, -1);
+                        if (sa == sb && seenPairs.add(a + "|" + b)) {
                             clashes++;
                         }
                     }
@@ -299,11 +307,11 @@ public final class EdgeOriginColorScheme {
         List<LegendGroup> legend = buildLegend(mode, edges, edgeKeys, edgeColors, nodeLabels);
         return new Assignment(
                 mode,
-                Collections.unmodifiableMap(sticky),
-                Collections.unmodifiableMap(edgeColors),
+                Object2IntMaps.unmodifiable(sticky),
+                Object2IntMaps.unmodifiable(edgeColors),
                 Collections.unmodifiableMap(edgeKeys),
-                Collections.unmodifiableMap(nodeOriginColors),
-                Collections.unmodifiableMap(nodeSubsystems),
+                Object2IntMaps.unmodifiable(nodeOriginColors),
+                Object2IntMaps.unmodifiable(nodeSubsystems),
                 legend,
                 clashes);
     }
@@ -323,20 +331,19 @@ public final class EdgeOriginColorScheme {
         return byPort ? e.fromPortId() : e.fromNodeId();
     }
 
-    private static void addConflict(Map<String, Map<String, Integer>> map, String a, String b, int weight) {
+    private static void addConflict(Map<String, Object2IntMap<String>> map, String a, String b, int weight) {
         if (a.equals(b)) {
             return;
         }
-        map.computeIfAbsent(a, ignored -> new HashMap<>()).merge(b, weight, Math::max);
-        map.computeIfAbsent(b, ignored -> new HashMap<>()).merge(a, weight, Math::max);
+        map.computeIfAbsent(a, ignored -> new Object2IntOpenHashMap<>(4)).mergeInt(b, weight, (int x, int y) -> Math.max(x, y));
+        map.computeIfAbsent(b, ignored -> new Object2IntOpenHashMap<>(4)).mergeInt(a, weight, (int x, int y) -> Math.max(x, y));
     }
 
-    private static int penaltyFor(int slot, Map<String, Integer> nbrs, Map<String, Integer> assigned) {
+    private static int penaltyFor(int slot, Object2IntMap<String> nbrs, Object2IntMap<String> assigned) {
         int total = 0;
-        for (Map.Entry<String, Integer> e : nbrs.entrySet()) {
-            Integer ns = assigned.get(e.getKey());
-            if (ns != null && ns == slot) {
-                total += e.getValue();
+        for (var e : Object2IntMaps.fastIterable(nbrs)) {
+            if (assigned.getOrDefault(e.getKey(), -1) == slot) {
+                total += e.getIntValue();
             }
         }
         return total;
@@ -344,17 +351,17 @@ public final class EdgeOriginColorScheme {
 
     private static double minPerceptualDistance(
                                                 int slot,
-                                                Map<String, Integer> nbrs,
-                                                Map<String, Integer> assigned,
-                                                List<Integer> palette) {
-        int c1 = palette.get(slot);
+                                                Object2IntMap<String> nbrs,
+                                                Object2IntMap<String> assigned,
+                                                IntList palette) {
+        int c1 = palette.getInt(slot);
         double min = Double.POSITIVE_INFINITY;
         for (String nbr : nbrs.keySet()) {
-            Integer ns = assigned.get(nbr);
-            if (ns == null) {
+            int ns = assigned.getOrDefault(nbr, -1);
+            if (ns < 0) {
                 continue;
             }
-            double d = redmeanDistance(c1, palette.get(ns));
+            double d = redmeanDistance(c1, palette.getInt(ns));
             if (d < min) {
                 min = d;
             }
@@ -378,16 +385,16 @@ public final class EdgeOriginColorScheme {
     }
 
     /** Deterministic label-propagation community detection for {@code subsystem} coloring and frames. */
-    private static Map<String, Integer> computeSubsystems(List<ColorEdge> edges) {
-        TreeMap<String, Set<String>> adj = new TreeMap<>();
+    private static Object2IntMap<String> computeSubsystems(List<ColorEdge> edges) {
+        var adj = new Object2ObjectAVLTreeMap<String, Set<String>>();
         for (ColorEdge e : edges) {
             if (e.fromSourceCard()) {
                 continue;
             }
-            adj.computeIfAbsent(e.fromNodeId(), ignored -> new LinkedHashSet<>()).add(e.toNodeId());
-            adj.computeIfAbsent(e.toNodeId(), ignored -> new LinkedHashSet<>()).add(e.fromNodeId());
+            adj.computeIfAbsent(e.fromNodeId(), ignored -> new ObjectLinkedOpenHashSet<>(4)).add(e.toNodeId());
+            adj.computeIfAbsent(e.toNodeId(), ignored -> new ObjectLinkedOpenHashSet<>(4)).add(e.fromNodeId());
         }
-        Map<String, Integer> label = new LinkedHashMap<>();
+        Object2IntMap<String> label = new Object2IntLinkedOpenHashMap<>();
         int idx = 0;
         for (String node : adj.keySet()) {
             label.put(node, idx++);
@@ -395,19 +402,16 @@ public final class EdgeOriginColorScheme {
         for (int iter = 0; iter < 8; iter++) {
             boolean changed = false;
             for (Map.Entry<String, Set<String>> entry : adj.entrySet()) {
-                Map<Integer, Integer> counts = new TreeMap<>();
+                var counts = new Int2IntOpenHashMap(entry.getValue().size());
                 for (String nbr : entry.getValue()) {
-                    Integer nl = label.get(nbr);
-                    if (nl != null) {
-                        counts.merge(nl, 1, Integer::sum);
-                    }
+                    counts.addTo(label.getInt(nbr), 1);
                 }
                 int best = label.getOrDefault(entry.getKey(), 0);
                 int bestCount = 0;
-                for (Map.Entry<Integer, Integer> ce : counts.entrySet()) {
-                    if (ce.getValue() > bestCount || (ce.getValue() == bestCount && ce.getKey() < best)) {
-                        bestCount = ce.getValue();
-                        best = ce.getKey();
+                for (var ce : counts.int2IntEntrySet()) {
+                    if (ce.getIntValue() > bestCount || (ce.getIntValue() == bestCount && ce.getIntKey() < best)) {
+                        bestCount = ce.getIntValue();
+                        best = ce.getIntKey();
                     }
                 }
                 if (best != label.getOrDefault(entry.getKey(), 0)) {
@@ -419,10 +423,10 @@ public final class EdgeOriginColorScheme {
                 break;
             }
         }
-        Map<Integer, Integer> compact = new LinkedHashMap<>();
-        Map<String, Integer> result = new LinkedHashMap<>();
-        for (Map.Entry<String, Integer> e : label.entrySet()) {
-            int cid = compact.computeIfAbsent(e.getValue(), ignored -> compact.size());
+        var compact = new Int2IntOpenHashMap();
+        Object2IntMap<String> result = new Object2IntLinkedOpenHashMap<>();
+        for (var e : label.object2IntEntrySet()) {
+            int cid = compact.computeIfAbsent(e.getIntValue(), ignored -> compact.size());
             result.put(e.getKey(), cid);
         }
         return result;
@@ -445,26 +449,26 @@ public final class EdgeOriginColorScheme {
                                                  FactoryViewOptions.ColorMode mode,
                                                  List<ColorEdge> edges,
                                                  Map<String, String> edgeKeys,
-                                                 Map<String, Integer> edgeColors,
+                                                 Object2IntMap<String> edgeColors,
                                                  Map<String, String> nodeLabels) {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        Map<String, Integer> colors = new LinkedHashMap<>();
-        Map<String, LegendSection> sections = new LinkedHashMap<>();
-        Map<String, String> labels = new LinkedHashMap<>();
+        var counts = new Object2IntLinkedOpenHashMap<String>();
+        Object2IntMap<String> colors = new Object2IntLinkedOpenHashMap<>();
+        Map<String, LegendSection> sections = new Object2ObjectLinkedOpenHashMap<>();
+        Map<String, String> labels = new Object2ObjectLinkedOpenHashMap<>();
         for (ColorEdge e : edges) {
             String key = edgeKeys.getOrDefault(e.edgeId(), "");
             if (key.isEmpty()) {
                 continue;
             }
-            counts.merge(key, 1, Integer::sum);
+            counts.addTo(key, 1);
             colors.putIfAbsent(key, edgeColors.getOrDefault(e.edgeId(), 0));
             LegendSection sec = (e.loopBack() || e.kind() == DagEdgeRoute.EdgeKind.loopBack) ? LegendSection.recycle : (e.fromSourceCard() || FactoryPlanSnapshot.isSourceNodeId(e.fromNodeId()) || e.kind() == DagEdgeRoute.EdgeKind.autoLine) ? LegendSection.external : LegendSection.upstream;
             sections.putIfAbsent(key, sec);
             labels.putIfAbsent(key, legendLabel(mode, e, key, nodeLabels));
         }
-        List<LegendGroup> out = new ArrayList<>();
+        List<LegendGroup> out = new ObjectArrayList<>();
         for (LegendSection sec : LegendSection.values()) {
-            List<LegendItem> items = new ArrayList<>();
+            List<LegendItem> items = new ObjectArrayList<>();
             for (String key : counts.keySet()) {
                 if (sections.get(key) == sec) {
                     items.add(new LegendItem(key, labels.getOrDefault(key, key), colors.getOrDefault(key, 0), sec, counts.getOrDefault(key, 0)));

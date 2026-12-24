@@ -5,17 +5,34 @@
  */
 package com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus;
 
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
+import it.unimi.dsi.fastutil.floats.FloatList;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Object2DoubleLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2FloatMap;
+import it.unimi.dsi.fastutil.objects.Object2FloatMaps;
+import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -167,7 +184,7 @@ public final class FactoryPortLayout {
                                       float x,
                                       float y,
                                       List<String> originKeys,
-                                      List<Float> pinYs) {}
+                                      FloatList pinYs) {}
 
     /** Non-overlapping edge rate label anchor. */
     public record EdgeLabel(
@@ -227,7 +244,7 @@ public final class FactoryPortLayout {
                                        FactoryViewOptions options,
                                        Map<String, FloatPos> manualOffsets,
                                        Map<String, String> nodeLabels,
-                                       Map<String, Integer> previousStickySlots,
+                                       Object2IntMap<String> previousStickySlots,
                                        CirrusPalette palette) {
         Objects.requireNonNull(snapshot, "snapshot");
         FactoryViewOptions opts = options == null ? FactoryViewOptions.defaults : options;
@@ -263,36 +280,36 @@ public final class FactoryPortLayout {
         }
 
         // Index byproducts by (producerStepId, resource)
-        Map<String, FactoryPlanSnapshot.FactoryByproduct> byproductMap = new HashMap<>();
+        Map<String, FactoryPlanSnapshot.FactoryByproduct> byproductMap = new Object2ObjectOpenHashMap<>();
         for (FactoryPlanSnapshot.FactoryByproduct bp : snapshot.byproducts()) {
             byproductMap.put(bp.producerStepId() + "|" + bp.resource().canonicalKey(), bp);
         }
-        Map<String, FactoryPlanSnapshot.FactoryStep> stepById = new LinkedHashMap<>();
+        Map<String, FactoryPlanSnapshot.FactoryStep> stepById = new Object2ObjectLinkedOpenHashMap<>();
         for (FactoryPlanSnapshot.FactoryStep s : snapshot.steps()) {
             stepById.put(s.stepId(), s);
         }
 
         // Count consumers per source card & collect incoming links
-        Map<String, Set<String>> sourceConsumers = new LinkedHashMap<>();
-        Map<String, Double> sourceRates = new LinkedHashMap<>();
-        Map<String, Long> sourceOneTime = new LinkedHashMap<>();
-        Map<String, StackKey> sourceResources = new LinkedHashMap<>();
-        Map<String, FactoryPlanSnapshot.SourceKind> sourceKinds = new LinkedHashMap<>();
+        Map<String, Set<String>> sourceConsumers = new Object2ObjectLinkedOpenHashMap<>();
+        var sourceRates = new Object2DoubleLinkedOpenHashMap<String>();
+        var sourceOneTime = new Object2LongLinkedOpenHashMap<String>();
+        Map<String, StackKey> sourceResources = new Object2ObjectLinkedOpenHashMap<>();
+        Map<String, FactoryPlanSnapshot.SourceKind> sourceKinds = new Object2ObjectLinkedOpenHashMap<>();
 
-        for (Map.Entry<StackKey, Double> e : snapshot.netInputRatesPerSecond().entrySet()) {
-            if (e.getValue() <= 1e-12) {
+        for (var e : snapshot.netInputRatesPerSecond().object2DoubleEntrySet()) {
+            if (e.getDoubleValue() <= 1e-12) {
                 continue;
             }
             String sid = FactoryPlanSnapshot.sourceNodeId(e.getKey());
             sourceResources.put(sid, e.getKey());
-            sourceRates.put(sid, e.getValue());
+            sourceRates.put(sid, e.getDoubleValue());
             sourceKinds.put(sid, snapshot.inputSourceKinds().getOrDefault(e.getKey(), FactoryPlanSnapshot.SourceKind.rawWorld));
         }
 
         // Build provisional raw links
-        List<RawLink> rawLinks = new ArrayList<>();
+        List<RawLink> rawLinks = new ObjectArrayList<>();
         for (FactoryPlanSnapshot.FactoryStep step : snapshot.steps()) {
-            for (Map.Entry<StackKey, List<FactoryPlanSnapshot.FlowLink>> ie : step.incomingLinks().entrySet()) {
+            for (var ie : step.incomingLinks().object2ObjectEntrySet()) {
                 StackKey res = ie.getKey();
                 for (FactoryPlanSnapshot.FlowLink fl : ie.getValue()) {
                     if (fl.ratePerSecond() <= 1e-12) {
@@ -302,11 +319,11 @@ public final class FactoryPortLayout {
                     boolean isSrc = fl.fromSourceCard() || FactoryPlanSnapshot.isSourceNodeId(fromId);
                     if (isSrc) {
                         sourceResources.putIfAbsent(fromId, res);
-                        sourceRates.merge(fromId, fl.ratePerSecond(), Math::max);
+                        sourceRates.mergeDouble(fromId, fl.ratePerSecond(), Math::max);
                         sourceKinds.putIfAbsent(
                                 fromId,
                                 snapshot.inputSourceKinds().getOrDefault(res, FactoryPlanSnapshot.SourceKind.rawWorld));
-                        sourceConsumers.computeIfAbsent(fromId, ignored -> new LinkedHashSet<>()).add(step.stepId());
+                        sourceConsumers.computeIfAbsent(fromId, ignored -> new ObjectLinkedOpenHashSet<>(2)).add(step.stepId());
                     } else if (!stepById.containsKey(fromId)) {
                         continue;
                     }
@@ -314,9 +331,9 @@ public final class FactoryPortLayout {
                 }
             }
             // Fallback for synthetic snapshots lacking incomingLinks
-            for (Map.Entry<StackKey, Double> inEntry : step.inputRatesPerSecond().entrySet()) {
+            for (var inEntry : step.inputRatesPerSecond().object2DoubleEntrySet()) {
                 StackKey res = inEntry.getKey();
-                if (inEntry.getValue() <= 1e-12) {
+                if (inEntry.getDoubleValue() <= 1e-12) {
                     continue;
                 }
                 List<FactoryPlanSnapshot.FlowLink> existing = step.incomingLinks().get(res);
@@ -325,12 +342,12 @@ public final class FactoryPortLayout {
                 }
                 String producer = findSingleProducer(snapshot.steps(), res, step.stepId());
                 if (producer != null) {
-                    rawLinks.add(new RawLink(producer, false, step.stepId(), res, false, false, inEntry.getValue(), 0L));
+                    rawLinks.add(new RawLink(producer, false, step.stepId(), res, false, false, inEntry.getDoubleValue(), 0L));
                 } else {
                     String sid = FactoryPlanSnapshot.sourceNodeId(res);
                     if (sourceResources.containsKey(sid)) {
-                        sourceConsumers.computeIfAbsent(sid, ignored -> new LinkedHashSet<>()).add(step.stepId());
-                        rawLinks.add(new RawLink(sid, true, step.stepId(), res, false, false, inEntry.getValue(), 0L));
+                        sourceConsumers.computeIfAbsent(sid, ignored -> new ObjectLinkedOpenHashSet<>(2)).add(step.stepId());
+                        rawLinks.add(new RawLink(sid, true, step.stepId(), res, false, false, inEntry.getDoubleValue(), 0L));
                     }
                 }
             }
@@ -341,15 +358,15 @@ public final class FactoryPortLayout {
                 }
                 String sid = FactoryPlanSnapshot.sourceNodeId(cat.resource());
                 sourceResources.putIfAbsent(sid, cat.resource());
-                sourceOneTime.merge(sid, Math.max(cat.totalNeeded(), cat.perMachine()), Math::max);
+                sourceOneTime.mergeLong(sid, Math.max(cat.totalNeeded(), cat.perMachine()), Math::max);
                 sourceKinds.putIfAbsent(sid, FactoryPlanSnapshot.SourceKind.tool);
-                sourceConsumers.computeIfAbsent(sid, ignored -> new LinkedHashSet<>()).add(step.stepId());
+                sourceConsumers.computeIfAbsent(sid, ignored -> new ObjectLinkedOpenHashSet<>(2)).add(step.stepId());
                 rawLinks.add(new RawLink(sid, true, step.stepId(), cat.resource(), true, false, 0.0, cat.perMachine()));
             }
         }
 
         // Determine which source cards are inlined (only when option is on & exactly 1 consumer & not autoLine)
-        Set<String> inlinedSources = new HashSet<>();
+        Set<String> inlinedSources = new ObjectOpenHashSet<>();
         if (opts.inlineSingleUseSources()) {
             for (Map.Entry<String, Set<String>> e : sourceConsumers.entrySet()) {
                 String sid = e.getKey();
@@ -361,7 +378,7 @@ public final class FactoryPortLayout {
         }
 
         // Build consumer lookup for output ports (to sort consumed byproducts ahead of unconsumed sinks)
-        Set<String> consumedOutputs = new HashSet<>();
+        Set<String> consumedOutputs = new ObjectOpenHashSet<>();
         for (RawLink rl : rawLinks) {
             if (!rl.fromSourceCard) {
                 consumedOutputs.add(rl.fromNodeId + "|" + rl.resource.canonicalKey());
@@ -369,19 +386,19 @@ public final class FactoryPortLayout {
         }
 
         // Track incoming edges per (toNodeId, resource, catalyst)
-        Map<String, List<RawLink>> incomingByPortKey = new HashMap<>();
+        Map<String, List<RawLink>> incomingByPortKey = new Object2ObjectOpenHashMap<>();
         for (RawLink rl : rawLinks) {
             if (rl.fromSourceCard && inlinedSources.contains(rl.fromNodeId)) {
                 continue;
             }
             String pk = rl.toNodeId + "|" + rl.resource.canonicalKey() + "|" + rl.catalyst;
-            incomingByPortKey.computeIfAbsent(pk, ignored -> new ArrayList<>()).add(rl);
+            incomingByPortKey.computeIfAbsent(pk, ignored -> new ObjectArrayList<>(2)).add(rl);
         }
 
         // Construct mutable layout nodes
-        Map<String, LayoutNode> nodesById = new LinkedHashMap<>();
-        List<LayoutNode> machineNodes = new ArrayList<>();
-        List<LayoutNode> sourceNodes = new ArrayList<>();
+        Map<String, LayoutNode> nodesById = new Object2ObjectLinkedOpenHashMap<>();
+        List<LayoutNode> machineNodes = new ObjectArrayList<>();
+        List<LayoutNode> sourceNodes = new ObjectArrayList<>();
 
         for (FactoryPlanSnapshot.FactoryStep step : snapshot.steps()) {
             List<MutableCluster> inClusters = buildInputClusters(step, incomingByPortKey, inlinedSources, sourceKinds, rawLinks);
@@ -414,7 +431,7 @@ public final class FactoryPortLayout {
         }
 
         // Deduplicate edges
-        Map<String, MutableEdge> edgeDedup = new LinkedHashMap<>();
+        Map<String, MutableEdge> edgeDedup = new Object2ObjectLinkedOpenHashMap<>();
         int edgeSeq = 0;
         for (RawLink rl : rawLinks) {
             if (rl.fromSourceCard && inlinedSources.contains(rl.fromNodeId)) {
@@ -460,7 +477,7 @@ public final class FactoryPortLayout {
                     rl.catalystPerMachine);
             edgeDedup.put(dedupKey, me);
         }
-        List<MutableEdge> edges = new ArrayList<>(edgeDedup.values());
+        List<MutableEdge> edges = new ObjectArrayList<>(edgeDedup.values());
 
         // Stage 1: Tarjan SCC + anchored Feedback Arc Set loopBack marking on machine nodes
         markSccAndLoopBacks(machineNodes, sourceNodes, edges, snapshot);
@@ -469,16 +486,16 @@ public final class FactoryPortLayout {
         int numLayers = assignLayers(machineNodes, sourceNodes, edges, snapshot);
 
         // Stage 3: Insert shared-per-(fromPortId, col) dummy nodes for long non-loopBack edges
-        Map<String, LayoutNode> allNodes = new LinkedHashMap<>(nodesById);
-        List<List<LayoutNode>> columns = new ArrayList<>(numLayers);
+        Map<String, LayoutNode> allNodes = new Object2ObjectLinkedOpenHashMap<>(nodesById);
+        List<List<LayoutNode>> columns = new ObjectArrayList<>(numLayers);
         for (int c = 0; c < numLayers; c++) {
-            columns.add(new ArrayList<>());
+            columns.add(new ObjectArrayList<>());
         }
         for (LayoutNode n : nodesById.values()) {
             columns.get(n.layer).add(n);
         }
-        Map<String, LayoutNode> dummyByPortAndCol = new HashMap<>();
-        List<SegmentHop> hops = new ArrayList<>();
+        Map<String, LayoutNode> dummyByPortAndCol = new Object2ObjectOpenHashMap<>();
+        List<SegmentHop> hops = new ObjectArrayList<>();
         for (MutableEdge e : edges) {
             if (e.loopBack) {
                 continue;
@@ -516,11 +533,11 @@ public final class FactoryPortLayout {
         }
 
         // Index adjacency hops for fast barycenter / PAV
-        Map<String, List<SegmentHop>> outHops = new HashMap<>();
-        Map<String, List<SegmentHop>> inHops = new HashMap<>();
+        Map<String, List<SegmentHop>> outHops = new Object2ObjectOpenHashMap<>();
+        Map<String, List<SegmentHop>> inHops = new Object2ObjectOpenHashMap<>();
         for (SegmentHop h : hops) {
-            outHops.computeIfAbsent(h.fromId, ignored -> new ArrayList<>()).add(h);
-            inHops.computeIfAbsent(h.toId, ignored -> new ArrayList<>()).add(h);
+            outHops.computeIfAbsent(h.fromId, ignored -> new ObjectArrayList<>(2)).add(h);
+            inHops.computeIfAbsent(h.toId, ignored -> new ObjectArrayList<>(2)).add(h);
         }
 
         // Initial deterministic sort within each column
@@ -608,11 +625,11 @@ public final class FactoryPortLayout {
             colWidths[c] = maxW;
         }
         int numGutters = Math.max(0, numLayers - 1);
-        List<Map<String, GutterNet>> gutterNets = new ArrayList<>(numGutters);
+        List<Map<String, GutterNet>> gutterNets = new ObjectArrayList<>(numGutters);
         int[] gutterLaneCounts = new int[numGutters];
         int maxLanes = 0;
         for (int g = 0; g < numGutters; g++) {
-            gutterNets.add(new LinkedHashMap<>());
+            gutterNets.add(new Object2ObjectLinkedOpenHashMap<>());
         }
         for (SegmentHop h : hops) {
             if (h.gutter < 0 || h.gutter >= numGutters) {
@@ -669,16 +686,16 @@ public final class FactoryPortLayout {
         }
 
         // Update port connection states on real nodes
-        Map<String, List<String>> originKeysByInputPort = new HashMap<>();
-        Set<String> connectedPorts = new HashSet<>();
+        Map<String, List<String>> originKeysByInputPort = new Object2ObjectOpenHashMap<>();
+        Set<String> connectedPorts = new ObjectOpenHashSet<>();
         for (MutableEdge e : edges) {
             connectedPorts.add(e.fromPortId);
             connectedPorts.add(e.toPortId);
-            originKeysByInputPort.computeIfAbsent(e.toPortId, ignored -> new ArrayList<>()).add(e.fromNodeId);
+            originKeysByInputPort.computeIfAbsent(e.toPortId, ignored -> new ObjectArrayList<>(2)).add(e.fromNodeId);
         }
 
-        List<NodePlacement> finalNodes = new ArrayList<>(nodesById.size());
-        Map<String, NodePlacement> finalNodesById = new LinkedHashMap<>(nodesById.size());
+        List<NodePlacement> finalNodes = new ObjectArrayList<>(nodesById.size());
+        Map<String, NodePlacement> finalNodesById = new Object2ObjectLinkedOpenHashMap<>(nodesById.size());
         float maxRealBottom = 0.0f;
         for (LayoutNode n : nodesById.values()) {
             NodePlacement np = n.freeze(connectedPorts, originKeysByInputPort);
@@ -688,7 +705,7 @@ public final class FactoryPortLayout {
         }
 
         // Stage 7: Loopback lanes + M7 parallel multi-source pin allocation (crossing-free top-to-bottom order)
-        List<MutableEdge> loopEdges = new ArrayList<>();
+        List<MutableEdge> loopEdges = new ObjectArrayList<>();
         for (MutableEdge e : edges) {
             if (e.loopBack) {
                 loopEdges.add(e);
@@ -699,7 +716,7 @@ public final class FactoryPortLayout {
             LayoutNode v = nodesById.get(e.toNodeId);
             return (u == null || v == null) ? 0 : Math.abs(u.layer - v.layer);
         }));
-        Map<String, Float> loopLaneY = new HashMap<>();
+        var loopLaneY = new Object2FloatOpenHashMap<String>(loopEdges.size());
         for (int i = 0; i < loopEdges.size(); i++) {
             loopLaneY.put(loopEdges.get(i).id, maxRealBottom + loopLaneBasePad + i * loopLaneStepY);
         }
@@ -714,30 +731,30 @@ public final class FactoryPortLayout {
                 opts,
                 loopLaneY,
                 maxRealBottom);
-        Map<String, Float> multiSourcePinY = pinPlan.pinYByEdgeId();
+        Object2FloatMap<String> multiSourcePinY = pinPlan.pinYByEdgeId();
         List<MultiSourceJunction> junctions = pinPlan.junctions();
 
         // Build final TrunkSegment list using exact routed pin Ys and directional T1 teardrop orientations
-        List<TrunkSegment> trunks = new ArrayList<>();
-        List<EdgeOriginColorScheme.GutterSpan> gutterSpans = new ArrayList<>();
+        List<TrunkSegment> trunks = new ObjectArrayList<>();
+        List<EdgeOriginColorScheme.GutterSpan> gutterSpans = new ObjectArrayList<>();
         for (int g = 0; g < numGutters; g++) {
             for (GutterNet net : gutterNets.get(g).values()) {
                 if (net.laneIndex < 0) {
                     continue;
                 }
-                List<FloatPos> stubs = new ArrayList<>();
-                List<FloatPos> teeDots = new ArrayList<>();
-                List<TeePoint> tees = new ArrayList<>();
-                Set<Integer> leftYs = new HashSet<>();
-                Set<Integer> rightYs = new HashSet<>();
-                Set<Integer> allYs = new LinkedHashSet<>();
+                List<FloatPos> stubs = new ObjectArrayList<>();
+                List<FloatPos> teeDots = new ObjectArrayList<>();
+                List<TeePoint> tees = new ObjectArrayList<>();
+                var leftYs = new IntOpenHashSet();
+                var rightYs = new IntOpenHashSet();
+                var allYs = new IntLinkedOpenHashSet();
                 float actualMinY = Float.POSITIVE_INFINITY;
                 float actualMaxY = Float.NEGATIVE_INFINITY;
                 for (SegmentHop h : net.hops) {
                     float sy = absPortY(allNodes.get(h.fromId), h.fromPortId);
                     LayoutNode tn = allNodes.get(h.toId);
                     boolean finalMultiHop = tn != null && !tn.isDummy && !h.edge.hops.isEmpty() && h == h.edge.hops.get(h.edge.hops.size() - 1) && multiSourcePinY.containsKey(h.edge.id);
-                    float ty = finalMultiHop ? multiSourcePinY.get(h.edge.id) : absPortY(tn, h.toPortId);
+                    float ty = finalMultiHop ? multiSourcePinY.getFloat(h.edge.id) : absPortY(tn, h.toPortId);
                     actualMinY = Math.min(actualMinY, Math.min(sy, ty));
                     actualMaxY = Math.max(actualMaxY, Math.max(sy, ty));
                     int rsy = Math.round(sy * 2.0f);
@@ -787,14 +804,14 @@ public final class FactoryPortLayout {
             }
         }
 
-        List<RoutedEdge> routedEdges = new ArrayList<>(edges.size());
-        Set<String> seenPrimaryPort = new HashSet<>();
+        List<RoutedEdge> routedEdges = new ObjectArrayList<>(edges.size());
+        Set<String> seenPrimaryPort = new ObjectOpenHashSet<>();
         int totalBends = 0;
         int straightCount = 0;
         for (MutableEdge e : edges) {
             int multiCount = originKeysByInputPort.getOrDefault(e.toPortId, List.of()).size();
             boolean multi = multiCount > 1;
-            List<FloatPos> pts = new ArrayList<>();
+            List<FloatPos> pts = new ObjectArrayList<>();
             if (e.loopBack) {
                 NodePlacement u = finalNodesById.get(e.fromNodeId);
                 NodePlacement v = finalNodesById.get(e.toNodeId);
@@ -878,14 +895,14 @@ public final class FactoryPortLayout {
         }
 
         // Stage 8: Labels + collision avoidance
-        List<EdgeLabel> rawLabels = new ArrayList<>();
-        Map<String, Double> trunkTotalRates = new HashMap<>();
+        List<EdgeLabel> rawLabels = new ObjectArrayList<>();
+        var trunkTotalRates = new Object2DoubleOpenHashMap<String>();
         for (RoutedEdge e : routedEdges) {
-            trunkTotalRates.merge(e.fromPortId(), e.ratePerSecond(), Double::sum);
+            trunkTotalRates.addTo(e.fromPortId(), e.ratePerSecond());
         }
-        Map<String, Integer> portFanOut = new HashMap<>();
+        var portFanOut = new Object2IntOpenHashMap<String>();
         for (RoutedEdge e : routedEdges) {
-            portFanOut.merge(e.fromPortId(), 1, Integer::sum);
+            portFanOut.addTo(e.fromPortId(), 1);
         }
         for (RoutedEdge e : routedEdges) {
             NodePlacement to = finalNodesById.get(e.toNodeId());
@@ -914,7 +931,7 @@ public final class FactoryPortLayout {
         int overlaps = countNodeOverlaps(finalNodes);
 
         // Source-origin coloring
-        List<EdgeOriginColorScheme.ColorEdge> colorEdges = new ArrayList<>(routedEdges.size());
+        List<EdgeOriginColorScheme.ColorEdge> colorEdges = new ObjectArrayList<>(routedEdges.size());
         for (RoutedEdge e : routedEdges) {
             NodePlacement to = finalNodesById.get(e.toNodeId());
             double util = (to != null && to.step() != null) ? to.step().utilization() : 0.0;
@@ -1005,9 +1022,9 @@ public final class FactoryPortLayout {
                                                            Set<String> inlinedSources,
                                                            Map<String, FactoryPlanSnapshot.SourceKind> sourceKinds,
                                                            List<RawLink> allRawLinks) {
-        Map<Namespace, MutableCluster> byGroup = new LinkedHashMap<>();
-        for (Map.Entry<StackKey, Double> e : step.inputRatesPerSecond().entrySet()) {
-            if (e.getValue() <= 1e-12) {
+        Map<Namespace, MutableCluster> byGroup = new Object2ObjectLinkedOpenHashMap<>();
+        for (var e : step.inputRatesPerSecond().object2DoubleEntrySet()) {
+            if (e.getDoubleValue() <= 1e-12) {
                 continue;
             }
             StackKey res = e.getKey();
@@ -1025,7 +1042,7 @@ public final class FactoryPortLayout {
                     false,
                     false,
                     1.0f,
-                    e.getValue(),
+                    e.getDoubleValue(),
                     0L,
                     grp.id(),
                     grp.sortOrder(),
@@ -1075,7 +1092,7 @@ public final class FactoryPortLayout {
                     List.of());
             byGroup.computeIfAbsent(grp.id(), ignored -> new MutableCluster(grp, true)).ports.add(anchor);
         }
-        List<MutableCluster> list = new ArrayList<>(byGroup.values());
+        List<MutableCluster> list = new ObjectArrayList<>(byGroup.values());
         list.sort(Comparator.comparingInt((MutableCluster c) -> c.group.sortOrder()).thenComparing(c -> c.group.id().toString()));
         return list;
     }
@@ -1085,7 +1102,7 @@ public final class FactoryPortLayout {
                                                             FactoryPlanSnapshot snapshot,
                                                             Map<String, FactoryPlanSnapshot.FactoryByproduct> byproductMap,
                                                             Set<String> consumedOutputs) {
-        Map<Namespace, MutableCluster> byGroup = new LinkedHashMap<>();
+        Map<Namespace, MutableCluster> byGroup = new Object2ObjectLinkedOpenHashMap<>();
         StackKey firstTarget = null;
         StackKey firstAny = null;
         for (StackKey res : step.outputRatesPerSecond().keySet()) {
@@ -1097,8 +1114,8 @@ public final class FactoryPortLayout {
             }
         }
         StackKey primary = firstTarget != null ? firstTarget : firstAny;
-        for (Map.Entry<StackKey, Double> e : step.outputRatesPerSecond().entrySet()) {
-            if (e.getValue() <= 1e-12) {
+        for (var e : step.outputRatesPerSecond().object2DoubleEntrySet()) {
+            if (e.getDoubleValue() <= 1e-12) {
                 continue;
             }
             StackKey res = e.getKey();
@@ -1120,7 +1137,7 @@ public final class FactoryPortLayout {
                     isByproduct,
                     isPrimary,
                     chance,
-                    e.getValue(),
+                    e.getDoubleValue(),
                     0L,
                     grp.id(),
                     grp.sortOrder(),
@@ -1143,7 +1160,7 @@ public final class FactoryPortLayout {
                             .thenComparing(p -> !consumedOutputs.contains(step.stepId() + "|" + p.resource().canonicalKey()))
                             .thenComparing(p -> p.resource().canonicalKey()));
         }
-        List<MutableCluster> list = new ArrayList<>(byGroup.values());
+        List<MutableCluster> list = new ObjectArrayList<>(byGroup.values());
         list.sort(Comparator.comparingInt((MutableCluster c) -> c.group.sortOrder()).thenComparing(c -> c.group.id().toString()));
         return list;
     }
@@ -1196,9 +1213,9 @@ public final class FactoryPortLayout {
                                             List<LayoutNode> sources,
                                             List<MutableEdge> edges,
                                             FactoryPlanSnapshot snapshot) {
-        Map<String, List<MutableEdge>> adj = new HashMap<>();
+        Map<String, List<MutableEdge>> adj = new Object2ObjectOpenHashMap<>();
         for (LayoutNode m : machines) {
-            adj.put(m.id, new ArrayList<>());
+            adj.put(m.id, new ObjectArrayList<>());
         }
         for (MutableEdge e : edges) {
             if (e.fromSourceCard) {
@@ -1217,12 +1234,13 @@ public final class FactoryPortLayout {
             }
         }
         // Tarjan SCC
-        Map<String, Integer> index = new HashMap<>();
-        Map<String, Integer> lowlink = new HashMap<>();
-        Set<String> onStack = new HashSet<>();
+        var index = new Object2IntOpenHashMap<String>(machines.size());
+        var lowlink = new Object2IntOpenHashMap<String>(machines.size());
+        Set<String> onStack = new ObjectOpenHashSet<>();
         Deque<String> stack = new ArrayDeque<>();
-        Map<String, Integer> sccId = new HashMap<>();
-        Map<Integer, Integer> sccSize = new HashMap<>();
+        var sccId = new Object2IntOpenHashMap<String>(machines.size());
+        sccId.defaultReturnValue(-1);
+        var sccSize = new Int2IntOpenHashMap();
         int[] counter = { 0, 0 };
         for (LayoutNode m : machines) {
             if (!index.containsKey(m.id)) {
@@ -1235,28 +1253,28 @@ public final class FactoryPortLayout {
         Map<String, Integer> distFromSources = computeSourceDistances(machines, sources, edges, targetNodeIds);
 
         // Group machines by SCC and run weighted Eades-Lin-Smyth Greedy FAS inside every multi-node SCC.
-        Map<Integer, List<LayoutNode>> membersByScc = new LinkedHashMap<>();
+        var membersByScc = new Int2ObjectLinkedOpenHashMap<List<LayoutNode>>();
         for (LayoutNode m : machines) {
-            Integer cid = sccId.get(m.id);
-            if (cid != null) {
-                membersByScc.computeIfAbsent(cid, ignored -> new ArrayList<>()).add(m);
+            int cid = sccId.getInt(m.id);
+            if (cid >= 0) {
+                membersByScc.computeIfAbsent(cid, ignored -> new ObjectArrayList<>(2)).add(m);
             }
         }
-        for (Map.Entry<Integer, List<LayoutNode>> entry : membersByScc.entrySet()) {
+        for (var entry : membersByScc.int2ObjectEntrySet()) {
             List<LayoutNode> members = entry.getValue();
             if (members.size() <= 1) {
                 continue;
             }
-            breakSccCyclesGreedyFas(entry.getKey(), members, edges, sccId, targetNodeIds, distFromSources);
+            breakSccCyclesGreedyFas(entry.getIntKey(), members, edges, sccId, targetNodeIds, distFromSources);
         }
 
         // Defensive acyclicity guarantee ordered from upstream sources toward targets.
-        List<LayoutNode> orderedMachines = new ArrayList<>(machines);
+        List<LayoutNode> orderedMachines = new ObjectArrayList<>(machines);
         orderedMachines.sort(
                 Comparator.comparingInt((LayoutNode m) -> targetNodeIds.contains(m.id) ? 1 : 0)
                         .thenComparingInt(m -> distFromSources.getOrDefault(m.id, Integer.MAX_VALUE))
                         .thenComparing(m -> m.id));
-        Map<String, Integer> color = new HashMap<>();
+        var color = new Object2IntOpenHashMap<String>(machines.size());
         for (LayoutNode m : orderedMachines) {
             if (color.getOrDefault(m.id, 0) == 0) {
                 breakCyclesDfs(m.id, adj, color);
@@ -1264,15 +1282,15 @@ public final class FactoryPortLayout {
         }
         // Collect resources actually circulating inside each multi-node SCC (including loopBack edges)
         // so unrelated one-way ingredients entering/leaving an SCC machine stay clean EdgeKind.material.
-        Map<Integer, Set<StackKey>> sccCycledResources = new HashMap<>();
+        var sccCycledResources = new Int2ObjectOpenHashMap<Set<StackKey>>();
         for (MutableEdge e : edges) {
             if (e.fromSourceCard) {
                 continue;
             }
-            Integer su = sccId.get(e.fromNodeId);
-            Integer sv = sccId.get(e.toNodeId);
-            if (su != null && su.equals(sv) && sccSize.getOrDefault(su, 0) > 1) {
-                sccCycledResources.computeIfAbsent(su, ignored -> new HashSet<>()).add(e.resource);
+            int su = sccId.getInt(e.fromNodeId);
+            int sv = sccId.getInt(e.toNodeId);
+            if (su >= 0 && su == sv && sccSize.getOrDefault(su, 0) > 1) {
+                sccCycledResources.computeIfAbsent(su, ignored -> new ObjectOpenHashSet<>()).add(e.resource);
             }
         }
         // Tag cycleFeed / cycleTransfer / cycleOutput only for resources that actually participate in the SCC
@@ -1280,11 +1298,11 @@ public final class FactoryPortLayout {
             if (e.loopBack || e.kind == DagEdgeRoute.EdgeKind.catalyst || e.kind == DagEdgeRoute.EdgeKind.autoLine) {
                 continue;
             }
-            Integer su = sccId.get(e.fromNodeId);
-            Integer sv = sccId.get(e.toNodeId);
-            int sizeU = su == null ? 0 : sccSize.getOrDefault(su, 0);
-            int sizeV = sv == null ? 0 : sccSize.getOrDefault(sv, 0);
-            if (su != null && su.equals(sv) && sizeU > 1) {
+            int su = sccId.getInt(e.fromNodeId);
+            int sv = sccId.getInt(e.toNodeId);
+            int sizeU = sccSize.get(su);
+            int sizeV = sccSize.get(sv);
+            if (su >= 0 && su == sv && sizeU > 1) {
                 e.kind = DagEdgeRoute.EdgeKind.cycleTransfer;
             } else if (sizeV > 1 && sizeU <= 1 && sccCycledResources.getOrDefault(sv, Set.of()).contains(e.resource)) {
                 e.kind = DagEdgeRoute.EdgeKind.cycleFeed;
@@ -1294,12 +1312,12 @@ public final class FactoryPortLayout {
         }
         // Homogeneity invariant: forward branches leaving the same output port share a trunk and T-junction,
         // so they must never switch cable jacket/color mid-fork. Unify mixed forward kinds to material.
-        Map<String, List<MutableEdge>> forwardByPort = new HashMap<>();
+        Map<String, List<MutableEdge>> forwardByPort = new Object2ObjectOpenHashMap<>();
         for (MutableEdge e : edges) {
             if (e.loopBack || e.kind == DagEdgeRoute.EdgeKind.catalyst || e.kind == DagEdgeRoute.EdgeKind.autoLine) {
                 continue;
             }
-            forwardByPort.computeIfAbsent(e.fromPortId, ignored -> new ArrayList<>(2)).add(e);
+            forwardByPort.computeIfAbsent(e.fromPortId, ignored -> new ObjectArrayList<>(2)).add(e);
         }
         for (List<MutableEdge> portEdges : forwardByPort.values()) {
             if (portEdges.size() < 2) {
@@ -1322,7 +1340,7 @@ public final class FactoryPortLayout {
     }
 
     private static Set<String> collectTargetNodeIds(List<LayoutNode> machines, FactoryPlanSnapshot snapshot) {
-        Set<String> targetNodeIds = new HashSet<>();
+        Set<String> targetNodeIds = new ObjectOpenHashSet<>();
         if (snapshot.targetOutputRatesPerSecond().isEmpty()) {
             return targetNodeIds;
         }
@@ -1345,13 +1363,13 @@ public final class FactoryPortLayout {
                                                                List<LayoutNode> sources,
                                                                List<MutableEdge> edges,
                                                                Set<String> targetNodeIds) {
-        Map<String, List<MutableEdge>> outAll = new HashMap<>();
-        Set<String> hasMachineIncoming = new HashSet<>();
+        Map<String, List<MutableEdge>> outAll = new Object2ObjectOpenHashMap<>();
+        Set<String> hasMachineIncoming = new ObjectOpenHashSet<>();
         for (LayoutNode m : machines) {
-            outAll.put(m.id, new ArrayList<>());
+            outAll.put(m.id, new ObjectArrayList<>());
         }
         for (LayoutNode s : sources) {
-            outAll.put(s.id, new ArrayList<>());
+            outAll.put(s.id, new ObjectArrayList<>());
         }
         for (MutableEdge e : edges) {
             if (e.loopBack || e.fromNodeId.equals(e.toNodeId)) {
@@ -1365,6 +1383,7 @@ public final class FactoryPortLayout {
                 hasMachineIncoming.add(e.toNodeId);
             }
         }
+        // The second traversal seeds its queue from this exact key order.
         Map<String, Integer> dist = new HashMap<>();
         Deque<String> queue = new ArrayDeque<>();
         for (LayoutNode s : sources) {
@@ -1413,26 +1432,26 @@ public final class FactoryPortLayout {
                                                 int cid,
                                                 List<LayoutNode> members,
                                                 List<MutableEdge> allEdges,
-                                                Map<String, Integer> sccId,
+                                                Object2IntMap<String> sccId,
                                                 Set<String> targetNodeIds,
                                                 Map<String, Integer> distFromSources) {
-        Set<String> memberIds = new HashSet<>(members.size() * 2);
+        Set<String> memberIds = new ObjectOpenHashSet<>(members.size() * 2);
         for (LayoutNode m : members) {
             memberIds.add(m.id);
         }
-        Set<String> extIn = new HashSet<>();
-        Set<String> extOut = new HashSet<>();
+        Set<String> extIn = new ObjectOpenHashSet<>();
+        Set<String> extOut = new ObjectOpenHashSet<>();
         for (String id : memberIds) {
             if (targetNodeIds.contains(id)) {
                 extOut.add(id);
             }
         }
-        List<MutableEdge> intraEdges = new ArrayList<>();
-        Map<String, List<MutableEdge>> intraOut = new HashMap<>(members.size() * 2);
-        Map<String, List<MutableEdge>> intraIn = new HashMap<>(members.size() * 2);
+        List<MutableEdge> intraEdges = new ObjectArrayList<>();
+        Map<String, List<MutableEdge>> intraOut = new Object2ObjectOpenHashMap<>(members.size() * 2);
+        Map<String, List<MutableEdge>> intraIn = new Object2ObjectOpenHashMap<>(members.size() * 2);
         for (String id : memberIds) {
-            intraOut.put(id, new ArrayList<>());
-            intraIn.put(id, new ArrayList<>());
+            intraOut.put(id, new ObjectArrayList<>());
+            intraIn.put(id, new ObjectArrayList<>());
         }
         for (MutableEdge e : allEdges) {
             if (e.loopBack) {
@@ -1460,8 +1479,8 @@ public final class FactoryPortLayout {
             } else if (!uIn && vIn) {
                 extIn.add(e.toNodeId);
             } else if (uIn) {
-                Integer sv = sccId.get(e.toNodeId);
-                if (sv == null || sv != cid) {
+                int sv = sccId.getInt(e.toNodeId);
+                if (sv != cid) {
                     extOut.add(e.fromNodeId);
                 }
             }
@@ -1473,9 +1492,9 @@ public final class FactoryPortLayout {
         // Target- and byproduct-weighted Eades-Lin-Smyth Greedy Feedback Arc Set:
         // keeps primary chemical synthesis steps strictly left-to-right and prefers cutting
         // target-exit or byproduct recycle edges as minimal loopBacks.
-        Set<String> active = new LinkedHashSet<>(memberIds);
-        List<String> leftOrder = new ArrayList<>(members.size());
-        List<String> rightOrder = new ArrayList<>(members.size());
+        Set<String> active = new ObjectLinkedOpenHashSet<>(memberIds);
+        List<String> leftOrder = new ObjectArrayList<>(members.size());
+        List<String> rightOrder = new ObjectArrayList<>(members.size());
 
         Comparator<String> sinkOrder = Comparator
                 .comparingInt((String id) -> targetNodeIds.contains(id) ? 0 : 1)
@@ -1496,7 +1515,7 @@ public final class FactoryPortLayout {
             boolean peeledSink;
             do {
                 peeledSink = false;
-                List<String> sinks = new ArrayList<>();
+                List<String> sinks = new ObjectArrayList<>();
                 for (String u : active) {
                     boolean hasActiveOut = false;
                     for (MutableEdge e : intraOut.getOrDefault(u, List.of())) {
@@ -1523,7 +1542,7 @@ public final class FactoryPortLayout {
             boolean peeledSource;
             do {
                 peeledSource = false;
-                List<String> srcs = new ArrayList<>();
+                List<String> srcs = new ObjectArrayList<>();
                 for (String u : active) {
                     boolean hasActiveIn = false;
                     for (MutableEdge e : intraIn.getOrDefault(u, List.of())) {
@@ -1582,7 +1601,7 @@ public final class FactoryPortLayout {
         }
 
         Collections.reverse(rightOrder);
-        Map<String, Integer> pos = new HashMap<>(members.size() * 2);
+        var pos = new Object2IntOpenHashMap<String>(members.size());
         int idx = 0;
         for (String u : leftOrder) {
             pos.put(u, idx++);
@@ -1615,12 +1634,12 @@ public final class FactoryPortLayout {
     private static void tarjan(
                                String v,
                                Map<String, List<MutableEdge>> adj,
-                               Map<String, Integer> index,
-                               Map<String, Integer> lowlink,
+                               Object2IntMap<String> index,
+                               Object2IntMap<String> lowlink,
                                Set<String> onStack,
                                Deque<String> stack,
-                               Map<String, Integer> sccId,
-                               Map<Integer, Integer> sccSize,
+                               Object2IntMap<String> sccId,
+                               Int2IntMap sccSize,
                                int[] counter) {
         int idx = counter[0]++;
         index.put(v, idx);
@@ -1636,7 +1655,7 @@ public final class FactoryPortLayout {
                 lowlink.put(v, Math.min(lowlink.getOrDefault(v, idx), index.getOrDefault(w, idx)));
             }
         }
-        if (Objects.equals(lowlink.get(v), index.get(v))) {
+        if (lowlink.getInt(v) == index.getInt(v)) {
             int cid = counter[1]++;
             int size = 0;
             while (!stack.isEmpty()) {
@@ -1652,7 +1671,7 @@ public final class FactoryPortLayout {
         }
     }
 
-    private static void breakCyclesDfs(String u, Map<String, List<MutableEdge>> adj, Map<String, Integer> color) {
+    private static void breakCyclesDfs(String u, Map<String, List<MutableEdge>> adj, Object2IntMap<String> color) {
         color.put(u, 1);
         for (MutableEdge e : adj.getOrDefault(u, List.of())) {
             if (e.loopBack) {
@@ -1676,12 +1695,12 @@ public final class FactoryPortLayout {
                                     List<LayoutNode> sources,
                                     List<MutableEdge> edges,
                                     FactoryPlanSnapshot snapshot) {
-        Map<String, List<String>> succ = new HashMap<>();
-        Map<String, List<String>> pred = new HashMap<>();
-        Map<String, LayoutNode> byId = new HashMap<>();
+        Map<String, List<String>> succ = new Object2ObjectOpenHashMap<>();
+        Map<String, List<String>> pred = new Object2ObjectOpenHashMap<>();
+        Map<String, LayoutNode> byId = new Object2ObjectOpenHashMap<>();
         for (LayoutNode m : machines) {
-            succ.put(m.id, new ArrayList<>());
-            pred.put(m.id, new ArrayList<>());
+            succ.put(m.id, new ObjectArrayList<>());
+            pred.put(m.id, new ObjectArrayList<>());
             byId.put(m.id, m);
         }
         for (MutableEdge e : edges) {
@@ -1697,10 +1716,10 @@ public final class FactoryPortLayout {
         }
         // Initialize from strictly monotonic ASAP layers (longest path from zero-in-degree machines),
         // pinning target sinks to maxDist so every forward edge satisfies layer[p] < layer[u] from step 0.
-        Map<String, Integer> asapMemo = new HashMap<>();
+        var asapMemo = new Object2IntOpenHashMap<String>(machines.size());
         int maxDist = 0;
         for (LayoutNode m : machines) {
-            int d = longestToSink(m.id, pred, asapMemo, new HashSet<>());
+            int d = longestToSink(m.id, pred, asapMemo, new ObjectOpenHashSet<>());
             maxDist = Math.max(maxDist, d);
         }
         Set<String> targetNodeIds = collectTargetNodeIds(machines, snapshot);
@@ -1712,7 +1731,7 @@ public final class FactoryPortLayout {
         // Min-total-edge-span relaxation (Gansner et al. 1993): preserves layer[p] < layer[m] < layer[s]
         // as a strict invariant while snugging raw-fed machines next to consumers and pulling multi-input
         // fan-in intermediates left to cut skip edges.
-        List<LayoutNode> relaxOrder = new ArrayList<>(machines);
+        List<LayoutNode> relaxOrder = new ObjectArrayList<>(machines);
         for (int pass = 0; pass < 8; pass++) {
             boolean reverse = (pass % 2 == 0);
             relaxOrder.sort(
@@ -1761,18 +1780,17 @@ public final class FactoryPortLayout {
             }
         }
         // Source cards: min(succ layer) - 1
-        Map<String, Integer> minSuccLayer = new HashMap<>();
+        var minSuccLayer = new Object2IntOpenHashMap<String>(sources.size());
         for (MutableEdge e : edges) {
             if (e.fromSourceCard) {
                 LayoutNode to = byId.get(e.toNodeId);
                 if (to != null) {
-                    minSuccLayer.merge(e.fromNodeId, to.layer, Math::min);
+                    minSuccLayer.mergeInt(e.fromNodeId, to.layer, (int a, int b) -> Math.min(a, b));
                 }
             }
         }
         for (LayoutNode s : sources) {
-            Integer ms = minSuccLayer.get(s.id);
-            s.layer = ms == null ? 0 : ms - 1;
+            s.layer = minSuccLayer.getOrDefault(s.id, 1) - 1;
         }
         int minLayer = 0;
         for (LayoutNode m : machines) {
@@ -1796,10 +1814,10 @@ public final class FactoryPortLayout {
     private static int longestToSink(
                                      String u,
                                      Map<String, List<String>> succ,
-                                     Map<String, Integer> memo,
+                                     Object2IntMap<String> memo,
                                      Set<String> visiting) {
-        Integer cached = memo.get(u);
-        if (cached != null) {
+        int cached = memo.getOrDefault(u, -1);
+        if (cached >= 0) {
             return cached;
         }
         if (!visiting.add(u)) {
@@ -1837,7 +1855,7 @@ public final class FactoryPortLayout {
         if (col.size() <= 1) {
             return;
         }
-        Map<String, Double> bary = new HashMap<>(col.size());
+        var bary = new Object2DoubleOpenHashMap<String>(col.size());
         for (int i = 0; i < col.size(); i++) {
             LayoutNode n = col.get(i);
             double sum = 0.0;
@@ -1885,7 +1903,7 @@ public final class FactoryPortLayout {
                 if (c.ports.size() <= 1) {
                     continue;
                 }
-                Map<String, Double> targetY = new HashMap<>();
+                var targetY = new Object2DoubleOpenHashMap<String>(c.ports.size());
                 for (FactoryPortAnchor.PortAnchor p : c.ports) {
                     double sum = 0.0;
                     int cnt = 0;
@@ -1909,7 +1927,7 @@ public final class FactoryPortLayout {
                 if (c.ports.size() <= 1) {
                     continue;
                 }
-                Map<String, Double> targetY = new HashMap<>();
+                var targetY = new Object2DoubleOpenHashMap<String>(c.ports.size());
                 for (FactoryPortAnchor.PortAnchor p : c.ports) {
                     double sum = 0.0;
                     int cnt = 0;
@@ -2017,7 +2035,7 @@ public final class FactoryPortLayout {
         double[] weight = new double[n];
         for (int i = 0; i < n; i++) {
             LayoutNode u = col.get(i);
-            List<WeightedTarget> samples = new ArrayList<>();
+            List<WeightedTarget> samples = new ObjectArrayList<>();
             for (SegmentHop h : inHops.getOrDefault(u.id, List.of())) {
                 LayoutNode other = allNodes.get(h.fromId);
                 if (other != null) {
@@ -2046,7 +2064,7 @@ public final class FactoryPortLayout {
         }
 
         // Pool Adjacent Violators (PAV) with exact non-overlap gaps
-        List<PavBlock> blocks = new ArrayList<>(n);
+        List<PavBlock> blocks = new ObjectArrayList<>(n);
         for (int i = 0; i < n; i++) {
             PavBlock b = new PavBlock(i, i, target[i] * weight[i], weight[i]);
             b.topY = target[i];
@@ -2176,7 +2194,7 @@ public final class FactoryPortLayout {
     // region gutter lanes, labels & metrics
 
     private static int assignGutterLanes(Iterable<GutterNet> nets, Map<String, LayoutNode> allNodes) {
-        List<GutterNet> active = new ArrayList<>();
+        List<GutterNet> active = new ObjectArrayList<>();
         for (GutterNet net : nets) {
             float min = Float.POSITIVE_INFINITY;
             float max = Float.NEGATIVE_INFINITY;
@@ -2213,7 +2231,7 @@ public final class FactoryPortLayout {
             }
             return Float.compare(a.minY, b.minY);
         });
-        List<List<float[]>> laneIntervals = new ArrayList<>();
+        List<List<float[]>> laneIntervals = new ObjectArrayList<>();
         for (GutterNet net : active) {
             int chosen = -1;
             for (int li = 0; li < laneIntervals.size(); li++) {
@@ -2231,7 +2249,7 @@ public final class FactoryPortLayout {
             }
             if (chosen < 0) {
                 chosen = laneIntervals.size();
-                laneIntervals.add(new ArrayList<>());
+                laneIntervals.add(new ObjectArrayList<>());
             }
             laneIntervals.get(chosen).add(new float[] { net.minY, net.maxY });
             net.laneIndex = chosen;
@@ -2256,10 +2274,10 @@ public final class FactoryPortLayout {
     }
 
     private static List<EdgeLabel> resolveLabelCollisions(List<EdgeLabel> raw) {
-        List<EdgeLabel> sorted = new ArrayList<>(raw);
+        List<EdgeLabel> sorted = new ObjectArrayList<>(raw);
         sorted.sort(Comparator.comparing((EdgeLabel l) -> !l.trunkLabel()).thenComparingDouble(EdgeLabel::x).thenComparingDouble(EdgeLabel::y));
-        List<float[]> placed = new ArrayList<>(sorted.size());
-        List<EdgeLabel> out = new ArrayList<>(sorted.size());
+        List<float[]> placed = new ObjectArrayList<>(sorted.size());
+        List<EdgeLabel> out = new ObjectArrayList<>(sorted.size());
         float boxW = 46.0f;
         float boxH = 10.0f;
         for (EdgeLabel l : sorted) {
@@ -2302,8 +2320,8 @@ public final class FactoryPortLayout {
 
     private static CrossingStats computeCrossings(List<RoutedEdge> edges, boolean bundle) {
         record Seg(String edgeId, String trunkKey, boolean horiz, float c, float a, float b) {}
-        List<Seg> hSegs = new ArrayList<>();
-        List<Seg> vSegs = new ArrayList<>();
+        List<Seg> hSegs = new ObjectArrayList<>();
+        List<Seg> vSegs = new ObjectArrayList<>();
         for (RoutedEdge e : edges) {
             String tk = bundle ? e.fromPortId() : e.edgeId();
             List<FloatPos> pts = e.points();
@@ -2320,8 +2338,8 @@ public final class FactoryPortLayout {
             }
         }
         int raw = 0;
-        Set<String> visualKeys = new HashSet<>();
-        Set<String> pairs = new HashSet<>();
+        Set<String> visualKeys = new ObjectOpenHashSet<>();
+        Set<String> pairs = new ObjectOpenHashSet<>();
         for (Seg h : hSegs) {
             for (Seg v : vSegs) {
                 if (h.edgeId.equals(v.edgeId)) {
@@ -2367,7 +2385,7 @@ public final class FactoryPortLayout {
         pts.add(new FloatPos(x, y));
     }
 
-    private record MultiSourcePinPlan(Map<String, Float> pinYByEdgeId, List<MultiSourceJunction> junctions) {}
+    private record MultiSourcePinPlan(Object2FloatMap<String> pinYByEdgeId, List<MultiSourceJunction> junctions) {}
 
     private static MultiSourcePinPlan computeMultiSourcePins(
                                                              List<MutableEdge> edges,
@@ -2377,19 +2395,19 @@ public final class FactoryPortLayout {
                                                              List<Map<String, GutterNet>> gutterNets,
                                                              int numGutters,
                                                              FactoryViewOptions opts,
-                                                             Map<String, Float> loopLaneY,
+                                                             Object2FloatMap<String> loopLaneY,
                                                              float maxRealBottom) {
-        Map<String, List<MutableEdge>> incomingByPort = new LinkedHashMap<>();
+        Map<String, List<MutableEdge>> incomingByPort = new Object2ObjectLinkedOpenHashMap<>();
         for (MutableEdge e : edges) {
             if (originKeysByInputPort.getOrDefault(e.toPortId, List.of()).size() > 1) {
-                incomingByPort.computeIfAbsent(e.toPortId, ignored -> new ArrayList<>()).add(e);
+                incomingByPort.computeIfAbsent(e.toPortId, ignored -> new ObjectArrayList<>(2)).add(e);
             }
         }
         if (incomingByPort.isEmpty()) {
-            return new MultiSourcePinPlan(Map.of(), List.of());
+            return new MultiSourcePinPlan(Object2FloatMaps.emptyMap(), List.of());
         }
-        Map<String, Float> result = new HashMap<>();
-        List<MultiSourceJunction> junctions = new ArrayList<>(incomingByPort.size());
+        var result = new Object2FloatOpenHashMap<String>();
+        List<MultiSourceJunction> junctions = new ObjectArrayList<>(incomingByPort.size());
         for (Map.Entry<String, List<MutableEdge>> entry : incomingByPort.entrySet()) {
             List<MutableEdge> incoming = entry.getValue();
             if (incoming.size() <= 1) {
@@ -2406,9 +2424,9 @@ public final class FactoryPortLayout {
             float tx = targetNode.x() + pv.relX();
             float ty = targetNode.y() + pv.relY();
             record Approach(MutableEdge edge, float prevX, float prevY) {}
-            List<Approach> above = new ArrayList<>();
-            List<Approach> level = new ArrayList<>();
-            List<Approach> below = new ArrayList<>();
+            List<Approach> above = new ObjectArrayList<>();
+            List<Approach> level = new ObjectArrayList<>();
+            List<Approach> below = new ObjectArrayList<>();
             for (MutableEdge e : incoming) {
                 float prevX;
                 float prevY;
@@ -2447,15 +2465,15 @@ public final class FactoryPortLayout {
                             .thenComparingDouble(Approach::prevY)
                             .thenComparing(a -> a.edge().id));
             level.sort(Comparator.comparing(a -> a.edge().id));
-            List<Approach> ordered = new ArrayList<>(incoming.size());
+            List<Approach> ordered = new ObjectArrayList<>(incoming.size());
             ordered.addAll(above);
             ordered.addAll(level);
             ordered.addAll(below);
             int k = ordered.size();
             float span = k == 2 ? multiSourceCompactSpan : Math.min(multiSourceMaxPinSpan, (k - 1) * 5.0f);
             float step = span / (k - 1);
-            List<String> orderedOrigins = new ArrayList<>(k);
-            List<Float> pinYs = new ArrayList<>(k);
+            List<String> orderedOrigins = new ObjectArrayList<>(k);
+            var pinYs = new FloatArrayList(k);
             for (int i = 0; i < k; i++) {
                 float pinY = ty - span * 0.5f + i * step;
                 MutableEdge me = ordered.get(i).edge();
@@ -2470,7 +2488,7 @@ public final class FactoryPortLayout {
                             tx,
                             ty,
                             List.copyOf(orderedOrigins),
-                            List.copyOf(pinYs)));
+                            FloatList.of(pinYs.toFloatArray())));
         }
         return new MultiSourcePinPlan(result, List.copyOf(junctions));
     }
@@ -2479,7 +2497,7 @@ public final class FactoryPortLayout {
         if (pts.size() <= 2) {
             return List.copyOf(pts);
         }
-        List<FloatPos> out = new ArrayList<>(pts.size());
+        List<FloatPos> out = new ObjectArrayList<>(pts.size());
         out.add(pts.get(0));
         for (int i = 1; i < pts.size() - 1; i++) {
             FloatPos a = out.get(out.size() - 1);
@@ -2533,7 +2551,7 @@ public final class FactoryPortLayout {
 
         final PresentationGroup group;
         final boolean input;
-        final List<FactoryPortAnchor.PortAnchor> ports = new ArrayList<>();
+        final List<FactoryPortAnchor.PortAnchor> ports = new ObjectArrayList<>();
 
         MutableCluster(PresentationGroup group, boolean input) {
             this.group = group;
@@ -2554,7 +2572,7 @@ public final class FactoryPortLayout {
         final FactoryPortAnchor.@Nullable SourceCardModel source;
         final List<MutableCluster> inClusters;
         final List<MutableCluster> outClusters;
-        final Map<String, Float> portRelY = new HashMap<>();
+        final Object2FloatMap<String> portRelY = new Object2FloatOpenHashMap<>(4);
         final float width;
         final float height;
         final float ioHeight;
@@ -2693,11 +2711,11 @@ public final class FactoryPortLayout {
         }
 
         NodePlacement freeze(Set<String> connectedPorts, Map<String, List<String>> originKeysByInputPort) {
-            Map<String, FactoryPortAnchor.PortAnchor> portMap = new LinkedHashMap<>();
-            List<FactoryPortAnchor.ClusterBox> frozenIn = new ArrayList<>(inClusters.size());
+            Map<String, FactoryPortAnchor.PortAnchor> portMap = new Object2ObjectLinkedOpenHashMap<>();
+            List<FactoryPortAnchor.ClusterBox> frozenIn = new ObjectArrayList<>(inClusters.size());
             float cy = headerHeight + ioPadTop;
             for (MutableCluster c : inClusters) {
-                List<FactoryPortAnchor.PortAnchor> fps = new ArrayList<>(c.ports.size());
+                List<FactoryPortAnchor.PortAnchor> fps = new ObjectArrayList<>(c.ports.size());
                 for (FactoryPortAnchor.PortAnchor p : c.ports) {
                     List<String> origins = originKeysByInputPort.getOrDefault(p.portId(), List.of());
                     FactoryPortAnchor.PortAnchor updated = p.withConnectionState(connectedPorts.contains(p.portId()), origins.size() > 1, origins);
@@ -2708,11 +2726,11 @@ public final class FactoryPortLayout {
                 frozenIn.add(new FactoryPortAnchor.ClusterBox(c.group.id(), FactoryPortAnchor.groupDisplayLabel(c.group), c.group.sortOrder(), true, cardPadX, cy, ioColumnWidth, ch, fps));
                 cy += ch + clusterGap;
             }
-            List<FactoryPortAnchor.ClusterBox> frozenOut = new ArrayList<>(outClusters.size());
+            List<FactoryPortAnchor.ClusterBox> frozenOut = new ObjectArrayList<>(outClusters.size());
             cy = headerHeight + ioPadTop;
             float outX = cardPadX + ioColumnWidth + flowBridgeWidth;
             for (MutableCluster c : outClusters) {
-                List<FactoryPortAnchor.PortAnchor> fps = new ArrayList<>(c.ports.size());
+                List<FactoryPortAnchor.PortAnchor> fps = new ObjectArrayList<>(c.ports.size());
                 for (FactoryPortAnchor.PortAnchor p : c.ports) {
                     FactoryPortAnchor.PortAnchor updated = p.withConnectionState(connectedPorts.contains(p.portId()), false, List.of());
                     fps.add(updated);
@@ -2755,7 +2773,7 @@ public final class FactoryPortLayout {
         boolean loopBack;
         double ratePerSecond;
         long catalystPerMachine;
-        final List<SegmentHop> hops = new ArrayList<>();
+        final List<SegmentHop> hops = new ObjectArrayList<>();
 
         MutableEdge(String id, String fromNodeId, String fromPortId, String toNodeId, String toPortId, StackKey resource, DagEdgeRoute.EdgeKind kind, boolean fromSourceCard, boolean byproduct, double ratePerSecond, long catalystPerMachine) {
             this.id = id;
@@ -2795,7 +2813,7 @@ public final class FactoryPortLayout {
 
         final String key;
         final MutableEdge edge;
-        final List<SegmentHop> hops = new ArrayList<>();
+        final List<SegmentHop> hops = new ObjectArrayList<>();
         float minY;
         float maxY;
         float srcY;

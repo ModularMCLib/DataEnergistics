@@ -1,7 +1,9 @@
 package com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus;
 
-import java.util.List;
-import java.util.Map;
+import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
+import it.unimi.dsi.fastutil.objects.Object2FloatMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectList;
 
 /**
  * Layout-only port of the native snapshot contract. Positive values denote present
@@ -9,9 +11,9 @@ import java.util.Map;
  * CraftingPlanGraph and its edge/port identity mapping.
  */
 public record FactoryPlanSnapshot(
-                                  List<FactoryStep> steps, Map<StackKey, Double> netInputRatesPerSecond,
-                                  Map<StackKey, SourceKind> inputSourceKinds, Map<StackKey, Double> targetOutputRatesPerSecond,
-                                  List<FactoryByproduct> byproducts) {
+                                  ObjectList<FactoryStep> steps, Object2DoubleMap<StackKey> netInputRatesPerSecond,
+                                  Object2ObjectMap<StackKey, SourceKind> inputSourceKinds, Object2DoubleMap<StackKey> targetOutputRatesPerSecond,
+                                  ObjectList<FactoryByproduct> byproducts) {
 
     public enum SourceKind {
         rawWorld,
@@ -23,9 +25,9 @@ public record FactoryPlanSnapshot(
         centralizedBus
     }
 
-    public record FactoryStep(String stepId, Map<StackKey, Double> inputRatesPerSecond,
-                              Map<StackKey, Double> outputRatesPerSecond, Map<StackKey, Float> outputChances,
-                              List<CatalystRequirement> catalysts, Map<StackKey, List<FlowLink>> incomingLinks,
+    public record FactoryStep(String stepId, Object2DoubleMap<StackKey> inputRatesPerSecond,
+                              Object2DoubleMap<StackKey> outputRatesPerSecond, Object2FloatMap<StackKey> outputChances,
+                              ObjectList<CatalystRequirement> catalysts, Object2ObjectMap<StackKey, ObjectList<FlowLink>> incomingLinks,
                               double utilization, boolean bottleneck) {}
 
     public record FlowLink(String fromNodeId, boolean fromSourceCard, double ratePerSecond, boolean byproduct) {}

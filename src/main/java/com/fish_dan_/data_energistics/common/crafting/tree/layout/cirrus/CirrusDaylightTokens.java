@@ -4,11 +4,12 @@
  */
 package com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Single source of truth for Cirrus Daylight color tokens and 7-step lookup ramps,
@@ -177,7 +178,7 @@ public final class CirrusDaylightTokens {
                 Neutral.textSecondary,
                 Neutral.swimAlt);
 
-        private static final Map<Integer, Ramp> byOpaqueRgb = buildLookup();
+        private static final Int2ObjectMap<Ramp> byOpaqueRgb = buildLookup();
 
         private Ramps() {}
 
@@ -189,8 +190,8 @@ public final class CirrusDaylightTokens {
             return byOpaqueRgb.get(opaque(argb));
         }
 
-        private static Map<Integer, Ramp> buildLookup() {
-            Map<Integer, Ramp> map = new HashMap<>(256);
+        private static Int2ObjectMap<Ramp> buildLookup() {
+            Int2ObjectMap<Ramp> map = new Int2ObjectOpenHashMap<>(256);
             // Strict precedence: semantic > origin > energy > neutral
             register(map, blue);
             register(map, cyan);
@@ -238,10 +239,10 @@ public final class CirrusDaylightTokens {
             for (int token : neutralTokens) {
                 map.putIfAbsent(opaque(token), neutral);
             }
-            return Map.copyOf(map);
+            return Int2ObjectMaps.unmodifiable(map);
         }
 
-        private static void register(Map<Integer, Ramp> map, Ramp ramp) {
+        private static void register(Int2ObjectMap<Ramp> map, Ramp ramp) {
             map.putIfAbsent(opaque(ramp.wash()), ramp);
             map.putIfAbsent(opaque(ramp.tint()), ramp);
             map.putIfAbsent(opaque(ramp.border()), ramp);

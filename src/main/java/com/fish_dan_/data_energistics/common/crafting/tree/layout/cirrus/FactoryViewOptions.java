@@ -5,7 +5,8 @@
  */
 package com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus;
 
-import java.util.LinkedHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
+
 import java.util.Objects;
 import java.util.Set;
 
@@ -172,7 +173,7 @@ public record FactoryViewOptions(
             }
             return withSoloKeys(Set.of(key));
         }
-        LinkedHashSet<String> next = new LinkedHashSet<>(soloKeys);
+        var next = new ObjectLinkedOpenHashSet<>(soloKeys);
         if (!next.remove(key)) {
             next.add(key);
         }

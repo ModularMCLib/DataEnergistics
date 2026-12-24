@@ -5,7 +5,8 @@
  */
 package com.fish_dan_.data_energistics.common.crafting.tree.layout.cirrus;
 
-import java.util.List;
+import it.unimi.dsi.fastutil.ints.IntList;
+
 import java.util.Locale;
 import java.util.Objects;
 
@@ -73,10 +74,10 @@ public record CirrusFactoryPalette(
                                    int sourceRoleAutoLine,
                                    int sourceRoleExternal,
                                    int sourceRoleCatalyst,
-                                   List<Integer> originPalette) {
+                                   IntList originPalette) {
 
     /** 14-color full-hue origin palette for Obsidian Blueprint (all >= 5.24:1 against #1C2528). */
-    public static final List<Integer> obsidianOriginPalette = List.of(
+    public static final IntList obsidianOriginPalette = IntList.of(
             0xFF60A5FA,
             0xFFFB923C,
             0xFF4ADE80,
@@ -93,7 +94,7 @@ public record CirrusFactoryPalette(
             0xFFFB7185);
 
     /** 14-color full-hue origin palette for Cyanotype Paper (all >= 3.71:1 against #D6E2E1). */
-    public static final List<Integer> cyanotypeOriginPalette = List.of(
+    public static final IntList cyanotypeOriginPalette = IntList.of(
             0xFF1D4ED8,
             0xFFC2410C,
             0xFF15803D,
@@ -227,8 +228,8 @@ public record CirrusFactoryPalette(
             cyanotypeOriginPalette);
 
     /** 14-color full-hue origin palette for Cirrus Daylight (OKLCH L=0.56, C=0.14; spec §6.4). */
-    public static final List<Integer> daylightOriginPalette = CirrusDaylightTokens.Ramps.origins.stream()
-            .map(CirrusDaylightTokens.Ramp::line).toList();
+    public static final IntList daylightOriginPalette = IntList.of(CirrusDaylightTokens.Ramps.origins.stream()
+            .mapToInt(CirrusDaylightTokens.Ramp::line).toArray());
 
     /** Legacy alias for {@link #cyanotypePaper}. */
     @Deprecated(forRemoval = false)
@@ -294,7 +295,7 @@ public record CirrusFactoryPalette(
             daylightOriginPalette);
 
     public CirrusFactoryPalette {
-        originPalette = List.copyOf(Objects.requireNonNull(originPalette, "originPalette"));
+        originPalette = IntList.of(Objects.requireNonNull(originPalette, "originPalette").toIntArray());
         if (originPalette.isEmpty()) {
             throw new IllegalArgumentException("originPalette must not be empty");
         }
@@ -305,7 +306,7 @@ public record CirrusFactoryPalette(
     }
 
     public int originColor(int index) {
-        return originPalette.get(Math.floorMod(index, originPalette.size()));
+        return originPalette.getInt(Math.floorMod(index, originPalette.size()));
     }
 
     /**

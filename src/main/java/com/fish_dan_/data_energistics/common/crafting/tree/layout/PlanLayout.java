@@ -24,7 +24,6 @@ import it.unimi.dsi.fastutil.objects.Object2DoubleLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2DoubleMaps;
 import it.unimi.dsi.fastutil.objects.Object2FloatMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
@@ -36,7 +35,6 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 import java.util.Comparator;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 /** Screen and export geometry. Only the original edges carry quantities. */
@@ -63,10 +61,6 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
                               Object2IntMap<StackKey> materials, Object2ObjectMap<PortKey, IntList> portFacts,
                               Object2ObjectMap<LinkKey, Relation> relations, Int2ObjectMap<ViewNode> visible,
                               Int2ObjectMap<Edge> edges) {}
-
-    private static LayoutOptions options() {
-        return LayoutOptions.defaults.withContextStripMode(LayoutOptions.ContextStripMode.hidden);
-    }
 
     /** A port retains its original edges even when its wire is hidden. */
     public record Port(int processId, int materialId, boolean input, int row, Point point,
@@ -103,7 +97,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
 
     public static PlanLayout compute(ViewGraph graph) {
         Projection p = project(graph);
-        var layout = FactoryPortLayout.compute(p.plan, options(), Map.of(), Map.of(), Object2IntMaps.emptyMap(), CirrusPalette.LIGHT);
+        var layout = FactoryPortLayout.compute(p.plan);
         return publish(p, layout);
     }
 
@@ -320,7 +314,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
         }
     }
 
-    private static PlanLayout publish(Projection p, FactoryPortLayout.LayoutResult layout) {
+    private static PlanLayout publish(Projection p, FactoryPortLayout.Result layout) {
         double dx = -layout.contentMinX(), dy = -layout.contentMinY();
         ObjectList<PlacedNode> cards = new ObjectArrayList<>(layout.nodes().size());
         for (var n : layout.nodes()) {
@@ -341,7 +335,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
             portRoutes.computeIfAbsent(e.toPortId(), k -> new IntArrayList()).add(id);
             ObjectList<Point> points = new ObjectArrayList<>(e.points().size());
             for (var a : e.points()) points.add(new Point(a.x() + dx, a.y() + dy));
-            int color = layout.coloring().colorForEdge(e.edgeId(), 0xff435771);
+            int color = layout.colors().getOrDefault(e.edgeId(), 0xff435771);
             routes.add(new Route(id, ref.materialFlow ? to : from, ref.materialFlow ? from : to,
                     ref.materialFlow, ref.edgeIds, e.fromPortId(), e.kind().name(), color, e.loopBack(),
                     e.multiSourceTarget(), e.multiSourceCount(), points));
@@ -364,7 +358,7 @@ public record PlanLayout(ObjectList<PlacedNode> nodes, ObjectList<Route> edges, 
         ObjectList<Junction> tees = new ObjectArrayList<>();
         for (var trunk : layout.trunks()) for (var t : trunk.tees()) tees.add(new Junction(trunk.fromPortId(),
                 new Point(t.x() + dx, t.y() + dy), t.trunkDx(), t.trunkDy(), t.branchDx(), t.branchDy(),
-                layout.coloring().colorForEdge(trunk.representativeEdgeId(), 0xff435771)));
+                layout.colors().getOrDefault(trunk.representativeEdgeId(), 0xff435771)));
         ObjectList<EdgeLabel> labels = new ObjectArrayList<>();
         for (var l : layout.labels()) if (routeById.containsKey(l.edgeId())) labels.add(new EdgeLabel(routeById.getInt(l.edgeId()),
                 new Point(l.x() + dx, l.y() + dy), l.trunkLabel()));

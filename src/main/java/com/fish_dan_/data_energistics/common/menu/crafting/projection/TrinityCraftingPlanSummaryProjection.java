@@ -10,6 +10,7 @@ import com.fish_dan_.data_energistics.common.crafting.trinity.planning.progress.
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.TrinityCraftingCycleSummaryProjection;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingCycleSummary;
 import com.fish_dan_.data_energistics.common.menu.crafting.projection.cycle.model.TrinityCraftingExactPlanAmounts;
+import com.fish_dan_.data_energistics.integration.ae.ae2ct.display.Ae2CraftingTree;
 
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
@@ -77,7 +78,9 @@ public final class TrinityCraftingPlanSummaryProjection {
         started = timing.start();
         var nativeSummary = new CraftingPlanSummary(plan.bytes(), false, new ObjectImmutableList<>(entries));
         timing.record(TrinitySubstage.NATIVE_SUMMARY, started);
-        return new Confirmation(nativeSummary, TrinityCraftingCycleSummaryProjection.create(plan, available, exact, timing));
+        var cycles = TrinityCraftingCycleSummaryProjection.create(plan, available, exact, timing);
+        Ae2CraftingTree.attach(nativeSummary, plan);
+        return new Confirmation(nativeSummary, cycles);
     }
 
     /**
@@ -114,7 +117,9 @@ public final class TrinityCraftingPlanSummaryProjection {
         } else {
             amounts.computeIfAbsent(plan.finalOutput().what(), ignored -> new Amounts());
         }
-        return summarize(plan.bytes(), true, amounts);
+        var summary = summarize(plan.bytes(), true, amounts);
+        Ae2CraftingTree.attachDiagnostic(summary, plan.finalOutput());
+        return summary;
     }
 
     /**
@@ -141,7 +146,9 @@ public final class TrinityCraftingPlanSummaryProjection {
         if (groups.size() <= 1) return plan;
         var entries = new ObjectArrayList<CraftingPlanSummaryEntry>(plan.getEntries().size());
         groups.values().forEach(entries::addAll);
-        return new CraftingPlanSummary(plan.getUsedBytes(), plan.isSimulation(), new ObjectImmutableList<>(entries));
+        var ordered = new CraftingPlanSummary(plan.getUsedBytes(), plan.isSimulation(), new ObjectImmutableList<>(entries));
+        Ae2CraftingTree.copy(plan, ordered);
+        return ordered;
     }
 
     private static CraftingPlanSummary summarize(long bytes,

@@ -165,8 +165,7 @@ public final class CardStyle {
         double x = c.x(), y = c.y(), w = c.w(), h = c.h();
         int edge = c.missing() ? GraphColors.MISSING : c.cycle() >= 0 ? GraphColors.LOOP_BORDER : PlanSkin.OUTLINE;
         int face = c.missing() ? SHORTAGE_FACE : c.source() ? MATERIAL_FACE : macro ? MACRO_FACE : RAIL_PLATE;
-        // Chamfered pixel metal corners, a single shell, actual DE highlight/shadow colors.
-        plate(g, x, y, w, h, face, edge, 2);
+        plate(g, x, y, w, h, face, edge);
         if (selected) {
             ring(g, x + 1, y + 1, w - 2, h - 2, GraphColors.ACCENT);
             rect(g, x + 2, y + 2, w - 4, 1, PlanSkin.SELECTED_RIM);
@@ -239,14 +238,12 @@ public final class CardStyle {
         rect(g, x, y + h - 1, w, 1, color);
     }
 
-    private static <X extends Exception> void plate(Paint<X> g, double x, double y, double w, double h, int face, int border, int corner) throws X {
-        rect(g, x + corner, y, w - 2 * corner, h, border);
-        rect(g, x, y + corner, w, h - 2 * corner, border);
-        rect(g, x + 1, y + corner, w - 2, h - 2 * corner, face);
-        rect(g, x + corner, y + 1, w - 2 * corner, h - 2, face);
-        rect(g, x + corner, y + 1, w - 2 * corner, 1, PlanSkin.RIM);
-        rect(g, x + 1, y + corner + 1, 1, h - 2 * corner - 2, PlanSkin.RIM);
-        rect(g, x + corner, y + h - 3, w - 2 * corner, 2, PlanSkin.LOW);
-        rect(g, x + w - 2, y + corner + 1, 1, h - 2 * corner - 2, PlanSkin.LOW);
+    private static <X extends Exception> void plate(Paint<X> g, double x, double y, double w, double h, int face, int border) throws X {
+        rect(g, x, y, w, h, border);
+        rect(g, x + 1, y + 1, w - 2, h - 2, face);
+        rect(g, x + 1, y + 1, w - 2, 1, PlanSkin.RIM);
+        rect(g, x + 1, y + 2, 1, h - 5, PlanSkin.RIM);
+        rect(g, x + 1, y + h - 3, w - 2, 2, PlanSkin.LOW);
+        rect(g, x + w - 2, y + 2, 1, h - 5, PlanSkin.LOW);
     }
 }

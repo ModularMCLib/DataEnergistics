@@ -1,4 +1,4 @@
-package com.modularmc.de.core.mixin;
+package com.modularmc.de.core.mixins;
 
 import com.modularmc.de.core.config.DEEarlyConfig;
 import org.jspecify.annotations.NullMarked;

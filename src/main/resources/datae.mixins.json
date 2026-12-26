@@ -5,7 +5,7 @@
 		"minVersion": "0.5.5"
 	},
 	"package": "com.modularmc.de.core.mixins",
-	"plugin": "com.modularmc.de.core.mixin.DEMixinPlugin",
+	"plugin": "com.modularmc.de.core.mixins.DEMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [],
 	"client": [],

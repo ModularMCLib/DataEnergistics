@@ -1,5 +1,8 @@
 import org.slf4j.event.Level
 
+def modId = providers.gradleProperty('mod_id').get()
+def mavenGroup = providers.gradleProperty('maven_group').get()
+
 neoForge {
     version = libs.versions.neoForge.get()
 
@@ -15,13 +18,13 @@ neoForge {
 
     mods {
         // define mod <-> source bindings
-        "${mod_id}" {
+        "${modId}" {
             sourceSet(sourceSets.main)
             sourceSet(sourceSets.client)
             sourceSet(sourceSets.extra)
             sourceSet(sourceSets.clientExtra)
         }
-        "${mod_id}_gametest" {
+        "${modId}_gametest" {
             sourceSet(sourceSets.main)
             sourceSet(sourceSets.client)
             sourceSet(sourceSets.test)
@@ -38,7 +41,7 @@ neoForge {
             ideName = "All Client"
 
             gameDirectory.set(file('run/all/client'))
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
         }
 
         server {
@@ -48,7 +51,7 @@ neoForge {
 
             gameDirectory.set(file('run/all/server'))
             programArguments.addAll('--nogui', '--world', 'world-extra')
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
         }
 
         loginClient {
@@ -58,7 +61,7 @@ neoForge {
             devLogin = true
 
             gameDirectory.set(file('run/login/client'))
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
         }
 
         loginserver {
@@ -68,7 +71,7 @@ neoForge {
 
             gameDirectory.set(file('run/login/server'))
             programArguments.addAll('--nogui', '--world', 'world-extra')
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
         }
 
         // Client without the extra source sets
@@ -78,7 +81,7 @@ neoForge {
             ideName = "Clean Client"
 
             gameDirectory.set(file('run/clean/client'))
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
         }
 
         cleanServer {
@@ -88,7 +91,7 @@ neoForge {
 
             gameDirectory.set(file('run/clean/server'))
             programArgument '--nogui'
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
         }
 
         // This run config launches GameTestServer and runs all registered gametests, then exits.
@@ -100,7 +103,7 @@ neoForge {
             ideName = "Game Tests"
 
             gameDirectory.set(file('run/gametest/server'))
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
             environment('TEST', 'true')
         }
 
@@ -111,7 +114,7 @@ neoForge {
             ideName = "Game Tests (Client)"
 
             gameDirectory.set(file('run/gametest/client'))
-            systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
+            systemProperty('neoforge.enabledGameTestNamespaces', modId)
             environment('TEST', 'true')
         }
 
@@ -121,7 +124,7 @@ neoForge {
             ideName = "Data Generation (Client)"
 
             gameDirectory.set(file('run/data'))
-            programArguments.addAll('--mod', project.mod_id, '--all',
+            programArguments.addAll('--mod', modId, '--all',
                     '--output', file('src/generated').absolutePath,
                     '--existing', file('src/main/resources').absolutePath)
         }
@@ -132,16 +135,16 @@ neoForge {
             ideName = "Data Generation (Server)"
 
             gameDirectory.set(file('run/data'))
-            programArguments.addAll('--mod', project.mod_id, '--all',
+            programArguments.addAll('--mod', modId, '--all',
                     '--output', file('src/generated').absolutePath,
                     '--existing', file('src/main/resources').absolutePath)
         }
 
         configureEach {
             loadedMods = [mods.getByName(name in ['gameTestServer', 'gameTestClient']
-                    ? "${project.mod_id}_gametest" : project.mod_id)]
+                    ? "${modId}_gametest" : modId)]
             systemProperty 'forge.logging.markers', 'REGISTRIES'
-            jvmArgument("-ea:${project.maven_group}...")
+            jvmArgument("-ea:${mavenGroup}...")
             logLevel = Level.INFO
         }
     }

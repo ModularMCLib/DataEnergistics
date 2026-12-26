@@ -29,8 +29,10 @@ tasks.named('javadoc', Javadoc) {
     include '**/*.java'
 }
 
+def projectName = name
+
 base {
-    archivesName = "${project.name}-${libs.versions.minecraft.get()}"
+    archivesName = "${projectName}-${libs.versions.minecraft.get()}"
 }
 
 def packagedLegalFiles = rootProject.files(
@@ -49,7 +51,7 @@ afterEvaluate {
         destinationDirectory = file('build/libs/')
         manifest.attributes([
                 'MixinConfigs'          : "${mod_id}.mixins.json",
-                'Specification-Title'   : project.name,
+                'Specification-Title'   : projectName,
                 'Specification-Version' : mod_version,
                 'Specification-Vendor'  : 'FishDan and QiuYe',
                 'Implementation-Title'  : base.archivesName,

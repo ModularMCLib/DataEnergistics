@@ -81,16 +81,6 @@ license = "${mod_license}"
         curseforge = "guideme"
 
 [[dependencies.${mod_id}]]
-    modId = "ae2"
-    type = "required"
-    versionRange = "[${ae2_version},)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "applied-energistics-2"
-
-[[dependencies.${mod_id}]]
     modId = "ldlib2"
     type = "required"
     versionRange = "[${ldlib_version},)"
@@ -99,6 +89,17 @@ license = "${mod_license}"
     [dependencies.${mod_id}.mc-publish]
         ignore = false
         curseforge = "ldlib"
+
+# Optional integrations.
+[[dependencies.${mod_id}]]
+    modId = "ae2"
+    type = "optional"
+    versionRange = "[${ae2_version},)"
+    ordering = "AFTER"
+    side = "BOTH"
+    [dependencies.${mod_id}.mc-publish]
+        ignore = false
+        curseforge = "applied-energistics-2"
 
 [[dependencies.${mod_id}]]
     modId = "jei"

@@ -15,10 +15,13 @@ dependencies {
     jarJar(api(forge.mixinsplice.get()))
     api(forge.ldlib2)
 
-    // ModAccessor 1.2.1 cannot transform Java 25 class files.
-    api(forge.ae2)
     api(forge.guideme)
-    api(forge.ae2wt)
+
+    // Optional AE2 integrations for development.
+    compileOnly(forge.ae2)
+    compileOnly(forge.ae2wt)
+    localRuntime(forge.ae2)
+    localRuntime(forge.ae2wt)
 
     compileOnly(forge.bundles.jei)
     clientLocalRuntime(forge.jei.neoforge.impl)

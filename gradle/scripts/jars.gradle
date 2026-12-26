@@ -14,16 +14,19 @@ java {
     withSourcesJar()
 }
 
-// Use delombok'd files for sources
 sourcesJar {
     exclude {
-        sourceSets.main.allSource.contains it.file
+        sourceSets.main.resources.contains(it.file)
     }
-    from delombok
-    // Use the packaged copies so the main source exclusion does not drop bundled licenses.
+    // Include only the packaged licenses from the resources.
     from(tasks.named('processResources')) {
         include 'META-INF/licenses/**'
     }
+}
+
+// Delombok can copy Kotlin files when Java and Kotlin share a source directory.
+tasks.named('javadoc', Javadoc) {
+    include '**/*.java'
 }
 
 base {

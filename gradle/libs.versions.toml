@@ -1,7 +1,7 @@
 [versions]
-minecraft = "26.1.2"
+minecraft = "26.3"
 java = "25"
-neoForge = "26.1.2.126"
+neoForge = "26.3.0.119"
 loader = "11"
 shadow = "9.6.1"
 spotless = "8.10.4"

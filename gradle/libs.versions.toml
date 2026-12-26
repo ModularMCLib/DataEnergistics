@@ -1,20 +1,19 @@
 [versions]
-minecraft = "1.21.1"
-neoForge = "21.1.265"
-loader = "4"
-parchment = "2024.11.17" # https://parchmentmc.org/docs/getting-started
+minecraft = "26.1.2"
+java = "25"
+neoForge = "26.1.2.126"
+loader = "11"
 shadow = "9.6.1"
 spotless = "8.10.4"
 modDevGradle = "2.0.147"
 lombok = "9.8.2"
 modaccessor = "1.2.1"
 jetbrains-annotations = "26.1.0"
-jspecify = "1.0.1"
+jspecify = "1.0.0"
 renderNurse = "0.0.26"
 mixin = "0.8.7"
-conditional-mixin = "0.6.5"
-mixinsquared = "0.3.7"
-polymixin = "1.0.2"
+kotlin = "2.5.0"
+zstd = "1.6.0-3"
 
 [libraries]
 minecraft               = { module = "com.mojang:minecraft", version.ref = "minecraft" }
@@ -24,9 +23,8 @@ jetbrains-annotations   = { module = "org.jetbrains:annotations", version.ref = 
 jspecify                = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 renderNurse             = { module = "net.neoforged:render-nurse", version.ref = "renderNurse" }
 mixin                   = { module = "org.spongepowered:mixin", version.ref = "mixin" }
-conditional-mixin       = { module = "me.fallenbreath:conditional-mixin-neoforge", version.ref = "conditional-mixin" }
-mixinsquared-common     = { module = "com.github.bawnorton.mixinsquared:mixinsquared-common", version.ref = "mixinsquared" }
-mixinsquared-neoforge   = { module = "com.github.bawnorton.mixinsquared:mixinsquared-neoforge", version.ref = "mixinsquared" }
+kotlin-stdlib           = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
+zstd                    = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
 
 [plugins]
 modDevGradle            = { id = "net.neoforged.moddev", version.ref = "modDevGradle" }
@@ -34,3 +32,4 @@ shadow                  = { id = "com.gradleup.shadow", version.ref = "shadow" }
 spotless                = { id = "com.diffplug.spotless", version.ref = "spotless" }
 lombok                  = { id = "io.freefair.lombok", version.ref = "lombok" }
 modaccessor             = { id = "dev.vfyjxf.modaccessor", version.ref = "modaccessor" }
+kotlin-jvm              = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

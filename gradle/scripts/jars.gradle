@@ -14,20 +14,25 @@ java {
     withSourcesJar()
 }
 
-// Use delombok'd files for sources
 sourcesJar {
     exclude {
-        sourceSets.main.allSource.contains it.file
+        sourceSets.main.resources.contains(it.file)
     }
-    from delombok
-    // Use the packaged copies so the main source exclusion does not drop bundled licenses.
+    // Include only the packaged licenses from the resources.
     from(tasks.named('processResources')) {
         include 'META-INF/licenses/**'
     }
 }
 
+// Delombok can copy Kotlin files when Java and Kotlin share a source directory.
+tasks.named('javadoc', Javadoc) {
+    include '**/*.java'
+}
+
+def projectName = name
+
 base {
-    archivesName = "${project.name}-${libs.versions.minecraft.get()}"
+    archivesName = "${projectName}-${libs.versions.minecraft.get()}"
 }
 
 def packagedLegalFiles = rootProject.files(
@@ -45,8 +50,8 @@ afterEvaluate {
     tasks.withType(org.gradle.jvm.tasks.Jar).configureEach {
         destinationDirectory = file('build/libs/')
         manifest.attributes([
-                'MixinConfigs'          : "data_energistics.mixins.json",
-                'Specification-Title'   : project.name,
+                'MixinConfigs'          : "${mod_id}.mixins.json",
+                'Specification-Title'   : projectName,
                 'Specification-Version' : mod_version,
                 'Specification-Vendor'  : 'FishDan and QiuYe',
                 'Implementation-Title'  : base.archivesName,

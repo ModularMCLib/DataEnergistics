@@ -6,6 +6,7 @@ plugins {
     alias libs.plugins.modDevGradle
     alias libs.plugins.spotless
     alias libs.plugins.lombok
+    alias libs.plugins.kotlin.jvm
     alias libs.plugins.modaccessor
 }
 
@@ -20,12 +21,13 @@ version = "${mod_version}" + (isSnapshot ? "-SNAPSHOT" : "")
 boolean isCI = System.getenv("CI") != null
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(libs.versions.java.get().toInteger())
 }
 
 sourceSets {
     main.resources {
-        srcDir 'src/generated/resources'
+        srcDir 'src/generated/client'
+        srcDir 'src/generated/server'
     }
 
     client {

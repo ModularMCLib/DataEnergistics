@@ -1,9 +1,0 @@
-{
-	"replace": false,
-	"values": [
-		{ "id": "mekanism:basic_chemical_tank", "required": false },
-		{ "id": "mekanism:advanced_chemical_tank", "required": false },
-		{ "id": "mekanism:elite_chemical_tank", "required": false },
-		{ "id": "mekanism:ultimate_chemical_tank", "required": false }
-	]
-}

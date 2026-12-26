@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       version:
-        description: 'Version identifier; 1.21'
+        description: 'Version branch, e.g. 26.1 or 1.21'
         required: true
         type: string
       release-body:
@@ -33,14 +33,18 @@ jobs:
       CI: 'true'
     outputs:
       ver: ${{ steps.ver.outputs.version }}
+      minecraft: ${{ steps.setup.outputs.minecraft-version }}
+      java: ${{ steps.setup.outputs.java-version }}
+      archive: ${{ steps.setup.outputs.archive-base-name }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag-name }}
       - name: Setup Build
         uses: ./.github/actions/build_setup
+        id: setup
         with:
-          ref: ${{ inputs.tag-name }}
+          version-branch: ${{ inputs.version }}
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Get Version
@@ -91,20 +95,20 @@ jobs:
 #      - name: Download artifacts
 #        uses: actions/download-artifact@v4
 #        with:
-#          name: build-artifacts-${{ inputs.tag-name }}
+#          name: build-artifacts-${{ inputs.version }}
 #      - name: Publish Mod
 #        env:
-#          MC_VERSION: ${{ inputs.version == '1.21' && '1.21.1' || '1.20.1' }}
-#          LOADER: ${{ inputs.version == '1.21' && 'neoforge' || 'forge' }}
-#          JAVA: ${{ inputs.version == '1.21' && '21' || '17' }}
-#          VERSION_TYPE: ${{ inputs.version == '1.21' && 'alpha' || 'beta' }}
+#          MC_VERSION: ${{ needs.build.outputs.minecraft }}
+#          LOADER: neoforge
+#          JAVA: ${{ needs.build.outputs.java }}
+#          VERSION_TYPE: beta
 #        uses: Kir-Antipov/mc-publish@v3.3.0
 #        with:
 #          modrinth-id: ${{ vars.MODRINTH_ID }}
 #          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
 #          files: |
-#            ./data_energistics-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar
-#            ./!(data_energistics-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar)
+#            ./${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar
+#            ./!(${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar)
 #          name: 'Data Energistics ${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
 #          version: 'mc${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
 #          version-type: ${{ env.VERSION_TYPE }}
@@ -127,9 +131,9 @@ jobs:
           name: build-artifacts-${{ inputs.version }}
       - name: Publish Mod
         env:
-          MC_VERSION: '1.21.1'
+          MC_VERSION: ${{ needs.build.outputs.minecraft }}
           LOADER: neoforge
-          JAVA: '21'
+          JAVA: ${{ needs.build.outputs.java }}
           VERSION_TYPE: beta
         uses: Kira-NT/mc-publish@v3.3.1
         with:
@@ -137,8 +141,8 @@ jobs:
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           environment: 'client | server'
           files: |
-            ./data_energistics-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar
-            ./!(data_energistics-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar)
+            ./${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar
+            ./!(${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar)
           name: 'Data Energistics ${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version: 'mc${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version-type: ${{ env.VERSION_TYPE }}
@@ -170,8 +174,10 @@ jobs:
           git commit -am "Bump version to ${BUMPED}"
       - name: Prepend to CHANGELOG
         if: inputs.changelog-body
+        env:
+          CHANGELOG_BODY: ${{ inputs.changelog-body }}
         run: |
-          { head -n 2 CHANGELOG.md; echo -e "${{ inputs.changelog-body }}"; tail -n +3 CHANGELOG.md; } > temp.md && mv temp.md CHANGELOG.md
+          { head -n 2 CHANGELOG.md; printf '%s\n' "$CHANGELOG_BODY"; tail -n +3 CHANGELOG.md; } > temp.md && mv temp.md CHANGELOG.md
           git commit -am "Updated CHANGELOG"
       - name: Push and PR
         env:

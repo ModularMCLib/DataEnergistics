@@ -16,6 +16,18 @@ repositories {
             includeModule("org.appliedenergistics", "guideme")
             includeGroup("io.github.pedroksl")
             includeGroup("io.github.glodblock")
+            includeGroup("org.jspecify")
+            includeGroupAndSubgroups("org.jetbrains")
+            includeModule("com.github.luben", "zstd-jni")
+        }
+    }
+    maven {
+        name = "ModularMCLib"
+        url = uri("https://maven.fury.io/modularmclib/")
+        content {
+            includeGroup("com.modularmc.mmclutils")
+            includeGroup("com.modularmc.registrate")
+            includeGroup("com.modularmc.mixinsplice")
         }
     }
     exclusiveContent { // conditional-mixin official publications
@@ -154,10 +166,6 @@ repositories {
     exclusiveContent { // terraformers - EMI
         forRepository { maven { url = "https://maven.terraformersmc.com/releases/" } }
         filter { includeGroup("dev.emi") }
-    }
-    exclusiveContent { // KotlinForForge
-        forRepository { maven { url = "https://thedarkcolour.github.io/KotlinForForge/" } }
-        filter { includeGroup("thedarkcolour") }
     }
     exclusiveContent { // Curios
         forRepository { maven { url = "https://maven.theillusivec4.top/" } }

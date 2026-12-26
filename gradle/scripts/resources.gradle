@@ -30,35 +30,26 @@ tasks.matching { it.name.startsWith('prepare') }.configureEach {
         mkdir('run/login/server')
         mkdir('run/gametest/client')
         mkdir('run/gametest/server')
-        mkdir('run/data')
+        mkdir('run/data/client')
+        mkdir('run/data/server')
     }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
-    var neoVersion = libs.versions.neoForge.get()
-    neoVersion = neoVersion.substring(0, neoVersion.lastIndexOf('.'))
     var replaceProperties = [
             version                 : version_toml,
             mod_id                  : mod_id,
-            minecraft_version       : "[1.21, 1.21.1]",
+            minecraft_version       : "[${libs.versions.minecraft.get()}]",
             loader_version          : libs.versions.loader.get(),
-            neo_version             : neoVersion,
+            neo_version             : libs.versions.neoForge.get(),
             ae2_version             : forge.versions.ae2.get(),
             guideme_version         : forge.versions.guideme.get(),
-            configuration_version   : forge.versions.configuration.get().replace('-neoforge', ''),
-            conditional_mixin_version: libs.versions.conditional.mixin.get(),
-            ctm_version             : forge.versions.ctm.get(),
-            mdlib_version           : forge.versions.mdlib.get(),
-            polymixin_version       : libs.versions.polymixin.get(),
-            ldlib_version           : forge.versions.ldlib.get(),
+            configuration_version   : forge.versions.configuration.get().tokenize('+')[0],
+            mmclutils_version       : forge.versions.mmclutils.get(),
+            registratelib_version   : forge.versions.registratelib.get(),
+            mixinsplice_version     : forge.versions.mixinsplice.get(),
+            ldlib_version           : forge.versions.ldlib2.get(),
             jei_version             : forge.versions.jei.get(),
-            emi_version             : forge.versions.emi.get(),
-            jade_version            : forge.versions.jade.get(),
-            journeymap_version      : forge.versions.jmcompat.get(),
-            xaerolib_version        : forge.versions.xaerolib.get(),
-            ftbchunks_version       : forge.versions.ftbchunks.get(),
-            ftbteams_version        : forge.versions.ftbteams.get(),
-            ftbquests_version       : forge.versions.ftbquests.get(),
             mod_license             : mod_license,
             mod_name                : mod_name,
             mod_description         : mod_description,

@@ -1,4 +1,0 @@
-{
-	"$schema": "schema.json",
-	"includes": ["terminals/pattern_encoding_terminal.json"]
-}

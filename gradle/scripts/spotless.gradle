@@ -22,10 +22,25 @@ spotless {
         endWithNewline()
         eclipse('4.31').configFile(formatFile)
     }
+    kotlin {
+        target 'src/main/java/**/*.kt', 'src/test/java/**/*.kt'
+
+        ktlint().setEditorConfigPath(file("$rootDir/gradle/spotless/spotless.ktlint"))
+
+        toggleOffOn()
+        replaceRegex(
+            'empty Kotlin function bodies',
+            /(?m)(fun[^\n{=]*\([^)]*\)(?:\s*:\s*[^\n{=]+)?\s*)\{\r?\n[ \t]*\}/,
+            '$1{}'
+        )
+        trimTrailingWhitespace()
+        leadingSpacesToTabs()
+        endWithNewline()
+    }
     json {
         target('src/*/resources/**/*.json', 'src/*/resources/**/*.mcmeta')
         // Preserve the exported GameTest fixture, which exceeds Biome's file size limit.
-        targetExclude 'src/generated/resources/**', 'src/test/resources/fixtures/trinity/plansnapshot_tds.json'
+        targetExclude 'src/generated/**', 'src/test/resources/fixtures/**'
         biome()
         trimTrailingWhitespace()
         leadingSpacesToTabs()

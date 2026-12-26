@@ -3,16 +3,16 @@
 mmclutils         = "0.1.0-SNAPSHOT"
 registratelib     = "2.0.0-SNAPSHOT"
 mixinsplice       = "1.0.0-SNAPSHOT"
-configuration     = "4.1.2+26.1.2"
-ldlib2            = "26.1.2.52"
+configuration     = "4.1.3+26.2"
+ldlib2            = "26.2.2.52"
 
 # Applied Energistics
-ae2               = "26.1.15-beta"
-guideme           = "26.1.17-beta"
-ae2wt             = "9568092" # CurseForge file ID
+ae2               = "26.2.1-alpha"
+guideme           = "26.2.2-alpha"
+ae2wt             = "26.2.0-beta"
 
 # Recipe viewers
-jei               = "29.54.0.123"
+jei               = "30.48.0.244"
 emi               = "1.1.24+1.21.1"
 
 [libraries]
@@ -21,17 +21,17 @@ mmclutils         = { module = "com.modularmc.mmclutils:mmclutils-26.1.2", versi
 registratelib     = { module = "com.modularmc.registrate:registratelib-26.1.2", version.ref = "registratelib" }
 mixinsplice       = { module = "com.modularmc.mixinsplice:mixinsplice-neoforge", version.ref = "mixinsplice" }
 configuration     = { module = "dev.toma.configuration:configuration-neoforge", version.ref = "configuration" }
-ldlib2            = { module = "com.lowdragmc.ldlib2:ldlib2-neoforge-26.1", version.ref = "ldlib2" }
+ldlib2            = { module = "com.lowdragmc.ldlib2:ldlib2-neoforge-26.2", version.ref = "ldlib2" }
 
 # Applied Energistics
 ae2               = { module = "org.appliedenergistics:appliedenergistics2", version.ref = "ae2" }
 guideme           = { module = "org.appliedenergistics:guideme", version.ref = "guideme" }
-ae2wt             = { module = "curse.maven:applied-energistics-2-wireless-terminals-459929", version.ref = "ae2wt" }
+ae2wt             = { module = "de.mari_023:ae2wtlib", version.ref = "ae2wt" }
 
 # Recipe viewers
-jei-common-api    = { module = "mezz.jei:jei-26.1.2-common-api", version.ref = "jei" }
-jei-neoforge-api  = { module = "mezz.jei:jei-26.1.2-neoforge-api", version.ref = "jei" }
-jei-neoforge-impl = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "jei" }
+jei-common-api    = { module = "mezz.jei:jei-26.2-common-api", version.ref = "jei" }
+jei-neoforge-api  = { module = "mezz.jei:jei-26.2-neoforge-api", version.ref = "jei" }
+jei-neoforge-impl = { module = "mezz.jei:jei-26.2-neoforge", version.ref = "jei" }
 emi               = { module = "dev.emi:emi-neoforge", version.ref = "emi" }
 
 [bundles]

@@ -138,14 +138,20 @@ public final class DataEnergistics {
         GUIDEME("guideme"),
         AE2WT("ae2wtlib");
 
-        private final String id;
+        /** True when discovery found all mod IDs required by this integration. */
+        @Getter
+        private final boolean loaded;
 
-        Mods(String id) {
-            this.id = id;
-        }
-
-        public boolean isLoaded() {
-            return DataEnergistics.isModLoaded(id);
+        Mods(String... modIds) {
+            // NeoForge completes discovery before loading game classes.
+            var loadingMods = FMLLoader.getCurrent().getLoadingModList();
+            for (String modId : modIds) {
+                if (loadingMods.getModFileById(modId) == null) {
+                    loaded = false;
+                    return;
+                }
+            }
+            loaded = true;
         }
 
         public static boolean isAnyRecipeViewerLoaded() {

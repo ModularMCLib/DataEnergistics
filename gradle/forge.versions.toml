@@ -1,235 +1,28 @@
 [versions]
-ldlib = "2.2.52"
-guideme = "21.1.22"
-ae2 = "19.2.20"
-ae2wt = "19.5.1"
-configuration = "3.1.1-neoforge"
-
-jei = "19.64.0.455"
+ldlib2 = "26.1.2.52"
+mmclutils = "0.1.0-SNAPSHOT"
+registratelib = "2.0.0-SNAPSHOT"
+mixinsplice = "1.0.0-SNAPSHOT"
+configuration = "4.1.2+26.1.2"
+guideme = "26.1.17-beta"
+ae2 = "26.1.15-beta"
+ae2wt = "9568092"
+jei = "29.54.0.123"
 emi = "1.1.24+1.21.1"
 
-mekanism = "1.21.1-10.7.19.85"
-pneumaticcraft = "8.2.24+mc1.21.1"
-kotlinforforge = "5.13.0"
-curios = "9.6.0+1.21.1"
-architectury = "13.0.12"
-brandonscore = "1.21.1-3.2.1.309"
-codechickenlib = "1.21.1-4.6.1.529"
-draconic-evolution = "1.21.1-3.1.4.633"
-modern-industrialization = "2.5.13"
-botania = "457-SNAPSHOT"
-astral-sorcery = "2.0.3.63"
-ars-nouveau = "5.13.5.1448"
-occultism = "1.227.0"
-modonomicon = "1.123.1"
-lodestone = "1.21.1-1.8.3.861"
-wayward-attributes = "1.21.1-1.3.74"
-patchouli = "1.21.1-93-NEOFORGE"
-geckolib = "4.9.4"
-smartbrainlib = "1.16.11"
-grandpower = "3.0.2"
-neovitae = "1.21.1-1.1.54"
-flywheel = "1.0.7"
-create = "6.0.11-346"
-registrate = "MC1.21-1.3.0+67"
-ponder = "1.0.92+mc1.21.1"
-targetdummy = "1.21-2.1.2"
-titanium = "1.21-4.0.56"
-if = "1.21-3.6.39"
-glodium = "1.21-2.2-neoforge"
-ae2addonlib = "1.0.3-1.21.1"
-actually-additions = "1.3.26+mc1.21.1"
-malum = "1.21.1-1.9.0.390"
-cloth-config = "15.0.140"
-athena = "4.0.6"
-oritech = "1.2.13"
-ctm = "1.21-1.2.1+3"
-
-## we mod ##
-worldedit = "5830452"
-worldedit-cui-forge = "7195941"
-
-## ftb mod ##
-ftblibrary = "2101.1.40"
-ftbultimine = "2101.1.16"
-ftbchunks = "2101.1.24"
-ftbteams = "2101.1.12"
-ftbquests = "2101.1.39"
-
-## optional map integrations ##
-jmapi = "2.0.0-1.21.1-20260529.024614-31"
-jmruntime = "1.21.1-6.0.10+neoforge"
-jmcompat = "1.21.1-6.0.8"
-xaerolib = "1.7.3"
-xaeros-world-map = "1.47.0"
-
-## client rendering ##
-# Compile against Sodium 0.8; local launches use Sodium 0.6 to cover both supported renderer lifecycles.
-sodium = "0.8.13+mc1.21.1"
-sodium-runtime = "mc1.21.1-0.6.13-neoforge"
-iris = "1.8.12+1.21.1-neoforge"
-
-## modrinth maven ##
-jade = "15.10.6+neoforge"
-modernfix = "ZDZENbHH" # 5.27.27+mc1.21.1
-bhc = "1.21.1-1.4.2"
-moonlight-lib = "1.21.1-3.8.3"
-revelationary = "1.5.2+1.21.1"
-
-## cursemaven ##
-cucumber = "8035802" # 1.21.1-8.0.16
-mystical-agriculture = "9291239" # 1.21.1-8.0.29
-extendedcrafting = "8796905" # 1.21.1-7.0.9
-projecte = "6611984"
-projectexpansion = "7641689"
-appliede = "6500056"
-ato = "7825464"
-spark = "6225208"
-ae2ji = "7727898"
-ae2ct = "7182163"
-eae = "9391213"
-aae = "8564177"
-aecs = "8498888"
-avaritia = "9567627"
-mekmm = "9393169"
-polymixin = "8799357"
-eco = "9651586"
-extendedae-plus = "9677920"
-applied-flux = "9288549"
-applied-pneumatics = "8812885"
-applied-create = "9306615"
-mega-cells = "7952621"
-amek = "7096962"
-forbidden-arcanus = "9308904"
-natures-aura = "8809415"
-embers-re-ignited = "9130942"
-goety = "9668015"
-thaumaturge = "9815157" # 1.1.1 for Minecraft 1.21.1 NeoForge
-thaumic-energistics-ce = "9881810" # 2.7.6.3 for Minecraft 1.21.1 NeoForge
-lithostitched = "9170709" # 1.8.1 for Minecraft 1.21.1 NeoForge
-spectrum = "9914283"
-theurgy = "9647611"
-valhelsia-core = "9616554"
-jech = "9163765"
-
-## libs ##
-mdlib = "0.0.1"
-
 [libraries]
-ldlib               = { module = "com.lowdragmc.ldlib2:ldlib2-neoforge-1.21.1", version.ref = "ldlib" }
-configuration       = { module = "dev.toma.configuration:configuration-1.21.1", version.ref = "configuration" }
-guideme             = { module = "org.appliedenergistics:guideme", version.ref = "guideme" }
-ae2                 = { module = "org.appliedenergistics:appliedenergistics2", version.ref = "ae2" }
-ae2wt               = { module = "de.mari_023:ae2wtlib", version.ref = "ae2wt"}
-ae2wt_api           = { module = "de.mari_023:ae2wtlib_api", version.ref = "ae2wt"}
-
-jei-common-api      = { module = "mezz.jei:jei-1.21.1-common-api", version.ref = "jei" }
-jei-neoforge-api    = { module = "mezz.jei:jei-1.21.1-neoforge-api", version.ref = "jei" }
-jei-neoforge-impl   = { module = "mezz.jei:jei-1.21.1-neoforge", version.ref = "jei" }
-emi                 = { module = "dev.emi:emi-neoforge", version.ref = "emi" }
-
-kotlinforforge      = { module = "thedarkcolour:kotlinforforge-neoforge", version.ref = "kotlinforforge" }
-curios              = { module = "top.theillusivec4.curios:curios-neoforge", version.ref = "curios" }
-architectury        = { module = "dev.architectury:architectury-neoforge", version.ref = "architectury" }
-codechickenlib      = { module = "io.codechicken:CodeChickenLib", version.ref = "codechickenlib" }
-flywheel-api        = { module = "dev.engine-room.flywheel:flywheel-neoforge-api-1.21.1", version.ref = "flywheel" }
-registrate          = { module = "com.tterrag.registrate:Registrate", version.ref = "registrate" }
-ponder              = { module = "net.createmod.ponder:ponder-neoforge", version.ref = "ponder" }
-geckolib            = { module = "software.bernie.geckolib:geckolib-neoforge-1.21.1", version.ref = "geckolib" }
-smartbrainlib       = { module = "net.tslat.smartbrainlib:SmartBrainLib-neoforge-1.21.1", version.ref = "smartbrainlib" }
-cloth-config        = { module = "me.shedaniel.cloth:cloth-config-neoforge", version.ref = "cloth-config" }
-actually-additions  = { module = "de.ellpeck:actuallyadditions", version.ref = "actually-additions" }
-titanium            = { module = "com.hrznstudio:titanium", version.ref = "titanium" }
-glodium             = { module = "io.github.glodblock:Glodium", version.ref = "glodium" }
-ae2addonlib         = { module = "io.github.pedroksl:ae2addonlib", version.ref = "ae2addonlib" }
-
-mek                 = { module = "mekanism:Mekanism", version.ref = "mekanism" }
-pneumaticcraft      = { module = "me.desht.pneumaticcraft:pneumaticcraft-repressurized", version.ref = "pneumaticcraft" }
-brandonscore        = { module = "com.brandon3055.brandonscore:BrandonsCore", version.ref = "brandonscore" }
-draconic-evolution  = { module = "com.brandon3055.draconicevolution:Draconic-Evolution", version.ref = "draconic-evolution" }
-modern-industrialization = { module = "aztech:Modern-Industrialization", version.ref = "modern-industrialization" }
-grandpower          = { module = "dev.technici4n:GrandPower", version.ref = "grandpower" }
-create              = { module = "com.simibubi.create:create-1.21.1", version.ref = "create" }
-if                  = { module = "com.buuz135:industrialforegoing", version.ref = "if" }
-targetdummy         = { module = "net.mehvahdjukaar:dummmmmmy-neoforge", version.ref = "targetdummy" }
-oritech             = { module = "rearth.oritech:oritech-neoforge-1.21.1", version.ref = "oritech" }
-athena              = { module = "earth.terrarium.athena:athena-neoforge-1.21.1", version.ref = "athena" }
-
-# Magic integrations: official Maven publications.
-botania             = { module = "vazkii.botania:botania-neoforge-1.21.1", version.ref = "botania" }
-astral-sorcery      = { module = "hellfirepvp.astralsorcery:AstralSorcery", version.ref = "astral-sorcery" }
-ars-nouveau         = { module = "com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1", version.ref = "ars-nouveau" }
-occultism           = { module = "com.klikli_dev:occultism-1.21.1-neoforge", version.ref = "occultism" }
-modonomicon         = { module = "com.klikli_dev:modonomicon-1.21.1-neoforge", version.ref = "modonomicon" }
-lodestone           = { module = "team.lodestar.lodestone:lodestone", version.ref = "lodestone" }
-wayward-attributes  = { module = "team.lodestar.wayward_attributes:wayward_attributes", version.ref = "wayward-attributes" }
-patchouli           = { module = "vazkii.patchouli:Patchouli", version.ref = "patchouli" }
-neovitae            = { module = "com.breakinblocks.neovitae:neovitae", version.ref = "neovitae" }
-malum               = { module = "com.sammy.malum:malum", version.ref = "malum" }
-
-ftblibrary          = { module = "dev.ftb.mods:ftb-library-neoforge", version.ref = "ftblibrary" }
-ftbultimine         = { module = "dev.ftb.mods:ftb-ultimine-neoforge", version.ref = "ftbultimine" }
-ftbchunks           = { module = "dev.ftb.mods:ftb-chunks-neoforge", version.ref = "ftbchunks" }
-ftbteams            = { module = "dev.ftb.mods:ftb-teams-neoforge", version.ref = "ftbteams" }
-ftbquests           = { module = "dev.ftb.mods:ftb-quests-neoforge", version.ref = "ftbquests" }
-
-journeymap-api      = { module = "info.journeymap:journeymap-api-neoforge", version.ref = "jmapi" }
-journeymap          = { module = "maven.modrinth:journeymap", version.ref = "jmruntime" }
-xaerolib            = { module = "xaero.lib:xaerolib-neoforge-1.21.1", version.ref = "xaerolib" }
-xaeros-world-map    = { module = "xaero.map:xaeroworldmap-neoforge-1.21.1", version.ref = "xaeros-world-map" }
-
-# Client rendering: Sodium's internal classes are published separately from its runtime bundle.
-sodium              = { module = "net.caffeinemc:sodium-neoforge", version.ref = "sodium" }
-sodium-mod          = { module = "net.caffeinemc:sodium-neoforge-mod", version.ref = "sodium" }
-sodium-runtime      = { module = "maven.modrinth:sodium", version.ref = "sodium-runtime" }
-iris                = { module = "maven.modrinth:iris", version.ref = "iris" }
-
-jade                = { module = "maven.modrinth:jade", version.ref = "jade" }
-modernfix           = { module = "maven.modrinth:modernfix", version.ref = "modernfix" }
-bhc                 = { module = "maven.modrinth:baubley-heart-canisters", version.ref = "bhc" }
-moonlight-lib       = { module = "maven.modrinth:moonlight", version.ref = "moonlight-lib" }
-revelationary       = { module = "maven.modrinth:revelationary", version.ref = "revelationary" }
-
-cucumber            = { module = "curse.maven:cucumber-272335", version.ref = "cucumber" }
-mystical-agriculture = { module = "curse.maven:mystical-agriculture-246640", version.ref = "mystical-agriculture" }
-extendedcrafting    = { module = "curse.maven:extended-crafting-268387", version.ref = "extendedcrafting" }
-appliede            = { module = "curse.maven:appliede-1009940", version.ref = "appliede"}
-ae2ji               = { module = "curse.maven:ae2-jei-integration-1074338", version.ref = "ae2ji" }
-ae2ct               = { module = "curse.maven:ae2-crafting-tree-1086241", version.ref = "ae2ct" }
-eae                 = { module = "curse.maven:ex-pattern-provider-892005", version.ref = "eae"}
-aae                 = { module = "curse.maven:advancedae-1084104", version.ref = "aae" }
-aecs                = { module = "curse.maven:ae2-crystal-science-1435174", version.ref = "aecs" }
-eco                 = { module = "curse.maven:neo-eco-ae-extension-1460639", version.ref = "eco" }
-extendedae-plus     = { module = "curse.maven:extendedae-plus-1337639", version.ref = "extendedae-plus" }
-applied-flux        = { module = "curse.maven:applied-flux-965012", version.ref = "applied-flux" }
-applied-pneumatics  = { module = "curse.maven:applied-pneumatics-1355087", version.ref = "applied-pneumatics" }
-applied-create      = { module = "curse.maven:applied-create-1474758", version.ref = "applied-create" }
-mega-cells          = { module = "curse.maven:mega-cells-622112", version.ref = "mega-cells" }
-amek                = { module = "curse.maven:applied-mekanistics-574300", version.ref = "amek" }
-projecte            = { module = "curse.maven:projecte-226410", version.ref = "projecte" }
-projectexpansion    = { module = "curse.maven:project-expansion-579177", version.ref = "projectexpansion"}
-ato                 = { module = "curse.maven:ato-405593", version.ref = "ato" }
-avaritia            = { module = "curse.maven:re-avaritia-623969", version.ref = "avaritia" }
-mekmm               = { module = "curse.maven:mekanism-more-machine-1275257", version.ref = "mekmm" }
-polymixin           = { module = "curse.maven:polymixin-1670134", version.ref = "polymixin" }
-forbidden-arcanus   = { module = "curse.maven:forbidden-arcanus-309858", version.ref = "forbidden-arcanus" }
-natures-aura        = { module = "curse.maven:natures-aura-306626", version.ref = "natures-aura" }
-embers-re-ignited   = { module = "curse.maven:embers-re-ignited-1579725", version.ref = "embers-re-ignited" }
-goety               = { module = "curse.maven:goety-586095", version.ref = "goety" }
-thaumaturge         = { module = "curse.maven:thaumaturge-1628024", version.ref = "thaumaturge" }
-thaumic-energistics-ce = { module = "curse.maven:thaumic-energistics-ce-1731454", version.ref = "thaumic-energistics-ce" }
-lithostitched       = { module = "curse.maven:lithostitched-936015", version.ref = "lithostitched" }
-spectrum            = { module = "curse.maven:spectrum-556967", version.ref = "spectrum" }
-theurgy             = { module = "curse.maven:theurgy-430636", version.ref = "theurgy" }
-valhelsia-core      = { module = "curse.maven:valhelsia-core-416935", version.ref = "valhelsia-core" }
-
-ctm                 = { module = "team.chisel.ctm:CTM", version.ref = "ctm" }
-spark               = { module = "curse.maven:spark-361579", version.ref = "spark" }
-jech                = { module = "curse.maven:just-enough-characters-250702", version.ref = "jech" }
-worldedit           = { module = "curse.maven:worldedit-225608", version.ref = "worldedit" }
-worldedit-cui-forge = { module = "curse.maven:worldedit-cui-forge-1380388", version.ref = "worldedit-cui-forge" }
-
-mdlib               = { module = "dev:mdlib-1.21.1", version.ref = "mdlib" }
+ldlib2 = { module = "com.lowdragmc.ldlib2:ldlib2-neoforge-26.1", version.ref = "ldlib2" }
+mmclutils = { module = "com.modularmc.mmclutils:mmclutils-26.1.2", version.ref = "mmclutils" }
+registratelib = { module = "com.modularmc.registrate:registratelib-26.1.2", version.ref = "registratelib" }
+mixinsplice = { module = "com.modularmc.mixinsplice:mixinsplice-neoforge", version.ref = "mixinsplice" }
+configuration = { module = "dev.toma.configuration:configuration-neoforge", version.ref = "configuration" }
+guideme = { module = "org.appliedenergistics:guideme", version.ref = "guideme" }
+ae2 = { module = "org.appliedenergistics:appliedenergistics2", version.ref = "ae2" }
+ae2wt = { module = "curse.maven:applied-energistics-2-wireless-terminals-459929", version.ref = "ae2wt" }
+jei-common-api = { module = "mezz.jei:jei-26.1.2-common-api", version.ref = "jei" }
+jei-neoforge-api = { module = "mezz.jei:jei-26.1.2-neoforge-api", version.ref = "jei" }
+jei-neoforge-impl = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "jei" }
+emi = { module = "dev.emi:emi-neoforge", version.ref = "emi" }
 
 [bundles]
-jei = ["jei-common-api", "jei-neoforge-api", "jei-neoforge-impl"]
+jei = ["jei-common-api", "jei-neoforge-api"]

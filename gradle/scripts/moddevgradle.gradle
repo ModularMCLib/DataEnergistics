@@ -3,11 +3,6 @@ import org.slf4j.event.Level
 neoForge {
     version = libs.versions.neoForge.get()
 
-    parchment {
-        minecraftVersion = libs.versions.minecraft.get()
-        mappingsVersion = libs.versions.parchment.get()
-    }
-
 //    accessTransformers {
 //        var file = project.file('src/main/resources/META-INF/accesstransformer.cfg')
 //        from(file)
@@ -76,7 +71,7 @@ neoForge {
             systemProperty('neoforge.enabledGameTestNamespaces', project.mod_id)
         }
 
-        // Client with GTM + Jade, EMI, AE2
+        // Client without the extra source sets
         cleanClient {
             client()
             sourceSet = sourceSets.client

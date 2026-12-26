@@ -8,10 +8,8 @@ license = "${mod_license}"
     version = "${version}"
     displayName = "${mod_name}"
     authors = "fish_dan, QiuYe, TedXenon"
-    logoFile = "logo.png"
     description = "${mod_description}"
     displayURL = "${mod_url}"
-    enumExtensions = "META-INF/enum_extensions.json"
 
 [[mixins]]
     config = "${mod_id}.mixins.json"
@@ -33,68 +31,46 @@ license = "${mod_license}"
     side = "BOTH"
 
 # Jar-in-Jar mods.
-[[dependencies.${ mod_id }]]
-    modId = "conditional_mixin"
-    type = "required"
-    embedded = true
-    versionRange = "[${conditional_mixin_version},)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = true
-
-[[dependencies.${ mod_id }]]
-    modId = "polymixin"
-    type = "required"
-    embedded = true
-    versionRange = "[${polymixin_version},)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "polymixin"
-
-[[dependencies.${ mod_id }]]
+[[dependencies.${mod_id}]]
     modId = "configuration"
     type = "required"
     embedded = true
-    versionRange = "[${configuration_version},4)"
+    versionRange = "[${configuration_version},)"
     ordering = "AFTER"
     side = "BOTH"
     [dependencies.${mod_id}.mc-publish]
         ignore = false
         curseforge = "configuration"
 
-[[dependencies.${ mod_id }]]
-    modId = "mdlib"
+[[dependencies.${mod_id}]]
+    modId = "mixinsplice"
     type = "required"
     embedded = true
-    versionRange = "[${mdlib_version},)"
-    ordering = "NONE"
+    versionRange = "[${mixinsplice_version},)"
+    ordering = "AFTER"
     side = "BOTH"
     [dependencies.${mod_id}.mc-publish]
         ignore = true
 
-[[dependencies.${ mod_id }]]
-    modId = "ctm"
-    type = "optional"
-    embedded = true
-    versionRange = "[${ctm_version},)"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ctm"
-
 [mc-publish]
-    # v3.3.1 needs an explicit NeoForge override to publish an embedded library.
-    dependencies = [
-        "polymixin@${polymixin_version}(embedded)",
-        "configuration@${configuration_version}(embedded)",
-        "ctm@${ctm_version}(embedded)",
-    ]
+    dependencies = ["configuration@${configuration_version}(embedded)"]
 
 # Required external mods.
-[[dependencies.${ mod_id }]]
+[[dependencies.${mod_id}]]
+    modId = "mmclutils"
+    type = "required"
+    versionRange = "[${mmclutils_version},)"
+    ordering = "AFTER"
+    side = "BOTH"
+
+[[dependencies.${mod_id}]]
+    modId = "registratelib"
+    type = "required"
+    versionRange = "[${registratelib_version},)"
+    ordering = "AFTER"
+    side = "BOTH"
+
+[[dependencies.${mod_id}]]
     modId = "guideme"
     type = "required"
     versionRange = "[${guideme_version},)"
@@ -104,7 +80,7 @@ license = "${mod_license}"
         ignore = false
         curseforge = "guideme"
 
-[[dependencies.${ mod_id }]]
+[[dependencies.${mod_id}]]
     modId = "ae2"
     type = "required"
     versionRange = "[${ae2_version},)"
@@ -114,7 +90,7 @@ license = "${mod_license}"
         ignore = false
         curseforge = "applied-energistics-2"
 
-[[dependencies.${ mod_id }]]
+[[dependencies.${mod_id}]]
     modId = "ldlib2"
     type = "required"
     versionRange = "[${ldlib_version},)"
@@ -124,18 +100,7 @@ license = "${mod_license}"
         ignore = false
         curseforge = "ldlib"
 
-# Recipe viewers, overlays, and client integrations.
-[[dependencies.${ mod_id }]]
-    modId = "emi"
-    type = "optional"
-    versionRange = "[${emi_version},)"
-    ordering = "AFTER"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "emi"
-
-[[dependencies.${ mod_id }]]
+[[dependencies.${mod_id}]]
     modId = "jei"
     type = "optional"
     versionRange = "[${jei_version},)"
@@ -145,106 +110,7 @@ license = "${mod_license}"
         ignore = false
         curseforge = "jei"
 
-[[dependencies.${ mod_id }]]
-    modId = "ae2jeiintegration"
-    type = "optional"
-    versionRange = "[1.2.1,)"
-    ordering = "AFTER"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ae2-jei-integration"
-
-[[dependencies.${ mod_id }]]
-    modId = "jade"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "jade"
-
-[[dependencies.${ mod_id }]]
-    modId = "jecharacters"
-    type = "optional"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "just-enough-characters"
-
-[[dependencies.${ mod_id }]]
-    modId = "sodium"
-    type = "optional"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "sodium"
-
-# Maps and FTB integrations.
-[[dependencies.${ mod_id }]]
-    modId = "journeymap"
-    type = "optional"
-    versionRange = "[${journeymap_version},)"
-    ordering = "AFTER"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "journeymap"
-
-[[dependencies.${ mod_id }]]
-    modId = "xaeroworldmap"
-    type = "optional"
-    versionRange = "[1.40.2,)"
-    ordering = "AFTER"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "xaeros-world-map"
-
-[[dependencies.${ mod_id }]]
-    modId = "ftbchunks"
-    type = "optional"
-    versionRange = "[${ftbchunks_version},)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ftb-chunks-forge"
-
-[[dependencies.${ mod_id }]]
-    modId = "ftblibrary"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ftb-library-forge"
-
-[[dependencies.${ mod_id }]]
-    modId = "ftbteams"
-    type = "optional"
-    versionRange = "[${ftbteams_version},)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ftb-teams-forge"
-
-[[dependencies.${ mod_id }]]
-    modId = "ftbquests"
-    type = "optional"
-    versionRange = "[${ftbquests_version},)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ftb-quests-forge"
-
-[[dependencies.${ mod_id }]]
-    modId = "ftbultimine"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ftb-ultimine-forge"
-
-# Applied Energistics add-ons.
-[[dependencies.${ mod_id }]]
+[[dependencies.${mod_id}]]
     modId = "ae2wtlib"
     type = "optional"
     versionRange = "[0,)"
@@ -253,286 +119,3 @@ license = "${mod_license}"
     [dependencies.${mod_id}.mc-publish]
         ignore = false
         curseforge = "applied-energistics-2-wireless-terminals"
-
-[[dependencies.${ mod_id }]]
-    modId = "ae2ct"
-    type = "optional"
-    versionRange = "[1.21.1-1.1.1,)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ae2-crafting-tree"
-
-[[dependencies.${ mod_id }]]
-    modId = "advanced_ae"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "advancedae"
-
-[[dependencies.${ mod_id }]]
-    modId = "appliedcreate"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "applied-create"
-
-[[dependencies.${ mod_id }]]
-    modId = "appliede"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "appliede"
-
-[[dependencies.${ mod_id }]]
-    modId = "appflux"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "applied-flux"
-
-[[dependencies.${ mod_id }]]
-    modId = "appmek"
-    type = "optional"
-    versionRange = "[0,)"
-    ordering = "NONE"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "applied-mekanistics"
-
-[[dependencies.${ mod_id }]]
-    modId = "extendedae"
-    type = "optional"
-    versionRange = "[0,)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ex-pattern-provider"
-
-[[dependencies.${ mod_id }]]
-    modId = "extendedae_plus"
-    type = "optional"
-    versionRange = "[0,)"
-    ordering = "NONE"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "extendedae-plus"
-
-[[dependencies.${ mod_id }]]
-    modId = "megacells"
-    type = "optional"
-    versionRange = "[0,)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "mega-cells"
-
-[[dependencies.${ mod_id }]]
-    modId = "neoecoae"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "neo-eco-ae-extension"
-
-# Machine, energy, equipment, and recipe integrations.
-[[dependencies.${ mod_id }]]
-    modId = "actuallyadditions"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "actually-additions"
-
-[[dependencies.${ mod_id }]]
-    modId = "alltheores"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ato"
-
-[[dependencies.${ mod_id }]]
-    modId = "ars_nouveau"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "ars-nouveau"
-
-[[dependencies.${ mod_id }]]
-    modId = "astralsorcery"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "astral-sorcery"
-
-[[dependencies.${ mod_id }]]
-    modId = "avaritia"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "re-avaritia"
-
-[[dependencies.${ mod_id }]]
-    modId = "botania"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = true # The 1.21.1 NeoForge build is distributed via Maven.
-
-[[dependencies.${ mod_id }]]
-    modId = "brandonscore"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "brandons-core"
-
-[[dependencies.${ mod_id }]]
-    modId = "create"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "create"
-
-[[dependencies.${ mod_id }]]
-    modId = "cucumber"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "cucumber"
-
-[[dependencies.${ mod_id }]]
-    modId = "curios"
-    type = "optional"
-    versionRange = "[9.5.1+1.21.1,)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "curios"
-
-[[dependencies.${ mod_id }]]
-    modId = "draconicevolution"
-    type = "optional"
-    versionRange = "[0,)"
-    ordering = "AFTER"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "draconic-evolution"
-
-[[dependencies.${ mod_id }]]
-    modId = "embers"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "embers-re-ignited"
-
-[[dependencies.${ mod_id }]]
-    modId = "extendedcrafting"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "extended-crafting"
-
-[[dependencies.${ mod_id }]]
-    modId = "flywheel"
-    type = "optional"
-    side = "CLIENT"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = true # Bundled by Create on 1.21.1.
-
-[[dependencies.${ mod_id }]]
-    modId = "forbidden_arcanus"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "forbidden-arcanus"
-
-[[dependencies.${ mod_id }]]
-    modId = "goety"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "goety"
-
-[[dependencies.${ mod_id }]]
-    modId = "industrialforegoing"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "industrial-foregoing"
-
-[[dependencies.${ mod_id }]]
-    modId = "malum"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "malum"
-
-[[dependencies.${ mod_id }]]
-    modId = "mekanism"
-    type = "optional"
-    versionRange = "[0,)"
-    ordering = "NONE"
-    side = "BOTH"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "mekanism"
-
-[[dependencies.${ mod_id }]]
-    modId = "mekmm"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "mekanism-more-machine"
-
-[[dependencies.${ mod_id }]]
-    modId = "modern_industrialization"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "modern-industrialization"
-
-[[dependencies.${ mod_id }]]
-    modId = "mysticalagriculture"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "mystical-agriculture"
-
-[[dependencies.${ mod_id }]]
-    modId = "naturesaura"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "natures-aura"
-
-[[dependencies.${ mod_id }]]
-    modId = "neovitae"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "neovitae"
-
-[[dependencies.${ mod_id }]]
-    modId = "occultism"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "occultism"
-
-[[dependencies.${ mod_id }]]
-    modId = "oritech"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "oritech"
-
-[[dependencies.${ mod_id }]]
-    modId = "projecte"
-    type = "optional"
-    [dependencies.${mod_id}.mc-publish]
-        ignore = false
-        curseforge = "projecte"

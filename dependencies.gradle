@@ -1,244 +1,28 @@
-def recipeViewer = providers.gradleProperty("recipeViewer").getOrElse("emi").toLowerCase(Locale.ROOT)
-
 dependencies {
     compileOnly(libs.jetbrains.annotations)
     compileOnly(libs.jspecify)
-    compileOnly(annotationProcessor(libs.mixinsquared.common.get()))
 
-    // Test dependencies
     testImplementation(libs.testframework)
-    testCompileOnly(libs.jspecify)
-    testCompileOnly(forge.ae2)
-    testCompileOnly(forge.brandonscore)
-    testCompileOnly(forge.draconic.evolution)
 
-    jarJar(api(forge.mdlib.get()))
-    jarJar(api(forge.configuration.get()))
-    jarJar(api(libs.conditional.mixin.get()))
-    jarJar(api(libs.mixinsquared.neoforge.get()))
-    jarJar(api(forge.polymixin.get()))
-
-    compileOnly(forge.ldlib)
-    compileOnly(forge.guideme)
-    accessCompileOnly(forge.ae2)
-    compileOnly(forge.ae2wt)
-    compileOnly(forge.ae2wt.api)
-
-    // Misc libraries
-    compileOnly(forge.jech)
-    compileOnly(forge.curios)
-    compileOnly(forge.cucumber)
-    compileOnly(forge.mystical.agriculture)
-    compileOnly(forge.ato)
-    compileOnly(forge.projecte)
-    compileOnly(forge.appliede)
-
-    // Magic integrations and their API libraries
-    compileOnly(forge.botania)
-    compileOnly(forge.astral.sorcery)
-    compileOnly(forge.ars.nouveau)
-    compileOnly(forge.malum) { transitive = false }
-    compileOnly(forge.forbidden.arcanus)
-    compileOnly(forge.natures.aura)
-    compileOnly(forge.neovitae)
-    compileOnly(forge.embers.re.ignited)
-    compileOnly(forge.goety)
-    compileOnly(forge.valhelsia.core)
-    compileOnly(forge.occultism)
-    compileOnly(forge.modonomicon)
-    compileOnly(forge.lodestone)
-    compileOnly(forge.patchouli)
-    compileOnly(forge.geckolib)
-    compileOnly(forge.thaumaturge)
-    compileOnly(forge.thaumic.energistics.ce)
-    compileOnly(forge.spectrum)
-    compileOnly(forge.theurgy)
-
-    // Extended crafting integrations
-    compileOnly(forge.extendedcrafting)
-    compileOnly(forge.avaritia)
-
-    // Mekanism machine integrations
-    compileOnly(forge.mekmm)
-
-    // Optional cannon ammunition integration
-    compileOnly(forge.draconic.evolution)
-
-    // AE2 addons
-    compileOnly(forge.eae)
-    compileOnly(forge.glodium)
-    compileOnly(forge.ae2addonlib)
-    compileOnly(forge.actually.additions)
-    compileOnly(forge.applied.flux)
-    compileOnly(forge.applied.create)
-    compileOnly(forge.create) { transitive = false }
-    compileOnly(forge.flywheel.api)
-    compileOnly(forge.registrate)
-    compileOnly(forge.ponder)
-    compileOnly(forge.mega.cells)
-    compileOnly(forge.aae)
-    compileOnly(forge.ae2ji)
-    compileOnly(forge.ae2ct)
-    compileOnly(forge.amek)
-    compileOnly(forge.mek)
-    compileOnly(forge.eco)
-    compileOnly(forge.extendedae.plus)
-
-    // Compile against Sodium 0.8 while the all-client run keeps Sodium 0.6 for version-branch coverage.
-    compileOnly(forge.sodium.mod)
-    compileOnly(forge.sodium)
-
-    // FTB
-    compileOnly(forge.ftbultimine)
-    compileOnly(forge.ftbchunks)
-    compileOnly(forge.ftbteams)
-    compileOnly(forge.ftbquests)
-
-    // Optional tactical-map integrations
-    compileOnly(forge.journeymap.api) {
-        transitive = false
+    api(libs.zstd)
+    api(libs.kotlin.stdlib) {
+        exclude group: 'org.jetbrains', module: 'annotations'
     }
-    compileOnly(forge.xaerolib)
-    compileOnly(forge.xaeros.world.map)
 
-    // Energy integrations
-    compileOnly(forge.if)
-    compileOnly(forge.titanium)
-    compileOnly(forge.brandonscore)
-    compileOnly(forge.draconic.evolution)
-    compileOnly(forge.oritech)
-    compileOnly(forge.modern.industrialization)
-    compileOnly(forge.grandpower)
+    api(forge.mmclutils)
+    api(forge.registratelib)
+    jarJar(api(forge.configuration.get()))
+    jarJar(api(forge.mixinsplice.get()))
+    api(forge.ldlib2)
 
-    // Recipe viewers
+    // ModAccessor 1.2.1 cannot transform Java 25 class files.
+    api(forge.ae2)
+    api(forge.guideme)
+    api(forge.ae2wt)
+
     compileOnly(forge.bundles.jei)
+    clientLocalRuntime(forge.jei.neoforge.impl)
     compileOnly(forge.emi)
 
-    // WAILA-likes
-    compileOnly(forge.jade)
-
-    // Standard runtime mods
-    localRuntime(forge.spark)
-    localRuntime(forge.bhc)
-
-    // FTB //
-    localRuntime(forge.architectury)
-    localRuntime(forge.ftblibrary)
-    localRuntime(forge.ftbultimine)
-
-    localRuntime(forge.jade)
-    localRuntime(forge.curios)
-    localRuntime(forge.modernfix)
-    localRuntime(forge.guideme)
-    localRuntime(forge.ae2)
-    localRuntime(forge.ae2wt)
-    localRuntime(forge.ldlib)
-    localRuntime(forge.glodium)
-    localRuntime(forge.geckolib)
-    localRuntime(forge.astral.sorcery)
-    localRuntime(forge.cloth.config)
-    localRuntime(forge.pneumaticcraft)
-    localRuntime(forge.kotlinforforge)
-    localRuntime(forge.mek)
-    localRuntime(forge.oritech)
-    localRuntime(forge.modern.industrialization)
-    localRuntime(forge.grandpower)
-    localRuntime(forge.brandonscore)
-    localRuntime(forge.codechickenlib) {
-        exclude group: 'net.covers1624', module: 'Quack'
-    }
-    localRuntime(forge.draconic.evolution)
-    localRuntime(forge.if) {
-        // Its Maven publication includes old copies of mods already supplied by this catalog.
-        exclude group: 'curse.maven'
-    }
-    localRuntime(forge.titanium)
-    localRuntime(forge.projecte)
-    localRuntime(forge.appliede)
-    localRuntime(forge.projectexpansion)
-
-    extraLocalRuntime(forge.cucumber)
-    extraLocalRuntime(forge.mystical.agriculture)
-    extraLocalRuntime(forge.ato)
-
-    // Runtime AE2 addons
-    extraLocalRuntime(forge.ae2ct)
-    extraLocalRuntime(forge.actually.additions)
-    extraLocalRuntime(forge.eae)
-    extraLocalRuntime(forge.aecs)
-    extraLocalRuntime(forge.applied.flux)
-    extraLocalRuntime(forge.aae)
-    extraLocalRuntime(forge.eco)
-    // extraLocalRuntime(forge.extendedae.plus)
-    extraLocalRuntime(forge.applied.pneumatics)
-    extraLocalRuntime(forge.mega.cells)
-    extraLocalRuntime(forge.amek)
-
-    // Runtime recipe viewers
-    if (recipeViewer == "jei") {
-        localRuntime(forge.jei.neoforge.impl)
-        localRuntime(forge.ae2ji)
-    } else if (recipeViewer == "emi") {
-        localRuntime(forge.emi)
-    } else if (recipeViewer == "all") {
-        localRuntime(forge.jei.neoforge.impl)
-        localRuntime(forge.ae2ji)
-        localRuntime(forge.emi)
-    }
-
-    // Optional machine integrations for local development; runtime libraries are declared explicitly.
-    extraLocalRuntime(forge.ftbteams)
-    extraLocalRuntime(forge.ftbquests)
-
-    extraLocalRuntime(forge.mystical.agriculture) { transitive = false }
-    extraLocalRuntime(forge.cucumber) { transitive = false }
-    extraLocalRuntime(forge.ars.nouveau) { transitive = false }
-    extraLocalRuntime(forge.occultism) { transitive = false }
-    extraLocalRuntime(forge.modonomicon) { transitive = false }
-    extraLocalRuntime(forge.smartbrainlib) { transitive = false }
-    extraLocalRuntime(forge.botania) { transitive = false }
-    extraLocalRuntime(forge.patchouli) { transitive = false }
-    extraLocalRuntime(forge.extendedcrafting) { transitive = false }
-    extraLocalRuntime(forge.malum) { transitive = false }
-    extraLocalRuntime(forge.wayward.attributes) { transitive = false }
-    extraLocalRuntime(forge.forbidden.arcanus) { transitive = false }
-    extraLocalRuntime(forge.natures.aura) { transitive = false }
-    extraLocalRuntime(forge.neovitae) { transitive = false }
-    extraLocalRuntime(forge.embers.re.ignited) { transitive = false }
-    extraLocalRuntime(forge.goety) { transitive = false }
-    extraLocalRuntime(forge.thaumaturge)
-    extraLocalRuntime(forge.thaumic.energistics.ce)
-    extraLocalRuntime(forge.lithostitched) // Required by Thaumaturge.
-    extraLocalRuntime(forge.spectrum) { transitive = false }
-    extraLocalRuntime(forge.revelationary) // Required by Spectrum.
-    extraLocalRuntime(forge.theurgy) { transitive = false }
-    extraLocalRuntime(forge.valhelsia.core) { transitive = false }
-    extraLocalRuntime(forge.lodestone) { transitive = false }
-    extraLocalRuntime(forge.mekmm) { transitive = false }
-    extraLocalRuntime(forge.amek) { transitive = false }
-    extraLocalRuntime(forge.actually.additions) { transitive = false }
-    extraLocalRuntime(forge.avaritia) { transitive = false }
-
-    // Client-only runtime mods
-    localRuntime(forge.worldedit)
-    clientLocalRuntime(forge.moonlight.lib)
-    clientLocalRuntime(forge.targetdummy)
-    clientLocalRuntime(forge.jech)
-    clientLocalRuntime(forge.ctm)
-    clientLocalRuntime(forge.athena)
-    clientLocalRuntime(forge.worldedit.cui.forge)
-    jarJar(forge.ctm.get())
-
-    // Local launches use the pre-split Sodium 0.6 bundle and its matching Iris version.
-    clientLocalRuntime(forge.sodium.runtime)
-    clientLocalRuntime(forge.iris)
     renderNurseCfg(libs.renderNurse)
-
-    //////////////////////////////////////////////////////
-    // Runtime mods for dev testing with unclean client //
-    //////////////////////////////////////////////////////
-    clientExtraLocalRuntime(forge.journeymap)
-    clientExtraLocalRuntime(forge.xaerolib)
-    clientExtraLocalRuntime(forge.xaeros.world.map)
-    clientExtraLocalRuntime(forge.ftbchunks)
 }

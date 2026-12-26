@@ -45,7 +45,7 @@ afterEvaluate {
     tasks.withType(org.gradle.jvm.tasks.Jar).configureEach {
         destinationDirectory = file('build/libs/')
         manifest.attributes([
-                'MixinConfigs'          : "data_energistics.mixins.json",
+                'MixinConfigs'          : "${mod_id}.mixins.json",
                 'Specification-Title'   : project.name,
                 'Specification-Version' : mod_version,
                 'Specification-Vendor'  : 'FishDan and QiuYe',

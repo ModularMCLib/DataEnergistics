@@ -3,12 +3,20 @@ repositories {
         url = uri("gradle/libs")
     }
     mavenLocal()
+    maven {
+        name = "Mojang LWJGL"
+        url = "https://libraries.minecraft.net/"
+        content { includeGroup("org.lwjgl") }
+    }
+    mavenCentral {
+        name = "Maven Central LWJGL"
+        content { includeGroup("org.lwjgl") }
+    }
     mavenCentral()
     exclusiveContent { // Official Maven Central publications
         forRepository { mavenCentral() }
         filter {
             includeGroup("it.unimi.dsi")
-            includeVersionByRegex("org\\.lwjgl", ".*", "(?!.*-mojang).*")
             includeGroupAndSubgroups("io.netty")
             includeGroup("com.google.guava")
             includeGroup("io.netty")
@@ -20,15 +28,6 @@ repositories {
             includeGroupAndSubgroups("org.jetbrains")
             includeModule("com.github.luben", "zstd-jni")
         }
-    }
-    exclusiveContent { // Mojang's LWJGL builds
-        forRepository {
-            maven {
-                name = "Mojang LWJGL"
-                url = "https://libraries.minecraft.net/"
-            }
-        }
-        filter { includeVersionByRegex("org\\.lwjgl", ".*", ".*-mojang.*") }
     }
     maven {
         name = "ModularMCLib"

@@ -24,7 +24,18 @@ spotless {
     }
     kotlin {
         target 'src/main/java/**/*.kt', 'src/test/java/**/*.kt'
-        ktlint()
+
+        ktlint().setEditorConfigPath(file("$rootDir/gradle/spotless/spotless.ktlint"))
+
+        toggleOffOn()
+        replaceRegex(
+            'empty Kotlin function bodies',
+            /(?m)(fun[^\n{=]*\([^)]*\)(?:\s*:\s*[^\n{=]+)?\s*)\{\r?\n[ \t]*\}/,
+            '$1{}'
+        )
+        trimTrailingWhitespace()
+        leadingSpacesToTabs()
+        endWithNewline()
     }
     json {
         target('src/*/resources/**/*.json', 'src/*/resources/**/*.mcmeta')

@@ -17,6 +17,9 @@ outputs:
   java-version:
     description: 'Java version of the checked-out ref'
     value: ${{ steps.platform.outputs.java }}
+  archive-base-name:
+    description: 'Jar name prefix of the checked-out ref'
+    value: ${{ steps.platform.outputs.archive }}
 
 runs:
   using: 'composite'
@@ -30,6 +33,10 @@ runs:
         catalog=gradle/libs.versions.toml
         minecraft=$(sed -nE 's/^minecraft[[:space:]]*=[[:space:]]*"([0-9]+(\.[0-9]+)+)".*$/\1/p' "$catalog")
         java=$(sed -nE 's/^java[[:space:]]*=[[:space:]]*"([0-9]+)".*$/\1/p' "$catalog")
+        mod_id=$(sed -nE 's/^mod_id[[:space:]]*=[[:space:]]*([a-z0-9_]+)[[:space:]]*$/\1/p' gradle.properties)
+        if [[ -z "$java" && ( "$minecraft" == '1.21' || "$minecraft" == '1.21.'* ) ]]; then
+          java=21
+        fi
         if [[ ! "$minecraft" =~ ^[0-9]+(\.[0-9]+)+$ || ! "$java" =~ ^[0-9]+$ ]]; then
           echo "::error::Missing or invalid minecraft or java version in $catalog"
           exit 1
@@ -38,7 +45,11 @@ runs:
           echo "::error::Minecraft $minecraft does not match version branch $VERSION_BRANCH"
           exit 1
         fi
-        printf 'minecraft=%s\njava=%s\n' "$minecraft" "$java" >> "$GITHUB_OUTPUT"
+        if [[ ! "$mod_id" =~ ^[a-z0-9_]+$ ]]; then
+          echo "::error::Missing or invalid mod_id in gradle.properties"
+          exit 1
+        fi
+        printf 'minecraft=%s\njava=%s\narchive=%s-%s\n' "$minecraft" "$java" "$mod_id" "$minecraft" >> "$GITHUB_OUTPUT"
     - name: Set up JDK
       uses: actions/setup-java@v4
       with:

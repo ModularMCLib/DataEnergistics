@@ -2,7 +2,7 @@ name: Latest Build
 
 on:
   push:
-    branches: ['26.[0-9]+']
+    branches: ['26.1', '26.2', '26.3', '26.4', '1.21']
     paths: ['src/**', '**/*.gradle', 'gradle/**', 'gradle.properties', 'gradlew*']
 
 concurrency:
@@ -54,19 +54,12 @@ jobs:
           path: build/libs/*
           if-no-files-found: error
           retention-days: 90
-      - name: Prepare Changelog Configuration
-        if: ${{ env.PUBLISH == 'true' }}
-        id: config
-        uses: ./.github/actions/changelog_config
-        with:
-          branch: ${{ github.ref_name }}
-          mode: latest
       - name: Changelog
         id: changelog
         if: ${{ env.PUBLISH == 'true' }}
         uses: mikepenz/release-changelog-builder-action@v5
         with:
-          configuration: ${{ steps.config.outputs.path }}
+          configuration: "./.github/json/config-latest-${{ github.ref_name }}.json"
           toTag: ${{ github.ref }}
           fetchViaCommits: true
           failOnError: false

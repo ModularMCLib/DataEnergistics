@@ -20,7 +20,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          if [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+-(26\.[0-9]+)$ ]]; then
+          if [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+-(1\.21|26\.[1-4])$ ]]; then
             printf 'branch=%s\n' "${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           fi
       - name: Get Config
@@ -29,15 +29,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
-          sparse-checkout: |
-            .github/json
-            .github/actions/changelog_config
-      - name: Prepare Changelog Configuration
-        if: steps.release.outputs.branch != ''
-        id: config
-        uses: ./.github/actions/changelog_config
-        with:
-          branch: ${{ steps.release.outputs.branch }}
+          sparse-checkout: '.github/json'
       - name: Generate changelog
         if: steps.release.outputs.branch != ''
         id: changelog
@@ -45,7 +37,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         uses: mikepenz/release-changelog-builder-action@v5
         with:
-          configuration: ${{ steps.config.outputs.path }}
+          configuration: "./.github/json/config-${{ steps.release.outputs.branch }}.json"
           ignorePreReleases: true
           fetchViaCommits: true
           failOnError: true

@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       version:
-        description: 'Version branch, e.g. 26.1'
+        description: 'Version branch, e.g. 26.1 or 1.21'
         required: true
         type: string
       release-body:
@@ -35,6 +35,7 @@ jobs:
       ver: ${{ steps.ver.outputs.version }}
       minecraft: ${{ steps.setup.outputs.minecraft-version }}
       java: ${{ steps.setup.outputs.java-version }}
+      archive: ${{ steps.setup.outputs.archive-base-name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,8 +107,8 @@ jobs:
 #          modrinth-id: ${{ vars.MODRINTH_ID }}
 #          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
 #          files: |
-#            ./dataenerg-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar
-#            ./!(dataenerg-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar)
+#            ./${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar
+#            ./!(${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar)
 #          name: 'Data Energistics ${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
 #          version: 'mc${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
 #          version-type: ${{ env.VERSION_TYPE }}
@@ -140,8 +141,8 @@ jobs:
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           environment: 'client | server'
           files: |
-            ./dataenerg-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar
-            ./!(dataenerg-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar)
+            ./${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar
+            ./!(${{ needs.build.outputs.archive }}-${{ needs.build.outputs.ver }}.jar)
           name: 'Data Energistics ${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version: 'mc${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version-type: ${{ env.VERSION_TYPE }}

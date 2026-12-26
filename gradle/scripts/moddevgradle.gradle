@@ -115,27 +115,42 @@ neoForge {
             environment('TEST', 'true')
         }
 
-        data {
-            data()
+        clientData {
+            clientData()
             sourceSet = sourceSets.main
-            ideName = "Data Generation"
+            ideName = "Data Generation (Client)"
 
-            gameDirectory.set(file('run/data'))
-            // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
-            programArguments.addAll('--mod', project.mod_id)
-            programArguments.addAll('--all')
-            programArguments.addAll('--output', file('src/generated/resources/').getAbsolutePath())
-            programArguments.addAll('--existing', file('src/main/resources/').getAbsolutePath())
+            gameDirectory.set(file('run/data/client'))
+            programArguments.addAll('--mod', project.mod_id, '--all',
+                    '--output', file('src/generated/client').absolutePath,
+                    '--existing', file('src/main/resources').absolutePath)
+        }
+
+        serverData {
+            serverData()
+            sourceSet = sourceSets.main
+            ideName = "Data Generation (Server)"
+
+            gameDirectory.set(file('run/data/server'))
+            programArguments.addAll('--mod', project.mod_id, '--all',
+                    '--output', file('src/generated/server').absolutePath,
+                    '--existing', file('src/main/resources').absolutePath)
         }
 
         configureEach {
             loadedMods = [mods.getByName(name in ['gameTestServer', 'gameTestClient']
                     ? "${project.mod_id}_gametest" : project.mod_id)]
             systemProperty 'forge.logging.markers', 'REGISTRIES'
-            jvmArgument('-ea:com.fish_dan_.data_energistics...')
+            jvmArgument("-ea:${project.maven_group}...")
             logLevel = Level.INFO
         }
     }
+}
+
+tasks.register('runData') {
+    group = 'mod development'
+    description = 'Runs both client and server data generation.'
+    dependsOn('runClientData', 'runServerData')
 }
 
 idea {

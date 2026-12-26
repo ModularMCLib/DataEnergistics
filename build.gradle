@@ -6,6 +6,7 @@ plugins {
     alias libs.plugins.modDevGradle
     alias libs.plugins.spotless
     alias libs.plugins.lombok
+    alias libs.plugins.kotlin.jvm
     alias libs.plugins.modaccessor
 }
 
@@ -25,7 +26,8 @@ java {
 
 sourceSets {
     main.resources {
-        srcDir 'src/generated/resources'
+        srcDir 'src/generated/client'
+        srcDir 'src/generated/server'
     }
 
     client {

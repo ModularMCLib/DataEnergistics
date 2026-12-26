@@ -1,5 +1,15 @@
 # ChangeLog
 
+## Version [v3.4.7](https://github.com/ModularMCLib/DataEnergistics/compare/v3.4.6-1.21...v3.4.7-1.21)
+### Fixed
+
+- 修复三位一体合成提前耗尽循环启动材料导致的卡单 by @QiuYe-QAQ in [#501](https://github.com/ModularMCLib/DataEnergistics/pull/501)
+
+### Changed
+
+- 重构合成计划图，接入 CalculatorCirrus 原生排线与物料关系表 by @QiuYe-QAQ in [#500](https://github.com/ModularMCLib/DataEnergistics/pull/500)
+
+ 
 ## Version [v3.4.6](https://github.com/ModularMCLib/DataEnergistics/compare/v3.4.5-1.21...v3.4.6-1.21)
 ### Added
 

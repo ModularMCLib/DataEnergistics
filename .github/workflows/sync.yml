@@ -52,5 +52,5 @@ jobs:
             gh pr create --base "$TARGET_BRANCH" --head "$sync_branch" \
               --title "Sync GitHub configuration from 26.1 to $TARGET_BRANCH [no-snapshot]" \
               --body "Sync the shared .github configuration from 26.1." \
-              --label "ignore changelog"
+              --label "ignore changelog" --label "Release: Stale"
           fi

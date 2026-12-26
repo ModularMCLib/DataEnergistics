@@ -3,7 +3,7 @@ name: Java Formatting
 
 on:
   push:
-    branches: ['1.21']
+    branches: ['26.[0-9]+']
     paths: ['src/main/java/**', 'src/test/**']
   pull_request:
     paths: ['**']

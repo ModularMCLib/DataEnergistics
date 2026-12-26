@@ -5,8 +5,20 @@ on:
 
 jobs:
   labeler:
+    if: ${{ !startsWith(github.base_ref, '26.') }}
     permissions:
       pull-requests: write
       contents: read
     uses: ModularMCLib/GithubActions/.github/workflows/labeler.yml@main
     secrets: inherit
+
+  version-labeler:
+    if: startsWith(github.base_ref, '26.')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@v5
+        with:
+          configuration-path: .github/pr-labeler.yml

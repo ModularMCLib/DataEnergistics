@@ -9,32 +9,51 @@ jobs:
     name: Metadata
     runs-on: ubuntu-latest
     outputs:
+      BRANCH: ${{ steps.release.outputs.branch }}
       CHANGELOG: ${{ steps.changelog.outputs.changelog }}
     permissions:
       contents: write
       pull-requests: read
     steps:
+      - name: Read Release Branch
+        id: release
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+-(26\.[0-9]+)$ ]]; then
+            printf 'branch=%s\n' "${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          fi
       - name: Get Config
+        if: steps.release.outputs.branch != ''
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
-          sparse-checkout: '.github/json'
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          sparse-checkout: |
+            .github/json
+            .github/actions/changelog_config
+      - name: Prepare Changelog Configuration
+        if: steps.release.outputs.branch != ''
+        id: config
+        uses: ./.github/actions/changelog_config
+        with:
+          branch: ${{ steps.release.outputs.branch }}
       - name: Generate changelog
+        if: steps.release.outputs.branch != ''
         id: changelog
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          CONFIG: ${{ contains(github.ref_name, '1.21') && '-1.21' || '' }}
         uses: mikepenz/release-changelog-builder-action@v5
         with:
-          configuration: './.github/json/config${{ env.CONFIG }}.json'
+          configuration: ${{ steps.config.outputs.path }}
           ignorePreReleases: true
           fetchViaCommits: true
           failOnError: true
 
-  publish-21:
-    name: 1.21.1
+  publish:
+    name: Publish Release
     needs: [ meta ]
-    if: ${{ contains(github.ref_name, '1.21') }}
+    if: needs.meta.outputs.BRANCH != ''
     permissions:
       contents: write
       pull-requests: write
@@ -43,6 +62,6 @@ jobs:
     with:
       simulate: ${{ startsWith(github.event.release.name, 'simulate') || github.repository_owner != 'ModularMCLib' }}
       tag-name: ${{ github.ref_name }}
-      version: '1.21'
+      version: ${{ needs.meta.outputs.BRANCH }}
       release-body: ${{ github.event.release.body }}
       changelog-body: ${{ needs.meta.outputs.CHANGELOG }}

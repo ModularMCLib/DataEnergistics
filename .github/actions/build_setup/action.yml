@@ -6,27 +6,48 @@ inputs:
     description: If cache should be updated
     required: false
     default: 'false'
-  ref:
-    description: 'Ref to checkout'
+  version-branch:
+    description: 'Expected Minecraft version branch for snapshot and release builds'
     required: false
+
+outputs:
+  minecraft-version:
+    description: 'Minecraft version of the checked-out ref'
+    value: ${{ steps.platform.outputs.minecraft }}
+  java-version:
+    description: 'Java version of the checked-out ref'
+    value: ${{ steps.platform.outputs.java }}
 
 runs:
   using: 'composite'
   steps:
-    - uses: actions/checkout@v4
-      with:
-        ref: ${{ inputs.ref || github.ref }}
+    - name: Read Build Versions
+      id: platform
+      shell: bash
+      env:
+        VERSION_BRANCH: ${{ inputs.version-branch }}
+      run: |
+        catalog=gradle/libs.versions.toml
+        minecraft=$(sed -nE 's/^minecraft[[:space:]]*=[[:space:]]*"([0-9]+(\.[0-9]+)+)".*$/\1/p' "$catalog")
+        java=$(sed -nE 's/^java[[:space:]]*=[[:space:]]*"([0-9]+)".*$/\1/p' "$catalog")
+        if [[ ! "$minecraft" =~ ^[0-9]+(\.[0-9]+)+$ || ! "$java" =~ ^[0-9]+$ ]]; then
+          echo "::error::Missing or invalid minecraft or java version in $catalog"
+          exit 1
+        fi
+        if [[ -n "$VERSION_BRANCH" && "$minecraft" != "$VERSION_BRANCH" && "$minecraft" != "$VERSION_BRANCH".* ]]; then
+          echo "::error::Minecraft $minecraft does not match version branch $VERSION_BRANCH"
+          exit 1
+        fi
+        printf 'minecraft=%s\njava=%s\n' "$minecraft" "$java" >> "$GITHUB_OUTPUT"
     - name: Set up JDK
       uses: actions/setup-java@v4
-      env:
-        REF: ${{ inputs.ref || github.ref }}
       with:
         distribution: temurin
-        java-version: '21'
+        java-version: ${{ steps.platform.outputs.java }}
 
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
       with:
         cache-write-only: ${{ inputs.update-cache }}
-        cache-read-only: ${{ github.ref != 'refs/heads/1.21' }}
+        cache-read-only: ${{ inputs.update-cache != 'true' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
         add-job-summary: 'on-failure'

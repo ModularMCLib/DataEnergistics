@@ -27,19 +27,29 @@ jobs:
               - 'gradle.properties'
               - 'gradlew*'
               - 'gradle/**'
-      - name: Setup Build
+              - '.github/actions/build_setup/**'
+      - name: Find GameTest Sources
         if: steps.filter.outputs.code == 'true'
+        id: tests
+        run: |
+          if [[ -n "$(git ls-files 'src/test/java/*.java' 'src/test/kotlin/*.kt')" ]]; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Build
+        if: steps.tests.outputs.present == 'true'
         uses: ./.github/actions/build_setup
       - name: Grant execute permission for gradlew
-        if: steps.filter.outputs.code == 'true'
+        if: steps.tests.outputs.present == 'true'
         run: chmod +x gradlew
       - name: Run GameTests
-        if: steps.filter.outputs.code == 'true'
+        if: steps.tests.outputs.present == 'true'
         id: gametest
         continue-on-error: true
         run: ./gradlew runGameTestServer
       - name: Update test result labels
-        if: steps.filter.outputs.code == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        if: >-
+          (steps.gametest.outcome == 'success' || steps.gametest.outcome == 'failure') &&
+          github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v7
         with:
           script: |
@@ -59,5 +69,5 @@ jobs:
               .removeLabel({ owner, repo, issue_number, name: remove })
               .catch(() => {});
       - name: Fail on GameTest failures
-        if: steps.filter.outputs.code == 'true' && steps.gametest.outcome == 'failure'
+        if: steps.gametest.outcome == 'failure'
         run: exit 1

@@ -120,9 +120,9 @@ neoForge {
             sourceSet = sourceSets.main
             ideName = "Data Generation (Client)"
 
-            gameDirectory.set(file('run/data/client'))
+            gameDirectory.set(file('run/data'))
             programArguments.addAll('--mod', project.mod_id, '--all',
-                    '--output', file('src/generated/client').absolutePath,
+                    '--output', file('src/generated').absolutePath,
                     '--existing', file('src/main/resources').absolutePath)
         }
 
@@ -131,9 +131,9 @@ neoForge {
             sourceSet = sourceSets.main
             ideName = "Data Generation (Server)"
 
-            gameDirectory.set(file('run/data/server'))
+            gameDirectory.set(file('run/data'))
             programArguments.addAll('--mod', project.mod_id, '--all',
-                    '--output', file('src/generated/server').absolutePath,
+                    '--output', file('src/generated').absolutePath,
                     '--existing', file('src/main/resources').absolutePath)
         }
 

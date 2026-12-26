@@ -1,0 +1,56 @@
+name: Sync GitHub Folder
+
+on:
+  push:
+    branches: ['26.1']
+    paths: ['.github/**']
+
+concurrency:
+  group: sync-github-folder
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ['1.21', '26.2', '26.3', '26.4']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.target }}
+      - name: Sync shared GitHub configuration
+        shell: bash
+        env:
+          TARGET_BRANCH: ${{ matrix.target }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git restore --source="$GITHUB_SHA" --staged --worktree --overlay -- .github
+
+          sync_branch="gh/workflow-sync-$TARGET_BRANCH"
+          open_pr="$(gh pr list --state open --base "$TARGET_BRANCH" --head "$sync_branch" --limit 1 --json number --jq '.[0].number // empty')"
+          if git diff --cached --quiet; then
+            if [[ -n "$open_pr" ]]; then
+              gh pr close "$open_pr"
+            fi
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Sync GitHub configuration from 26.1 [no-snapshot]"
+          sync_ref="refs/heads/$sync_branch"
+          remote_tip="$(git ls-remote --refs origin "$sync_ref" | cut -f1)"
+          git push --force-with-lease="$sync_ref:$remote_tip" origin "HEAD:$sync_ref"
+
+          if [[ -z "$open_pr" ]]; then
+            gh pr create --base "$TARGET_BRANCH" --head "$sync_branch" \
+              --title "Sync GitHub configuration from 26.1 to $TARGET_BRANCH [no-snapshot]" \
+              --body "Sync the shared .github configuration from 26.1." \
+              --label "ignore changelog"
+          fi

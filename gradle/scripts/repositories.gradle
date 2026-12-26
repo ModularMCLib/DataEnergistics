@@ -3,15 +3,6 @@ repositories {
         url = uri("gradle/libs")
     }
     mavenLocal()
-    maven {
-        name = "Mojang LWJGL"
-        url = "https://libraries.minecraft.net/"
-        content { includeGroup("org.lwjgl") }
-    }
-    mavenCentral {
-        name = "Maven Central LWJGL"
-        content { includeGroup("org.lwjgl") }
-    }
     mavenCentral()
     exclusiveContent { // Official Maven Central publications
         forRepository { mavenCentral() }
@@ -27,6 +18,18 @@ repositories {
             includeGroup("org.jspecify")
             includeGroupAndSubgroups("org.jetbrains")
             includeModule("com.github.luben", "zstd-jni")
+        }
+    }
+    maven {
+        name = "Mojang"
+        url = uri("https://libraries.minecraft.net/")
+        content {
+            includeGroup("org.lwjgl")
+        }
+    }
+    mavenCentral {
+        content {
+            includeGroup("org.lwjgl")
         }
     }
     maven {

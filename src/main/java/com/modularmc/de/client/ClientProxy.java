@@ -4,7 +4,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
 import com.modularmc.de.DataEnergistics;
-import com.modularmc.de.config.DataEnergisticsConfigHolder;
+import com.modularmc.de.config.DEConfigHolder;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -17,7 +17,7 @@ public final class ClientProxy {
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {
-        if (DataEnergisticsConfigHolder.INSTANCE.dev.debug) {
+        if (DEConfigHolder.INSTANCE.dev.debug) {
             DataEnergistics.LOGGER.info("{} client setup complete", DataEnergistics.MOD_NAME);
         }
     }

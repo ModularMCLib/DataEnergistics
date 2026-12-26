@@ -10,13 +10,13 @@ import dev.toma.configuration.config.format.ConfigFormats;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NullMarked;
 
-@Config(id = DataEnergistics.MOD_ID, filename = DataEnergistics.MOD_ID + "/" + DataEnergistics.MOD_ID)
+@Config(id = DataEnergistics.MOD_ID, unifiedfolder = true)
 @NullMarked
-public final class DataEnergisticsConfigHolder {
+public final class DEConfigHolder {
 
     @ApiStatus.Internal
-    public static final ConfigHolder<DataEnergisticsConfigHolder> HOLDER = Configuration.registerConfig(DataEnergisticsConfigHolder.class, ConfigFormats.YAML);
-    public static final DataEnergisticsConfigHolder INSTANCE = HOLDER.getConfigInstance();
+    public static final ConfigHolder<DEConfigHolder> HOLDER = Configuration.registerConfig(DEConfigHolder.class, ConfigFormats.YAML);
+    public static final DEConfigHolder INSTANCE = HOLDER.getConfigInstance();
 
     @Configurable
     public DeveloperConfigs dev = new DeveloperConfigs();

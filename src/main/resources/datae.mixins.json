@@ -5,6 +5,7 @@
 		"minVersion": "0.5.5"
 	},
 	"package": "com.modularmc.de.core.mixins",
+	"plugin": "com.modularmc.mixinsplice.core.mixin.MixinSpliceConfigPlugin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [],
 	"client": [],

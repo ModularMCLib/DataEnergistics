@@ -40,6 +40,7 @@ body:
       label: Minecraft Version / Minecraft 版本
       description: The version of Minecraft you were using when this bug was encountered. Any version not listed is not supported. / 遇到此错误时使用的 Minecraft 版本。未列出的版本均不受支持。
       options:
+        - "26.1.2 NeoForge"
         - "1.21.1 NeoForge"
     validations:
       required: true

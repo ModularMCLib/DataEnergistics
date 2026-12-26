@@ -9,8 +9,8 @@ dependencies {
         exclude group: 'org.jetbrains', module: 'annotations'
     }
 
-    api(forge.mmclutils)
-    api(forge.registratelib)
+    jarJar(api(forge.mmclutils.get()))
+    jarJar(api(forge.registratelib.get()))
     jarJar(api(forge.configuration.get()))
     jarJar(api(forge.mixinsplice.get()))
     api(forge.ldlib2)
@@ -20,12 +20,15 @@ dependencies {
     // Optional AE2 integrations for development.
     compileOnly(forge.ae2)
     compileOnly(forge.ae2wt)
+
     localRuntime(forge.ae2)
     localRuntime(forge.ae2wt)
 
     compileOnly(forge.bundles.jei)
-    clientLocalRuntime(forge.jei.neoforge.impl)
     compileOnly(forge.emi)
+
+    clientLocalRuntime(forge.jei.neoforge.impl)
+
 
     renderNurseCfg(libs.renderNurse)
 }

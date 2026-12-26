@@ -8,10 +8,8 @@ import dev.toma.configuration.config.ConfigHolder;
 import dev.toma.configuration.config.Configurable;
 import dev.toma.configuration.config.format.ConfigFormats;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.NullMarked;
 
 @Config(id = DataEnergistics.MOD_ID, unifiedfolder = true)
-@NullMarked
 public final class DEConfigHolder {
 
     @ApiStatus.Internal
@@ -21,7 +19,6 @@ public final class DEConfigHolder {
     @Configurable
     public DeveloperConfigs dev = new DeveloperConfigs();
 
-    @NullMarked
     public static final class DeveloperConfigs {
 
         @Configurable

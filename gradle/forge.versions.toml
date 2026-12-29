@@ -4,7 +4,7 @@ mmclutils         = "0.1.0-SNAPSHOT"
 registratelib     = "2.0.0-SNAPSHOT"
 mixinsplice       = "1.0.0-SNAPSHOT"
 configuration     = "4.1.5+26.4.1"
-ldlib2            = "26.4.2.52"
+ldlib2            = "26.4.2.53"
 
 # Applied Energistics
 ae2               = "26.4.1-alpha"
